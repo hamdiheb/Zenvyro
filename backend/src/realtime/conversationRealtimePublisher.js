@@ -11,9 +11,13 @@ export function publishMessageCreatedToConversation(socketServer, { conversation
   if (!socketServer) {
     return
   }
-  socketServer
-    .to(buildConversationRoomName(conversationId))
-    .emit(MESSAGE_CREATED_EVENT, { conversationId, message })
+  try {
+    socketServer
+      .to(buildConversationRoomName(conversationId))
+      .emit(MESSAGE_CREATED_EVENT, { conversationId, message })
+  } catch (error) {
+    console.error('Failed to publish message created event:', error.message)
+  }
 }
 
 // Tells the business's staff that a conversation now exists. Call it after the commit.
@@ -21,7 +25,11 @@ export function publishConversationCreatedToBusiness(socketServer, { businessId,
   if (!socketServer) {
     return
   }
-  socketServer.to(buildBusinessRoomName(businessId)).emit(CONVERSATION_CREATED_EVENT, { conversation })
+  try {
+    socketServer.to(buildBusinessRoomName(businessId)).emit(CONVERSATION_CREATED_EVENT, { conversation })
+  } catch (error) {
+    console.error('Failed to publish conversation created event:', error.message)
+  }
 }
 
 // Sends the conversation's current state (status, assignee, labels, lastMessageAt) to the business's staff.
@@ -30,5 +38,9 @@ export function publishConversationUpdatedToBusiness(socketServer, { businessId,
   if (!socketServer) {
     return
   }
-  socketServer.to(buildBusinessRoomName(businessId)).emit(CONVERSATION_UPDATED_EVENT, { conversation })
+  try {
+    socketServer.to(buildBusinessRoomName(businessId)).emit(CONVERSATION_UPDATED_EVENT, { conversation })
+  } catch (error) {
+    console.error('Failed to publish conversation updated event:', error.message)
+  }
 }

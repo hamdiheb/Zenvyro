@@ -14,6 +14,7 @@ import {
 import { insertMessage, findMessagesPageForConversation } from '../repositories/messagesRepository.js'
 import { RESOLVED_CONVERSATION_STATUS } from '../utils/conversationValues.js'
 import { detectOriginForIpAddress } from './geoOriginService.js'
+import { toPublicConversation } from './conversationsService.js'
 import {
   insertWidgetSession,
   findLiveWidgetSessionByTokenHash,
@@ -23,10 +24,13 @@ import { generateSessionToken, hashSessionToken } from './sessionTokenService.js
 const INVALID_WIDGET_KEY_MESSAGE = 'The widget key is not valid.'
 const DEFAULT_VISITOR_NAME = 'Website visitor'
 const OPEN_CONVERSATION_STATUS = 'open'
+const SESSION_NOT_STARTED_MESSAGE = 'The chat could not be started. Please try again.'
+const MESSAGE_NOT_SENT_MESSAGE = 'Your message could not be sent. Please try again.'
 
 // Creates the visitor (customer), their conversation and a widget session token in one transaction.
 // The widget key identifies the business. It is public, so it grants only this one-visitor session.
 // The visitor's origin is looked up before the transaction opens, so no database lock waits on the network.
+// Returns inboxConversation (for the staff inbox event) alongside the session data.
 export async function startWidgetSessionForWidgetKey({ widgetKey, visitorName, visitorEmail, ipAddress }) {
   const businessRow = await findBusinessByWidgetKey(pool, { widgetKey })
   if (!businessRow) {
@@ -59,6 +63,12 @@ export async function startWidgetSessionForWidgetKey({ widgetKey, visitorName, v
       durationSeconds: environmentConfig.widgetSessionDurationSeconds,
     })
 
+    // Read the conversation for the inbox event
+    const inboxConversationRow = await findConversationForBusiness(client, {
+      businessId: businessRow.id,
+      conversationId: conversationRow.id,
+    })
+
     await client.query('COMMIT')
     return {
       businessId: businessRow.id,
@@ -66,10 +76,15 @@ export async function startWidgetSessionForWidgetKey({ widgetKey, visitorName, v
       business: { name: businessRow.name },
       customer: { id: customerRow.id, name: customerRow.name },
       conversation: { id: conversationRow.id },
+      inboxConversation: toPublicConversation(inboxConversationRow),
     }
   } catch (error) {
     await client.query('ROLLBACK')
-    throw error
+    if (error instanceof ApplicationError) {
+      throw error
+    }
+    console.error('Widget session start failed:', error.message)
+    throw new ApplicationError(500, SESSION_NOT_STARTED_MESSAGE)
   } finally {
     client.release()
   }
@@ -116,6 +131,7 @@ const VISITOR_SENDER_TYPE = 'customer'
 
 // Saves a visitor message. A visitor who writes to a resolved conversation reopens it, so agents see
 // the new message. The conversation row is locked so this cannot race with a resolve.
+// Returns the message and the updated conversation (for the inbox event) together in one transaction.
 export async function postVisitorMessageToWidgetConversation({ widgetSession, body }) {
   const client = await pool.connect()
   try {
@@ -142,17 +158,30 @@ export async function postVisitorMessageToWidgetConversation({ widgetSession, bo
     })
     await touchConversationLastMessageAt(client, { conversationId: widgetSession.conversation_id })
 
+    // Read the conversation inside the transaction so we have the updated lastMessageAt
+    const conversationRow = await findConversationForBusiness(client, {
+      businessId: widgetSession.business_id,
+      conversationId: widgetSession.conversation_id,
+    })
+
     await client.query('COMMIT')
     return {
-      id: messageRow.id,
-      conversationId: messageRow.conversation_id,
-      senderType: messageRow.sender_type,
-      body: messageRow.body,
-      createdAt: messageRow.created_at,
+      message: {
+        id: messageRow.id,
+        conversationId: messageRow.conversation_id,
+        senderType: messageRow.sender_type,
+        body: messageRow.body,
+        createdAt: messageRow.created_at,
+      },
+      conversation: toPublicConversation(conversationRow),
     }
   } catch (error) {
     await client.query('ROLLBACK')
-    throw error
+    if (error instanceof ApplicationError) {
+      throw error
+    }
+    console.error('Message insert failed:', error.message)
+    throw new ApplicationError(500, MESSAGE_NOT_SENT_MESSAGE)
   } finally {
     client.release()
   }

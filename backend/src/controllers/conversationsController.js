@@ -75,7 +75,7 @@ export async function listConversationMessages(request, response) {
 
 export async function postConversationMessage(request, response) {
   const businessId = request.authenticatedUser.businessId
-  const message = await postStaffMessageToConversation({
+  const { message, conversation } = await postStaffMessageToConversation({
     businessId,
     staffUserId: request.authenticatedUser.id,
     conversationId: request.params.conversationId,
@@ -88,7 +88,6 @@ export async function postConversationMessage(request, response) {
     message,
   })
   // The message also moves the conversation to the top of the inbox, so the business's list updates too.
-  const conversation = await getConversationForBusiness({ businessId, conversationId: message.conversationId })
   publishConversationUpdatedToBusiness(socketServer, { businessId, conversation })
   response.status(201).json({ message })
 }

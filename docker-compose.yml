@@ -14,6 +14,23 @@ services:
       timeout: 3s
       retries: 20
 
+  db_test:
+    image: postgres:16-alpine
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: saad_test
+    ports:
+      - "3332:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d saad_test"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
   migrate:
     image: postgres:16-alpine
     restart: "no"

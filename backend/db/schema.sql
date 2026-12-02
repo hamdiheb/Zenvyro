@@ -57,6 +57,14 @@ CREATE TABLE customers (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX customers_business_id_idx ON customers (business_id);
+-- Customer identity (see db/migrations/003_customers_unique_identity.sql).
+-- Email is indexed but not unique: widget emails are unverified until #51.
+CREATE UNIQUE INDEX customers_business_external_id_idx
+  ON customers (business_id, external_id)
+  WHERE external_id IS NOT NULL;
+CREATE INDEX customers_business_lower_email_idx
+  ON customers (business_id, lower(email))
+  WHERE email IS NOT NULL;
 
 CREATE TABLE conversations (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

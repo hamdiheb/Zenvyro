@@ -101,13 +101,11 @@ describe('runInTransaction', () => {
     it('should not leak connections when transaction fails', async () => {
       const countBefore = pool.idleCount
 
-      try {
-        await runInTransaction(async (client) => {
+      await expect(
+        runInTransaction(async () => {
           throw new Error('Test error')
-        })
-      } catch (e) {
-        // Expected
-      }
+        }),
+      ).rejects.toThrow('Test error')
 
       // The connection should be released back to the pool
       expect(pool.idleCount).toBe(countBefore)

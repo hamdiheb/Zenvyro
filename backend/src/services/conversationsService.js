@@ -5,8 +5,10 @@ import { encodePaginationCursor } from '../utils/paginationCursor.js'
 import { RESOLVED_CONVERSATION_STATUS } from '../utils/conversationValues.js'
 import {
   findCustomerForBusiness,
-  findExistingCustomerForBusiness,
+  findCustomerByEmailForBusiness,
   insertCustomer,
+  lockCustomerEmailForBusiness,
+  upsertCustomerByExternalId,
 } from '../repositories/customersRepository.js'
 import {
   insertConversation,
@@ -81,17 +83,29 @@ function toPublicMessage(messageRow) {
   }
 }
 
-// Reuses a customer with the same external id or email in this business, otherwise creates one.
-async function findOrCreateCustomerForBusiness(databaseExecutor, { businessId, newCustomer }) {
-  const existingCustomerRow = await findExistingCustomerForBusiness(databaseExecutor, {
-    businessId,
-    externalId: newCustomer.externalId,
-    email: newCustomer.email,
-  })
-  if (existingCustomerRow) {
-    return existingCustomerRow
+// Reuses a customer in this business, otherwise creates one. Safe under concurrent requests (#28).
+// - With an external id: the external id is the identity. One atomic upsert on it; email is stored
+//   but not used to match, so two external users who share an email stay separate customers.
+// - With only an email: an advisory lock serializes requests for that email, then find or insert.
+// - With neither: always a new customer.
+// The executor must be a transaction client (the advisory lock lasts until the transaction ends).
+async function findOrCreateCustomerForBusiness(transactionClient, { businessId, newCustomer }) {
+  if (newCustomer.externalId) {
+    return upsertCustomerByExternalId(transactionClient, { businessId, ...newCustomer })
   }
-  return insertCustomer(databaseExecutor, { businessId, ...newCustomer })
+
+  if (newCustomer.email) {
+    await lockCustomerEmailForBusiness(transactionClient, { businessId, email: newCustomer.email })
+    const existingCustomerRow = await findCustomerByEmailForBusiness(transactionClient, {
+      businessId,
+      email: newCustomer.email,
+    })
+    if (existingCustomerRow) {
+      return existingCustomerRow
+    }
+  }
+
+  return insertCustomer(transactionClient, { businessId, ...newCustomer })
 }
 
 // Inserts a message and moves the conversation to the top of the inbox, in the same transaction.

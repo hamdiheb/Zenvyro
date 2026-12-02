@@ -10,17 +10,44 @@ export async function findCustomerForBusiness(databaseExecutor, { businessId, cu
   return result.rows[0] ?? null
 }
 
-// Finds the oldest customer in this business with the same external id or email. Either may be null.
-export async function findExistingCustomerForBusiness(databaseExecutor, { businessId, externalId, email }) {
+// Returns the customer with this external id, creating it when there is none, in one statement.
+// The unique index customers_business_external_id_idx makes this safe under concurrency: a second
+// request for the same external id waits for the first and then gets the same row.
+// An existing customer keeps its name and email; only updated_at changes.
+export async function upsertCustomerByExternalId(databaseExecutor, { businessId, name, email, externalId }) {
+  const result = await databaseExecutor.query(
+    `INSERT INTO customers (business_id, name, email, external_id)
+     VALUES ($1, $2, $3, $4)
+     ON CONFLICT (business_id, external_id) WHERE external_id IS NOT NULL
+     DO UPDATE SET updated_at = now()
+     RETURNING id, business_id, name, email, external_id`,
+    [businessId, name, email ?? null, externalId],
+  )
+  return result.rows[0]
+}
+
+// Holds a transaction-level advisory lock for one email in one business until COMMIT or ROLLBACK.
+// Email is not unique (widget emails are unverified, see #51), so ON CONFLICT cannot be used for it.
+// This lock serializes staff find-or-create requests for the same email instead.
+// The executor MUST be a transaction client: on the pool the lock would be released at once.
+export async function lockCustomerEmailForBusiness(databaseExecutor, { businessId, email }) {
+  await databaseExecutor.query(
+    `SELECT pg_advisory_xact_lock(hashtextextended('customers.email:' || $1::text || ':' || lower($2::text), 0))`,
+    [businessId, email],
+  )
+}
+
+// Finds the oldest customer in this business with this email, ignoring case.
+export async function findCustomerByEmailForBusiness(databaseExecutor, { businessId, email }) {
   const result = await databaseExecutor.query(
     `SELECT id, business_id, name, email, external_id
      FROM customers
      WHERE business_id = $1
-       AND (($2::text IS NOT NULL AND external_id = $2::text)
-            OR ($3::text IS NOT NULL AND email = $3::text))
+       AND email IS NOT NULL
+       AND lower(email) = lower($2::text)
      ORDER BY created_at, id
      LIMIT 1`,
-    [businessId, externalId ?? null, email ?? null],
+    [businessId, email],
   )
   return result.rows[0] ?? null
 }

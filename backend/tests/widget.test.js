@@ -86,6 +86,22 @@ describe('POST /api/widget/sessions', () => {
     expect(storedRows[0].is_live).toBe(true)
   })
 
+  // The widget email is self-asserted and unverified (#51), so a session must never be linked to an
+  // existing customer by email. Each session gets its own customer, even with the same email.
+  it('gives each session its own customer even when two visitors give the same email', async () => {
+    const { widgetKey } = await signUpBusinessAndReadWidgetKey({
+      businessName: 'Same Email Shop',
+      email: 'owner@same-email-shop.test',
+    })
+
+    const firstResponse = await request(app).post(WIDGET_SESSIONS_PATH).send({ widgetKey, email: 'ada@example.com' })
+    const secondResponse = await request(app).post(WIDGET_SESSIONS_PATH).send({ widgetKey, email: 'ada@example.com' })
+
+    expect(firstResponse.status).toBe(201)
+    expect(secondResponse.status).toBe(201)
+    expect(secondResponse.body.customer.id).not.toBe(firstResponse.body.customer.id)
+  })
+
   it('uses a default visitor name when none is given', async () => {
     const { widgetKey } = await signUpBusinessAndReadWidgetKey({
       businessName: 'Default Name Shop',

@@ -1,4 +1,5 @@
 import { pool } from '../db/databasePool.js'
+import { runInTransaction } from '../db/runInTransaction.js'
 import { ApplicationError } from '../utils/applicationError.js'
 import { encodePaginationCursor } from '../utils/paginationCursor.js'
 import { RESOLVED_CONVERSATION_STATUS } from '../utils/conversationValues.js'
@@ -102,11 +103,7 @@ async function insertMessageAndTouchConversation(databaseExecutor, { conversatio
 
 // Creates a conversation for an existing customer or a new one, with an optional first message.
 export async function createConversationForBusiness({ businessId, staffUserId, input }) {
-  const client = await pool.connect()
-
-  try {
-    await client.query('BEGIN')
-
+  return runInTransaction(async (client) => {
     const customerRow = input.customerId
       ? await findCustomerForBusiness(client, { businessId, customerId: input.customerId })
       : await findOrCreateCustomerForBusiness(client, { businessId, newCustomer: input.newCustomer })
@@ -128,14 +125,8 @@ export async function createConversationForBusiness({ businessId, staffUserId, i
       businessId,
       conversationId: conversationRow.id,
     })
-    await client.query('COMMIT')
     return toPublicConversation(savedConversationRow)
-  } catch (error) {
-    await client.query('ROLLBACK')
-    throw error
-  } finally {
-    client.release()
-  }
+  })
 }
 
 export async function listConversationsForBusiness({ businessId, staffUserId, filters }) {
@@ -198,10 +189,7 @@ export async function updateConversationForBusiness({ businessId, conversationId
 
 // Replaces the conversation's label set. Every label must belong to this business.
 export async function replaceConversationLabelsForBusiness({ businessId, conversationId, labelIds }) {
-  const client = await pool.connect()
-  try {
-    await client.query('BEGIN')
-
+  await runInTransaction(async (client) => {
     const lockedConversationRow = await lockConversationForBusiness(client, { businessId, conversationId })
     if (!lockedConversationRow) {
       throw new ApplicationError(404, CONVERSATION_NOT_FOUND_MESSAGE)
@@ -214,13 +202,7 @@ export async function replaceConversationLabelsForBusiness({ businessId, convers
     }
 
     await replaceConversationLabels(client, { conversationId, labelIds })
-    await client.query('COMMIT')
-  } catch (error) {
-    await client.query('ROLLBACK')
-    throw error
-  } finally {
-    client.release()
-  }
+  })
   return getConversationForBusiness({ businessId, conversationId })
 }
 
@@ -250,45 +232,39 @@ export async function listMessagesForConversation({ businessId, conversationId, 
 // Locks the conversation so the status check and the insert cannot race with a resolve.
 // Returns the message and the updated conversation (for the inbox event) together in one transaction.
 export async function postStaffMessageToConversation({ businessId, staffUserId, conversationId, body }) {
-  const client = await pool.connect()
-
   try {
-    await client.query('BEGIN')
+    return await runInTransaction(async (client) => {
+      const lockedConversationRow = await lockConversationForBusiness(client, { businessId, conversationId })
+      if (!lockedConversationRow) {
+        throw new ApplicationError(404, CONVERSATION_NOT_FOUND_MESSAGE)
+      }
+      if (lockedConversationRow.status === RESOLVED_CONVERSATION_STATUS) {
+        throw new ApplicationError(409, CONVERSATION_RESOLVED_MESSAGE)
+      }
 
-    const lockedConversationRow = await lockConversationForBusiness(client, { businessId, conversationId })
-    if (!lockedConversationRow) {
-      throw new ApplicationError(404, CONVERSATION_NOT_FOUND_MESSAGE)
-    }
-    if (lockedConversationRow.status === RESOLVED_CONVERSATION_STATUS) {
-      throw new ApplicationError(409, CONVERSATION_RESOLVED_MESSAGE)
-    }
+      const messageRow = await insertMessageAndTouchConversation(client, {
+        conversationId,
+        senderType: STAFF_SENDER_TYPE,
+        senderId: staffUserId,
+        body,
+      })
 
-    const messageRow = await insertMessageAndTouchConversation(client, {
-      conversationId,
-      senderType: STAFF_SENDER_TYPE,
-      senderId: staffUserId,
-      body,
+      // Read the conversation inside the transaction so we have the updated lastMessageAt
+      const conversationRow = await findConversationForBusiness(client, { businessId, conversationId })
+      if (!conversationRow) {
+        throw new ApplicationError(404, CONVERSATION_NOT_FOUND_MESSAGE)
+      }
+
+      return {
+        message: toPublicMessage(messageRow),
+        conversation: toPublicConversation(conversationRow),
+      }
     })
-
-    // Read the conversation inside the transaction so we have the updated lastMessageAt
-    const conversationRow = await findConversationForBusiness(client, { businessId, conversationId })
-    if (!conversationRow) {
-      throw new ApplicationError(404, CONVERSATION_NOT_FOUND_MESSAGE)
-    }
-
-    await client.query('COMMIT')
-    return {
-      message: toPublicMessage(messageRow),
-      conversation: toPublicConversation(conversationRow),
-    }
   } catch (error) {
-    await client.query('ROLLBACK')
     if (error instanceof ApplicationError) {
       throw error
     }
     console.error('Message insert failed:', error.message)
     throw new ApplicationError(500, MESSAGE_NOT_SENT_MESSAGE)
-  } finally {
-    client.release()
   }
 }

@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs'
 import { randomBytes } from 'node:crypto'
 import { pool } from '../db/databasePool.js'
+import { runInTransaction } from '../db/runInTransaction.js'
 import { environmentConfig } from '../config/environmentConfig.js'
 import { ApplicationError } from '../utils/applicationError.js'
 import { insertBusiness, findBusinessById } from '../repositories/businessesRepository.js'
@@ -61,38 +62,34 @@ async function createSessionForUser(databaseExecutor, userId) {
 // Creates the business, its owner and the first session in one transaction.
 export async function signUpBusinessOwner({ businessName, name, email, password }) {
   const passwordHash = await bcrypt.hash(password, PASSWORD_HASH_COST)
-  const client = await pool.connect()
 
   try {
-    await client.query('BEGIN')
-    const businessRow = await insertBusiness(client, {
-      name: businessName,
-      slug: createBusinessSlug(businessName),
-      widgetKey: createWidgetKey(),
-    })
-    const userRow = await insertUser(client, {
-      businessId: businessRow.id,
-      name,
-      email,
-      passwordHash,
-      role: OWNER_ROLE,
-    })
-    const sessionToken = await createSessionForUser(client, userRow.id)
-    await client.query('COMMIT')
+    return await runInTransaction(async (client) => {
+      const businessRow = await insertBusiness(client, {
+        name: businessName,
+        slug: createBusinessSlug(businessName),
+        widgetKey: createWidgetKey(),
+      })
+      const userRow = await insertUser(client, {
+        businessId: businessRow.id,
+        name,
+        email,
+        passwordHash,
+        role: OWNER_ROLE,
+      })
+      const sessionToken = await createSessionForUser(client, userRow.id)
 
-    return {
-      user: toPublicUser(userRow),
-      business: { id: businessRow.id, name: businessRow.name, slug: businessRow.slug },
-      sessionToken,
-    }
+      return {
+        user: toPublicUser(userRow),
+        business: { id: businessRow.id, name: businessRow.name, slug: businessRow.slug },
+        sessionToken,
+      }
+    })
   } catch (error) {
-    await client.query('ROLLBACK')
     if (error.code === UNIQUE_VIOLATION_CODE && error.constraint === EMAIL_UNIQUE_CONSTRAINT_NAME) {
       throw new ApplicationError(409, 'An account with this email already exists.')
     }
     throw error
-  } finally {
-    client.release()
   }
 }
 
@@ -124,40 +121,36 @@ export async function acceptStaffInvitation({ token, name, password }) {
     throw new ApplicationError(400, INVALID_INVITATION_MESSAGE)
   }
   const passwordHash = await bcrypt.hash(password, PASSWORD_HASH_COST)
-  const client = await pool.connect()
 
   try {
-    await client.query('BEGIN')
-    // The claim is the single-use guard: of two requests with the same token, only one gets a row.
-    const invitationRow = await claimOpenInvitation(client, invitationTokenHash)
-    if (!invitationRow) {
-      throw new ApplicationError(400, INVALID_INVITATION_MESSAGE)
-    }
-    const userRow = await insertUser(client, {
-      businessId: invitationRow.business_id,
-      name,
-      email: invitationRow.email,
-      passwordHash,
-      role: invitationRow.role,
-    })
-    const businessRow = await findBusinessById(client, invitationRow.business_id)
-    const sessionToken = await createSessionForUser(client, userRow.id)
-    await client.query('COMMIT')
+    return await runInTransaction(async (client) => {
+      // The claim is the single-use guard: of two requests with the same token, only one gets a row.
+      const invitationRow = await claimOpenInvitation(client, invitationTokenHash)
+      if (!invitationRow) {
+        throw new ApplicationError(400, INVALID_INVITATION_MESSAGE)
+      }
+      const userRow = await insertUser(client, {
+        businessId: invitationRow.business_id,
+        name,
+        email: invitationRow.email,
+        passwordHash,
+        role: invitationRow.role,
+      })
+      const businessRow = await findBusinessById(client, invitationRow.business_id)
+      const sessionToken = await createSessionForUser(client, userRow.id)
 
-    return {
-      user: toPublicUser(userRow),
-      business: { id: businessRow.id, name: businessRow.name, slug: businessRow.slug },
-      sessionToken,
-    }
+      return {
+        user: toPublicUser(userRow),
+        business: { id: businessRow.id, name: businessRow.name, slug: businessRow.slug },
+        sessionToken,
+      }
+    })
   } catch (error) {
-    await client.query('ROLLBACK')
     // The email signed up on its own after the invitation was sent.
     if (error.code === UNIQUE_VIOLATION_CODE && error.constraint === EMAIL_UNIQUE_CONSTRAINT_NAME) {
       throw new ApplicationError(409, 'An account with this email already exists.')
     }
     throw error
-  } finally {
-    client.release()
   }
 }
 

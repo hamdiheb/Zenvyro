@@ -1,4 +1,5 @@
 import { pool } from '../db/databasePool.js'
+import { runInTransaction } from '../db/runInTransaction.js'
 import { environmentConfig } from '../config/environmentConfig.js'
 import { ApplicationError } from '../utils/applicationError.js'
 import { OWNER_ROLE } from '../utils/userRoles.js'
@@ -38,21 +39,6 @@ function toPublicInvitation(invitationRow) {
 // The token travels in the URL fragment (#), which browsers never send to servers or in Referer headers.
 function buildInvitationLink(invitationToken) {
   return `${environmentConfig.staffAppBaseUrl}/accept-invitation#token=${invitationToken}`
-}
-
-async function runInTransaction(work) {
-  const client = await pool.connect()
-  try {
-    await client.query('BEGIN')
-    const result = await work(client)
-    await client.query('COMMIT')
-    return result
-  } catch (error) {
-    await client.query('ROLLBACK')
-    throw error
-  } finally {
-    client.release()
-  }
 }
 
 // Staff are listed for the agent picker. Only members of the caller's business are returned.

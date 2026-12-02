@@ -1,4 +1,5 @@
 import { pool } from '../db/databasePool.js'
+import { runInTransaction } from '../db/runInTransaction.js'
 import { environmentConfig } from '../config/environmentConfig.js'
 import { ApplicationError } from '../utils/applicationError.js'
 import { findBusinessByWidgetKey } from '../repositories/businessesRepository.js'
@@ -38,55 +39,50 @@ export async function startWidgetSessionForWidgetKey({ widgetKey, visitorName, v
   }
   const visitorOrigin = await detectOriginForIpAddress(ipAddress)
 
-  const client = await pool.connect()
   try {
-    await client.query('BEGIN')
+    return await runInTransaction(async (client) => {
+      const customerRow = await insertCustomer(client, {
+        businessId: businessRow.id,
+        name: visitorName ?? DEFAULT_VISITOR_NAME,
+        email: visitorEmail ?? null,
+        externalId: null,
+      })
+      const conversationRow = await insertConversation(client, {
+        businessId: businessRow.id,
+        customerId: customerRow.id,
+      })
+      await updateConversationOrigin(client, { conversationId: conversationRow.id, origin: visitorOrigin })
 
-    const customerRow = await insertCustomer(client, {
-      businessId: businessRow.id,
-      name: visitorName ?? DEFAULT_VISITOR_NAME,
-      email: visitorEmail ?? null,
-      externalId: null,
-    })
-    const conversationRow = await insertConversation(client, {
-      businessId: businessRow.id,
-      customerId: customerRow.id,
-    })
-    await updateConversationOrigin(client, { conversationId: conversationRow.id, origin: visitorOrigin })
+      const sessionToken = generateSessionToken()
+      await insertWidgetSession(client, {
+        businessId: businessRow.id,
+        customerId: customerRow.id,
+        conversationId: conversationRow.id,
+        tokenHash: hashSessionToken(sessionToken),
+        durationSeconds: environmentConfig.widgetSessionDurationSeconds,
+      })
 
-    const sessionToken = generateSessionToken()
-    await insertWidgetSession(client, {
-      businessId: businessRow.id,
-      customerId: customerRow.id,
-      conversationId: conversationRow.id,
-      tokenHash: hashSessionToken(sessionToken),
-      durationSeconds: environmentConfig.widgetSessionDurationSeconds,
-    })
+      // Read the conversation for the inbox event
+      const inboxConversationRow = await findConversationForBusiness(client, {
+        businessId: businessRow.id,
+        conversationId: conversationRow.id,
+      })
 
-    // Read the conversation for the inbox event
-    const inboxConversationRow = await findConversationForBusiness(client, {
-      businessId: businessRow.id,
-      conversationId: conversationRow.id,
+      return {
+        businessId: businessRow.id,
+        sessionToken,
+        business: { name: businessRow.name },
+        customer: { id: customerRow.id, name: customerRow.name },
+        conversation: { id: conversationRow.id },
+        inboxConversation: toPublicConversation(inboxConversationRow),
+      }
     })
-
-    await client.query('COMMIT')
-    return {
-      businessId: businessRow.id,
-      sessionToken,
-      business: { name: businessRow.name },
-      customer: { id: customerRow.id, name: customerRow.name },
-      conversation: { id: conversationRow.id },
-      inboxConversation: toPublicConversation(inboxConversationRow),
-    }
   } catch (error) {
-    await client.query('ROLLBACK')
     if (error instanceof ApplicationError) {
       throw error
     }
     console.error('Widget session start failed:', error.message)
     throw new ApplicationError(500, SESSION_NOT_STARTED_MESSAGE)
-  } finally {
-    client.release()
   }
 }
 
@@ -133,56 +129,51 @@ const VISITOR_SENDER_TYPE = 'customer'
 // the new message. The conversation row is locked so this cannot race with a resolve.
 // Returns the message and the updated conversation (for the inbox event) together in one transaction.
 export async function postVisitorMessageToWidgetConversation({ widgetSession, body }) {
-  const client = await pool.connect()
   try {
-    await client.query('BEGIN')
-
-    const lockedConversationRow = await lockConversationForBusiness(client, {
-      businessId: widgetSession.business_id,
-      conversationId: widgetSession.conversation_id,
-    })
-    if (lockedConversationRow.status === RESOLVED_CONVERSATION_STATUS) {
-      await updateConversationStatusAndMode(client, {
+    return await runInTransaction(async (client) => {
+      const lockedConversationRow = await lockConversationForBusiness(client, {
         businessId: widgetSession.business_id,
         conversationId: widgetSession.conversation_id,
-        status: OPEN_CONVERSATION_STATUS,
-        mode: null,
       })
-    }
+      if (lockedConversationRow.status === RESOLVED_CONVERSATION_STATUS) {
+        await updateConversationStatusAndMode(client, {
+          businessId: widgetSession.business_id,
+          conversationId: widgetSession.conversation_id,
+          status: OPEN_CONVERSATION_STATUS,
+          mode: null,
+        })
+      }
 
-    const messageRow = await insertMessage(client, {
-      conversationId: widgetSession.conversation_id,
-      senderType: VISITOR_SENDER_TYPE,
-      senderId: widgetSession.customer_id,
-      body,
+      const messageRow = await insertMessage(client, {
+        conversationId: widgetSession.conversation_id,
+        senderType: VISITOR_SENDER_TYPE,
+        senderId: widgetSession.customer_id,
+        body,
+      })
+      await touchConversationLastMessageAt(client, { conversationId: widgetSession.conversation_id })
+
+      // Read the conversation inside the transaction so we have the updated lastMessageAt
+      const conversationRow = await findConversationForBusiness(client, {
+        businessId: widgetSession.business_id,
+        conversationId: widgetSession.conversation_id,
+      })
+
+      return {
+        message: {
+          id: messageRow.id,
+          conversationId: messageRow.conversation_id,
+          senderType: messageRow.sender_type,
+          body: messageRow.body,
+          createdAt: messageRow.created_at,
+        },
+        conversation: toPublicConversation(conversationRow),
+      }
     })
-    await touchConversationLastMessageAt(client, { conversationId: widgetSession.conversation_id })
-
-    // Read the conversation inside the transaction so we have the updated lastMessageAt
-    const conversationRow = await findConversationForBusiness(client, {
-      businessId: widgetSession.business_id,
-      conversationId: widgetSession.conversation_id,
-    })
-
-    await client.query('COMMIT')
-    return {
-      message: {
-        id: messageRow.id,
-        conversationId: messageRow.conversation_id,
-        senderType: messageRow.sender_type,
-        body: messageRow.body,
-        createdAt: messageRow.created_at,
-      },
-      conversation: toPublicConversation(conversationRow),
-    }
   } catch (error) {
-    await client.query('ROLLBACK')
     if (error instanceof ApplicationError) {
       throw error
     }
     console.error('Message insert failed:', error.message)
     throw new ApplicationError(500, MESSAGE_NOT_SENT_MESSAGE)
-  } finally {
-    client.release()
   }
 }

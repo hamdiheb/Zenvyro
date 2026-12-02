@@ -28,6 +28,8 @@ Base path: `/api/authentication`. Sessions are opaque random tokens. No JWT is u
 
 Errors are JSON: `{ "error": "message" }`. Expected failures return 400 (validation), 401 (not signed in or wrong credentials), 403 (signed in, but the role does not allow it), 404 (not found, or belongs to another business) or 409 (conflict, for example email already registered).
 
+Every response has an `X-Request-Id` header (a safe incoming value is kept, otherwise a UUID is generated). A 500 body also includes it: `{ "error": "...", "requestId": "..." }`, so users can report it. The server logs each 5xx as one JSON line with the request id, method, path (no query string), `businessId` and `userId` (or the widget's `customerId`), the error stack, the `pg` code and constraint, and any wrapped `cause`. Request bodies, cookies, tokens and `pg` `detail` are never logged.
+
 ### Session design
 
 - **Cookie:** `zenvyro_session`, HttpOnly, SameSite=Lax, path `/`, 3-day lifetime. `Secure` is set when `NODE_ENV=production`.

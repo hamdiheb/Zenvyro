@@ -278,7 +278,7 @@ export async function postStaffMessageToConversation({ businessId, staffUserId, 
     if (error instanceof ApplicationError) {
       throw error
     }
-    console.error('Message insert failed:', error.message)
-    throw new ApplicationError(500, MESSAGE_NOT_SENT_MESSAGE)
+    // The error handler logs the cause with its stack and the request context.
+    throw new ApplicationError(500, MESSAGE_NOT_SENT_MESSAGE, { cause: error })
   }
 }

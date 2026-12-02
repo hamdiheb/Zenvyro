@@ -8,6 +8,7 @@ import { widgetRoutes } from './routes/widgetRoutes.js'
 import { labelsRoutes } from './routes/labelsRoutes.js'
 import { usersRoutes } from './routes/usersRoutes.js'
 import { errorHandlerMiddleware } from './middleware/errorHandlerMiddleware.js'
+import { requestIdMiddleware, REQUEST_ID_HEADER_NAME } from './middleware/requestIdMiddleware.js'
 import { ApplicationError } from './utils/applicationError.js'
 
 export const app = express()
@@ -15,13 +16,18 @@ export const app = express()
 // Behind a load balancer, req.ip must be the visitor's address, not the proxy's (see TRUST_PROXY_HOP_COUNT).
 app.set('trust proxy', environmentConfig.trustProxyHopCount)
 
+// First, so every response (including CORS rejections and 404s) carries the id.
+app.use(requestIdMiddleware)
+
 // The widget runs on other websites, so its routes accept any origin. They use a bearer token,
 // not the cookie, so no credentials are allowed. The staff allowlist below does not apply to them.
-app.use('/api/widget', cors({ origin: true }))
+// Browsers hide custom response headers from scripts unless they are exposed, so the request id is listed.
+app.use('/api/widget', cors({ origin: true, exposedHeaders: [REQUEST_ID_HEADER_NAME] }))
 app.use(
   cors({
     origin: environmentConfig.corsAllowedOrigins,
     credentials: true,
+    exposedHeaders: [REQUEST_ID_HEADER_NAME],
   }),
 )
 app.use(express.json())

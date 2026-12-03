@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url'
 import { jest } from '@jest/globals'
 import { app } from './helpers/testApp.js'
 import { pool } from '../src/db/databasePool.js'
+import { ApplicationError } from '../src/utils/applicationError.js'
+import { getWidgetConversationWithRecentMessages } from '../src/services/widgetSessionService.js'
 import {
   prepareTestDatabase,
   clearTestDatabase,
@@ -242,6 +244,30 @@ describe('GET /api/widget/session', () => {
       .get('/api/widget/session')
       .set('Authorization', `Bearer ${startResponse.body.sessionToken}`)
     expect(response.status).toBe(401)
+  })
+
+  // Deleting a conversation cascades to its sessions, so over HTTP this is only reachable in a race between the
+  // session check and the read. The service is called directly with a session whose conversation is gone.
+  it('answers 404 instead of 500 when the session conversation no longer exists', async () => {
+    const { businessId, widgetKey } = await signUpBusinessAndReadWidgetKey({
+      businessName: 'Vanished Shop',
+      email: 'owner@vanished-shop.test',
+    })
+    const startResponse = await request(app).post(WIDGET_SESSIONS_PATH).send({ widgetKey })
+    const sessionResult = await pool.query(
+      `SELECT widget_sessions.business_id, widget_sessions.customer_id, widget_sessions.conversation_id,
+              businesses.name AS business_name
+       FROM widget_sessions JOIN businesses ON businesses.id = widget_sessions.business_id
+       WHERE widget_sessions.business_id = $1`,
+      [businessId],
+    )
+    const widgetSession = sessionResult.rows[0]
+    await pool.query('DELETE FROM conversations WHERE id = $1', [startResponse.body.conversation.id])
+
+    const failure = await getWidgetConversationWithRecentMessages({ widgetSession }).catch((error) => error)
+    expect(failure).toBeInstanceOf(ApplicationError)
+    expect(failure.statusCode).toBe(404)
+    expect(failure.message).toBe('Conversation not found.')
   })
 
   it('does not accept the staff session cookie in place of a widget token', async () => {

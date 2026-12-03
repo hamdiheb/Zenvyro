@@ -23,6 +23,7 @@ const INVALID_WIDGET_KEY_MESSAGE = 'The widget key is not valid.'
 const DEFAULT_VISITOR_NAME = 'Website visitor'
 const SESSION_NOT_STARTED_MESSAGE = 'The chat could not be started. Please try again.'
 const MESSAGE_NOT_SENT_MESSAGE = 'Your message could not be sent. Please try again.'
+const CONVERSATION_NOT_FOUND_MESSAGE = 'Conversation not found.'
 const VISITOR_SENDER_TYPE = 'customer'
 
 // Creates the visitor (customer), their conversation and a widget session token in one transaction.
@@ -88,11 +89,16 @@ const VISITOR_MESSAGE_HISTORY_LIMIT = 50
 
 // Returns the visitor's conversation and its newest messages, oldest first.
 // Only fields the visitor may see are returned: no assigned agent and no sender ids.
+// Deleting a conversation cascades to its widget sessions, but the row can still vanish between the session
+// check and this read, so a missing row is a 404 like in the message path, not a crash.
 export async function getWidgetConversationWithRecentMessages({ widgetSession }) {
   const conversationRow = await findConversationForBusiness(pool, {
     businessId: widgetSession.business_id,
     conversationId: widgetSession.conversation_id,
   })
+  if (!conversationRow) {
+    throw new ApplicationError(404, CONVERSATION_NOT_FOUND_MESSAGE)
+  }
   const messageRowsNewestFirst = await findMessagesPageForConversation(pool, {
     businessId: widgetSession.business_id,
     conversationId: widgetSession.conversation_id,

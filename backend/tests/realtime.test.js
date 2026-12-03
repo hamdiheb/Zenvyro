@@ -1,7 +1,8 @@
 import request from 'supertest'
 import { createServer } from 'node:http'
 import { io as createSocketClient } from 'socket.io-client'
-import { app } from '../src/app.js'
+import { createApp } from '../src/app.js'
+import { createSocketRealtimePublisher } from '../src/realtime/realtimePublisher.js'
 import { environmentConfig } from '../src/config/environmentConfig.js'
 import { createSocketGateway } from '../src/realtime/socketGateway.js'
 import { pool } from '../src/db/databasePool.js'
@@ -57,12 +58,14 @@ function connectSocketClient(serverPort, cookieHeader) {
 
 let httpServer
 let serverPort
+let app
 
 beforeAll(async () => {
   await prepareTestDatabase()
-  httpServer = createServer(app)
-  // The same wiring as server.js: controllers find the gateway through app.get('socketServer').
-  app.set('socketServer', createSocketGateway(httpServer))
+  // The same wiring as server.js: the HTTP server forwards to the app, which is built once the gateway exists.
+  httpServer = createServer((request, response) => app(request, response))
+  const socketServer = createSocketGateway(httpServer)
+  app = createApp({ realtimePublisher: createSocketRealtimePublisher(socketServer) })
   await new Promise((resolve) => httpServer.listen(0, resolve))
   serverPort = httpServer.address().port
 })

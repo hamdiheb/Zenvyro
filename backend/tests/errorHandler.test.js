@@ -1,7 +1,7 @@
 import express from 'express'
 import request from 'supertest'
 import { jest } from '@jest/globals'
-import { app } from '../src/app.js'
+import { app } from './helpers/testApp.js'
 import { requestIdMiddleware } from '../src/middleware/requestIdMiddleware.js'
 import { errorHandlerMiddleware } from '../src/middleware/errorHandlerMiddleware.js'
 import { ApplicationError } from '../src/utils/applicationError.js'

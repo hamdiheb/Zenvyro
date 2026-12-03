@@ -1,5 +1,5 @@
 import request from 'supertest'
-import { app } from '../src/app.js'
+import { app } from './helpers/testApp.js'
 import { pool } from '../src/db/databasePool.js'
 import { environmentConfig } from '../src/config/environmentConfig.js'
 import { encodePaginationCursor } from '../src/utils/paginationCursor.js'

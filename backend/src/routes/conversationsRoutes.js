@@ -8,46 +8,44 @@ import { requireRoleToHandBackToAiMiddleware } from '../middleware/requireRoleTo
 import { validateListMessagesMiddleware } from '../middleware/validateListMessagesMiddleware.js'
 import { validatePostMessageMiddleware } from '../middleware/validatePostMessageMiddleware.js'
 import { validateSetConversationLabelsMiddleware } from '../middleware/validateSetConversationLabelsMiddleware.js'
-import {
-  createConversation,
-  listConversations,
-  getConversation,
-  updateConversation,
-  listConversationMessages,
-  postConversationMessage,
-  setConversationLabels,
-} from '../controllers/conversationsController.js'
+import { createConversationsController } from '../controllers/conversationsController.js'
 
 // Mounted at /api/conversations in app.js. Every endpoint needs a staff session.
-export const conversationsRoutes = Router()
+// The app passes in the realtime publisher, so tests and the server can each choose their own.
+export function createConversationsRoutes({ realtimePublisher }) {
+  const conversationsRoutes = Router()
+  const controller = createConversationsController({ realtimePublisher })
 
-conversationsRoutes.use(requireSessionMiddleware)
+  conversationsRoutes.use(requireSessionMiddleware)
 
-conversationsRoutes.post('/', validateCreateConversationMiddleware, createConversation)
-conversationsRoutes.get('/', validateListConversationsMiddleware, listConversations)
-conversationsRoutes.get('/:conversationId', validateConversationIdMiddleware, getConversation)
-conversationsRoutes.patch(
-  '/:conversationId',
-  validateConversationIdMiddleware,
-  validateUpdateConversationMiddleware,
-  requireRoleToHandBackToAiMiddleware,
-  updateConversation,
-)
-conversationsRoutes.get(
-  '/:conversationId/messages',
-  validateConversationIdMiddleware,
-  validateListMessagesMiddleware,
-  listConversationMessages,
-)
-conversationsRoutes.put(
-  '/:conversationId/labels',
-  validateConversationIdMiddleware,
-  validateSetConversationLabelsMiddleware,
-  setConversationLabels,
-)
-conversationsRoutes.post(
-  '/:conversationId/messages',
-  validateConversationIdMiddleware,
-  validatePostMessageMiddleware,
-  postConversationMessage,
-)
+  conversationsRoutes.post('/', validateCreateConversationMiddleware, controller.createConversation)
+  conversationsRoutes.get('/', validateListConversationsMiddleware, controller.listConversations)
+  conversationsRoutes.get('/:conversationId', validateConversationIdMiddleware, controller.getConversation)
+  conversationsRoutes.patch(
+    '/:conversationId',
+    validateConversationIdMiddleware,
+    validateUpdateConversationMiddleware,
+    requireRoleToHandBackToAiMiddleware,
+    controller.updateConversation,
+  )
+  conversationsRoutes.get(
+    '/:conversationId/messages',
+    validateConversationIdMiddleware,
+    validateListMessagesMiddleware,
+    controller.listConversationMessages,
+  )
+  conversationsRoutes.put(
+    '/:conversationId/labels',
+    validateConversationIdMiddleware,
+    validateSetConversationLabelsMiddleware,
+    controller.setConversationLabels,
+  )
+  conversationsRoutes.post(
+    '/:conversationId/messages',
+    validateConversationIdMiddleware,
+    validatePostMessageMiddleware,
+    controller.postConversationMessage,
+  )
+
+  return conversationsRoutes
+}

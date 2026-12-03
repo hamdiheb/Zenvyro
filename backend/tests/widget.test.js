@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { jest } from '@jest/globals'
-import { app } from '../src/app.js'
+import { app } from './helpers/testApp.js'
 import { pool } from '../src/db/databasePool.js'
 import {
   prepareTestDatabase,

@@ -77,7 +77,8 @@ Socket.IO runs on the same HTTP server as Express (`src/server.js`). Path: the S
 ### Layout
 
 - `realtime/socketGateway.js`: authentication, join and leave handlers. Puts staff sockets in their business room.
-- `realtime/conversationRealtimePublisher.js`: sends `message:created` to a conversation room, and `conversation:created` / `conversation:updated` to a business room.
+- `realtime/realtimePublisher.js`: the realtime port. Services return plain events (`message.created`, `conversation.created`, `conversation.updated`). `createSocketRealtimePublisher(socketServer)` turns them into rooms and per-audience views, after the commit. `noopRealtimePublisher` is for tests.
+- `services/conversationMessagesService.js`: the one place a message is written (`appendMessageInTransaction`), with the sender rules (a customer reopens a resolved chat, an agent gets 409). `runConversationCommand` runs a write in a transaction and publishes its events only after COMMIT.
 - `realtime/realtimeEventNames.js`, `realtime/conversationRoomNames.js`: shared names.
 
 ## Website widget (customer chat)

@@ -137,3 +137,26 @@ stateDiagram-v2
     resolved --> open : visitor writes again, or agent reopens
     note right of resolved : Agents cannot post here until it is reopened
 ```
+
+## 7. Tenant isolation: the rule for new tables
+
+Every business's data sits in the same tables, so the database must keep one business from reaching another's rows. Application code checks this, and the database enforces it too.
+
+**The rule**
+1. Every table that holds business data has `business_id uuid NOT NULL`. Sessions are the exception: they belong to a user, and the user belongs to a business.
+2. Every reference from one such table to another is a composite foreign key that includes `business_id`, for example `FOREIGN KEY (business_id, customer_id) REFERENCES customers (business_id, id)`. The parent table has `UNIQUE (business_id, id)`.
+3. The only single-column foreign key to tenant data is `business_id` itself, pointing at `businesses(id)`.
+4. Use `ON DELETE SET NULL (column)` with the column listed, so the database never clears `business_id`.
+
+**Why**
+Single-column keys only confirm that a row exists. A conversation could then point at another business's customer, label or agent, and every query would still succeed. The composite keys make the database reject those links, whatever code path writes them. This matters most for AI workers, which will create new links from model output and background jobs.
+
+**What this means in code**
+- Every repository query on a tenant table filters by `business_id`, and every write takes `businessId` from the caller. Messages are written through `insertMessage` and read through `findMessagesPageForConversation`, both of which require it.
+- Messages keep their sender in one of two columns: `sender_customer_id` for customers, `sender_user_id` for staff. A constraint ties the column to the sender type. Reads return them as one `senderId`.
+- When you add a table, give it `business_id NOT NULL` and composite foreign keys. `backend/tests/tenantIsolation.test.js` checks the schema, so a table that breaks the rule fails the test suite.
+
+**Where it is enforced**
+- Migrations `004_tenant_composite_keys.sql` and `005_message_sender_keys.sql` (see `backend/db/migrations/`).
+- `backend/db/schema.sql` shows the final state.
+- `backend/tests/tenantIsolation.test.js` tries each cross-business link and expects the database to reject it, and checks the schema rules for every table.

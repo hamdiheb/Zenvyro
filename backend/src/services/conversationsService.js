@@ -109,9 +109,12 @@ async function findOrCreateCustomerForBusiness(transactionClient, { businessId, 
 }
 
 // Inserts a message and moves the conversation to the top of the inbox, in the same transaction.
-async function insertMessageAndTouchConversation(databaseExecutor, { conversationId, senderType, senderId, body }) {
-  const messageRow = await insertMessage(databaseExecutor, { conversationId, senderType, senderId, body })
-  await touchConversationLastMessageAt(databaseExecutor, { conversationId })
+async function insertMessageAndTouchConversation(
+  databaseExecutor,
+  { businessId, conversationId, senderType, senderId, body },
+) {
+  const messageRow = await insertMessage(databaseExecutor, { businessId, conversationId, senderType, senderId, body })
+  await touchConversationLastMessageAt(databaseExecutor, { businessId, conversationId })
   return messageRow
 }
 
@@ -128,6 +131,7 @@ export async function createConversationForBusiness({ businessId, staffUserId, i
     const conversationRow = await insertConversation(client, { businessId, customerId: customerRow.id })
     if (input.firstMessageText) {
       await insertMessageAndTouchConversation(client, {
+        businessId,
         conversationId: conversationRow.id,
         senderType: STAFF_SENDER_TYPE,
         senderId: staffUserId,
@@ -215,7 +219,7 @@ export async function replaceConversationLabelsForBusiness({ businessId, convers
       }
     }
 
-    await replaceConversationLabels(client, { conversationId, labelIds })
+    await replaceConversationLabels(client, { businessId, conversationId, labelIds })
   })
   return getConversationForBusiness({ businessId, conversationId })
 }
@@ -226,6 +230,7 @@ export async function listMessagesForConversation({ businessId, conversationId, 
 
   const fetchCount = filters.limit + 1
   const messageRows = await findMessagesPageForConversation(pool, {
+    businessId,
     conversationId,
     cursor: filters.cursor,
     fetchCount,
@@ -257,6 +262,7 @@ export async function postStaffMessageToConversation({ businessId, staffUserId, 
       }
 
       const messageRow = await insertMessageAndTouchConversation(client, {
+        businessId,
         conversationId,
         senderType: STAFF_SENDER_TYPE,
         senderId: staffUserId,

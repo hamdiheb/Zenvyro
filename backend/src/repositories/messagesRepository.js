@@ -1,12 +1,20 @@
 // SQL for the messages table. The executor is either the pool or a transaction client.
-// Messages belong to a conversation; callers check the conversation's business before calling these.
+// Every query filters by business_id. The composite foreign keys (business_id, conversation_id) and
+// (business_id, sender_customer_id or sender_user_id) guarantee in the database that a message and its
+// sender belong to the same business.
 
-export async function insertMessage(databaseExecutor, { conversationId, senderType, senderId, body }) {
+// The sender is stored in one of two columns, chosen by sender type. Reads return both as one sender_id,
+// so callers do not need to know about the split.
+const SENDER_ID_SQL = `COALESCE(sender_customer_id, sender_user_id) AS sender_id`
+
+export async function insertMessage(databaseExecutor, { businessId, conversationId, senderType, senderId, body }) {
+  const senderCustomerId = senderType === 'customer' ? senderId ?? null : null
+  const senderUserId = senderType === 'agent' ? senderId ?? null : null
   const result = await databaseExecutor.query(
-    `INSERT INTO messages (conversation_id, sender_type, sender_id, body)
-     VALUES ($1, $2, $3, $4)
-     RETURNING id, conversation_id, sender_type, sender_id, body, created_at`,
-    [conversationId, senderType, senderId ?? null, body],
+    `INSERT INTO messages (business_id, conversation_id, sender_type, sender_customer_id, sender_user_id, body)
+     VALUES ($1, $2, $3, $4, $5, $6)
+     RETURNING id, conversation_id, sender_type, ${SENDER_ID_SQL}, body, created_at`,
+    [businessId, conversationId, senderType, senderCustomerId, senderUserId, body],
   )
   return result.rows[0]
 }
@@ -14,21 +22,21 @@ export async function insertMessage(databaseExecutor, { conversationId, senderTy
 // Returns up to fetchCount rows, newest first. sort_value is created_at as Postgres text, used as the cursor.
 export async function findMessagesPageForConversation(
   databaseExecutor,
-  { conversationId, cursor, fetchCount },
+  { businessId, conversationId, cursor, fetchCount },
 ) {
-  const parameters = [conversationId]
+  const parameters = [businessId, conversationId]
   let cursorCondition = ''
   if (cursor) {
     parameters.push(cursor.sortValue, cursor.id)
-    cursorCondition = `AND (created_at, id) < ($2::timestamptz, $3::uuid)`
+    cursorCondition = `AND (created_at, id) < ($3::timestamptz, $4::uuid)`
   }
   parameters.push(fetchCount)
 
   const result = await databaseExecutor.query(
-    `SELECT id, conversation_id, sender_type, sender_id, body, created_at,
+    `SELECT id, conversation_id, sender_type, ${SENDER_ID_SQL}, body, created_at,
             created_at::text AS sort_value
      FROM messages
-     WHERE conversation_id = $1
+     WHERE business_id = $1 AND conversation_id = $2
      ${cursorCondition}
      ORDER BY created_at DESC, id DESC
      LIMIT $${parameters.length}`,

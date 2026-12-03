@@ -30,15 +30,15 @@ export async function getWidgetSession(request, response) {
 }
 
 export async function postWidgetMessage(request, response) {
-  const { message, conversation } = await postVisitorMessageToWidgetConversation({
+  const { message, messageRow, conversation } = await postVisitorMessageToWidgetConversation({
     widgetSession: request.widgetSession,
     body: request.validatedBody.body,
   })
   // Saved and committed, so the agent inbox and the visitor's own socket can receive it live.
   const socketServer = request.app.get('socketServer')
   publishMessageCreatedToConversation(socketServer, {
-    conversationId: message.conversationId,
-    message,
+    conversationId: messageRow.conversation_id,
+    messageRow,
   })
   // A visitor message can also reopen a resolved conversation, so the business's list gets the new state.
   const businessId = request.widgetSession.business_id

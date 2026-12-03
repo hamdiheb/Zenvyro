@@ -3,6 +3,7 @@ import { runInTransaction } from '../db/runInTransaction.js'
 import { ApplicationError } from '../utils/applicationError.js'
 import { encodePaginationCursor } from '../utils/paginationCursor.js'
 import { RESOLVED_CONVERSATION_STATUS } from '../utils/conversationValues.js'
+import { toStaffMessage } from './messageViews.js'
 import {
   findCustomerForBusiness,
   findCustomerByEmailForBusiness,
@@ -69,17 +70,6 @@ export function toPublicConversation(conversationRow) {
     resolvedAt: conversationRow.resolved_at,
     createdAt: conversationRow.created_at,
     updatedAt: conversationRow.updated_at,
-  }
-}
-
-function toPublicMessage(messageRow) {
-  return {
-    id: messageRow.id,
-    conversationId: messageRow.conversation_id,
-    senderType: messageRow.sender_type,
-    senderId: messageRow.sender_id,
-    body: messageRow.body,
-    createdAt: messageRow.created_at,
   }
 }
 
@@ -241,7 +231,7 @@ export async function listMessagesForConversation({ businessId, conversationId, 
   const oldestPageRow = pageRowsNewestFirst[pageRowsNewestFirst.length - 1]
 
   return {
-    messages: pageRowsNewestFirst.reverse().map(toPublicMessage),
+    messages: pageRowsNewestFirst.reverse().map(toStaffMessage),
     nextCursor: hasMoreRows
       ? encodePaginationCursor({ sortValue: oldestPageRow.sort_value, id: oldestPageRow.id })
       : null,
@@ -275,8 +265,10 @@ export async function postStaffMessageToConversation({ businessId, staffUserId, 
         throw new ApplicationError(404, CONVERSATION_NOT_FOUND_MESSAGE)
       }
 
+      // messageRow is returned too, so the realtime publisher can build the visitor view as well.
       return {
-        message: toPublicMessage(messageRow),
+        message: toStaffMessage(messageRow),
+        messageRow,
         conversation: toPublicConversation(conversationRow),
       }
     })

@@ -207,6 +207,7 @@ describe('GET /api/widget/session', () => {
     expect(response.body.messages).toHaveLength(1)
     expect(response.body.messages[0]).toEqual({
       id: expect.any(String),
+      conversationId: conversation.id,
       senderType: 'agent',
       body: 'Hi, how can I help?',
       createdAt: expect.any(String),

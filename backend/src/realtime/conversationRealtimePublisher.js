@@ -1,20 +1,28 @@
-import { buildConversationRoomName, buildBusinessRoomName } from './conversationRoomNames.js'
+import {
+  buildConversationRoomName,
+  buildConversationVisitorRoomName,
+  buildBusinessRoomName,
+} from './conversationRoomNames.js'
 import {
   MESSAGE_CREATED_EVENT,
   CONVERSATION_CREATED_EVENT,
   CONVERSATION_UPDATED_EVENT,
 } from './realtimeEventNames.js'
+import { toStaffMessage, toVisitorMessage } from '../services/messageViews.js'
 
-// Sends a saved message to every socket that joined the conversation's room.
-// Call it only after the message is committed, so clients never see a message that was rolled back.
-export function publishMessageCreatedToConversation(socketServer, { conversationId, message }) {
+// Sends a saved message to the conversation's two rooms, each with its own view: staff get senderId,
+// the visitor does not. Call it only after the message is committed, so clients never see a rolled-back message.
+export function publishMessageCreatedToConversation(socketServer, { conversationId, messageRow }) {
   if (!socketServer) {
     return
   }
   try {
     socketServer
       .to(buildConversationRoomName(conversationId))
-      .emit(MESSAGE_CREATED_EVENT, { conversationId, message })
+      .emit(MESSAGE_CREATED_EVENT, { conversationId, message: toStaffMessage(messageRow) })
+    socketServer
+      .to(buildConversationVisitorRoomName(conversationId))
+      .emit(MESSAGE_CREATED_EVENT, { conversationId, message: toVisitorMessage(messageRow) })
   } catch (error) {
     console.error('Failed to publish message created event:', error.message)
   }

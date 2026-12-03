@@ -16,6 +16,7 @@ import { insertMessage, findMessagesPageForConversation } from '../repositories/
 import { RESOLVED_CONVERSATION_STATUS } from '../utils/conversationValues.js'
 import { detectOriginForIpAddress } from './geoOriginService.js'
 import { toPublicConversation } from './conversationsService.js'
+import { toVisitorMessage } from './messageViews.js'
 import {
   insertWidgetSession,
   findLiveWidgetSessionByTokenHash,
@@ -119,12 +120,7 @@ export async function getWidgetConversationWithRecentMessages({ widgetSession })
       status: conversationRow.status,
       createdAt: conversationRow.created_at,
     },
-    messages: messageRowsNewestFirst.reverse().map((messageRow) => ({
-      id: messageRow.id,
-      senderType: messageRow.sender_type,
-      body: messageRow.body,
-      createdAt: messageRow.created_at,
-    })),
+    messages: messageRowsNewestFirst.reverse().map(toVisitorMessage),
   }
 }
 
@@ -167,14 +163,10 @@ export async function postVisitorMessageToWidgetConversation({ widgetSession, bo
         conversationId: widgetSession.conversation_id,
       })
 
+      // messageRow is returned too, so the realtime publisher can build the staff view as well.
       return {
-        message: {
-          id: messageRow.id,
-          conversationId: messageRow.conversation_id,
-          senderType: messageRow.sender_type,
-          body: messageRow.body,
-          createdAt: messageRow.created_at,
-        },
+        message: toVisitorMessage(messageRow),
+        messageRow,
         conversation: toPublicConversation(conversationRow),
       }
     })

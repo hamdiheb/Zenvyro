@@ -75,7 +75,7 @@ export async function listConversationMessages(request, response) {
 
 export async function postConversationMessage(request, response) {
   const businessId = request.authenticatedUser.businessId
-  const { message, conversation } = await postStaffMessageToConversation({
+  const { message, messageRow, conversation } = await postStaffMessageToConversation({
     businessId,
     staffUserId: request.authenticatedUser.id,
     conversationId: request.params.conversationId,
@@ -84,8 +84,8 @@ export async function postConversationMessage(request, response) {
   // The message is committed at this point, so live clients in the room can receive it.
   const socketServer = request.app.get('socketServer')
   publishMessageCreatedToConversation(socketServer, {
-    conversationId: message.conversationId,
-    message,
+    conversationId: messageRow.conversation_id,
+    messageRow,
   })
   // The message also moves the conversation to the top of the inbox, so the business's list updates too.
   publishConversationUpdatedToBusiness(socketServer, { businessId, conversation })

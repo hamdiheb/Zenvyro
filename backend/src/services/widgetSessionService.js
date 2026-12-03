@@ -51,7 +51,11 @@ export async function startWidgetSessionForWidgetKey({ widgetKey, visitorName, v
         businessId: businessRow.id,
         customerId: customerRow.id,
       })
-      await updateConversationOrigin(client, { conversationId: conversationRow.id, origin: visitorOrigin })
+      await updateConversationOrigin(client, {
+        businessId: businessRow.id,
+        conversationId: conversationRow.id,
+        origin: visitorOrigin,
+      })
 
       const sessionToken = generateSessionToken()
       await insertWidgetSession(client, {
@@ -102,6 +106,7 @@ export async function getWidgetConversationWithRecentMessages({ widgetSession })
     conversationId: widgetSession.conversation_id,
   })
   const messageRowsNewestFirst = await findMessagesPageForConversation(pool, {
+    businessId: widgetSession.business_id,
     conversationId: widgetSession.conversation_id,
     cursor: null,
     fetchCount: VISITOR_MESSAGE_HISTORY_LIMIT,
@@ -145,12 +150,16 @@ export async function postVisitorMessageToWidgetConversation({ widgetSession, bo
       }
 
       const messageRow = await insertMessage(client, {
+        businessId: widgetSession.business_id,
         conversationId: widgetSession.conversation_id,
         senderType: VISITOR_SENDER_TYPE,
         senderId: widgetSession.customer_id,
         body,
       })
-      await touchConversationLastMessageAt(client, { conversationId: widgetSession.conversation_id })
+      await touchConversationLastMessageAt(client, {
+        businessId: widgetSession.business_id,
+        conversationId: widgetSession.conversation_id,
+      })
 
       // Read the conversation inside the transaction so we have the updated lastMessageAt
       const conversationRow = await findConversationForBusiness(client, {

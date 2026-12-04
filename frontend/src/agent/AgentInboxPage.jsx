@@ -15,6 +15,7 @@ import { useLabels } from '../hooks/useLabels.js'
 import { useCurrentUser } from '../hooks/useCurrentUser.jsx'
 import { useConversationRoom, useMessageCreatedListener, useRealtimeSocket } from '../hooks/useRealtimeSocket.js'
 import { useToast } from '../hooks/useToast.jsx'
+import { usePendingClientMessageId } from '../hooks/usePendingClientMessageId.js'
 import styles from './AgentInboxPage.module.css'
 
 const LIST_VIEWS = ['mine', 'unassigned', 'all']
@@ -37,6 +38,7 @@ export function AgentInboxPage() {
   const [searchParameters, setSearchParameters] = useSearchParams()
   const { currentUser } = useCurrentUser()
   const { showToast } = useToast()
+  const pendingClientMessageId = usePendingClientMessageId()
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false)
   const [isSavingActions, setIsSavingActions] = useState(false)
   // The details pane starts open on wide screens and closed where it would cover the thread.
@@ -99,7 +101,10 @@ export function AgentInboxPage() {
 
   const sendReply = async (replyText) => {
     try {
-      const sendResponse = await postConversationMessage(conversationId, replyText)
+      // Same reply resent after a failure keeps its id, so the server does not save it twice.
+      const clientMessageId = pendingClientMessageId.idFor(conversationId, replyText)
+      const sendResponse = await postConversationMessage(conversationId, replyText, clientMessageId)
+      pendingClientMessageId.clear()
       appendMessage(sendResponse.message)
       refreshConversationList()
       return true

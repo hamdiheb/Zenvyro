@@ -346,6 +346,30 @@ describe('POST /api/widget/messages', () => {
     expect(response.status).toBe(400)
   })
 
+  it('answers a retried visitor message with 200 and the same message, saving it once (#34)', async () => {
+    const { staffCookieHeader, widgetKey } = await signUpStaffCookieAndWidgetKey({
+      businessName: 'Retry Widget Shop',
+      email: 'owner@retry-widget-shop.test',
+    })
+    const startResponse = await request(app).post(WIDGET_SESSIONS_PATH).send({ widgetKey })
+    const { sessionToken, conversation } = startResponse.body
+    // Upper case on purpose: the same id must match however the client spells it.
+    const payload = { body: 'Is my order late?', clientMessageId: '7C9E6679-7425-40DE-944B-E07FC1F90AE7' }
+    const postOnce = () =>
+      request(app).post('/api/widget/messages').set('Authorization', `Bearer ${sessionToken}`).send(payload)
+
+    const firstResponse = await postOnce()
+    const retryResponse = await postOnce()
+
+    expect(firstResponse.status).toBe(201)
+    expect(retryResponse.status).toBe(200)
+    expect(retryResponse.body.message).toEqual(firstResponse.body.message)
+    const staffListResponse = await request(app)
+      .get(`/api/conversations/${conversation.id}/messages`)
+      .set('Cookie', staffCookieHeader)
+    expect(staffListResponse.body.messages).toHaveLength(1)
+  })
+
   it('returns 401 without a bearer token', async () => {
     const response = await request(app).post('/api/widget/messages').send({ body: 'Hello' })
     expect(response.status).toBe(401)

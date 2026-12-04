@@ -69,6 +69,17 @@ Socket.IO runs on the same HTTP server as Express (`src/server.js`). Path: the S
 - Each conversation has one room, named `conversation:<conversationId>`.
 - A socket can join only a conversation that belongs to its own business. Another business's conversation, a missing one and a malformed id all return `Conversation not found.`
 - `message:created` is sent when `POST /api/conversations/:conversationId/messages` saves a message. Only sockets that joined the room receive it.
+
+### Duplicate messages (#34)
+
+Both message routes (`POST /api/conversations/:conversationId/messages` and `POST /api/widget/messages`) accept an optional `clientMessageId`, a UUID the client makes per message and reuses on every retry.
+
+- First send: 201, one row, one `message:created` event.
+- Same id again, same sender and same body: 200 with the original message. Nothing is written or published, and a resolved conversation is not reopened or refused.
+- Same id with another body or sender: 409, with a message that reveals nothing about the stored one.
+- Not a UUID: 400. Without the field, every send is saved, as before.
+
+Unique in the database per `(conversation_id, client_message_id)`. Migration `006_message_idempotency_keys.sql` also adds `messages.source_draft_revision_id` and `messages.ai_run_id` (each UNIQUE, no foreign key yet) for #42 and #44.
 - Each business also has one room, named `business:<businessId>`. Every staff socket joins it automatically on connect, with no join request. Visitor sockets never join it.
 - `conversation:created` is sent when a staff member creates a conversation (`POST /api/conversations`) or a visitor starts a chat (`POST /api/widget/sessions`).
 - `conversation:updated` is sent when a conversation's status, mode or assignee changes (`PATCH`), its labels change (`PUT .../labels`), or a staff or visitor message is saved. A visitor message can reopen a resolved conversation.
@@ -93,7 +104,7 @@ Widget keys are `wk_` followed by 32 lowercase hex characters. For local develop
 |---|---|---|---|---|
 | POST | `/sessions` | `widgetKey` in body | 201 `{ sessionToken, business, customer, conversation }` | Creates the visitor customer, a conversation and a session token. `name` (default "Website visitor") and `email` are optional. Unknown key: 401. |
 | GET | `/session` | `Authorization: Bearer <sessionToken>` | 200 `{ business, conversation, messages }` | The visitor's conversation and newest 50 messages, oldest first. Only visitor-safe fields. |
-| POST | `/messages` | `Authorization: Bearer <sessionToken>` | 201 `{ message }` | Body `{ body }`, 1 to 5000 characters. Saved as a `customer` message. A resolved conversation is reopened. |
+| POST | `/messages` | `Authorization: Bearer <sessionToken>` | 201 `{ message }`, 200 on a retry | Body `{ body, clientMessageId? }`, body 1 to 5000 characters. Saved as a `customer` message. A resolved conversation is reopened. See duplicate messages below. |
 
 `business` is `{ name }`, the display name the widget shows in its header. No other business data is sent to visitors.
 

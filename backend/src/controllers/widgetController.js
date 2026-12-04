@@ -27,12 +27,14 @@ export function createWidgetController({ realtimePublisher }) {
     },
 
     async postWidgetMessage(request, response) {
-      const { message } = await postVisitorMessageToWidgetConversation({
+      const { message, replayed } = await postVisitorMessageToWidgetConversation({
         widgetSession: request.widgetSession,
         body: request.validatedBody.body,
+        clientMessageId: request.validatedBody.clientMessageId,
         realtimePublisher,
       })
-      response.status(201).json({ message })
+      // 200 for a retry that found the message already saved, 201 when it was created now.
+      response.status(replayed ? 200 : 201).json({ message })
     },
   }
 }

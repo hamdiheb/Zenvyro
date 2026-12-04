@@ -506,6 +506,41 @@ describe('messages on /api/conversations/:conversationId/messages', () => {
 
     expect(response.status).toBe(400)
   })
+  it('answers a concurrent double submit with one 201 and one 200 for the same message (#34)', async () => {
+    const staff = await signUpBusinessOwner({ businessName: 'Retry Shop', email: 'owner@retry-shop.test' })
+    const customerId = await insertCustomerRow(staff.businessId, { name: 'Grace' })
+    const conversation = await createConversationForCustomer(staff.cookieHeader, customerId)
+    const payload = { body: 'Sent once', clientMessageId: '0f8fad5b-d9cb-469f-a165-70867728950e' }
+
+    const responses = await Promise.all(
+      [1, 2].map(() =>
+        request(app)
+          .post(`${CONVERSATIONS_PATH}/${conversation.id}/messages`)
+          .set('Cookie', staff.cookieHeader)
+          .send(payload),
+      ),
+    )
+
+    expect(responses.map((response) => response.status).sort()).toEqual([200, 201])
+    expect(responses[0].body.message).toEqual(responses[1].body.message)
+    const rowCount = await pool.query('SELECT count(*)::int AS row_count FROM messages WHERE conversation_id = $1', [
+      conversation.id,
+    ])
+    expect(rowCount.rows[0].row_count).toBe(1)
+  })
+
+  it('rejects a clientMessageId that is not a UUID with 400', async () => {
+    const staff = await signUpBusinessOwner({ businessName: 'Acme Shoes', email: 'ada@example.com' })
+    const customerId = await insertCustomerRow(staff.businessId, { name: 'Grace' })
+    const conversation = await createConversationForCustomer(staff.cookieHeader, customerId)
+
+    const response = await request(app)
+      .post(`${CONVERSATIONS_PATH}/${conversation.id}/messages`)
+      .set('Cookie', staff.cookieHeader)
+      .send({ body: 'Hello', clientMessageId: 'not-a-uuid' })
+
+    expect(response.status).toBe(400)
+  })
 })
 
 describe('tenant isolation', () => {

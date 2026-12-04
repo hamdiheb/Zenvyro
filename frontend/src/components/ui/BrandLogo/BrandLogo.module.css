@@ -31,3 +31,7 @@
 .large .wordmark {
   font-size: 26px;
 }
+
+.light .wordmark {
+  color: var(--color-on-primary);
+}

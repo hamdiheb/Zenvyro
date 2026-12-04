@@ -46,6 +46,9 @@
   --color-code-text: #e7e8f0;
   --color-code-muted: #9a9db0;
 
+  /* Dark footer text (on --color-text) */
+  --color-footer-text: #c9cbe0;
+
   /* Message bubbles */
   --color-bubble-customer: #f1f2f7;
   --color-bubble-agent: var(--color-primary);

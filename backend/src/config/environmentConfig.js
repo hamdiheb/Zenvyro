@@ -42,8 +42,12 @@ export const environmentConfig = Object.freeze({
   trustProxyHopCount: Number(process.env.TRUST_PROXY_HOP_COUNT ?? 0),
   geoIpLookupBaseUrl: (process.env.GEO_IP_LOOKUP_BASE_URL ?? '').replace(/\/+$/, ''),
   restCountriesBaseUrl: (process.env.REST_COUNTRIES_BASE_URL ?? '').replace(/\/+$/, ''),
-  // When true, the API process also runs the background job worker. Otherwise run `npm run worker`.
-  isJobWorkerInProcess: process.env.JOB_WORKER_IN_PROCESS === 'true',
+  // When true, the API process also runs the background job worker (Copilot reviews, autopilot replies), and
+  // their results reach sockets live. Otherwise run `npm run worker`. Unset: true outside production, so a
+  // fresh development setup works with only `npm run dev`.
+  isJobWorkerInProcess: process.env.JOB_WORKER_IN_PROCESS
+    ? process.env.JOB_WORKER_IN_PROCESS === 'true'
+    : nodeEnvironment !== 'production',
   aiConfig: Object.freeze({
     // 'openrouter' calls the real provider. Anything else (default 'mock') uses the deterministic mock.
     provider: process.env.AI_PROVIDER === 'openrouter' ? 'openrouter' : 'mock',

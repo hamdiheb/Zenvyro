@@ -77,3 +77,17 @@ export async function deleteArticle(databaseExecutor, { businessId, articleId })
   )
   return result.rowCount > 0
 }
+
+// Retrieval for the autopilot (#44): the best matching articles of this business for a websearch query, with
+// their full body. The caller builds the query (see src/autopilot/knowledgeRetrieval.js).
+export async function findArticlesForRetrieval(databaseExecutor, { businessId, searchQuery, limit }) {
+  const result = await databaseExecutor.query(
+    `SELECT id, title, body, language
+     FROM knowledge_articles
+     WHERE business_id = $1 AND search_vector @@ websearch_to_tsquery('english', $2)
+     ORDER BY ts_rank(search_vector, websearch_to_tsquery('english', $2)) DESC, updated_at DESC, id
+     LIMIT $3`,
+    [businessId, searchQuery, limit],
+  )
+  return result.rows
+}

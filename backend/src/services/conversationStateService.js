@@ -38,7 +38,7 @@ export async function readConversationPolicies(client, { businessId }) {
 // target                  { status, mode, assignedAgentId }. Leave a field out to keep it.
 // actor                   { type: 'agent' | 'ai' | 'system' | 'customer', userId }. userId only for staff.
 // reason                  why it happened, stored on the mode_changed event: takeover, hand_back, escalation,
-//                         reopen, ... (snake_case).
+//                         ai_handoff (the autopilot handed over, #44), reopen, ... (snake_case).
 // escalationReason        free text kept on the conversation when it becomes escalated.
 // shouldCancelAiJobs      cancel queued AI jobs even if the mode does not change (takeover asks for it).
 //
@@ -126,6 +126,8 @@ export async function applyConversationTransition(
       previousMode: before.mode,
       newMode: after.mode,
       reason,
+      // A hand-over that does not escalate (switch_to_human, #44) has no escalated event, so the reason goes here.
+      ...(escalationReason && after.status !== ESCALATED_STATUS ? { escalationReason } : {}),
       cancelledAiJobCount,
       discardedDraftIds: discardedDraftRows.map((row) => row.id),
     })

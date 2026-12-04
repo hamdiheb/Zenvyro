@@ -52,10 +52,12 @@ const SELECT_CONVERSATION_WITH_CUSTOMER = `
     LIMIT 1
   ) AS last_message ON true`
 
+// A new conversation starts in the business's default mode (business_ai_settings, #40). A business that has
+// not saved settings yet starts in human mode, as before.
 export async function insertConversation(databaseExecutor, { businessId, customerId }) {
   const result = await databaseExecutor.query(
-    `INSERT INTO conversations (business_id, customer_id, last_message_at)
-     VALUES ($1, $2, now())
+    `INSERT INTO conversations (business_id, customer_id, mode, last_message_at)
+     VALUES ($1, $2, COALESCE((SELECT default_mode FROM business_ai_settings WHERE business_id = $1), 'human'), now())
      RETURNING id`,
     [businessId, customerId],
   )
@@ -130,6 +132,7 @@ export async function findConversationsPageForBusiness(
 }
 
 // Returns true when a row was changed. The CASE keeps resolved_at in step with the status.
+// Reopening a resolved conversation without an explicit mode puts it back in the business's default mode (#40).
 // assignedAgentId is only changed when hasAssignedAgentChange is true, so null can mean "unassign".
 export async function updateConversationStatusAndMode(
   databaseExecutor,
@@ -138,7 +141,13 @@ export async function updateConversationStatusAndMode(
   const result = await databaseExecutor.query(
     `UPDATE conversations
      SET status = COALESCE($3::text, status),
-         mode = COALESCE($4::text, mode),
+         mode = COALESCE(
+           $4::text,
+           CASE WHEN status = 'resolved' AND $3::text IS NOT NULL AND $3::text <> 'resolved'
+                THEN COALESCE((SELECT default_mode FROM business_ai_settings WHERE business_id = $2), 'human')
+           END,
+           mode
+         ),
          resolved_at = CASE
            WHEN $3::text IS NULL THEN resolved_at
            WHEN $3::text = 'resolved' THEN COALESCE(resolved_at, now())

@@ -278,7 +278,7 @@ const FLOWS = [
     steps: [
       { f: "agent", t: "agent", k: "act", tag: "start", s: "writes a draft", d: "Example: 'Don't worry, we will definitely refund you tomorrow.'" },
       { f: "agent", t: "api", k: "req", p: 1, s: "POST /:id/draft-verifications", d: "Planned. The draft is sent for checking before anything reaches the customer. It uses the staff cookie zenvyro_session." },
-      { f: "api", t: "db", k: "db", p: 1, s: "load rules + brand_tone", d: "Planned. Loads the business's enabled business_rules and its brand_tone." },
+      { f: "api", t: "db", k: "db", p: 1, s: "load active config version", d: "Planned. Loads the business's active config version (settings, brand voice and enabled rules)." },
       { f: "api", t: "ver", k: "req", p: 1, s: "verify(draft, rules, tone)", d: "Planned. Calls the verification service." },
       { f: "ver", t: "llm", k: "req", p: 1, s: "JSON-schema prompt", d: "Planned. The model must answer in a fixed JSON shape, which the code validates. A fallback model chain with retries handles rate limits." },
       { f: "llm", t: "ver", k: "res", p: 1, s: "{grammar, policy, tone, issues, suggestion}", d: "Planned. Example verdict: policy failed (it promises a refund and a delivery date), tone needs improvement, plus a compliant rewrite." },

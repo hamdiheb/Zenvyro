@@ -19,10 +19,11 @@ export function listConversationMessages(conversationId, { cursor, limit } = {})
   return requestJson(`${CONVERSATIONS_BASE_PATH}/${conversationId}/messages${buildQueryString({ cursor, limit })}`)
 }
 
-export function postConversationMessage(conversationId, messageBody) {
+// clientMessageId is reused on retries, so the server saves the message once (see usePendingClientMessageId).
+export function postConversationMessage(conversationId, messageBody, clientMessageId = null) {
   return requestJson(`${CONVERSATIONS_BASE_PATH}/${conversationId}/messages`, {
     method: 'POST',
-    body: { body: messageBody },
+    body: clientMessageId ? { body: messageBody, clientMessageId } : { body: messageBody },
   })
 }
 

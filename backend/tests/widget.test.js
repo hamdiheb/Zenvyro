@@ -1,8 +1,12 @@
 import request from 'supertest'
 import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { jest } from '@jest/globals'
-import { app } from '../src/app.js'
+import { app } from './helpers/testApp.js'
 import { pool } from '../src/db/databasePool.js'
+import { ApplicationError } from '../src/utils/applicationError.js'
+import { getWidgetConversationWithRecentMessages } from '../src/services/widgetSessionService.js'
 import {
   prepareTestDatabase,
   clearTestDatabase,
@@ -11,6 +15,7 @@ import {
 
 const WIDGET_SESSIONS_PATH = '/api/widget/sessions'
 const UNKNOWN_WIDGET_KEY = 'wk_00000000000000000000000000000000'
+const SEED_FILE_PATH = fileURLToPath(new URL('../db/seed.sql', import.meta.url))
 
 async function signUpBusinessAndReadWidgetKey({ businessName, email }) {
   const signUpResponse = await request(app)
@@ -50,6 +55,8 @@ describe('POST /api/widget/sessions', () => {
 
     expect(response.status).toBe(201)
     expect(response.body.sessionToken).toEqual(expect.any(String))
+    expect(response.body.business).toEqual({ name: 'Widget Shop' })
+    expect(response.body.businessId).toBeUndefined()
     expect(response.body.customer.name).toBe('Visitor Ada')
     expect(response.body.conversation.id).toEqual(expect.any(String))
 
@@ -81,6 +88,22 @@ describe('POST /api/widget/sessions', () => {
     expect(storedRows[0].is_live).toBe(true)
   })
 
+  // The widget email is self-asserted and unverified (#51), so a session must never be linked to an
+  // existing customer by email. Each session gets its own customer, even with the same email.
+  it('gives each session its own customer even when two visitors give the same email', async () => {
+    const { widgetKey } = await signUpBusinessAndReadWidgetKey({
+      businessName: 'Same Email Shop',
+      email: 'owner@same-email-shop.test',
+    })
+
+    const firstResponse = await request(app).post(WIDGET_SESSIONS_PATH).send({ widgetKey, email: 'ada@example.com' })
+    const secondResponse = await request(app).post(WIDGET_SESSIONS_PATH).send({ widgetKey, email: 'ada@example.com' })
+
+    expect(firstResponse.status).toBe(201)
+    expect(secondResponse.status).toBe(201)
+    expect(secondResponse.body.customer.id).not.toBe(firstResponse.body.customer.id)
+  })
+
   it('uses a default visitor name when none is given', async () => {
     const { widgetKey } = await signUpBusinessAndReadWidgetKey({
       businessName: 'Default Name Shop',
@@ -96,6 +119,25 @@ describe('POST /api/widget/sessions', () => {
     const response = await request(app).post(WIDGET_SESSIONS_PATH).send({ widgetKey: UNKNOWN_WIDGET_KEY })
     expect(response.status).toBe(401)
     expect(response.body.error).toBe('The widget key is not valid.')
+  })
+
+  it('accepts the widget key of the seeded Acme Shoes demo business', async () => {
+    await pool.query(readFileSync(SEED_FILE_PATH, 'utf8'))
+    const keyResult = await pool.query(`SELECT widget_key FROM businesses WHERE slug = 'acme-shoes'`)
+
+    const response = await request(app).post(WIDGET_SESSIONS_PATH).send({ widgetKey: keyResult.rows[0].widget_key })
+
+    expect(response.status).toBe(201)
+  })
+
+  it('moves a database seeded with the old malformed demo key to the valid key', async () => {
+    await pool.query(
+      `INSERT INTO businesses (name, slug, widget_key) VALUES ('Acme Shoes', 'acme-shoes', 'wk_acme_demo_local_only')`,
+    )
+    await pool.query(readFileSync(SEED_FILE_PATH, 'utf8'))
+    const keyResult = await pool.query(`SELECT widget_key FROM businesses WHERE slug = 'acme-shoes'`)
+
+    expect(keyResult.rows[0].widget_key).toMatch(/^wk_[0-9a-f]{32}$/)
   })
 
   it('returns 400 for a malformed widget key', async () => {
@@ -158,6 +200,7 @@ describe('GET /api/widget/session', () => {
       .set('Authorization', `Bearer ${sessionToken}`)
 
     expect(response.status).toBe(200)
+    expect(response.body.business).toEqual({ name: 'Read Session Shop' })
     expect(response.body.conversation).toEqual({
       id: conversation.id,
       status: 'open',
@@ -166,6 +209,7 @@ describe('GET /api/widget/session', () => {
     expect(response.body.messages).toHaveLength(1)
     expect(response.body.messages[0]).toEqual({
       id: expect.any(String),
+      conversationId: conversation.id,
       senderType: 'agent',
       body: 'Hi, how can I help?',
       createdAt: expect.any(String),
@@ -200,6 +244,30 @@ describe('GET /api/widget/session', () => {
       .get('/api/widget/session')
       .set('Authorization', `Bearer ${startResponse.body.sessionToken}`)
     expect(response.status).toBe(401)
+  })
+
+  // Deleting a conversation cascades to its sessions, so over HTTP this is only reachable in a race between the
+  // session check and the read. The service is called directly with a session whose conversation is gone.
+  it('answers 404 instead of 500 when the session conversation no longer exists', async () => {
+    const { businessId, widgetKey } = await signUpBusinessAndReadWidgetKey({
+      businessName: 'Vanished Shop',
+      email: 'owner@vanished-shop.test',
+    })
+    const startResponse = await request(app).post(WIDGET_SESSIONS_PATH).send({ widgetKey })
+    const sessionResult = await pool.query(
+      `SELECT widget_sessions.business_id, widget_sessions.customer_id, widget_sessions.conversation_id,
+              businesses.name AS business_name
+       FROM widget_sessions JOIN businesses ON businesses.id = widget_sessions.business_id
+       WHERE widget_sessions.business_id = $1`,
+      [businessId],
+    )
+    const widgetSession = sessionResult.rows[0]
+    await pool.query('DELETE FROM conversations WHERE id = $1', [startResponse.body.conversation.id])
+
+    const failure = await getWidgetConversationWithRecentMessages({ widgetSession }).catch((error) => error)
+    expect(failure).toBeInstanceOf(ApplicationError)
+    expect(failure.statusCode).toBe(404)
+    expect(failure.message).toBe('Conversation not found.')
   })
 
   it('does not accept the staff session cookie in place of a widget token', async () => {
@@ -276,6 +344,30 @@ describe('POST /api/widget/messages', () => {
       .set('Authorization', `Bearer ${startResponse.body.sessionToken}`)
       .send({ body: '   ' })
     expect(response.status).toBe(400)
+  })
+
+  it('answers a retried visitor message with 200 and the same message, saving it once (#34)', async () => {
+    const { staffCookieHeader, widgetKey } = await signUpStaffCookieAndWidgetKey({
+      businessName: 'Retry Widget Shop',
+      email: 'owner@retry-widget-shop.test',
+    })
+    const startResponse = await request(app).post(WIDGET_SESSIONS_PATH).send({ widgetKey })
+    const { sessionToken, conversation } = startResponse.body
+    // Upper case on purpose: the same id must match however the client spells it.
+    const payload = { body: 'Is my order late?', clientMessageId: '7C9E6679-7425-40DE-944B-E07FC1F90AE7' }
+    const postOnce = () =>
+      request(app).post('/api/widget/messages').set('Authorization', `Bearer ${sessionToken}`).send(payload)
+
+    const firstResponse = await postOnce()
+    const retryResponse = await postOnce()
+
+    expect(firstResponse.status).toBe(201)
+    expect(retryResponse.status).toBe(200)
+    expect(retryResponse.body.message).toEqual(firstResponse.body.message)
+    const staffListResponse = await request(app)
+      .get(`/api/conversations/${conversation.id}/messages`)
+      .set('Cookie', staffCookieHeader)
+    expect(staffListResponse.body.messages).toHaveLength(1)
   })
 
   it('returns 401 without a bearer token', async () => {

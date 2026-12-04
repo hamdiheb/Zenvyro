@@ -11,7 +11,11 @@ import {
   CONVERSATION_JOIN_EVENT,
   CONVERSATION_LEAVE_EVENT,
 } from './realtimeEventNames.js'
-import { buildConversationRoomName } from './conversationRoomNames.js'
+import {
+  buildConversationRoomName,
+  buildConversationVisitorRoomName,
+  buildBusinessRoomName,
+} from './conversationRoomNames.js'
 
 const NOT_SIGNED_IN_MESSAGE = 'You must be signed in.'
 const SESSION_ENDED_MESSAGE = 'Your session has ended. Please sign in again.'
@@ -66,11 +70,16 @@ async function leaveConversationRoom(socket, leaveRequest, acknowledgeCallback) 
 
 // The browser sends the same HttpOnly session cookie that the REST API uses, so the socket
 // is checked against the sessions table exactly like a REST request.
+// A socket that sends a widget session token is always a visitor, even if a staff cookie comes with it:
+// the widget iframe shares the staff app's origin, so a browser signed in as staff sends both.
 async function authenticateSocketConnection(socket, nextFunction) {
   try {
+    if (socket.handshake.auth?.widgetSessionToken !== undefined) {
+      return await authenticateWidgetVisitor(socket, nextFunction)
+    }
     const sessionToken = socket.request.cookies?.[environmentConfig.sessionCookieName]
     if (!sessionToken) {
-      return authenticateWidgetVisitor(socket, nextFunction)
+      return nextFunction(new Error(NOT_SIGNED_IN_MESSAGE))
     }
 
     const sessionRow = await findLiveSessionByTokenHash(pool, hashSessionToken(sessionToken))
@@ -124,7 +133,11 @@ export function createSocketGateway(httpServer) {
 
   socketServer.on('connection', (socket) => {
     if (socket.data.widgetSession) {
-      socket.join(buildConversationRoomName(socket.data.widgetSession.conversation_id))
+      // A visitor gets only the visitor view of messages, so it joins the visitor room, never the staff room.
+      socket.join(buildConversationVisitorRoomName(socket.data.widgetSession.conversation_id))
+    }
+    if (socket.data.authenticatedUser) {
+      socket.join(buildBusinessRoomName(socket.data.authenticatedUser.businessId))
     }
     socket.on(CONVERSATION_JOIN_EVENT, (joinRequest, acknowledgeCallback) =>
       joinConversationRoom(socket, joinRequest, acknowledgeCallback),

@@ -3,6 +3,7 @@ import { io } from 'socket.io-client'
 import { getWidgetSession, postWidgetMessage, startWidgetSession } from '../api/widgetApi.js'
 import { MESSAGE_CREATED_EVENT } from './realtimeEventNames.js'
 import { mergeMessagesById } from './messageListUpdates.js'
+import { usePendingClientMessageId } from './usePendingClientMessageId.js'
 
 const UNAUTHORIZED_STATUS_CODE = 401
 const WIDGET_KEY_PATTERN = /^wk_[0-9a-f]{32}$/
@@ -117,10 +118,15 @@ export function useWidgetChat(widgetKey) {
     [widgetKey],
   )
 
+  const pendingClientMessageId = usePendingClientMessageId()
+
   const sendMessage = useCallback(
     async (messageText) => {
       try {
-        const sendResponse = await postWidgetMessage(loadedToken, messageText)
+        // Same text resent after a failure keeps its id, so the server does not save it twice.
+        const clientMessageId = pendingClientMessageId.idFor(loadedToken, messageText)
+        const sendResponse = await postWidgetMessage(loadedToken, messageText, clientMessageId)
+        pendingClientMessageId.clear()
         setMessages((currentMessages) => mergeMessagesById(currentMessages, [sendResponse.message]))
         setErrorMessage('')
         return true
@@ -133,7 +139,7 @@ export function useWidgetChat(widgetKey) {
         return false
       }
     },
-    [loadedToken, endSession],
+    [loadedToken, endSession, pendingClientMessageId],
   )
 
   let phase = 'pre-chat'

@@ -2,6 +2,9 @@
 // Every query filters by business_id so one business can never read another business's rows.
 
 // sort_value is the last_message_at as Postgres text. It becomes the pagination cursor.
+// The newest message is joined for the inbox preview (cut to LAST_MESSAGE_PREVIEW_LENGTH characters);
+// messages_conversation_created_idx makes that one index lookup per conversation.
+const LAST_MESSAGE_PREVIEW_LENGTH = 200
 const SELECT_CONVERSATION_WITH_CUSTOMER = `
   SELECT conversations.id,
          conversations.business_id,
@@ -30,11 +33,24 @@ const SELECT_CONVERSATION_WITH_CUSTOMER = `
                             ORDER BY labels.name)
             FROM conversation_labels
             JOIN labels ON labels.id = conversation_labels.label_id
-            WHERE conversation_labels.conversation_id = conversations.id),
+              AND labels.business_id = conversation_labels.business_id
+            WHERE conversation_labels.conversation_id = conversations.id
+              AND conversation_labels.business_id = conversations.business_id),
            '[]'::json
-         ) AS labels
+         ) AS labels,
+         left(last_message.body, ${LAST_MESSAGE_PREVIEW_LENGTH}) AS last_message_preview,
+         last_message.sender_type AS last_message_sender_type,
+         last_message.created_at AS last_message_created_at
   FROM conversations
-  JOIN customers ON customers.id = conversations.customer_id`
+  JOIN customers ON customers.id = conversations.customer_id
+    AND customers.business_id = conversations.business_id
+  LEFT JOIN LATERAL (
+    SELECT messages.body, messages.sender_type, messages.created_at
+    FROM messages
+    WHERE messages.conversation_id = conversations.id
+    ORDER BY messages.created_at DESC, messages.id DESC
+    LIMIT 1
+  ) AS last_message ON true`
 
 export async function insertConversation(databaseExecutor, { businessId, customerId }) {
   const result = await databaseExecutor.query(
@@ -137,20 +153,21 @@ export async function updateConversationStatusAndMode(
 }
 
 // Stores the detected visitor origin on the conversation. Done once per conversation, when the chat starts.
-export async function updateConversationOrigin(databaseExecutor, { conversationId, origin }) {
+export async function updateConversationOrigin(databaseExecutor, { businessId, conversationId, origin }) {
   await databaseExecutor.query(
     `UPDATE conversations
-     SET origin_detection_status = $2,
-         origin_country_code = $3,
-         origin_country_name = $4,
-         origin_region = $5,
-         origin_flag_image_url = $6,
-         origin_languages = $7::jsonb,
-         origin_currencies = $8::jsonb,
-         origin_detected_at = $9
-     WHERE id = $1`,
+     SET origin_detection_status = $3,
+         origin_country_code = $4,
+         origin_country_name = $5,
+         origin_region = $6,
+         origin_flag_image_url = $7,
+         origin_languages = $8::jsonb,
+         origin_currencies = $9::jsonb,
+         origin_detected_at = $10
+     WHERE id = $1 AND business_id = $2`,
     [
       conversationId,
+      businessId,
       origin.status,
       origin.countryCode,
       origin.countryName,
@@ -163,11 +180,11 @@ export async function updateConversationOrigin(databaseExecutor, { conversationI
   )
 }
 
-export async function touchConversationLastMessageAt(databaseExecutor, { conversationId }) {
+export async function touchConversationLastMessageAt(databaseExecutor, { businessId, conversationId }) {
   await databaseExecutor.query(
     `UPDATE conversations
      SET last_message_at = now(), updated_at = now()
-     WHERE id = $1`,
-    [conversationId],
+     WHERE id = $1 AND business_id = $2`,
+    [conversationId, businessId],
   )
 }

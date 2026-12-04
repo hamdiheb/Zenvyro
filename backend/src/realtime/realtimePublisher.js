@@ -1,0 +1,66 @@
+import {
+  buildConversationRoomName,
+  buildConversationVisitorRoomName,
+  buildBusinessRoomName,
+} from './conversationRoomNames.js'
+import {
+  MESSAGE_CREATED_EVENT,
+  CONVERSATION_CREATED_EVENT,
+  CONVERSATION_UPDATED_EVENT,
+} from './realtimeEventNames.js'
+import { toStaffMessage, toVisitorMessage } from '../services/messageViews.js'
+
+// The realtime port. Services describe what changed as plain data events and hand them to a publisher.
+// Only this adapter knows about rooms, Socket.IO event names and the per-audience message views.
+//
+// Event shapes:
+//   { type: 'message.created',      businessId, conversationId, message }   message is a messages row
+//   { type: 'conversation.created', businessId, conversation }              conversation is the public shape
+//   { type: 'conversation.updated', businessId, conversation }              conversation is the public shape
+//
+// Publish only after the database transaction has committed, so clients never see rolled-back data.
+// publish never throws: the data is already saved, so a failed broadcast is logged and dropped.
+export function createSocketRealtimePublisher(socketServer) {
+  return {
+    publish(events) {
+      for (const event of events) {
+        try {
+          publishSocketEvent(socketServer, event)
+        } catch (error) {
+          console.error(`Failed to publish realtime event ${event?.type}:`, error.message)
+        }
+      }
+    },
+  }
+}
+
+function publishSocketEvent(socketServer, event) {
+  switch (event.type) {
+    case 'message.created':
+      // Staff get senderId. The visitor's room gets the view without it.
+      socketServer
+        .to(buildConversationRoomName(event.conversationId))
+        .emit(MESSAGE_CREATED_EVENT, { conversationId: event.conversationId, message: toStaffMessage(event.message) })
+      socketServer
+        .to(buildConversationVisitorRoomName(event.conversationId))
+        .emit(MESSAGE_CREATED_EVENT, { conversationId: event.conversationId, message: toVisitorMessage(event.message) })
+      return
+    case 'conversation.created':
+      socketServer
+        .to(buildBusinessRoomName(event.businessId))
+        .emit(CONVERSATION_CREATED_EVENT, { conversation: event.conversation })
+      return
+    case 'conversation.updated':
+      socketServer
+        .to(buildBusinessRoomName(event.businessId))
+        .emit(CONVERSATION_UPDATED_EVENT, { conversation: event.conversation })
+      return
+    default:
+      throw new Error(`Unknown realtime event type: ${event.type}`)
+  }
+}
+
+// For tests and for code paths that should not broadcast at all.
+export const noopRealtimePublisher = {
+  publish() {},
+}

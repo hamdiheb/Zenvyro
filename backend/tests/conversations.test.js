@@ -1,5 +1,5 @@
 import request from 'supertest'
-import { app } from '../src/app.js'
+import { app } from './helpers/testApp.js'
 import { pool } from '../src/db/databasePool.js'
 import { environmentConfig } from '../src/config/environmentConfig.js'
 import { encodePaginationCursor } from '../src/utils/paginationCursor.js'
@@ -41,6 +41,33 @@ async function insertCustomerRow(businessId, { name, email = null, externalId = 
     [businessId, name, email, externalId],
   )
   return result.rows[0].id
+}
+
+// The duplicate-customer race (#28) depends on timing: one burst can pass by luck on broken code.
+// So each test fires several bursts, each with its own identity, and every burst must end with one customer.
+const RACE_BURST_COUNT = 5
+const RACE_REQUESTS_PER_BURST = 8
+
+async function expectOneCustomerPerConcurrentBurst(staff, buildCustomerForRequest) {
+  for (let burstIndex = 0; burstIndex < RACE_BURST_COUNT; burstIndex += 1) {
+    const responses = await Promise.all(
+      Array.from({ length: RACE_REQUESTS_PER_BURST }, (_unused, requestIndex) =>
+        request(app)
+          .post(CONVERSATIONS_PATH)
+          .set('Cookie', staff.cookieHeader)
+          .send({ customer: buildCustomerForRequest(burstIndex, requestIndex) }),
+      ),
+    )
+
+    responses.forEach((response) => expect(response.status).toBe(201))
+    const customerIds = new Set(responses.map((response) => response.body.conversation.customerId))
+    expect({ burstIndex, distinctCustomerCount: customerIds.size }).toEqual({ burstIndex, distinctCustomerCount: 1 })
+  }
+
+  const customerCount = await pool.query('SELECT count(*)::int AS customer_count FROM customers WHERE business_id = $1', [
+    staff.businessId,
+  ])
+  expect(customerCount.rows[0].customer_count).toBe(RACE_BURST_COUNT)
 }
 
 async function createConversationForCustomer(cookieHeader, customerId, firstMessageText) {
@@ -136,6 +163,75 @@ describe('POST /api/conversations', () => {
       staff.businessId,
     ])
     expect(customerCount.rows[0].customer_count).toBe(1)
+  })
+
+  it('creates one customer when concurrent requests send the same externalId', async () => {
+    const staff = await signUpBusinessOwner({ businessName: 'Acme Shoes', email: 'ada@example.com' })
+
+    await expectOneCustomerPerConcurrentBurst(staff, (burstIndex) => ({
+      name: 'Grace',
+      externalId: `ext-${burstIndex}`,
+    }))
+  })
+
+  it('creates one customer when concurrent requests send the same email without an externalId', async () => {
+    const staff = await signUpBusinessOwner({ businessName: 'Acme Shoes', email: 'ada@example.com' })
+
+    // Mixed case on purpose: the email match ignores case.
+    await expectOneCustomerPerConcurrentBurst(staff, (burstIndex, requestIndex) => ({
+      name: 'Grace',
+      email: requestIndex % 2 === 0 ? `grace${burstIndex}@example.com` : `Grace${burstIndex}@Example.com`,
+    }))
+  })
+
+  it('reuses a customer by externalId and keeps its stored name and email', async () => {
+    const staff = await signUpBusinessOwner({ businessName: 'Acme Shoes', email: 'ada@example.com' })
+    const existingCustomerId = await insertCustomerRow(staff.businessId, {
+      name: 'Grace',
+      email: 'grace@example.com',
+      externalId: 'ext-42',
+    })
+
+    const response = await request(app)
+      .post(CONVERSATIONS_PATH)
+      .set('Cookie', staff.cookieHeader)
+      .send({ customer: { name: 'Someone Else', email: 'other@example.com', externalId: 'ext-42' } })
+
+    expect(response.status).toBe(201)
+    expect(response.body.conversation).toMatchObject({
+      customerId: existingCustomerId,
+      customerName: 'Grace',
+      customerEmail: 'grace@example.com',
+    })
+  })
+
+  it('keeps two external users who share an email as separate customers', async () => {
+    const staff = await signUpBusinessOwner({ businessName: 'Acme Shoes', email: 'ada@example.com' })
+
+    const firstResponse = await request(app)
+      .post(CONVERSATIONS_PATH)
+      .set('Cookie', staff.cookieHeader)
+      .send({ customer: { name: 'Shared Inbox A', email: 'team@example.com', externalId: 'ext-a' } })
+    const secondResponse = await request(app)
+      .post(CONVERSATIONS_PATH)
+      .set('Cookie', staff.cookieHeader)
+      .send({ customer: { name: 'Shared Inbox B', email: 'team@example.com', externalId: 'ext-b' } })
+
+    expect(firstResponse.status).toBe(201)
+    expect(secondResponse.status).toBe(201)
+    expect(secondResponse.body.conversation.customerId).not.toBe(firstResponse.body.conversation.customerId)
+  })
+
+  it('has the database refuse a second customer with the same externalId in a business', async () => {
+    const acme = await signUpBusinessOwner({ businessName: 'Acme Shoes', email: 'ada@example.com' })
+    const otherBusiness = await signUpBusinessOwner({ businessName: 'Other Co', email: 'bob@example.com' })
+    await insertCustomerRow(acme.businessId, { name: 'Grace', externalId: 'ext-42' })
+
+    await expect(insertCustomerRow(acme.businessId, { name: 'Grace Copy', externalId: 'ext-42' })).rejects.toMatchObject({
+      code: '23505',
+    })
+    // The same external id in another business is a different customer.
+    await expect(insertCustomerRow(otherBusiness.businessId, { name: 'Grace', externalId: 'ext-42' })).resolves.toBeDefined()
   })
 
   it('returns 404 when the customer belongs to another business', async () => {
@@ -362,6 +458,28 @@ describe('messages on /api/conversations/:conversationId/messages', () => {
 
     const listResponse = await request(app).get(CONVERSATIONS_PATH).set('Cookie', staff.cookieHeader)
     expect(listResponse.body.conversations[0].lastMessageAt).not.toBeNull()
+    expect(listResponse.body.conversations[0].lastMessage).toEqual({
+      preview: 'fifth',
+      senderType: 'agent',
+      createdAt: expect.any(String),
+    })
+  })
+
+  it('shows a null lastMessage before any message and cuts long previews to 200 characters', async () => {
+    const staff = await signUpBusinessOwner({ businessName: 'Preview Shop', email: 'owner@preview-shop.test' })
+    const customerId = await insertCustomerRow(staff.businessId, { name: 'Linus' })
+    const conversation = await createConversationForCustomer(staff.cookieHeader, customerId)
+
+    const emptyResponse = await request(app)
+      .get(`${CONVERSATIONS_PATH}/${conversation.id}`)
+      .set('Cookie', staff.cookieHeader)
+    expect(emptyResponse.body.conversation.lastMessage).toBeNull()
+
+    await postStaffMessage(staff.cookieHeader, conversation.id, 'x'.repeat(300))
+    const longResponse = await request(app)
+      .get(`${CONVERSATIONS_PATH}/${conversation.id}`)
+      .set('Cookie', staff.cookieHeader)
+    expect(longResponse.body.conversation.lastMessage.preview).toHaveLength(200)
   })
 
   it('refuses to post to a resolved conversation with 409', async () => {
@@ -385,6 +503,41 @@ describe('messages on /api/conversations/:conversationId/messages', () => {
     const conversation = await createConversationForCustomer(staff.cookieHeader, customerId)
 
     const response = await postStaffMessage(staff.cookieHeader, conversation.id, '   ')
+
+    expect(response.status).toBe(400)
+  })
+  it('answers a concurrent double submit with one 201 and one 200 for the same message (#34)', async () => {
+    const staff = await signUpBusinessOwner({ businessName: 'Retry Shop', email: 'owner@retry-shop.test' })
+    const customerId = await insertCustomerRow(staff.businessId, { name: 'Grace' })
+    const conversation = await createConversationForCustomer(staff.cookieHeader, customerId)
+    const payload = { body: 'Sent once', clientMessageId: '0f8fad5b-d9cb-469f-a165-70867728950e' }
+
+    const responses = await Promise.all(
+      [1, 2].map(() =>
+        request(app)
+          .post(`${CONVERSATIONS_PATH}/${conversation.id}/messages`)
+          .set('Cookie', staff.cookieHeader)
+          .send(payload),
+      ),
+    )
+
+    expect(responses.map((response) => response.status).sort()).toEqual([200, 201])
+    expect(responses[0].body.message).toEqual(responses[1].body.message)
+    const rowCount = await pool.query('SELECT count(*)::int AS row_count FROM messages WHERE conversation_id = $1', [
+      conversation.id,
+    ])
+    expect(rowCount.rows[0].row_count).toBe(1)
+  })
+
+  it('rejects a clientMessageId that is not a UUID with 400', async () => {
+    const staff = await signUpBusinessOwner({ businessName: 'Acme Shoes', email: 'ada@example.com' })
+    const customerId = await insertCustomerRow(staff.businessId, { name: 'Grace' })
+    const conversation = await createConversationForCustomer(staff.cookieHeader, customerId)
+
+    const response = await request(app)
+      .post(`${CONVERSATIONS_PATH}/${conversation.id}/messages`)
+      .set('Cookie', staff.cookieHeader)
+      .send({ body: 'Hello', clientMessageId: 'not-a-uuid' })
 
     expect(response.status).toBe(400)
   })

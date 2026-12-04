@@ -165,7 +165,7 @@ The agent reviews this suggestion and can approve it, edit it, or reject it. The
 4. The escalation decider checks confidence. If it is low, the conversation moves to `escalated` and goes to the agent queue.
 5. Otherwise the reply is checked by the enforcement layer, saved, and sent.
 
-Every AI call is recorded in `ai_events` with its type, confidence, latency, and model name, so AI behaviour can be audited.
+Every AI call is recorded in `ai_runs` with its purpose, status, token counts, latency, and model name, so AI behaviour can be audited.
 
 ### Multi-tenancy
 
@@ -188,7 +188,7 @@ The full schema is in [backend/db/schema.sql](backend/db/schema.sql). Main table
 | `message_verifications` | Verification results for an agent draft and the agent's final decision. |
 | `business_rules` | Rules the enforcement layer checks against. |
 | `knowledge_articles` | Knowledge base with a generated full-text search vector. |
-| `ai_events` | Audit trail of AI calls. |
+| `ai_runs` | One row per AI provider call: purpose, status, tokens, latency, payloads. |
 | `teams`, `labels`, `conversation_labels` | Inbox organisation for the agent interface. |
 | `canned_responses` | Shortcut replies, triggered with `/` in the composer. |
 | `internal_notes` | Private notes that customers never see. |

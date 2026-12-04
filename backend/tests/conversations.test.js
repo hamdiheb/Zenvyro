@@ -70,10 +70,15 @@ async function expectOneCustomerPerConcurrentBurst(staff, buildCustomerForReques
   expect(customerCount.rows[0].customer_count).toBe(RACE_BURST_COUNT)
 }
 
-async function createConversationForCustomer(cookieHeader, customerId, firstMessageText) {
-  const body = firstMessageText ? { customerId, firstMessageText } : { customerId }
-  const response = await request(app).post(CONVERSATIONS_PATH).set('Cookie', cookieHeader).send(body)
+async function createConversationForCustomer(cookieHeader, customerId) {
+  const response = await request(app).post(CONVERSATIONS_PATH).set('Cookie', cookieHeader).send({ customerId })
   return response.body.conversation
+}
+
+// A direct staff message is refused in Human Mode (replies go through drafts, #42). The tests of the direct
+// endpoint itself run in AI Mode, where it is still accepted.
+async function switchToAiMode(conversationId) {
+  await pool.query(`UPDATE conversations SET mode = 'ai' WHERE id = $1`, [conversationId])
 }
 
 async function postStaffMessage(cookieHeader, conversationId, bodyText) {
@@ -110,14 +115,14 @@ describe('authentication on /api/conversations', () => {
 })
 
 describe('POST /api/conversations', () => {
-  it('creates a conversation for an existing customer with a first staff message', async () => {
+  it('creates a conversation for an existing customer, without a message', async () => {
     const staff = await signUpBusinessOwner({ businessName: 'Acme Shoes', email: 'ada@example.com' })
     const customerId = await insertCustomerRow(staff.businessId, { name: 'Grace Buyer', email: 'grace@example.com' })
 
     const response = await request(app)
       .post(CONVERSATIONS_PATH)
       .set('Cookie', staff.cookieHeader)
-      .send({ customerId, firstMessageText: 'Hello, how can I help?' })
+      .send({ customerId })
 
     expect(response.status).toBe(201)
     expect(response.body.conversation).toMatchObject({
@@ -133,7 +138,7 @@ describe('POST /api/conversations', () => {
     const messageCount = await pool.query('SELECT count(*)::int AS message_count FROM messages WHERE conversation_id = $1', [
       response.body.conversation.id,
     ])
-    expect(messageCount.rows[0].message_count).toBe(1)
+    expect(messageCount.rows[0].message_count).toBe(0)
   })
 
   it('creates a new customer inside the business when given customer details', async () => {
@@ -254,7 +259,10 @@ describe('POST /api/conversations', () => {
     [{ customerId: 'not-a-uuid' }, 'customerId must be a valid id.'],
     [{ customer: { name: '   ' } }, 'customer.name is required and must be at most 120 characters.'],
     [{ customer: { name: 'Ada', email: 'not-an-email' } }, 'customer.email must be a valid email when given.'],
-    [{ customer: { name: 'Ada' }, firstMessageText: '   ' }, 'firstMessageText must be 1 to 5000 characters.'],
+    [
+      { customer: { name: 'Ada' }, firstMessageText: 'Hello' },
+      'firstMessageText is no longer accepted. Send the first reply as a draft.',
+    ],
   ])('rejects invalid body %j with 400', async (requestBody, expectedMessage) => {
     const staff = await signUpBusinessOwner({ businessName: 'Acme Shoes', email: 'ada@example.com' })
 
@@ -272,7 +280,10 @@ describe('GET /api/conversations', () => {
     const otherCustomerId = await insertCustomerRow(staff.businessId, { name: 'Linus' })
     const olderConversation = await createConversationForCustomer(staff.cookieHeader, customerId)
     const newerConversation = await createConversationForCustomer(staff.cookieHeader, otherCustomerId)
-    await postStaffMessage(staff.cookieHeader, olderConversation.id, 'Bumping this one')
+    // New activity on the older conversation moves it to the top.
+    await pool.query(`UPDATE conversations SET last_message_at = now() + interval '1 minute' WHERE id = $1`, [
+      olderConversation.id,
+    ])
 
     const allResponse = await request(app).get(CONVERSATIONS_PATH).set('Cookie', staff.cookieHeader)
     expect(allResponse.status).toBe(200)
@@ -431,6 +442,7 @@ describe('messages on /api/conversations/:conversationId/messages', () => {
     const staff = await signUpBusinessOwner({ businessName: 'Acme Shoes', email: 'ada@example.com' })
     const customerId = await insertCustomerRow(staff.businessId, { name: 'Grace' })
     const conversation = await createConversationForCustomer(staff.cookieHeader, customerId)
+    await switchToAiMode(conversation.id)
 
     const bodies = ['first', 'second', 'third', 'fourth', 'fifth']
     for (const bodyText of bodies) {
@@ -469,6 +481,7 @@ describe('messages on /api/conversations/:conversationId/messages', () => {
     const staff = await signUpBusinessOwner({ businessName: 'Preview Shop', email: 'owner@preview-shop.test' })
     const customerId = await insertCustomerRow(staff.businessId, { name: 'Linus' })
     const conversation = await createConversationForCustomer(staff.cookieHeader, customerId)
+    await switchToAiMode(conversation.id)
 
     const emptyResponse = await request(app)
       .get(`${CONVERSATIONS_PATH}/${conversation.id}`)
@@ -486,6 +499,7 @@ describe('messages on /api/conversations/:conversationId/messages', () => {
     const staff = await signUpBusinessOwner({ businessName: 'Acme Shoes', email: 'ada@example.com' })
     const customerId = await insertCustomerRow(staff.businessId, { name: 'Grace' })
     const conversation = await createConversationForCustomer(staff.cookieHeader, customerId)
+    await switchToAiMode(conversation.id)
     await request(app)
       .patch(`${CONVERSATIONS_PATH}/${conversation.id}`)
       .set('Cookie', staff.cookieHeader)
@@ -501,6 +515,7 @@ describe('messages on /api/conversations/:conversationId/messages', () => {
     const staff = await signUpBusinessOwner({ businessName: 'Acme Shoes', email: 'ada@example.com' })
     const customerId = await insertCustomerRow(staff.businessId, { name: 'Grace' })
     const conversation = await createConversationForCustomer(staff.cookieHeader, customerId)
+    await switchToAiMode(conversation.id)
 
     const response = await postStaffMessage(staff.cookieHeader, conversation.id, '   ')
 
@@ -510,6 +525,7 @@ describe('messages on /api/conversations/:conversationId/messages', () => {
     const staff = await signUpBusinessOwner({ businessName: 'Retry Shop', email: 'owner@retry-shop.test' })
     const customerId = await insertCustomerRow(staff.businessId, { name: 'Grace' })
     const conversation = await createConversationForCustomer(staff.cookieHeader, customerId)
+    await switchToAiMode(conversation.id)
     const payload = { body: 'Sent once', clientMessageId: '0f8fad5b-d9cb-469f-a165-70867728950e' }
 
     const responses = await Promise.all(
@@ -533,6 +549,7 @@ describe('messages on /api/conversations/:conversationId/messages', () => {
     const staff = await signUpBusinessOwner({ businessName: 'Acme Shoes', email: 'ada@example.com' })
     const customerId = await insertCustomerRow(staff.businessId, { name: 'Grace' })
     const conversation = await createConversationForCustomer(staff.cookieHeader, customerId)
+    await switchToAiMode(conversation.id)
 
     const response = await request(app)
       .post(`${CONVERSATIONS_PATH}/${conversation.id}/messages`)
@@ -548,7 +565,7 @@ describe('tenant isolation', () => {
     const acme = await signUpBusinessOwner({ businessName: 'Acme Shoes', email: 'ada@example.com' })
     const otherBusiness = await signUpBusinessOwner({ businessName: 'Other Co', email: 'bob@example.com' })
     const acmeCustomerId = await insertCustomerRow(acme.businessId, { name: 'Acme Buyer' })
-    const acmeConversation = await createConversationForCustomer(acme.cookieHeader, acmeCustomerId, 'Private message')
+    const acmeConversation = await createConversationForCustomer(acme.cookieHeader, acmeCustomerId)
 
     const listResponse = await request(app).get(CONVERSATIONS_PATH).set('Cookie', otherBusiness.cookieHeader)
     expect(listResponse.body.conversations).toEqual([])

@@ -6,3 +6,6 @@ export const CONVERSATION_LEAVE_EVENT = 'conversation:leave'
 export const MESSAGE_CREATED_EVENT = 'message:created'
 export const CONVERSATION_CREATED_EVENT = 'conversation:created'
 export const CONVERSATION_UPDATED_EVENT = 'conversation:updated'
+// Sent to one staff member's user room when the review of their draft revision is stored (#42).
+export const DRAFT_REVIEW_COMPLETED_EVENT = 'draft:review_completed'
+export const DRAFT_REVIEW_FAILED_EVENT = 'draft:review_failed'

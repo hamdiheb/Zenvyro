@@ -85,7 +85,7 @@ const verdict = await reviewText({
 // { grammar_status, policy_status, tone_status,   passed | failed | needs_improvement (null when not reviewed)
 //   issues: [{ ruleId, severity, excerpt, reason, layer, code }],
 //   suggestion, changes: [{ original, replacement, reason }], is_meaning_preserved,
-//   is_blocking, review_coverage: 'full' | 'deterministic_only', config_version_id, prompt_version }
+//   is_blocking, review_coverage: 'full' | 'deterministic_only', config_version_id, prompt_version, ai_run_id }
 ```
 
 Layers, cheapest first:
@@ -105,6 +105,38 @@ How the verdict is built:
 **Prompts** are versioned files in `src/enforcement/prompts` (`ruleReview.v1.txt`). The version is stored on every `ai_runs` row. A prompt change is a new file and a new version.
 
 **Golden set** (`tests/golden/ruleEnforcementGoldenCases.json`), starting with the refund and delivery example from `Plan.md`: `npm test` runs it on the mock adapter. Before shipping any prompt or model change, run it against the real models with `npm run test:ai-live` (needs `OPENROUTER_API_KEY` and `AI_MODELS_REVIEW` or `OPENROUTER_MODEL`; costs tokens, writes no `ai_runs` rows, never runs in CI).
+
+## Copilot drafts: review before send (#42)
+
+In Human Mode an agent's reply reaches the customer only after an AI review and the agent's explicit approval. The server enforces it, not the UI.
+
+| Endpoint | Body | Answer |
+|---|---|---|
+| `POST /api/conversations/:id/drafts` | `{ body }` | `202 { draft }`: revision 1 saved, `draft_review` job queued in the same transaction |
+| `GET /api/conversations/:id/drafts?mine=true` | | `{ drafts }`: open drafts, to restore the composer after a reconnect. Agents only ever see their own |
+| `GET /api/drafts/:draftId` | | `{ draft }` (author, admin or owner) |
+| `POST /api/drafts/:draftId/revisions` | `{ body, baseRevisionId }` | `202 { draft }`, or `409` when `baseRevisionId` is not the current revision |
+| `POST /api/drafts/:draftId/approve` | `{ revisionId }` | `201 { message, draft }`; `200` with the same message on a repeat |
+| `POST /api/drafts/:draftId/send-unreviewed` | `{ revisionId }` | Same, only when the revision's review is recorded `failed` |
+| `POST /api/drafts/:draftId/discard` | | `{ draft }` |
+
+Draft status: `in_review` → `awaiting_approval` (review stored) or `review_failed` → `sent`; any open draft → `discarded` (by the agent, or when the conversation goes to AI Mode or is resolved). An edit creates a new revision; a revision whose review had not run yet becomes `superseded` and its job is not run.
+
+Rules checked in the transaction that inserts the message, under the conversation's row lock:
+
+- **I-H1** A staff message in a Human Mode conversation needs a draft revision: `appendMessageInTransaction` refuses any other one with `409 Replies must be approved through drafts.` So `POST /api/conversations/:id/messages` answers 409 in Human Mode (it still works in AI Mode), and `firstMessageText` on `POST /api/conversations` was removed (400).
+- **I-H2** The request names a revision, never a text. `approve` sends the stored `suggested_body`, `send-unreviewed` the stored `input_body`. A `body` in the request is ignored.
+- **I-H3** Only the draft's current revision can be sent (`409`).
+- **I-H4** A blocking revision cannot be sent (`422`). A completed review without a suggestion cannot be approved either: the agent edits.
+- **I-H5** Only the draft's author may send it, and only as the assignee, an admin or the owner. Sending in an unassigned conversation assigns it to the sender. The conversation must be in Human Mode and not resolved.
+- **I-H6** `messages.source_draft_revision_id` is unique: one revision, one message, even for concurrent approves. The revision is the idempotency key, so an `Idempotency-Key` header is accepted but not needed.
+- **I-H7** Revisions are append-only (a database trigger: a reviewed revision never changes). Each send writes a `conversation_events` row: `draft_sent`, or `review_bypassed` for an unreviewed send.
+
+**Review job** (`src/jobs/draftReviewJob.js`): calls `reviewText` with the last 6 messages and stores the verdict, but only if the revision is still current and queued. When the AI is down (`deterministic_only`) or the call throws, the job retries (3 attempts, 1 to 4 s apart); after the last one the revision is stored as `failed`, with the deterministic issues kept. `reviewed_against_message_id` records the newest message the review saw: the draft view's `hasCustomerWrittenSinceReview` warns the agent, it does not block.
+
+**Send unreviewed (Q3)** follows the business's `copilotBypassPolicy` (`PUT /api/business-settings/ai`): `not_allowed` (the default), `managers_only` or `all_staff`. A blocking result from the deterministic checks still stops it.
+
+**Realtime**: every staff socket joins `user:<userId>`. Results are pushed there when the worker runs inside the API process (`JOB_WORKER_IN_PROCESS=true`). A separate `npm run worker` cannot reach sockets yet (R24), so the UI also polls `GET /api/drafts/:draftId` while a draft is `in_review`.
 
 ## Business AI configuration (#40)
 
@@ -145,6 +177,7 @@ Socket.IO runs on the same HTTP server as Express (`src/server.js`). Path: the S
 | server to client | `message:created` | `{ conversationId, message }` | none, sent after the message is saved |
 | server to client | `conversation:created` | `{ conversation }` | none, sent to the business room after the commit |
 | server to client | `conversation:updated` | `{ conversation }` | none, sent to the business room after the commit |
+| server to client | `draft:review_completed`, `draft:review_failed` | `{ draftId, revisionId, status, draft }` | none, sent to the author's room `user:<userId>` after the review is stored (#42) |
 
 - Each conversation has one room, named `conversation:<conversationId>`.
 - A socket can join only a conversation that belongs to its own business. Another business's conversation, a missing one and a malformed id all return `Conversation not found.`

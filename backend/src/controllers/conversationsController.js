@@ -15,7 +15,6 @@ export function createConversationsController({ realtimePublisher }) {
     async createConversation(request, response) {
       const conversation = await createConversationForBusiness({
         businessId: request.authenticatedUser.businessId,
-        staffUserId: request.authenticatedUser.id,
         input: request.validatedBody,
         realtimePublisher,
       })

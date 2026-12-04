@@ -1,6 +1,6 @@
 # Zenvyro frontend
 
-One React + Vite app serves every Zenvyro screen: the agent inbox, the dashboard, the customer chat widget and a demo storefront. It uses plain CSS modules with design tokens (no Tailwind), JavaScript only, and `useState`, `useEffect` and context (no Redux or React Query). The design plan is in [Design.md](Design.md).
+One React + Vite app serves every Zenvyro screen: the public home page and sign-in, the agent inbox, the dashboard, the customer chat widget and a demo storefront. It uses plain CSS modules with design tokens (no Tailwind), JavaScript only, and `useState`, `useEffect` and context (no Redux or React Query). The design plan is in [Design.md](Design.md) and the current design rules are in [DESIGN_GUIDELINES.md](DESIGN_GUIDELINES.md).
 
 ## Setup
 
@@ -33,12 +33,22 @@ Only `VITE_` variables reach the browser, so this file never holds secrets.
 
 | Route | Screen | Access |
 |---|---|---|
-| `/sign-in`, `/sign-up` | Auth cards | Public; signed-in users go to `/agent` |
+| `/` | Home page (product story, rule enforcement showcase, pricing, FAQ) | Public |
+| `/privacy`, `/terms` | Placeholder legal pages. The legal text is still to be provided. | Public |
+| `/sign-in`, `/sign-up` | Auth cards. Signed-in users go to `/dashboard`. | Public |
+| `/accept-invitation#token=…` | Accept a staff invitation (name and password). Signs the person in and goes to `/agent`. | Public |
 | `/agent` | Agent inbox. `?view=mine\|unassigned\|all` and `?status=…` are kept in the URL | Staff |
 | `/agent/conversations/:conversationId` | Inbox with a conversation open | Staff |
-| `/dashboard` | Overview (Week 3 placeholder with greeting) | Staff |
+| `/dashboard` | Overview: onboarding checklist and live conversation counts | Staff |
+| `/dashboard/rules` | Business rules table and form drawer | Staff read, owner and admin write |
+| `/dashboard/knowledge` | Knowledge articles with search and form drawer | Staff read, owner and admin write |
+| `/dashboard/settings/ai` | AI settings form (brand voice, modes, copilot review, escalation rules, model tier) | Staff read, owner and admin write |
+| `/dashboard/settings/versions` | Configuration history with a read-only snapshot drawer | Staff |
+| `/dashboard/team` | Team list, invitations, role changes, removal | Staff read, owner and admin write |
 | `/widget?key=wk_…&name=…` | Chat widget page, loaded inside the embed iframe | Visitors |
 | `/demo-store` | Fictional Acme Shoes store that embeds the widget | Public |
+
+Unknown paths go to `/`.
 
 ## Embedding the widget
 
@@ -65,40 +75,52 @@ Only `VITE_` variables reach the browser, so this file never holds secrets.
 | Surfaces | `--color-app-background` `#F5F6FB`, `--color-surface` `#FFFFFF`, `--color-border` `#E7E8F0` |
 | Text | `--color-text` `#1B1D29`, `--color-text-muted` `#6B6F80` |
 | Status | success `#16A34A` (Resolved), warning `#F59E0B` (Pending), danger `#EF4444` (Escalated), info `#3B82F6` (Open) |
-| AI | `--gradient-ai` from `#6366F1` to `#A78BFA`. Only AI surfaces use it (AI badge, AI message bubbles, and later the AI Activity card and verification panel). |
+| AI | `--gradient-ai` from `#6366F1` to `#A78BFA`. Only AI surfaces use it (AI badge, AI message bubbles, the review panel and later the AI Activity card). |
 | Shape | radius 8 / 12 / 20 / pill, 4px spacing scale (`--space-1` … `--space-16`) |
 | Type | Inter at 12 / 13 / 14 / 16 / 20 / 28 |
 
 ## Components
 
-Each component has its own folder with `ComponentName.jsx`, `ComponentName.module.css` and an `index.js` re-export. Pages in `src/agent`, `src/auth`, `src/dashboard`, `src/widget` and `src/demoStore` only compose them.
+Each component has its own folder with `ComponentName.jsx`, `ComponentName.module.css` and an `index.js` re-export. Pages in `src/home`, `src/legal`, `src/agent`, `src/auth`, `src/dashboard`, `src/widget` and `src/demoStore` only compose them. The visual rules are in [DESIGN_GUIDELINES.md](DESIGN_GUIDELINES.md).
 
 | Folder | Components |
 |---|---|
-| `components/ui` | Button, IconButton, TextInput, TextArea, Select, Avatar, StatusPill, ModeBadge, LabelChip, Tabs, Card, EmptyState, Spinner, Toast, CountryFlag, RelativeTime, BrandLogo |
-| `components/layout` | AppShell, Sidebar, SidebarNavItem, Navbar, UserMenu, Footer, PageHeader |
-| `components/sections` | AuthCardSection, HeroSection, ProductGridSection, FeatureHighlightsSection |
-| `components/inbox` | ConversationListPane, ConversationListItem, ConversationThreadPane, ThreadHeader, MessageBubble, DaySeparator, ReplyComposer, ConversationDetailsPane, ConversationActionsCard, LabelPickerPopover, CustomerOriginCard |
+| `components/ui` | Accordion, Avatar, BrandLogo, Button (and ButtonLink), Card, CharacterCounter, CodeBlock, ConfirmDialog, CountryFlag, DataTable, Dialog, Drawer, EmptyState, IconButton, LabelChip, ModeBadge, PasswordInput, PasswordStrengthHint, RelativeTime, Select, SelectableCard, SeverityPill, Skeleton, Spinner, StatusPill, Switch, Tabs, TagInput, TextArea, TextInput, Toast |
+| `components/layout` | AppShell, Sidebar, SidebarNavItem, Navbar, UserMenu, Footer, PageHeader, PublicNavbar, MobileMenuSheet, PublicFooter |
+| `components/sections` | Marketing sections for the home page (HeroSection, HeroProductPreview, TrustStripSection, ProblemSection, TwoModesSection, RuleEnforcementShowcaseSection, FeatureGridSection, RolesSection, SecuritySection, PricingSection, FaqSection, CallToActionBand, MarketingSection) and AuthCardSection, ProductGridSection, FeatureHighlightsSection |
+| `components/inbox` | ConversationListPane, ConversationListItem, ConversationThreadPane, ThreadHeader, ModeControls, EscalatedBanner, EscalateDialog, MessageBubble, DaySeparator, ReplyComposer, SuggestedReplyReviewPanel, VerdictBadge, WordDiff, ConversationDetailsPane, ConversationActionsCard, ConversationActivityCard, LabelPickerPopover, CustomerOriginCard |
+| `components/rules`, `knowledge`, `settings`, `team`, `overview` | RuleFormDrawer, ArticleFormDrawer, AiSettingsForm, EscalationRulesEditor, StickySaveBar, ConfigVersionDrawer, InviteTeammateDialog, OnboardingChecklist, ConversationCountCards |
 | `components/widget` | ChatLauncherButton, ChatWindow, ChatWindowHeader, ChatMessageList, ChatMessageBubble, ChatComposer, PreChatForm |
 
-Reserved slots for later weeks: `ReplyComposer` takes a `reviewPanel` prop for the Week 2 `SuggestedReplyReviewPanel`. The details pane has an Order history card for Week 3. Rules and Knowledge base are disabled "Soon" items in the sidebar.
+Notes:
+
+- **Modes.** A conversation is in `ai` or `human` mode. Staff switch with Take over and Hand back to AI (`ModeControls`). The UI never sends `PATCH { mode }`. Hand back is hidden for agents when the business sets `handBackPolicy: managers_only`.
+- **Copilot.** In human mode the composer has a Review button. The draft goes through `SuggestedReplyReviewPanel` (verdicts, issues, word diff) and is sent with Approve and send. `useCopilotDraft` listens for `draft:review_completed` and `draft:review_failed` and polls while a review runs. Sending without review follows `copilotBypassPolicy`.
+- **Escalation.** Status moves follow the backend transitions. Escalate asks for an optional reason (500 characters). The Escalated sidebar item shows a count badge.
+- **Roles.** `utils/staffRoles.js` hides what a role may not do. The server's 403 is still the final check.
+- **Forms.** Drawers and dialogs trap focus and return it on close (`useModalFocus`). After a failed submit the first invalid field gets focus (`useFocusFirstInvalidField`).
 
 ## Data layer
 
-- [src/api/apiClient.js](src/api/apiClient.js): a `fetch` wrapper with `credentials: 'include'`. Every error becomes one `ApiRequestError` with `statusCode` and the server's message. There is one module per domain: `authenticationApi`, `conversationsApi`, `labelsApi`, `widgetApi`.
+- [src/api/apiClient.js](src/api/apiClient.js): a `fetch` wrapper with `credentials: 'include'`. Every error becomes one `ApiRequestError` with `statusCode` and the server's message. There is one module per domain: `authenticationApi`, `conversationsApi`, `draftsApi`, `labelsApi`, `usersApi`, `businessRulesApi`, `knowledgeArticlesApi`, `businessSettingsApi`, `businessConfigVersionsApi`, `widgetApi`.
 - Hooks in `src/hooks`:
-  - `useCurrentUser` (`SessionProvider`)
-  - `useConversationList` (cursor pages; refetches every 20s)
-  - `useConversation`
-  - `useConversationMessages` (older pages and live appends, deduplicated by id)
-  - `useLabels`
-  - `useRealtimeSocket`, `useConversationRoom`, `useMessageCreatedListener`
-  - `useWidgetChat`
-  - `useToast`
+  - Session and feedback: `useCurrentUser` (`SessionProvider`), `useToast`, `useDocumentTitle`, `usePrefersReducedMotion`
+  - Inbox: `useConversationList` (cursor pages; refetches every 20s and on realtime events), `useConversation`, `useConversationMessages`, `useConversationEvents`, `useEscalatedCount`, `useCopilotDraft`, `useStaffMembers`, `useLabels`
+  - Dashboard: `useBusinessRules`, `useKnowledgeArticles`, `useAiSettings`, `useConfigVersions`, `useTeamMembers`, `useOnboardingProgress`, `useConversationCounts`
+  - Realtime: `useRealtimeSocket`, `useRealtimeEventListener`, `useConversationRoom`, `useMessageCreatedListener`
+  - Widget: `useWidgetChat`
+  - UI helpers: `useModalFocus`, `useFocusFirstInvalidField`
+- Every rule and AI settings write returns a `configVersion`. The UI shows "Saved as configuration version N".
+- Dates are shown in European format (15/03/2027) through `utils/dateFormatting.js`.
 
-## Backend features not used yet
+## Not available yet
 
-The backend branch now has two features this UI does not use yet:
+These need backend work, so the UI either hides them or says they are coming:
 
-1. **`GET /api/users`** (staff of the business). The details pane still offers only "Assign to me" and "Unassign". An agent picker can replace them.
-2. **Per-business realtime room** with `conversation:created` and `conversation:updated`. The list still refetches every 20s and on every `message:created`. It can insert or replace rows from these events instead.
+1. **Analytics endpoint.** The overview shows live conversation counts (one page of 50, so "50+" when capped) and an empty state where volume, AI activity and rule-hit charts will go. There is no "change since yesterday" line.
+2. **Widget key endpoint (`GET /api/business`).** The Install widget page needs it, so that sidebar item stays disabled with a "Soon" tag. The overview checklist counts the widget as installed once a first conversation exists.
+3. **Invitation preview, password reset and an email adapter.** An invitation link is shown to the inviter to send by hand. The accept page asks for name and password without showing the business name first.
+4. **AI Autopilot.** AI settings say "AI replies are coming soon".
+5. **Legal and company pages.** `/privacy` and `/terms` are placeholders. About, Contact, customer logos, certifications and the second pricing card are marked `[TO CONFIRM]` in DESIGN_GUIDELINES.md.
+
+Everything above was checked in the browser against a mock API that follows the backend contract. It has not been run against the real backend and database yet.

@@ -3,6 +3,7 @@ import { SessionProvider } from './hooks/useCurrentUser.jsx'
 import { ProtectedRoute } from './auth/ProtectedRoute.jsx'
 import { SignInPage } from './auth/SignInPage.jsx'
 import { SignUpPage } from './auth/SignUpPage.jsx'
+import { AcceptInvitationPage } from './auth/AcceptInvitationPage.jsx'
 import { OverviewPage } from './dashboard/OverviewPage.jsx'
 import { AgentInboxPage } from './agent/AgentInboxPage.jsx'
 import { WidgetPage } from './widget/WidgetPage.jsx'
@@ -29,6 +30,7 @@ export function App() {
         <Route path="/terms" element={<LegalPlaceholderPage title="Terms of use" />} />
         <Route path="/sign-in" element={<SignInPage />} />
         <Route path="/sign-up" element={<SignUpPage />} />
+        <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
         <Route
           path="/agent"
           element={

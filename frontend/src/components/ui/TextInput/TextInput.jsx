@@ -2,7 +2,7 @@ import { useId } from 'react'
 import styles from './TextInput.module.css'
 
 // A labelled input with an optional leading icon and an inline error under the field.
-export function TextInput({ label, errorMessage = '', hint = '', leadingIcon = null, className = '', id, ...inputProperties }) {
+export function TextInput({ label, errorMessage = '', hint = '', leadingIcon = null, trailingAction = null, className = '', id, ...inputProperties }) {
   const generatedId = useId()
   const inputId = id || generatedId
   const messageId = `${inputId}-message`
@@ -24,6 +24,7 @@ export function TextInput({ label, errorMessage = '', hint = '', leadingIcon = n
           aria-describedby={hasError || hint ? messageId : undefined}
           {...inputProperties}
         />
+        {trailingAction}
       </div>
       {(hasError || hint) && (
         <p id={messageId} className={hasError ? styles.errorMessage : styles.hint}>

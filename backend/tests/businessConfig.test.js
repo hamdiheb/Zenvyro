@@ -120,7 +120,7 @@ describe('business config versions', () => {
 
     const versions = await listVersions(owner.cookieHeader)
     expect(versions[0].createdByUserId).toBe(admin.userId)
-    expect(versions[0].snapshot.settings).toEqual(VALID_SETTINGS)
+    expect(versions[0].snapshot.settings).toEqual({ ...VALID_SETTINGS, handBackPolicy: 'all_staff' })
     expect(versions[1].snapshot.settings.defaultMode).toBe('human')
   })
 
@@ -297,14 +297,18 @@ describe('default mode', () => {
       .set('Cookie', owner.cookieHeader)
       .send({ status: 'open' })
     expect(reopened.body.conversation.mode).toBe('ai')
+  })
 
-    // An explicit mode in the same request wins over the default.
-    await request(app).patch(`/api/conversations/${conversation.id}`).set('Cookie', owner.cookieHeader).send({ status: 'resolved' })
-    const reopenedAsHuman = await request(app)
-      .patch(`/api/conversations/${conversation.id}`)
-      .set('Cookie', owner.cookieHeader)
-      .send({ status: 'open', mode: 'human' })
-    expect(reopenedAsHuman.body.conversation.mode).toBe('human')
+  it('keeps the stored hand-back policy when a save leaves it out, and refuses an unknown one', async () => {
+    const { owner } = await createBusinessWithStaff('config-hand-back')
+    await request(app).put(SETTINGS_PATH).set('Cookie', owner.cookieHeader).send({ ...VALID_SETTINGS, handBackPolicy: 'managers_only' })
+
+    const saved = await request(app).put(SETTINGS_PATH).set('Cookie', owner.cookieHeader).send(VALID_SETTINGS)
+    expect(saved.status).toBe(200)
+    expect(saved.body.settings.handBackPolicy).toBe('managers_only')
+
+    const invalid = await request(app).put(SETTINGS_PATH).set('Cookie', owner.cookieHeader).send({ ...VALID_SETTINGS, handBackPolicy: 'nobody' })
+    expect(invalid.status).toBe(400)
   })
 })
 

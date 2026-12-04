@@ -28,6 +28,7 @@ export function toPublicAiSettings(settingsRow) {
     defaultMode: settingsRow.default_mode,
     copilotBypassPolicy: settingsRow.copilot_bypass_policy,
     modelTier: settingsRow.model_tier,
+    handBackPolicy: settingsRow.hand_back_policy,
     updatedAt: settingsRow.updated_at,
   }
 }
@@ -68,6 +69,7 @@ function compileSnapshot({ settingsRow, ruleRows }) {
       defaultMode: publicSettings.defaultMode,
       copilotBypassPolicy: publicSettings.copilotBypassPolicy,
       modelTier: publicSettings.modelTier,
+      handBackPolicy: publicSettings.handBackPolicy,
     },
     rules: ruleRows.map((ruleRow) => ({
       id: ruleRow.id,

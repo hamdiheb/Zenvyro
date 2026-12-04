@@ -142,10 +142,10 @@ Rules checked in the transaction that inserts the message, under the conversatio
 
 Each business configures how its AI behaves. Everything an AI call reads is compiled into an immutable, numbered **config version**, so any AI output can be reproduced against the exact configuration it used.
 
-- **Settings** (`business_ai_settings`, one row per business): `brandVoiceGuidelines`, `aiInstructions`, `escalationRules`, `defaultMode` (`ai` | `human`), `copilotBypassPolicy` (`not_allowed` | `managers_only` | `all_staff`), `modelTier` (`economy` | `standard` | `premium`). An escalation rule is `{ condition: 'keyword' | 'sentiment', value, action: 'switch_to_human' | 'escalate_conversation' }`, at most 20, validated on save. `businesses.brand_tone` and `businesses.settings` were removed.
+- **Settings** (`business_ai_settings`, one row per business): `brandVoiceGuidelines`, `aiInstructions`, `escalationRules`, `defaultMode` (`ai` | `human`), `copilotBypassPolicy` (`not_allowed` | `managers_only` | `all_staff`), `modelTier` (`economy` | `standard` | `premium`), `handBackPolicy` (`all_staff` | `managers_only`, optional on save: left out keeps the stored value; see #43). An escalation rule is `{ condition: 'keyword' | 'sentiment', value, action: 'switch_to_human' | 'escalate_conversation' }`, at most 20, validated on save. `businesses.brand_tone` and `businesses.settings` were removed.
 - **Versions** (`business_config_versions`): every save of the settings or of a rule (create, update, delete) runs in one transaction that locks the business row, applies the change, writes a new version (`versionNumber` 1, 2, 3, ...) with a snapshot of the settings and all rules, and moves `businesses.active_config_version_id`. A database trigger refuses any update of a saved version. Sign-up writes version 1. `ai_runs.config_version_id` is a composite foreign key to this table. Knowledge articles are not snapshotted: `ai_runs.retrieved_article_ids` records what a run used.
 - **Cache** (`services/configSnapshotCache.js`): an in-process LRU (500 entries) keyed by `config_version_id`. A version never changes, so there is nothing to invalidate across instances: a new save is a new id. Use `getActiveConfigForBusiness({ businessId })` or `getConfigVersionForBusiness({ businessId, configVersionId })`.
-- **Default mode:** a new conversation (staff or widget) starts in `defaultMode`, and a resolved conversation that is reopened without an explicit `mode` goes back to it. A business with no settings row uses `human`.
+- **Default mode:** a new conversation (staff or widget) starts in `defaultMode`, and a resolved conversation that is reopened (by staff or by a customer message) goes back to it. A business with no settings row uses `human`.
 
 | Method and path | Who | What |
 |---|---|---|
@@ -195,7 +195,7 @@ Both message routes (`POST /api/conversations/:conversationId/messages` and `POS
 Unique in the database per `(conversation_id, client_message_id)`. Migration `006_message_idempotency_keys.sql` also adds `messages.source_draft_revision_id` and `messages.ai_run_id` (each UNIQUE, no foreign key yet) for #42 and #44.
 - Each business also has one room, named `business:<businessId>`. Every staff socket joins it automatically on connect, with no join request. Visitor sockets never join it.
 - `conversation:created` is sent when a staff member creates a conversation (`POST /api/conversations`) or a visitor starts a chat (`POST /api/widget/sessions`).
-- `conversation:updated` is sent when a conversation's status, mode or assignee changes (`PATCH`), its labels change (`PUT .../labels`), or a staff or visitor message is saved. A visitor message can reopen a resolved conversation.
+- `conversation:updated` is sent when a conversation's status, mode or assignee changes (`PATCH`, `takeover`, `hand-to-ai`), its labels change (`PUT .../labels`), or a staff or visitor message is saved. A visitor message can reopen a resolved conversation.
 - Both inbox events carry the full conversation object, the same shape as `GET /api/conversations/:conversationId`. The inbox list can replace or insert the row from the event, with no refetch.
 
 ### Layout
@@ -235,11 +235,30 @@ A socket that sends a `widgetSessionToken` is always authenticated as a visitor,
 - `repositories/widgetSessionsRepository.js`
 - `db/migrations/002_widget_sessions.sql` (also in `db/schema.sql`)
 
+## Conversation state machine (#43)
+
+Two separate fields: `mode` (`ai` | `human`: who owns the next reply) and `status` (`open` | `pending` | `escalated` | `resolved`). The rules live in `services/conversationStateMachine.js`; every write goes through `applyConversationTransition` in `services/conversationStateService.js`, under the conversation's row lock, and writes the change, its side effects and its `conversation_events` rows in one transaction.
+
+| Command | Effect |
+|---|---|
+| `PATCH /api/conversations/:id` `{ status?, assignedAgentId?, escalationReason? }` | `mode` is refused (400). A status move outside the table below answers **409**. `escalated` also sets mode `human` and records `escalationReason` (optional, at most 500 characters, only with `escalated`). Reopening a resolved conversation puts it in the business `defaultMode`. |
+| `POST /api/conversations/:id/takeover` | Mode `human`, assigned to the caller, queued AI jobs (`autopilot_reply`) for the conversation cancelled. 409 on a resolved conversation; 403 when an agent tries to take it from another agent (owners and admins can). A repeat is a no-op. |
+| `POST /api/conversations/:id/hand-to-ai` | Mode `ai`, open drafts discarded (`mode_changed`), an `escalated` conversation goes back to `open`. Allowed to any staff member unless `handBackPolicy` is `managers_only` (Q8). 409 on a resolved conversation. |
+| `GET /api/conversations/:id/events` | `{ events: [{ id, type, actorType, actorUserId, details, createdAt }] }`, oldest first. |
+
+Staff status moves (`PATCH`): `open` → `pending` | `escalated` | `resolved`; `pending` → `open` | `escalated` | `resolved`; `escalated` → `open` | `pending` | `resolved`; `resolved` → `open` only. The same status is a no-op.
+
+Moves made by messages: a customer message on `resolved` reopens it in the default mode, and on `pending` opens it (#47); a staff reply on `escalated` opens it.
+
+Side effects: moving to human mode or resolving cancels queued AI jobs; moving to AI mode discards open drafts (`mode_changed`), resolving discards them (`conversation_resolved`).
+
+**Audit** (`conversation_events`, append-only): one row per change. `status_changed { previousStatus, newStatus }`, `escalated { previousStatus, escalationReason }`, `mode_changed { previousMode, newMode, reason, cancelledAiJobCount, discardedDraftIds }`, `assigned { previousAssigneeId, newAssigneeId }`, plus `draft_sent` and `review_bypassed` (#42). `actorType` is `agent` (staff, with `actorUserId`), `customer`, `ai` or `system`. Conversations also carry `escalatedAt`, `escalationReason` (the latest escalation, kept as history) and `modeChangedAt`.
+
 ## Agent inbox: assignment and labels
 
 ### Assignment
 
-`PATCH /api/conversations/:conversationId` also accepts `assignedAgentId`. Send a staff user's id to assign, or `null` to unassign. Other fields in the same request are unchanged when `assignedAgentId` is absent. The assignee must be a staff member of the same business, otherwise 400. The inbox views are `GET /api/conversations?view=mine` (assigned to the signed-in user), `unassigned`, and `all`.
+`PATCH /api/conversations/:conversationId` also accepts `assignedAgentId`. Send a staff user's id to assign, or `null` to unassign. Other fields in the same request are unchanged when `assignedAgentId` is absent. The assignee must be a staff member of the same business, otherwise 400. An agent may only assign a conversation to themselves or unassign themselves (403 otherwise); owners and admins may assign anyone. The inbox views are `GET /api/conversations?view=mine` (assigned to the signed-in user), `unassigned`, and `all`.
 
 `GET /api/users` lists the staff of the signed-in user's business for the agent picker: 200 `{ users: [{ id, name, email, role }] }`, sorted by name. It needs a staff session (401 otherwise). It never returns password data or staff from other businesses.
 
@@ -273,7 +292,7 @@ Roles are `owner` (one per business, created at sign-up), `admin` and `agent`. O
 | POST | `/api/users/invitations` | owner, admin | 201 `{ invitation, invitationLink? }` | Body `{ email, role }`, role `admin` or `agent`. 409 when the email is already staff here, or belongs to another business. Re-inviting an email replaces its open invitation. |
 | PATCH | `/api/users/:userId` | owner, admin | 200 `{ user }` | Body `{ role }`, `admin` or `agent`. Ends all the user's sessions when the role changes. 403 for the owner or yourself. |
 | DELETE | `/api/users/:userId` | owner, admin | 204 | Deletes the user and their sessions; their conversations become unassigned. 403 for the owner or yourself. |
-| PATCH | `/api/conversations/:conversationId` with `mode: "ai"` | owner, admin | 200 `{ conversation }` | Handing back to AI is admin-only until a per-business setting exists (Q8). Any staff member may set `mode: "human"` (take over). |
+| POST | `/api/conversations/:conversationId/hand-to-ai` | any, or owner and admin when `handBackPolicy` is `managers_only` | 200 `{ conversation }` | Q8. Any staff member may always take over (`/takeover`). See "Conversation state machine". |
 
 A wrong role gets 403 `You do not have permission to do this.` An id from another business gets 404, the same as an unknown id.
 

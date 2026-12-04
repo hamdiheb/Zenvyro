@@ -5,10 +5,11 @@ import {
   findConversationForBusiness,
   lockConversationForBusiness,
   touchConversationLastMessageAt,
-  updateConversationStatusAndMode,
 } from '../repositories/conversationsRepository.js'
 import { findMessageByClientMessageId, insertMessage } from '../repositories/messagesRepository.js'
 import { toPublicConversation } from './conversationViews.js'
+import { applyConversationTransition, readConversationPolicies } from './conversationStateService.js'
+import { statusAfterMessage } from './conversationStateMachine.js'
 
 // The one place where a message is written. Every sender (staff, website visitor, and later the AI worker
 // and draft approval) goes through appendMessageInTransaction, so the rules below apply everywhere.
@@ -20,7 +21,6 @@ const SENDER_POLICIES = {
   agent: { whenResolved: 'reject', isDraftRequiredInHumanMode: true },
 }
 
-const OPEN_CONVERSATION_STATUS = 'open'
 const HUMAN_MODE = 'human'
 const CONVERSATION_NOT_FOUND_MESSAGE = 'Conversation not found.'
 const CONVERSATION_RESOLVED_MESSAGE = 'This conversation is resolved. Reopen it before sending a message.'
@@ -91,15 +91,24 @@ export async function appendMessageInTransaction(
     throw new ApplicationError(409, DRAFT_REQUIRED_MESSAGE)
   }
 
-  if (lockedConversationRow.status === RESOLVED_CONVERSATION_STATUS) {
-    if (senderPolicy.whenResolved === 'reject') {
-      throw new ApplicationError(409, CONVERSATION_RESOLVED_MESSAGE)
+  if (lockedConversationRow.status === RESOLVED_CONVERSATION_STATUS && senderPolicy.whenResolved === 'reject') {
+    throw new ApplicationError(409, CONVERSATION_RESOLVED_MESSAGE)
+  }
+
+  // State machine (#43): a customer message reopens a resolved conversation (in the business default mode) or a
+  // pending one; a staff reply opens an escalated one. The change and its event commit with the message.
+  const nextStatus = statusAfterMessage({ senderType, status: lockedConversationRow.status })
+  if (nextStatus) {
+    const target = { status: nextStatus }
+    if (lockedConversationRow.status === RESOLVED_CONVERSATION_STATUS) {
+      target.mode = (await readConversationPolicies(transactionClient, { businessId })).defaultMode
     }
-    await updateConversationStatusAndMode(transactionClient, {
+    await applyConversationTransition(transactionClient, {
       businessId,
-      conversationId,
-      status: OPEN_CONVERSATION_STATUS,
-      mode: null,
+      lockedConversationRow,
+      target,
+      actor: senderType === 'customer' ? { type: 'customer' } : { type: 'agent', userId: senderId },
+      reason: senderType === 'customer' ? 'customer_message' : 'staff_reply',
     })
   }
 

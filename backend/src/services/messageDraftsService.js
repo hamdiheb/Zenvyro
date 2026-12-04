@@ -8,13 +8,13 @@ import { appendMessageInTransaction, runConversationCommand } from './conversati
 import { toStaffMessage } from './messageViews.js'
 import { toDraftView } from './draftViews.js'
 import {
-  assignUnassignedConversation,
   findConversationForBusiness,
   lockConversationForBusiness,
 } from '../repositories/conversationsRepository.js'
 import { findMessageBySourceDraftRevisionId } from '../repositories/messagesRepository.js'
 import { findAiSettingsForBusiness } from '../repositories/businessConfigRepository.js'
 import { insertConversationEvent } from '../repositories/conversationEventsRepository.js'
+import { applyConversationTransition } from './conversationStateService.js'
 import {
   ACTIVE_DRAFT_STATUSES,
   discardActiveDrafts,
@@ -314,10 +314,12 @@ async function sendDraftRevision({ businessId, user, draftId, revisionId, realti
       // I-H5
       assertConversationTakesStaffReplies(user, lockedConversationRow)
       if (lockedConversationRow.assigned_agent_id === null) {
-        await assignUnassignedConversation(client, {
+        await applyConversationTransition(client, {
           businessId,
-          conversationId: lockedConversationRow.id,
-          agentUserId: user.id,
+          lockedConversationRow,
+          target: { assignedAgentId: user.id },
+          actor: { type: 'agent', userId: user.id },
+          reason: 'draft_sent',
         })
       }
 

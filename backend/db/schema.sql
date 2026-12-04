@@ -296,3 +296,33 @@ CREATE TABLE user_invitations (
 CREATE UNIQUE INDEX user_invitations_open_email_idx
   ON user_invitations (business_id, email)
   WHERE accepted_at IS NULL;
+
+-- Background job queue, used as a transactional outbox (see db/migrations/007_job_queue.sql for each column).
+-- business_id is NULL only for platform jobs that belong to no business.
+CREATE TABLE jobs (
+  id bigserial PRIMARY KEY,
+  business_id uuid REFERENCES businesses (id) ON DELETE CASCADE,
+  queue_name text NOT NULL CHECK (queue_name ~ '^[a-z][a-z0-9_]*$'),
+  payload jsonb NOT NULL DEFAULT '{}'::jsonb,
+  status text NOT NULL DEFAULT 'queued'
+    CHECK (status IN ('queued', 'running', 'succeeded', 'failed', 'cancelled', 'superseded')),
+  priority smallint NOT NULL DEFAULT 100,
+  run_at timestamptz NOT NULL DEFAULT now(),
+  attempt_count integer NOT NULL DEFAULT 0 CHECK (attempt_count >= 0),
+  maximum_attempt_count integer NOT NULL DEFAULT 5 CHECK (maximum_attempt_count >= 1),
+  locked_by text,
+  locked_until timestamptz,
+  lease_token uuid,
+  dedupe_key text,
+  last_error text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  finished_at timestamptz,
+  CONSTRAINT jobs_lease_only_while_running CHECK (
+    (status = 'running') = (locked_by IS NOT NULL AND locked_until IS NOT NULL AND lease_token IS NOT NULL)
+  )
+);
+CREATE INDEX jobs_ready_idx ON jobs (queue_name, priority, run_at) WHERE status = 'queued';
+CREATE INDEX jobs_running_locked_until_idx ON jobs (locked_until) WHERE status = 'running';
+CREATE INDEX jobs_running_business_idx ON jobs (queue_name, business_id) WHERE status = 'running';
+CREATE UNIQUE INDEX jobs_active_dedupe_key ON jobs (queue_name, business_id, dedupe_key) NULLS NOT DISTINCT
+  WHERE status IN ('queued', 'running') AND dedupe_key IS NOT NULL;

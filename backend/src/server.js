@@ -3,6 +3,9 @@ import { createApp } from './app.js'
 import { environmentConfig } from './config/environmentConfig.js'
 import { createSocketGateway } from './realtime/socketGateway.js'
 import { createSocketRealtimePublisher } from './realtime/realtimePublisher.js'
+import { pool } from './db/databasePool.js'
+import { createJobWorker } from './jobs/jobWorker.js'
+import { jobHandlers } from './jobs/jobHandlers.js'
 
 // Express and Socket.IO share one HTTP server. The HTTP server needs a request listener before Socket.IO
 // attaches to it, so the listener forwards to the app, which is built once the gateway exists.
@@ -14,5 +17,16 @@ const app = createApp({ realtimePublisher: createSocketRealtimePublisher(socketS
 const server = httpServer.listen(environmentConfig.port, () => {
   console.log(`API listening on port ${environmentConfig.port}`)
 })
+
+// Phase 1 option: run the job worker inside the API process instead of a separate `npm run worker`.
+// No signal handling yet (#53): jobs running at shutdown are put back by the reaper once their lease ends.
+if (environmentConfig.isJobWorkerInProcess) {
+  const jobWorker = createJobWorker({
+    pool,
+    connectionString: environmentConfig.databaseUrl,
+    handlers: jobHandlers,
+  })
+  await jobWorker.start()
+}
 
 export { server }

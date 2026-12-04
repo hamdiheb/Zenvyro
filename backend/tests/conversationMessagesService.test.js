@@ -159,3 +159,182 @@ describe('appendMessageInTransaction', () => {
     expect(realtimePublisher.publishedEvents).toEqual([])
   })
 })
+
+describe('appendMessageInTransaction with a clientMessageId (#34)', () => {
+  // Timing races can pass by luck once, so the concurrent test repeats a burst several times.
+  const DOUBLE_SUBMIT_BURST_COUNT = 5
+  const REQUESTS_PER_BURST = 4
+
+  function appendWithClientMessageId(realtimePublisher, input) {
+    return runConversationCommand({ realtimePublisher, failureMessage: FAILURE_MESSAGE }, (client) =>
+      appendMessageInTransaction(client, input),
+    )
+  }
+
+  function countPublished(realtimePublisher, eventType) {
+    return realtimePublisher.publishedEvents.filter((event) => event.type === eventType).length
+  }
+
+  it('saves one row and publishes one message.created when the same clientMessageId is sent concurrently', async () => {
+    const { businessId, customerId, conversationId } = await setUpConversation()
+
+    for (let burstIndex = 0; burstIndex < DOUBLE_SUBMIT_BURST_COUNT; burstIndex += 1) {
+      const realtimePublisher = createRecordingRealtimePublisher()
+      const input = {
+        businessId,
+        conversationId,
+        senderType: 'customer',
+        senderId: customerId,
+        body: `Double submit ${burstIndex}`,
+        clientMessageId: randomUUID(),
+      }
+
+      const results = await Promise.all(
+        Array.from({ length: REQUESTS_PER_BURST }, () => appendWithClientMessageId(realtimePublisher, input)),
+      )
+
+      expect(new Set(results.map((result) => result.message.id)).size).toBe(1)
+      expect(results.filter((result) => !result.replayed)).toHaveLength(1)
+      expect(countPublished(realtimePublisher, 'message.created')).toBe(1)
+    }
+
+    expect(await countMessages(conversationId)).toBe(DOUBLE_SUBMIT_BURST_COUNT)
+  })
+
+  it('returns the original message on a retry, without writing or publishing anything', async () => {
+    const { businessId, agentId, conversationId } = await setUpConversation()
+    const input = {
+      businessId,
+      conversationId,
+      senderType: 'agent',
+      senderId: agentId,
+      body: 'Your order has shipped',
+      clientMessageId: randomUUID(),
+    }
+
+    const firstResult = await appendWithClientMessageId(createRecordingRealtimePublisher(), input)
+    const retryPublisher = createRecordingRealtimePublisher()
+    const retryResult = await appendWithClientMessageId(retryPublisher, input)
+
+    expect(firstResult.replayed).toBe(false)
+    expect(retryResult.replayed).toBe(true)
+    expect(retryResult.message).toEqual(firstResult.message)
+    expect(retryPublisher.publishedEvents).toEqual([])
+    expect(await countMessages(conversationId)).toBe(1)
+  })
+
+  it('answers a staff retry with the saved message after the conversation was resolved, instead of 409', async () => {
+    const { businessId, agentId, conversationId } = await setUpConversation()
+    const input = {
+      businessId,
+      conversationId,
+      senderType: 'agent',
+      senderId: agentId,
+      body: 'Closing this now',
+      clientMessageId: randomUUID(),
+    }
+    const firstResult = await appendWithClientMessageId(createRecordingRealtimePublisher(), input)
+    await pool.query(`UPDATE conversations SET status = 'resolved', resolved_at = now() WHERE id = $1`, [conversationId])
+
+    const retryResult = await appendWithClientMessageId(createRecordingRealtimePublisher(), input)
+
+    expect(retryResult.replayed).toBe(true)
+    expect(retryResult.message.id).toBe(firstResult.message.id)
+  })
+
+  it('does not reopen a resolved conversation on a visitor retry', async () => {
+    const { businessId, customerId, conversationId } = await setUpConversation()
+    const input = {
+      businessId,
+      conversationId,
+      senderType: 'customer',
+      senderId: customerId,
+      body: 'Thanks!',
+      clientMessageId: randomUUID(),
+    }
+    await appendWithClientMessageId(createRecordingRealtimePublisher(), input)
+    await pool.query(`UPDATE conversations SET status = 'resolved', resolved_at = now() WHERE id = $1`, [conversationId])
+
+    const retryPublisher = createRecordingRealtimePublisher()
+    await appendWithClientMessageId(retryPublisher, input)
+
+    expect(await readConversationRow(conversationId)).toEqual(expect.objectContaining({ status: 'resolved' }))
+    expect(retryPublisher.publishedEvents).toEqual([])
+  })
+
+  it('refuses the same clientMessageId with a different body with 409, without revealing the stored message', async () => {
+    const { businessId, customerId, conversationId } = await setUpConversation()
+    const clientMessageId = randomUUID()
+    const baseInput = { businessId, conversationId, senderType: 'customer', senderId: customerId, clientMessageId }
+    await appendWithClientMessageId(createRecordingRealtimePublisher(), { ...baseInput, body: 'Original text' })
+
+    const failure = await appendWithClientMessageId(createRecordingRealtimePublisher(), {
+      ...baseInput,
+      body: 'Different text',
+    }).catch((error) => error)
+
+    expect(failure).toBeInstanceOf(ApplicationError)
+    expect(failure.statusCode).toBe(409)
+    expect(failure.message).not.toContain('Original text')
+    expect(await countMessages(conversationId)).toBe(1)
+  })
+
+  it('refuses a clientMessageId already used by another sender with 409', async () => {
+    const { businessId, customerId, agentId, conversationId } = await setUpConversation()
+    const clientMessageId = randomUUID()
+    const body = 'Same words'
+    await appendWithClientMessageId(createRecordingRealtimePublisher(), {
+      businessId,
+      conversationId,
+      senderType: 'customer',
+      senderId: customerId,
+      body,
+      clientMessageId,
+    })
+
+    const attempt = appendWithClientMessageId(createRecordingRealtimePublisher(), {
+      businessId,
+      conversationId,
+      senderType: 'agent',
+      senderId: agentId,
+      body,
+      clientMessageId,
+    })
+
+    await expect(attempt).rejects.toMatchObject({ statusCode: 409 })
+    expect(await countMessages(conversationId)).toBe(1)
+  })
+
+  it('saves two messages when the same clientMessageId is used in two conversations', async () => {
+    const { businessId, customerId, conversationId } = await setUpConversation()
+    const otherConversationResult = await pool.query(
+      `INSERT INTO conversations (business_id, customer_id, status) VALUES ($1, $2, 'open') RETURNING id`,
+      [businessId, customerId],
+    )
+    const otherConversationId = otherConversationResult.rows[0].id
+    const clientMessageId = randomUUID()
+    const baseInput = { businessId, senderType: 'customer', senderId: customerId, body: 'Hello', clientMessageId }
+
+    const firstResult = await appendWithClientMessageId(createRecordingRealtimePublisher(), {
+      ...baseInput,
+      conversationId,
+    })
+    const secondResult = await appendWithClientMessageId(createRecordingRealtimePublisher(), {
+      ...baseInput,
+      conversationId: otherConversationId,
+    })
+
+    expect(secondResult.replayed).toBe(false)
+    expect(secondResult.message.id).not.toBe(firstResult.message.id)
+  })
+
+  it('saves every message when no clientMessageId is sent, as before', async () => {
+    const { businessId, customerId, conversationId } = await setUpConversation()
+    const input = { businessId, conversationId, senderType: 'customer', senderId: customerId, body: 'Hi again' }
+
+    await appendWithClientMessageId(createRecordingRealtimePublisher(), input)
+    await appendWithClientMessageId(createRecordingRealtimePublisher(), input)
+
+    expect(await countMessages(conversationId)).toBe(2)
+  })
+})

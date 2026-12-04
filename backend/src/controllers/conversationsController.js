@@ -69,14 +69,16 @@ export function createConversationsController({ realtimePublisher }) {
     },
 
     async postConversationMessage(request, response) {
-      const { message } = await postStaffMessageToConversation({
+      const { message, replayed } = await postStaffMessageToConversation({
         businessId: request.authenticatedUser.businessId,
         staffUserId: request.authenticatedUser.id,
         conversationId: request.params.conversationId,
         body: request.validatedBody.body,
+        clientMessageId: request.validatedBody.clientMessageId,
         realtimePublisher,
       })
-      response.status(201).json({ message })
+      // 200 for a retry that found the message already saved, 201 when it was created now.
+      response.status(replayed ? 200 : 201).json({ message })
     },
   }
 }

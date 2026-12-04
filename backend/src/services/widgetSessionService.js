@@ -118,8 +118,14 @@ export async function getWidgetConversationWithRecentMessages({ widgetSession })
 }
 
 // A visitor message. The shared append rules reopen the conversation when it was resolved.
-export async function postVisitorMessageToWidgetConversation({ widgetSession, body, realtimePublisher }) {
-  const { message: messageRow } = await runConversationCommand(
+// replayed is true when clientMessageId matched a message already saved: nothing new was written.
+export async function postVisitorMessageToWidgetConversation({
+  widgetSession,
+  body,
+  clientMessageId = null,
+  realtimePublisher,
+}) {
+  const { message: messageRow, replayed } = await runConversationCommand(
     { realtimePublisher, failureMessage: MESSAGE_NOT_SENT_MESSAGE },
     (client) =>
       appendMessageInTransaction(client, {
@@ -128,7 +134,8 @@ export async function postVisitorMessageToWidgetConversation({ widgetSession, bo
         senderType: VISITOR_SENDER_TYPE,
         senderId: widgetSession.customer_id,
         body,
+        clientMessageId,
       }),
   )
-  return { message: toVisitorMessage(messageRow) }
+  return { message: toVisitorMessage(messageRow), replayed }
 }

@@ -7,14 +7,30 @@
 // so callers do not need to know about the split.
 const SENDER_ID_SQL = `COALESCE(sender_customer_id, sender_user_id) AS sender_id`
 
-export async function insertMessage(databaseExecutor, { businessId, conversationId, senderType, senderId, body }) {
+export async function insertMessage(
+  databaseExecutor,
+  { businessId, conversationId, senderType, senderId, body, clientMessageId = null },
+) {
   const senderCustomerId = senderType === 'customer' ? senderId ?? null : null
   const senderUserId = senderType === 'agent' ? senderId ?? null : null
   const result = await databaseExecutor.query(
-    `INSERT INTO messages (business_id, conversation_id, sender_type, sender_customer_id, sender_user_id, body)
-     VALUES ($1, $2, $3, $4, $5, $6)
+    `INSERT INTO messages
+       (business_id, conversation_id, sender_type, sender_customer_id, sender_user_id, body, client_message_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)
      RETURNING id, conversation_id, sender_type, ${SENDER_ID_SQL}, body, created_at`,
-    [businessId, conversationId, senderType, senderCustomerId, senderUserId, body],
+    [businessId, conversationId, senderType, senderCustomerId, senderUserId, body, clientMessageId],
+  )
+  return result.rows[0]
+}
+
+// The message a client already sent with this clientMessageId in this conversation, or undefined.
+// Used to answer a retry with the original message instead of inserting a second one.
+export async function findMessageByClientMessageId(databaseExecutor, { businessId, conversationId, clientMessageId }) {
+  const result = await databaseExecutor.query(
+    `SELECT id, conversation_id, sender_type, ${SENDER_ID_SQL}, body, created_at
+     FROM messages
+     WHERE business_id = $1 AND conversation_id = $2 AND client_message_id = $3`,
+    [businessId, conversationId, clientMessageId],
   )
   return result.rows[0]
 }

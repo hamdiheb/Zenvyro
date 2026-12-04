@@ -124,8 +124,14 @@ CREATE TABLE messages (
   sender_user_id uuid,
   body text NOT NULL,
   original_body text,
+  -- Idempotency keys (#34): a retried write finds the message it already made instead of adding a row.
+  client_message_id uuid,
+  source_draft_revision_id uuid,
+  ai_run_id uuid,
   created_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT messages_business_id_id_key UNIQUE (business_id, id),
+  CONSTRAINT messages_source_draft_revision_id_key UNIQUE (source_draft_revision_id),
+  CONSTRAINT messages_ai_run_id_key UNIQUE (ai_run_id),
   CONSTRAINT messages_business_conversation_fkey
     FOREIGN KEY (business_id, conversation_id) REFERENCES conversations (business_id, id) ON DELETE CASCADE,
   CONSTRAINT messages_business_sender_customer_fkey
@@ -140,6 +146,9 @@ CREATE TABLE messages (
   )
 );
 CREATE INDEX messages_conversation_created_idx ON messages (conversation_id, created_at);
+CREATE UNIQUE INDEX messages_conversation_client_message_id_key
+  ON messages (conversation_id, client_message_id)
+  WHERE client_message_id IS NOT NULL;
 
 CREATE TABLE business_rules (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

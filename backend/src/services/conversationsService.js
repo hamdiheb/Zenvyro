@@ -201,8 +201,16 @@ export async function listMessagesForConversation({ businessId, conversationId, 
 }
 
 // A staff reply. The shared append rules decide what happens when the conversation is resolved (409).
-export async function postStaffMessageToConversation({ businessId, staffUserId, conversationId, body, realtimePublisher }) {
-  const { message: messageRow } = await runConversationCommand(
+// replayed is true when clientMessageId matched a message already saved: nothing new was written.
+export async function postStaffMessageToConversation({
+  businessId,
+  staffUserId,
+  conversationId,
+  body,
+  clientMessageId = null,
+  realtimePublisher,
+}) {
+  const { message: messageRow, replayed } = await runConversationCommand(
     { realtimePublisher, failureMessage: MESSAGE_NOT_SENT_MESSAGE },
     (client) =>
       appendMessageInTransaction(client, {
@@ -211,7 +219,8 @@ export async function postStaffMessageToConversation({ businessId, staffUserId, 
         senderType: STAFF_SENDER_TYPE,
         senderId: staffUserId,
         body,
+        clientMessageId,
       }),
   )
-  return { message: toStaffMessage(messageRow) }
+  return { message: toStaffMessage(messageRow), replayed }
 }

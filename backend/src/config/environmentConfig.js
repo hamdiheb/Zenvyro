@@ -33,4 +33,6 @@ export const environmentConfig = Object.freeze({
   trustProxyHopCount: Number(process.env.TRUST_PROXY_HOP_COUNT ?? 0),
   geoIpLookupBaseUrl: (process.env.GEO_IP_LOOKUP_BASE_URL ?? '').replace(/\/+$/, ''),
   restCountriesBaseUrl: (process.env.REST_COUNTRIES_BASE_URL ?? '').replace(/\/+$/, ''),
+  // When true, the API process also runs the background job worker. Otherwise run `npm run worker`.
+  isJobWorkerInProcess: process.env.JOB_WORKER_IN_PROCESS === 'true',
 })

@@ -13,6 +13,11 @@ export function signInStaffUser({ email, password }) {
   return requestJson(`${AUTHENTICATION_BASE_PATH}/sign-in`, { method: 'POST', body: { email, password } })
 }
 
+// The token comes from the invitation link's URL fragment. It signs the new staff member in.
+export function acceptStaffInvitation({ token, name, password }) {
+  return requestJson(`${AUTHENTICATION_BASE_PATH}/accept-invitation`, { method: 'POST', body: { token, name, password } })
+}
+
 export function fetchCurrentUser() {
   return requestJson(`${AUTHENTICATION_BASE_PATH}/me`)
 }

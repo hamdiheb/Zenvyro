@@ -1,0 +1,76 @@
+.progress {
+  height: 6px;
+  margin-bottom: var(--space-4);
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--color-border);
+}
+
+.progressFill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--color-success);
+  transition: width 200ms ease;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  margin: 0 calc(var(--space-3) * -1);
+  border-radius: var(--radius-small);
+  color: inherit;
+  text-decoration: none;
+}
+
+.stepLink:hover {
+  background: var(--color-primary-soft);
+}
+
+.check {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-pill);
+}
+
+.checkDone {
+  border-color: var(--color-success);
+  background: var(--color-success);
+  color: var(--color-on-primary);
+}
+
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stepTitle {
+  font-weight: var(--font-weight-medium);
+}
+
+.stepTitleDone {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+}
+
+.stepDescription {
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+.chevron {
+  color: var(--color-text-muted);
+}

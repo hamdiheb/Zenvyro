@@ -28,10 +28,12 @@ const FEATURES = [
   { title: 'Real people on chat', description: 'Tap the bubble at the bottom-right.', icon: MessageCircle },
 ]
 
+// The fictional store has no inner pages, so every link returns to the top.
+const toStoreLinks = (labels) => labels.map((label) => ({ label, href: '#top' }))
 const FOOTER_COLUMNS = [
-  { title: 'Shop', links: ['New arrivals', 'Running', 'Everyday', 'Outdoor'] },
-  { title: 'Help', links: ['Shipping', 'Returns', 'Size guide'] },
-  { title: 'Company', links: ['About', 'Careers', 'Press'] },
+  { title: 'Shop', links: toStoreLinks(['New arrivals', 'Running', 'Everyday', 'Outdoor']) },
+  { title: 'Help', links: toStoreLinks(['Shipping', 'Returns', 'Size guide']) },
+  { title: 'Company', links: toStoreLinks(['About', 'Careers', 'Press']) },
 ]
 
 // A fictional storefront that embeds the widget exactly like a customer site would: by adding

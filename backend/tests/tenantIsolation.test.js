@@ -229,12 +229,16 @@ describe('tenant isolation in the database', () => {
       expect(result.rows.map((row) => row.table_name).sort()).toEqual([...TABLES_WITHOUT_BUSINESS_ID].sort())
     })
 
-    it('makes business_id NOT NULL on every table that has it', async () => {
+    // Tables where business_id may be NULL on purpose: jobs, whose platform jobs (for example cleanup)
+    // belong to no business. A job never links to another tenant table, only to businesses.
+    const TABLES_WITH_OPTIONAL_BUSINESS_ID = ['jobs']
+
+    it('makes business_id NOT NULL on every other table that has it', async () => {
       const result = await pool.query(
         `SELECT table_name FROM information_schema.columns
          WHERE table_schema = 'public' AND column_name = 'business_id' AND is_nullable = 'YES'`,
       )
-      expect(result.rows).toEqual([])
+      expect(result.rows.map((row) => row.table_name).sort()).toEqual([...TABLES_WITH_OPTIONAL_BUSINESS_ID].sort())
     })
 
     it('makes every foreign key from a tenant table include business_id on both sides', async () => {

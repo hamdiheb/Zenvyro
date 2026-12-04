@@ -69,6 +69,17 @@ Socket.IO runs on the same HTTP server as Express (`src/server.js`). Path: the S
 - Each conversation has one room, named `conversation:<conversationId>`.
 - A socket can join only a conversation that belongs to its own business. Another business's conversation, a missing one and a malformed id all return `Conversation not found.`
 - `message:created` is sent when `POST /api/conversations/:conversationId/messages` saves a message. Only sockets that joined the room receive it.
+
+### Duplicate messages (#34)
+
+Both message routes (`POST /api/conversations/:conversationId/messages` and `POST /api/widget/messages`) accept an optional `clientMessageId`, a UUID the client makes per message and reuses on every retry.
+
+- First send: 201, one row, one `message:created` event.
+- Same id again, same sender and same body: 200 with the original message. Nothing is written or published, and a resolved conversation is not reopened or refused.
+- Same id with another body or sender: 409, with a message that reveals nothing about the stored one.
+- Not a UUID: 400. Without the field, every send is saved, as before.
+
+Unique in the database per `(conversation_id, client_message_id)`. Migration `006_message_idempotency_keys.sql` also adds `messages.source_draft_revision_id` and `messages.ai_run_id` (each UNIQUE, no foreign key yet) for #42 and #44.
 - Each business also has one room, named `business:<businessId>`. Every staff socket joins it automatically on connect, with no join request. Visitor sockets never join it.
 - `conversation:created` is sent when a staff member creates a conversation (`POST /api/conversations`) or a visitor starts a chat (`POST /api/widget/sessions`).
 - `conversation:updated` is sent when a conversation's status, mode or assignee changes (`PATCH`), its labels change (`PUT .../labels`), or a staff or visitor message is saved. A visitor message can reopen a resolved conversation.
@@ -77,7 +88,8 @@ Socket.IO runs on the same HTTP server as Express (`src/server.js`). Path: the S
 ### Layout
 
 - `realtime/socketGateway.js`: authentication, join and leave handlers. Puts staff sockets in their business room.
-- `realtime/conversationRealtimePublisher.js`: sends `message:created` to a conversation room, and `conversation:created` / `conversation:updated` to a business room.
+- `realtime/realtimePublisher.js`: the realtime port. Services return plain events (`message.created`, `conversation.created`, `conversation.updated`). `createSocketRealtimePublisher(socketServer)` turns them into rooms and per-audience views, after the commit. `noopRealtimePublisher` is for tests.
+- `services/conversationMessagesService.js`: the one place a message is written (`appendMessageInTransaction`), with the sender rules (a customer reopens a resolved chat, an agent gets 409). `runConversationCommand` runs a write in a transaction and publishes its events only after COMMIT.
 - `realtime/realtimeEventNames.js`, `realtime/conversationRoomNames.js`: shared names.
 
 ## Website widget (customer chat)
@@ -92,7 +104,7 @@ Widget keys are `wk_` followed by 32 lowercase hex characters. For local develop
 |---|---|---|---|---|
 | POST | `/sessions` | `widgetKey` in body | 201 `{ sessionToken, business, customer, conversation }` | Creates the visitor customer, a conversation and a session token. `name` (default "Website visitor") and `email` are optional. Unknown key: 401. |
 | GET | `/session` | `Authorization: Bearer <sessionToken>` | 200 `{ business, conversation, messages }` | The visitor's conversation and newest 50 messages, oldest first. Only visitor-safe fields. |
-| POST | `/messages` | `Authorization: Bearer <sessionToken>` | 201 `{ message }` | Body `{ body }`, 1 to 5000 characters. Saved as a `customer` message. A resolved conversation is reopened. |
+| POST | `/messages` | `Authorization: Bearer <sessionToken>` | 201 `{ message }`, 200 on a retry | Body `{ body, clientMessageId? }`, body 1 to 5000 characters. Saved as a `customer` message. A resolved conversation is reopened. See duplicate messages below. |
 
 `business` is `{ name }`, the display name the widget shows in its header. No other business data is sent to visitors.
 
@@ -187,3 +199,39 @@ When a website visitor starts a chat (`POST /api/widget/sessions`), the API work
 `origin` shape: `{ status, countryCode, countryName, region, flagImageUrl, languages: [string], currencies: [{ code, name, symbol }], detectedAt }`. Visitors never see it.
 
 Layout: `services/geoOriginService.js`, stored with `repositories/conversationsRepository.js` (`updateConversationOrigin`). `GEO_IP_API_KEY` is not used by ipwho.is, which needs no key.
+
+## Background jobs (#37)
+
+Slow or unreliable work (AI calls, geo lookups, cleanup) runs as jobs, never inside an HTTP request. The queue is one PostgreSQL table, `jobs` (`db/migrations/007_job_queue.sql`), so it needs no new infrastructure.
+
+**Enqueue in the same transaction as the write that needs the job** (outbox pattern). Pass the transaction client:
+
+```js
+await runInTransaction(async (client) => {
+  const { message } = await appendMessageInTransaction(client, { ... })
+  await enqueueJob(client, { queueName: 'autopilot_reply', businessId, payload: { messageId: message.id }, dedupeKey: conversationId })
+})
+```
+
+The job commits or rolls back with the message. `NOTIFY` wakes the workers, and Postgres sends it only on commit.
+
+| Feature | How |
+|---|---|
+| Claiming | `FOR UPDATE SKIP LOCKED`, by `priority` (lower first), then `run_at`. |
+| Wake-up | `LISTEN jobs_queued`, plus a poll every 5 s for delayed jobs and missed notifications. |
+| Retries | Exponential backoff with jitter (per queue: base 1 s, max 5 min). `maximumAttemptCount` per job (default 5). |
+| Poison jobs | After the last attempt, or on a `PermanentJobError`: `failed`, kept with `last_error`. |
+| Dead workers | Each claim takes a lease (`locked_until`, the queue's `timeoutMilliseconds`). A reaper puts back running jobs whose lease ended. A new `lease_token` per claim stops a late worker from overwriting the result. |
+| Dedupe | `dedupeKey`: at most one queued or running job per (queue, business, key). A second enqueue returns the existing job with `isDuplicate: true`. |
+| Delays | `runAt`. |
+| Bulkheads | Per-queue `concurrency` in each worker, and `perBusinessConcurrency` across workers. The tenant cap is soft with several workers. |
+| Cancel | `cancelQueuedJobs` and `supersedeQueuedJobs` (filters: business, queues, `dedupeKey`, `payloadContains`) in the caller's transaction. Running jobs are not touched: their handler re-checks the state. |
+| Shutdown | `worker.stop()` stops claiming, waits for running jobs, then gives the unfinished ones back without counting the attempt. |
+
+Handlers may run a job more than once (a worker can die after the work but before recording it). Make each one idempotent, for example with a unique key on what it writes (`messages.ai_run_id`).
+
+**Running the worker:** `npm run worker` (`src/worker.js`, the worker role), or set `JOB_WORKER_IN_PROCESS=true` to run it inside the API process (Phase 1, one instance). Queues are registered in `src/jobs/jobHandlers.js`. It is empty until the first async feature lands (#42, #44, #55, #56).
+
+**Why not a library:** graphile-worker and pg-boss both enqueue inside a transaction, but neither has a per-tenant in-flight cap. Neither can cancel or supersede by business or conversation without querying its own internal tables. Both also manage their own schema outside `db/migrations`. One table fits the raw-SQL style and the tenant rules. Switching later stays possible: callers only use `enqueueJob`, `cancelQueuedJobs` and `supersedeQueuedJobs`.
+
+Layout: `jobs/jobQueue.js` (enqueue and cancel API), `jobs/jobWorker.js` (worker), `jobs/jobHandlers.js` (queue registry), `repositories/jobsRepository.js` (SQL), `worker.js` (entry point). Tests: `tests/jobs.test.js`, including a real `SIGKILL` of a worker process in the middle of a job.

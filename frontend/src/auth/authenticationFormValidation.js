@@ -1,5 +1,5 @@
 // Mirrors backend/src/middleware/validateSignUpMiddleware.js so most mistakes are caught before a request.
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const PASSWORD_MINIMUM_LENGTH = 8
 const PASSWORD_MAXIMUM_LENGTH = 72
 const BUSINESS_NAME_MINIMUM_LENGTH = 2
@@ -36,6 +36,23 @@ export function findSignUpFieldErrors({ businessName, name, email, password }) {
     fieldErrors.password = 'Password must be at least 8 characters.'
   } else if (password.length > PASSWORD_MAXIMUM_LENGTH) {
     fieldErrors.password = 'Password must be at most 72 characters.'
+  }
+  return fieldErrors
+}
+
+export function findAcceptInvitationFieldErrors({ name, password }) {
+  const { name: nameError, password: passwordError } = findSignUpFieldErrors({
+    businessName: 'valid business name',
+    name,
+    email: 'valid@example.com',
+    password,
+  })
+  const fieldErrors = {}
+  if (nameError) {
+    fieldErrors.name = nameError
+  }
+  if (passwordError) {
+    fieldErrors.password = passwordError
   }
   return fieldErrors
 }

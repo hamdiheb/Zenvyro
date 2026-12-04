@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, CheckCircle2, ChevronDown, Clock, PanelRight, RotateCcw } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, CheckCircle2, ChevronDown, Clock, PanelRight, RotateCcw } from 'lucide-react'
 import { Avatar } from '../../ui/Avatar'
 import { Button } from '../../ui/Button'
 import { CountryFlag } from '../../ui/CountryFlag'
@@ -8,22 +8,40 @@ import { ModeBadge } from '../../ui/ModeBadge'
 import { StatusPill } from '../../ui/StatusPill'
 import styles from './ThreadHeader.module.css'
 
-// The actions offered depend on the current status: a resolved conversation can only be reopened.
-function buildStatusActions(currentStatus) {
-  if (currentStatus === 'resolved') {
-    return [{ status: 'open', label: 'Reopen', icon: RotateCcw }]
-  }
-  const statusActions = [{ status: 'resolved', label: 'Resolve', icon: CheckCircle2 }]
-  if (currentStatus !== 'pending') {
-    statusActions.push({ status: 'pending', label: 'Mark as pending', icon: Clock })
-  }
-  if (currentStatus !== 'open') {
-    statusActions.push({ status: 'open', label: 'Mark as open', icon: RotateCcw })
-  }
-  return statusActions
+// The moves the server's state machine allows (conversationStateMachine.js). Anything else would answer 409.
+const ALLOWED_STATUS_MOVES = {
+  open: ['resolved', 'pending', 'escalated'],
+  pending: ['resolved', 'open', 'escalated'],
+  escalated: ['resolved', 'open', 'pending'],
+  resolved: ['open'],
 }
 
-export function ThreadHeader({ conversation, onStatusChange, isUpdatingStatus, onBack, onToggleDetails, isDetailsOpen }) {
+const STATUS_ACTIONS = {
+  open: { label: 'Mark as open', icon: RotateCcw },
+  pending: { label: 'Mark as pending', icon: Clock },
+  escalated: { label: 'Escalate', icon: AlertTriangle },
+  resolved: { label: 'Resolve', icon: CheckCircle2 },
+}
+
+function buildStatusActions(currentStatus) {
+  return (ALLOWED_STATUS_MOVES[currentStatus] || []).map((targetStatus) => ({
+    status: targetStatus,
+    ...STATUS_ACTIONS[targetStatus],
+    label: currentStatus === 'resolved' ? 'Reopen' : STATUS_ACTIONS[targetStatus].label,
+  }))
+}
+
+// modeControls is the Take over / Hand back to AI button (ModeControls), passed in by the page.
+export function ThreadHeader({
+  conversation,
+  onStatusChange,
+  onEscalate,
+  isUpdatingStatus,
+  onBack,
+  onToggleDetails,
+  isDetailsOpen,
+  modeControls = null,
+}) {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const menuReference = useRef(null)
   const statusActions = buildStatusActions(conversation.status)
@@ -44,9 +62,14 @@ export function ThreadHeader({ conversation, onStatusChange, isUpdatingStatus, o
     return () => document.removeEventListener('mousedown', closeOnOutsideClick)
   }, [isMenuOpen])
 
+  // Escalating asks for an optional reason first, so it opens a dialog instead of changing the status.
   const chooseStatus = (nextStatus) => {
     setIsMenuOpen(false)
-    onStatusChange(nextStatus)
+    if (nextStatus === 'escalated') {
+      onEscalate()
+    } else {
+      onStatusChange(nextStatus)
+    }
   }
 
   return (
@@ -66,6 +89,7 @@ export function ThreadHeader({ conversation, onStatusChange, isUpdatingStatus, o
       </div>
 
       <div className={styles.actions}>
+        {modeControls}
         <div className={styles.splitButton} ref={menuReference}>
           <Button
             variant={primaryAction.status === 'resolved' ? 'primary' : 'secondary'}

@@ -124,8 +124,14 @@ CREATE TABLE messages (
   sender_user_id uuid,
   body text NOT NULL,
   original_body text,
+  -- Idempotency keys (#34): a retried write finds the message it already made instead of adding a row.
+  client_message_id uuid,
+  source_draft_revision_id uuid,
+  ai_run_id uuid,
   created_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT messages_business_id_id_key UNIQUE (business_id, id),
+  CONSTRAINT messages_source_draft_revision_id_key UNIQUE (source_draft_revision_id),
+  CONSTRAINT messages_ai_run_id_key UNIQUE (ai_run_id),
   CONSTRAINT messages_business_conversation_fkey
     FOREIGN KEY (business_id, conversation_id) REFERENCES conversations (business_id, id) ON DELETE CASCADE,
   CONSTRAINT messages_business_sender_customer_fkey
@@ -140,6 +146,9 @@ CREATE TABLE messages (
   )
 );
 CREATE INDEX messages_conversation_created_idx ON messages (conversation_id, created_at);
+CREATE UNIQUE INDEX messages_conversation_client_message_id_key
+  ON messages (conversation_id, client_message_id)
+  WHERE client_message_id IS NOT NULL;
 
 CREATE TABLE business_rules (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -287,3 +296,33 @@ CREATE TABLE user_invitations (
 CREATE UNIQUE INDEX user_invitations_open_email_idx
   ON user_invitations (business_id, email)
   WHERE accepted_at IS NULL;
+
+-- Background job queue, used as a transactional outbox (see db/migrations/007_job_queue.sql for each column).
+-- business_id is NULL only for platform jobs that belong to no business.
+CREATE TABLE jobs (
+  id bigserial PRIMARY KEY,
+  business_id uuid REFERENCES businesses (id) ON DELETE CASCADE,
+  queue_name text NOT NULL CHECK (queue_name ~ '^[a-z][a-z0-9_]*$'),
+  payload jsonb NOT NULL DEFAULT '{}'::jsonb,
+  status text NOT NULL DEFAULT 'queued'
+    CHECK (status IN ('queued', 'running', 'succeeded', 'failed', 'cancelled', 'superseded')),
+  priority smallint NOT NULL DEFAULT 100,
+  run_at timestamptz NOT NULL DEFAULT now(),
+  attempt_count integer NOT NULL DEFAULT 0 CHECK (attempt_count >= 0),
+  maximum_attempt_count integer NOT NULL DEFAULT 5 CHECK (maximum_attempt_count >= 1),
+  locked_by text,
+  locked_until timestamptz,
+  lease_token uuid,
+  dedupe_key text,
+  last_error text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  finished_at timestamptz,
+  CONSTRAINT jobs_lease_only_while_running CHECK (
+    (status = 'running') = (locked_by IS NOT NULL AND locked_until IS NOT NULL AND lease_token IS NOT NULL)
+  )
+);
+CREATE INDEX jobs_ready_idx ON jobs (queue_name, priority, run_at) WHERE status = 'queued';
+CREATE INDEX jobs_running_locked_until_idx ON jobs (locked_until) WHERE status = 'running';
+CREATE INDEX jobs_running_business_idx ON jobs (queue_name, business_id) WHERE status = 'running';
+CREATE UNIQUE INDEX jobs_active_dedupe_key ON jobs (queue_name, business_id, dedupe_key) NULLS NOT DISTINCT
+  WHERE status IN ('queued', 'running') AND dedupe_key IS NOT NULL;

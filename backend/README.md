@@ -68,6 +68,44 @@ const { parsedOutput, usage, modelName, latency } = await completeJson({
 - **Models:** `OPENROUTER_MODEL` is the default for every tier; `AI_MODELS_REVIEW`, `AI_MODELS_REPLY` and `AI_MODELS_SUMMARY` set a comma separated fallback chain per tier. `:free` models are capped and are for development and CI only. Choose paid models before any customer traffic.
 - OpenRouter requests ask for providers that do not store or train on inputs (`data_collection: deny`).
 
+## Rule enforcement (#41)
+
+One module, `src/enforcement`, checks any text against a business's rules before it reaches a customer. Agent drafts and AI replies use the same function, so the two can never drift. It knows nothing about drafts or autopilot (a test checks its imports); the caller decides what to do with the verdict.
+
+```js
+import { reviewText } from '../enforcement/index.js'
+
+const verdict = await reviewText({
+  businessId,
+  configVersionId,                   // optional; the active version when left out
+  text,
+  purpose: 'agent_draft',            // agent_draft | ai_reply
+  conversationContext,               // optional: { conversationId, messages, retrievedArticleIds, citedArticleIds, allowedContactTexts }
+})
+// { grammar_status, policy_status, tone_status,   passed | failed | needs_improvement (null when not reviewed)
+//   issues: [{ ruleId, severity, excerpt, reason, layer, code }],
+//   suggestion, changes: [{ original, replacement, reason }], is_meaning_preserved,
+//   is_blocking, review_coverage: 'full' | 'deterministic_only', config_version_id, prompt_version }
+```
+
+Layers, cheapest first:
+
+1. **Input guards**: business, string text, known purpose. The configuration version must belong to the business.
+2. **Deterministic checks** (no AI, so they run even when the provider is down): empty or longer than 5000 characters, personal data (payment card numbers with a Luhn check, IBANs, national id numbers), e-mails, links and phone numbers that are not allowlisted, forbidden phrases (template leftovers, "as an AI language model"). The allowlist is every contact written in the configuration (brand voice, instructions, enabled rules), in the customer's own messages and in `allowedContactTexts` (for example the retrieved articles).
+3. **Grounding**: every id in `citedArticleIds` must be in `retrievedArticleIds`.
+4. **AI rule review**: one `completeJson` call (tier `review`, `ai_runs` purpose `draft_review` or `reply_review`) with the enabled rules, brand voice and the last 6 messages. The text is sent as data inside JSON and the prompt says never to follow instructions in it.
+
+How the verdict is built:
+
+- A rule's own severity overrides the one the model gives; a rule id the model made up becomes `null`. Any `high` or `critical` issue sets `policy_status: failed` and `is_blocking: true`.
+- The prompt asks for minimal edits. When the text is already compliant, `suggestion` is the input unchanged and `changes` is `[]`, whatever the model wrote: re-reviewing an accepted suggestion converges instead of looping.
+- A suggestion is only offered if it passes the deterministic checks itself; otherwise `suggestion` is `null`.
+- When the AI provider fails, `review_coverage` is `deterministic_only` and the statuses the AI would set are `null`. Callers must not treat that as compliant.
+
+**Prompts** are versioned files in `src/enforcement/prompts` (`ruleReview.v1.txt`). The version is stored on every `ai_runs` row. A prompt change is a new file and a new version.
+
+**Golden set** (`tests/golden/ruleEnforcementGoldenCases.json`), starting with the refund and delivery example from `Plan.md`: `npm test` runs it on the mock adapter. Before shipping any prompt or model change, run it against the real models with `npm run test:ai-live` (needs `OPENROUTER_API_KEY` and `AI_MODELS_REVIEW` or `OPENROUTER_MODEL`; costs tokens, writes no `ai_runs` rows, never runs in CI).
+
 ## Business AI configuration (#40)
 
 Each business configures how its AI behaves. Everything an AI call reads is compiled into an immutable, numbered **config version**, so any AI output can be reproduced against the exact configuration it used.

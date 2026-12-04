@@ -1,5 +1,6 @@
 import { useLocation } from 'react-router-dom'
-import { BookOpen, Inbox, LayoutGrid, MessageSquare, PanelLeft, UserCheck, Workflow } from 'lucide-react'
+import { BookOpen, Inbox, LayoutGrid, MessageSquare, PanelLeft, UserCheck, Users, Workflow } from 'lucide-react'
+import { canManageStaff } from '../../../team/staffRoles.js'
 import { BrandLogo } from '../../ui/BrandLogo'
 import { IconButton } from '../../ui/IconButton'
 import { SidebarNavItem } from '../SidebarNavItem'
@@ -49,6 +50,7 @@ export function Sidebar({ businessName, currentUser, isCollapsed, onToggleCollap
         <p className={styles.sectionTitle}>{isCollapsed ? '' : 'Workspace'}</p>
         <SidebarNavItem icon={Workflow} label="Rules" tag="Soon" isDisabled isCollapsed={isCollapsed} />
         <SidebarNavItem icon={BookOpen} label="Knowledge base" tag="Soon" isDisabled isCollapsed={isCollapsed} />
+        {canManageStaff(currentUser) && <SidebarNavItem to="/team" icon={Users} label="Team" isCollapsed={isCollapsed} />}
 
         <p className={styles.sectionTitle}>{isCollapsed ? '' : 'Channels'}</p>
         <SidebarNavItem to="/agent" icon={MessageSquare} label="Website Chat" isCollapsed={isCollapsed} isActive={false} />

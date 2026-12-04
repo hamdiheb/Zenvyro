@@ -40,6 +40,26 @@ export function findSignUpFieldErrors({ businessName, name, email, password }) {
   return fieldErrors
 }
 
+// Mirrors backend/src/middleware/validateAcceptInvitationMiddleware.js. Email and role come from the invitation.
+export function findAcceptInvitationFieldErrors({ name, password }) {
+  const fieldErrors = {}
+  if (!name.trim()) {
+    fieldErrors.name = 'Enter your name.'
+  } else if (name.trim().length > TEXT_MAXIMUM_LENGTH) {
+    fieldErrors.name = 'Name must be at most 120 characters.'
+  }
+  if (password.length < PASSWORD_MINIMUM_LENGTH) {
+    fieldErrors.password = 'Password must be at least 8 characters.'
+  } else if (password.length > PASSWORD_MAXIMUM_LENGTH) {
+    fieldErrors.password = 'Password must be at most 72 characters.'
+  }
+  return fieldErrors
+}
+
+export function isValidEmailText(emailText) {
+  return EMAIL_PATTERN.test(emailText.trim())
+}
+
 // The API returns one message per error. Show it under the field it is about, or above the button.
 export function placeServerError(serverMessage) {
   const lowerCaseMessage = serverMessage.toLowerCase()

@@ -13,6 +13,14 @@ export function signInStaffUser({ email, password }) {
   return requestJson(`${AUTHENTICATION_BASE_PATH}/sign-in`, { method: 'POST', body: { email, password } })
 }
 
+// Public: the invitation token is the credential. Creates the staff member and starts their session.
+export function acceptStaffInvitation({ token, name, password }) {
+  return requestJson(`${AUTHENTICATION_BASE_PATH}/accept-invitation`, {
+    method: 'POST',
+    body: { token, name, password },
+  })
+}
+
 export function fetchCurrentUser() {
   return requestJson(`${AUTHENTICATION_BASE_PATH}/me`)
 }

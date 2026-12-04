@@ -42,14 +42,11 @@ except OSError:
 
 branch = git("rev-parse", "--abbrev-ref", "HEAD").strip()
 print(
-    "There are uncommitted changes. Before finishing, end your reply with a 'Ready to commit' "
-    "section that contains:\n"
-    "1. A Conventional Commits message (type(scope): summary, plus a short body if useful), "
-    "matching the style of `git log`.\n"
-    f"2. The exact commands for the user to run manually on branch `{branch}`: "
-    "`git add <files>`, `git commit -m ...`, `git push origin " + branch + "`.\n"
-    "Do NOT run git commit or git push yourself. If the work is not finished yet, say so "
-    "briefly instead of proposing a commit.",
+    f"There are uncommitted changes on branch `{branch}`. If the work is finished, commit it "
+    "yourself with a Conventional Commits message (type(scope): summary, plus a short body if "
+    "useful) matching the style of `git log`, staging only the files that belong to this change, "
+    f"then push with `git push -u origin {branch}`. Never commit or push directly to main. "
+    "If the work is not finished yet, say so briefly instead of committing.",
     file=sys.stderr,
 )
 sys.exit(2)

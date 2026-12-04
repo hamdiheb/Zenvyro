@@ -4,50 +4,68 @@ import { validateConversationIdMiddleware } from '../middleware/validateConversa
 import { validateCreateConversationMiddleware } from '../middleware/validateCreateConversationMiddleware.js'
 import { validateListConversationsMiddleware } from '../middleware/validateListConversationsMiddleware.js'
 import { validateUpdateConversationMiddleware } from '../middleware/validateUpdateConversationMiddleware.js'
-import { requireRoleToHandBackToAiMiddleware } from '../middleware/requireRoleToHandBackToAiMiddleware.js'
 import { validateListMessagesMiddleware } from '../middleware/validateListMessagesMiddleware.js'
 import { validatePostMessageMiddleware } from '../middleware/validatePostMessageMiddleware.js'
 import { validateSetConversationLabelsMiddleware } from '../middleware/validateSetConversationLabelsMiddleware.js'
 import {
-  createConversation,
-  listConversations,
-  getConversation,
-  updateConversation,
-  listConversationMessages,
-  postConversationMessage,
-  setConversationLabels,
-} from '../controllers/conversationsController.js'
+  validateCreateDraftMiddleware,
+  validateListDraftsMiddleware,
+} from '../middleware/validateMessageDraftMiddleware.js'
+import { createConversationsController } from '../controllers/conversationsController.js'
 
 // Mounted at /api/conversations in app.js. Every endpoint needs a staff session.
-export const conversationsRoutes = Router()
+// The app passes in the realtime publisher, so tests and the server can each choose their own.
+// draftsController serves the Copilot draft endpoints under a conversation (#42).
+export function createConversationsRoutes({ realtimePublisher, draftsController }) {
+  const conversationsRoutes = Router()
+  const controller = createConversationsController({ realtimePublisher })
 
-conversationsRoutes.use(requireSessionMiddleware)
+  conversationsRoutes.use(requireSessionMiddleware)
 
-conversationsRoutes.post('/', validateCreateConversationMiddleware, createConversation)
-conversationsRoutes.get('/', validateListConversationsMiddleware, listConversations)
-conversationsRoutes.get('/:conversationId', validateConversationIdMiddleware, getConversation)
-conversationsRoutes.patch(
-  '/:conversationId',
-  validateConversationIdMiddleware,
-  validateUpdateConversationMiddleware,
-  requireRoleToHandBackToAiMiddleware,
-  updateConversation,
-)
-conversationsRoutes.get(
-  '/:conversationId/messages',
-  validateConversationIdMiddleware,
-  validateListMessagesMiddleware,
-  listConversationMessages,
-)
-conversationsRoutes.put(
-  '/:conversationId/labels',
-  validateConversationIdMiddleware,
-  validateSetConversationLabelsMiddleware,
-  setConversationLabels,
-)
-conversationsRoutes.post(
-  '/:conversationId/messages',
-  validateConversationIdMiddleware,
-  validatePostMessageMiddleware,
-  postConversationMessage,
-)
+  conversationsRoutes.post('/', validateCreateConversationMiddleware, controller.createConversation)
+  conversationsRoutes.get('/', validateListConversationsMiddleware, controller.listConversations)
+  conversationsRoutes.get('/:conversationId', validateConversationIdMiddleware, controller.getConversation)
+  conversationsRoutes.patch(
+    '/:conversationId',
+    validateConversationIdMiddleware,
+    validateUpdateConversationMiddleware,
+    controller.updateConversation,
+  )
+  // Mode commands (#43). Who may hand back is a business setting (Q8), checked by the service.
+  conversationsRoutes.post('/:conversationId/takeover', validateConversationIdMiddleware, controller.takeOverConversation)
+  conversationsRoutes.post('/:conversationId/hand-to-ai', validateConversationIdMiddleware, controller.handConversationToAi)
+  conversationsRoutes.get('/:conversationId/events', validateConversationIdMiddleware, controller.listConversationEvents)
+  conversationsRoutes.get(
+    '/:conversationId/messages',
+    validateConversationIdMiddleware,
+    validateListMessagesMiddleware,
+    controller.listConversationMessages,
+  )
+  conversationsRoutes.put(
+    '/:conversationId/labels',
+    validateConversationIdMiddleware,
+    validateSetConversationLabelsMiddleware,
+    controller.setConversationLabels,
+  )
+  // In Human Mode this answers 409: staff replies there go through drafts (#42). It still serves AI Mode.
+  conversationsRoutes.post(
+    '/:conversationId/messages',
+    validateConversationIdMiddleware,
+    validatePostMessageMiddleware,
+    controller.postConversationMessage,
+  )
+  conversationsRoutes.post(
+    '/:conversationId/drafts',
+    validateConversationIdMiddleware,
+    validateCreateDraftMiddleware,
+    draftsController.createDraft,
+  )
+  conversationsRoutes.get(
+    '/:conversationId/drafts',
+    validateConversationIdMiddleware,
+    validateListDraftsMiddleware,
+    draftsController.listConversationDrafts,
+  )
+
+  return conversationsRoutes
+}

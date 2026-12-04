@@ -3,45 +3,38 @@ import {
   getWidgetConversationWithRecentMessages,
   postVisitorMessageToWidgetConversation,
 } from '../services/widgetSessionService.js'
-import {
-  publishMessageCreatedToConversation,
-  publishConversationCreatedToBusiness,
-  publishConversationUpdatedToBusiness,
-} from '../realtime/conversationRealtimePublisher.js'
 
 // The widget is embedded on other websites, so these handlers never read the staff session cookie.
-export async function startWidgetSession(request, response) {
-  const { businessId, inboxConversation, ...widgetSession } = await startWidgetSessionForWidgetKey({
-    widgetKey: request.validatedBody.widgetKey,
-    visitorName: request.validatedBody.visitorName,
-    visitorEmail: request.validatedBody.visitorEmail,
-    ipAddress: request.ip,
-  })
-  // The new conversation appears in the business's inbox right away. The visitor is not in that room.
-  publishConversationCreatedToBusiness(request.app.get('socketServer'), { businessId, conversation: inboxConversation })
-  response.status(201).json(widgetSession)
-}
+// The publisher is passed to the services, which publish after their commit. Controllers never publish.
+export function createWidgetController({ realtimePublisher }) {
+  return {
+    async startWidgetSession(request, response) {
+      const widgetSession = await startWidgetSessionForWidgetKey({
+        widgetKey: request.validatedBody.widgetKey,
+        visitorName: request.validatedBody.visitorName,
+        visitorEmail: request.validatedBody.visitorEmail,
+        ipAddress: request.ip,
+        realtimePublisher,
+      })
+      response.status(201).json(widgetSession)
+    },
 
-export async function getWidgetSession(request, response) {
-  const conversationWithMessages = await getWidgetConversationWithRecentMessages({
-    widgetSession: request.widgetSession,
-  })
-  response.status(200).json(conversationWithMessages)
-}
+    async getWidgetSession(request, response) {
+      const conversationWithMessages = await getWidgetConversationWithRecentMessages({
+        widgetSession: request.widgetSession,
+      })
+      response.status(200).json(conversationWithMessages)
+    },
 
-export async function postWidgetMessage(request, response) {
-  const { message, conversation } = await postVisitorMessageToWidgetConversation({
-    widgetSession: request.widgetSession,
-    body: request.validatedBody.body,
-  })
-  // Saved and committed, so the agent inbox and the visitor's own socket can receive it live.
-  const socketServer = request.app.get('socketServer')
-  publishMessageCreatedToConversation(socketServer, {
-    conversationId: message.conversationId,
-    message,
-  })
-  // A visitor message can also reopen a resolved conversation, so the business's list gets the new state.
-  const businessId = request.widgetSession.business_id
-  publishConversationUpdatedToBusiness(socketServer, { businessId, conversation })
-  response.status(201).json({ message })
+    async postWidgetMessage(request, response) {
+      const { message, replayed } = await postVisitorMessageToWidgetConversation({
+        widgetSession: request.widgetSession,
+        body: request.validatedBody.body,
+        clientMessageId: request.validatedBody.clientMessageId,
+        realtimePublisher,
+      })
+      // 200 for a retry that found the message already saved, 201 when it was created now.
+      response.status(replayed ? 200 : 201).json({ message })
+    },
+  }
 }

@@ -1,7 +1,8 @@
 import request from 'supertest'
 import { createServer } from 'node:http'
 import { io as createSocketClient } from 'socket.io-client'
-import { app } from '../src/app.js'
+import { createApp } from '../src/app.js'
+import { createSocketRealtimePublisher } from '../src/realtime/realtimePublisher.js'
 import { environmentConfig } from '../src/config/environmentConfig.js'
 import { createSocketGateway } from '../src/realtime/socketGateway.js'
 import { pool } from '../src/db/databasePool.js'
@@ -15,6 +16,7 @@ import {
   clearTestDatabase,
   closeTestDatabase,
 } from './helpers/databaseTestHelper.js'
+import { sendApprovedStaffReply } from './helpers/draftTestHelper.js'
 
 const SESSION_COOKIE_NAME = environmentConfig.sessionCookieName
 
@@ -31,7 +33,11 @@ async function signUpBusinessOwner({ businessName, email }) {
   if (response.status !== 201) {
     throw new Error(`Sign-up failed with ${response.status}: ${JSON.stringify(response.body)}`)
   }
-  return { cookieHeader: extractSessionCookieHeader(response), businessId: response.body.business.id }
+  return {
+    cookieHeader: extractSessionCookieHeader(response),
+    businessId: response.body.business.id,
+    userId: response.body.user.id,
+  }
 }
 
 // Waits for the client to connect, or rejects with the server's connect error message.
@@ -53,12 +59,14 @@ function connectSocketClient(serverPort, cookieHeader) {
 
 let httpServer
 let serverPort
+let app
 
 beforeAll(async () => {
   await prepareTestDatabase()
-  httpServer = createServer(app)
-  // The same wiring as server.js: controllers find the gateway through app.get('socketServer').
-  app.set('socketServer', createSocketGateway(httpServer))
+  // The same wiring as server.js: the HTTP server forwards to the app, which is built once the gateway exists.
+  httpServer = createServer((request, response) => app(request, response))
+  const socketServer = createSocketGateway(httpServer)
+  app = createApp({ realtimePublisher: createSocketRealtimePublisher(socketServer) })
   await new Promise((resolve) => httpServer.listen(0, resolve))
   serverPort = httpServer.address().port
 })
@@ -195,10 +203,7 @@ describe('message broadcast to a conversation room', () => {
     const receivedMessagePromise = new Promise((resolve) => {
       joinedSocketClient.once(MESSAGE_CREATED_EVENT, resolve)
     })
-    const postResponse = await request(app)
-      .post(`/api/conversations/${conversationId}/messages`)
-      .set('Cookie', staffCookieHeader)
-      .send({ body: 'Hello from the agent' })
+    const postResponse = await sendApprovedStaffReply(app, { cookieHeader: staffCookieHeader, conversationId: conversationId, body: 'Hello from the agent' })
     expect(postResponse.status).toBe(201)
 
     const receivedEvent = await receivedMessagePromise
@@ -211,6 +216,30 @@ describe('message broadcast to a conversation room', () => {
 
     joinedSocketClient.close()
     bystanderSocketClient.close()
+  })
+
+  it('gives a staff socket in the room the sender id of the agent message', async () => {
+    const { cookieHeader, businessId, userId } = await signUpBusinessOwner({
+      businessName: 'Staff Sender Shop',
+      email: 'owner@staff-sender-shop.test',
+    })
+    const conversationId = await insertConversationForBusiness(businessId, 'Staff Sender Customer')
+
+    const staffSocketClient = await connectSocketClient(serverPort, cookieHeader)
+    try {
+      await emitWithAcknowledgement(staffSocketClient, CONVERSATION_JOIN_EVENT, { conversationId })
+      const receivedMessagePromise = new Promise((resolve) => {
+        staffSocketClient.once(MESSAGE_CREATED_EVENT, resolve)
+      })
+
+      const postResponse = await sendApprovedStaffReply(app, { cookieHeader: cookieHeader, conversationId: conversationId, body: 'Staff sender check' })
+      expect(postResponse.status).toBe(201)
+
+      const receivedEvent = await receivedMessagePromise
+      expect(receivedEvent.message.senderId).toBe(userId)
+    } finally {
+      staffSocketClient.close()
+    }
   })
 })
 
@@ -263,16 +292,38 @@ describe('website visitor sockets', () => {
       visitorSocketClient.once(MESSAGE_CREATED_EVENT, resolve)
     })
 
-    const replyResponse = await request(app)
-      .post(`/api/conversations/${conversation.id}/messages`)
-      .set('Cookie', staffCookieHeader)
-      .send({ body: 'Thanks for waiting, here is your answer' })
+    const replyResponse = await sendApprovedStaffReply(app, { cookieHeader: staffCookieHeader, conversationId: conversation.id, body: 'Thanks for waiting, here is your answer' })
     expect(replyResponse.status).toBe(201)
 
     const receivedEvent = await replyReceivedPromise
     expect(receivedEvent.conversationId).toBe(conversation.id)
     expect(receivedEvent.message.body).toBe('Thanks for waiting, here is your answer')
     visitorSocketClient.close()
+  })
+
+  it('hides the agent sender id from the visitor who receives an agent reply', async () => {
+    const { cookieHeader: staffCookieHeader, businessId } = await signUpBusinessOwner({
+      businessName: 'Visitor Sender Shop',
+      email: 'owner@visitor-sender-shop.test',
+    })
+    const widgetKey = await widgetKeyForBusiness(businessId)
+    const { sessionToken, conversation } = await startVisitorSession(widgetKey)
+
+    const visitorSocketClient = await connectVisitorSocketClient(serverPort, sessionToken)
+    try {
+      const replyReceivedPromise = new Promise((resolve) => {
+        visitorSocketClient.once(MESSAGE_CREATED_EVENT, resolve)
+      })
+
+      const replyResponse = await sendApprovedStaffReply(app, { cookieHeader: staffCookieHeader, conversationId: conversation.id, body: 'The visitor should not see which agent sent this' })
+      expect(replyResponse.status).toBe(201)
+
+      const receivedEvent = await replyReceivedPromise
+      expect(receivedEvent.message.body).toBe('The visitor should not see which agent sent this')
+      expect(receivedEvent.message).not.toHaveProperty('senderId')
+    } finally {
+      visitorSocketClient.close()
+    }
   })
 
   it('treats a socket with a widget token as a visitor even when the browser also sends a staff cookie', async () => {
@@ -290,10 +341,7 @@ describe('website visitor sockets', () => {
       visitorSocketClient.once(MESSAGE_CREATED_EVENT, resolve)
     })
 
-    const replyResponse = await request(app)
-      .post(`/api/conversations/${conversation.id}/messages`)
-      .set('Cookie', staffCookieHeader)
-      .send({ body: 'Reply while the agent is signed in in the same browser' })
+    const replyResponse = await sendApprovedStaffReply(app, { cookieHeader: staffCookieHeader, conversationId: conversation.id, body: 'Reply while the agent is signed in in the same browser' })
     expect(replyResponse.status).toBe(201)
 
     const receivedEvent = await replyReceivedPromise
@@ -433,10 +481,7 @@ describe('business inbox events', () => {
       CONVERSATION_UPDATED_EVENT,
       (event) => event.conversation.id === conversationId,
     )
-    const postResponse = await request(app)
-      .post(`/api/conversations/${conversationId}/messages`)
-      .set('Cookie', staffCookieHeader)
-      .send({ body: 'Checking in' })
+    const postResponse = await sendApprovedStaffReply(app, { cookieHeader: staffCookieHeader, conversationId: conversationId, body: 'Checking in' })
     expect(postResponse.status).toBe(201)
 
     const updatedEvent = await updatedEventPromise

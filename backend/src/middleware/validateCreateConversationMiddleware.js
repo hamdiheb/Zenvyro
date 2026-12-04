@@ -1,6 +1,5 @@
 import { ApplicationError } from '../utils/applicationError.js'
 import { readBodyText, isValidEmail, isValidUuid } from '../utils/inputValidation.js'
-import { MESSAGE_BODY_MAXIMUM_LENGTH } from '../utils/conversationValues.js'
 
 const CUSTOMER_NAME_MAXIMUM_LENGTH = 120
 const EXTERNAL_ID_MAXIMUM_LENGTH = 120
@@ -34,6 +33,7 @@ function readNewCustomerOrError(customerObject) {
 }
 
 // Exactly one of customerId (an existing customer) or customer (a new one) must be given.
+// firstMessageText was removed in #42: a staff reply goes through a draft and its review.
 export function validateCreateConversationMiddleware(request, _response, nextFunction) {
   const requestBody = request.body ?? {}
   const hasCustomerId = requestBody.customerId !== undefined
@@ -61,16 +61,14 @@ export function validateCreateConversationMiddleware(request, _response, nextFun
     newCustomer = newCustomerResult.newCustomer
   }
 
-  let firstMessageText = null
+  // The first reply used to be sent from here without review. Replies now go through drafts (#42), so the
+  // field is refused rather than ignored: a client that still sends it learns its text was not delivered.
   if (requestBody.firstMessageText !== undefined) {
-    firstMessageText = readBodyText(requestBody, 'firstMessageText').trim()
-    if (firstMessageText.length === 0 || firstMessageText.length > MESSAGE_BODY_MAXIMUM_LENGTH) {
-      return nextFunction(
-        new ApplicationError(400, `firstMessageText must be 1 to ${MESSAGE_BODY_MAXIMUM_LENGTH} characters.`),
-      )
-    }
+    return nextFunction(
+      new ApplicationError(400, 'firstMessageText is no longer accepted. Send the first reply as a draft.'),
+    )
   }
 
-  request.validatedBody = { customerId, newCustomer, firstMessageText }
+  request.validatedBody = { customerId, newCustomer }
   return nextFunction()
 }

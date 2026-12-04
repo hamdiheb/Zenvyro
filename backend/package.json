@@ -8,8 +8,10 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
+    "worker": "node src/worker.js",
     "test": "NODE_OPTIONS=--experimental-vm-modules jest --runInBand",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test:ai-live": "NODE_OPTIONS=--experimental-vm-modules jest --config jest.live.config.js --runInBand"
   },
   "engines": {
     "node": ">=20"

@@ -5,6 +5,8 @@ import { SignInPage } from './auth/SignInPage.jsx'
 import { SignUpPage } from './auth/SignUpPage.jsx'
 import { AcceptInvitationPage } from './auth/AcceptInvitationPage.jsx'
 import { OverviewPage } from './dashboard/OverviewPage.jsx'
+import { RulesPage } from './dashboard/RulesPage.jsx'
+import { KnowledgePage } from './dashboard/KnowledgePage.jsx'
 import { AgentInboxPage } from './agent/AgentInboxPage.jsx'
 import { WidgetPage } from './widget/WidgetPage.jsx'
 import { DemoStorePage } from './demoStore/DemoStorePage.jsx'
@@ -52,6 +54,22 @@ export function App() {
           element={
             <ProtectedRoute>
               <OverviewPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/dashboard/rules"
+          element={
+            <ProtectedRoute>
+              <RulesPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/dashboard/knowledge"
+          element={
+            <ProtectedRoute>
+              <KnowledgePage />
             </ProtectedRoute>
           }
         />

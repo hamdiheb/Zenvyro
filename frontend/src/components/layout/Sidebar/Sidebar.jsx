@@ -75,8 +75,8 @@ export function Sidebar({ businessName, currentUser, isCollapsed, onToggleCollap
         />
 
         {sectionTitle('AI and knowledge')}
-        <SidebarNavItem icon={Workflow} label="Business rules" tag="Soon" isDisabled isCollapsed={isCollapsed} />
-        <SidebarNavItem icon={BookOpen} label="Knowledge base" tag="Soon" isDisabled isCollapsed={isCollapsed} />
+        <SidebarNavItem to="/dashboard/rules" icon={Workflow} label="Business rules" isCollapsed={isCollapsed} />
+        <SidebarNavItem to="/dashboard/knowledge" icon={BookOpen} label="Knowledge base" isCollapsed={isCollapsed} />
         <SidebarNavItem icon={Sparkles} label="AI settings" tag="Soon" isDisabled isCollapsed={isCollapsed} />
 
         {sectionTitle('Workspace')}

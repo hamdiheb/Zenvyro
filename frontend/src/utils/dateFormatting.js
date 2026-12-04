@@ -28,6 +28,11 @@ export function formatMessageTime(timestamp) {
   return new Date(timestamp).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false })
 }
 
+// European date: "15/03/2027".
+export function formatEuropeanDate(timestamp) {
+  return new Date(timestamp).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' })
+}
+
 // European date and 24-hour time: "15/03/2027 14:05".
 export function formatEuropeanDateTime(timestamp) {
   const date = new Date(timestamp)

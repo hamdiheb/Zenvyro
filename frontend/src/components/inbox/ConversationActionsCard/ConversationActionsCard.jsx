@@ -7,21 +7,22 @@ import { LabelChip } from '../../ui/LabelChip'
 import { LabelPickerPopover } from '../LabelPickerPopover'
 import styles from './ConversationActionsCard.module.css'
 
-// There is no staff list endpoint yet, so assignment offers only "Assign to me" and "Unassign",
-// and another agent's name cannot be shown.
-function describeAssignee(assignedAgentId, currentUser) {
+// Assignment offers "Assign to me" and "Unassign". nameFor turns another agent's id into their name.
+function describeAssignee(assignedAgentId, currentUser, nameFor) {
   if (!assignedAgentId) {
     return { name: 'Unassigned', isAssigned: false }
   }
   if (assignedAgentId === currentUser?.id) {
     return { name: `${currentUser.name} (you)`, avatarName: currentUser.name, isAssigned: true }
   }
-  return { name: 'Another agent', avatarName: 'Agent', isAssigned: true }
+  const assigneeName = nameFor(assignedAgentId) || 'Another agent'
+  return { name: assigneeName, avatarName: assigneeName, isAssigned: true }
 }
 
 export function ConversationActionsCard({
   conversation,
   currentUser,
+  nameFor,
   allLabels,
   isSaving,
   onAssignToMe,
@@ -30,7 +31,7 @@ export function ConversationActionsCard({
   onCreateLabel,
 }) {
   const [isPickerOpen, setIsPickerOpen] = useState(false)
-  const assignee = describeAssignee(conversation.assignedAgentId, currentUser)
+  const assignee = describeAssignee(conversation.assignedAgentId, currentUser, nameFor)
   const isAssignedToMe = conversation.assignedAgentId === currentUser?.id
   const appliedLabels = conversation.labels || []
   const appliedLabelIds = appliedLabels.map((label) => label.id)

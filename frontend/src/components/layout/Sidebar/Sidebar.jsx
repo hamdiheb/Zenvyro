@@ -1,17 +1,35 @@
 import { useLocation } from 'react-router-dom'
-import { BookOpen, Inbox, LayoutGrid, MessageSquare, PanelLeft, UserCheck, Workflow } from 'lucide-react'
+import {
+  AlertTriangle,
+  BookOpen,
+  Code2,
+  History,
+  Inbox,
+  LayoutGrid,
+  MessageSquare,
+  PanelLeft,
+  Sparkles,
+  UserCheck,
+  Users,
+  Workflow,
+} from 'lucide-react'
+import { useEscalatedCount } from '../../../hooks/useEscalatedCount.js'
 import { BrandLogo } from '../../ui/BrandLogo'
 import { IconButton } from '../../ui/IconButton'
 import { SidebarNavItem } from '../SidebarNavItem'
 import { UserMenu } from '../UserMenu'
 import styles from './Sidebar.module.css'
 
-// Left navigation from 1.jpeg. Rules and Knowledge base stay disabled until Weeks 2 and 3.
-// Email and WhatsApp are post-MVP channels, so only Website Chat is listed.
+// Left navigation (DESIGN_GUIDELINES.md §6.1). Items without a page yet stay disabled with a "Soon" tag;
+// the tag goes when the page ships. Email and WhatsApp are post-MVP channels, so only Website Chat is listed.
 export function Sidebar({ businessName, currentUser, isCollapsed, onToggleCollapsed, onSignOut }) {
   const { pathname, search } = useLocation()
+  const { escalatedCount, isCountCapped } = useEscalatedCount()
   const isInboxRoute = pathname.startsWith('/agent')
-  const isAssignedToMeView = isInboxRoute && new URLSearchParams(search).get('view') === 'mine'
+  const inboxFilters = new URLSearchParams(search)
+  const isAssignedToMeView = isInboxRoute && inboxFilters.get('view') === 'mine'
+  const isEscalatedView = isInboxRoute && inboxFilters.get('status') === 'escalated'
+  const sectionTitle = (title) => <p className={styles.sectionTitle}>{isCollapsed ? '' : title}</p>
 
   return (
     <aside className={`${styles.sidebar} ${isCollapsed ? styles.collapsed : ''}`}>
@@ -29,14 +47,14 @@ export function Sidebar({ businessName, currentUser, isCollapsed, onToggleCollap
       )}
 
       <nav className={styles.navigation} aria-label="Main navigation">
-        <p className={styles.sectionTitle}>{isCollapsed ? '' : 'Main'}</p>
+        {sectionTitle('Main')}
         <SidebarNavItem to="/dashboard" icon={LayoutGrid} label="Overview" isCollapsed={isCollapsed} />
         <SidebarNavItem
           to="/agent"
           icon={Inbox}
           label="Inbox"
           isCollapsed={isCollapsed}
-          isActive={isInboxRoute && !isAssignedToMeView}
+          isActive={isInboxRoute && !isAssignedToMeView && !isEscalatedView}
         />
         <SidebarNavItem
           to="/agent?view=mine"
@@ -45,12 +63,28 @@ export function Sidebar({ businessName, currentUser, isCollapsed, onToggleCollap
           isCollapsed={isCollapsed}
           isActive={isAssignedToMeView}
         />
+        <SidebarNavItem
+          to="/agent?status=escalated"
+          icon={AlertTriangle}
+          label="Escalated"
+          isCollapsed={isCollapsed}
+          isActive={isEscalatedView}
+          badgeCount={escalatedCount}
+          badgeLabel={isCountCapped ? `${escalatedCount}+` : ''}
+          badgeDescription="escalated conversations"
+        />
 
-        <p className={styles.sectionTitle}>{isCollapsed ? '' : 'Workspace'}</p>
-        <SidebarNavItem icon={Workflow} label="Rules" tag="Soon" isDisabled isCollapsed={isCollapsed} />
+        {sectionTitle('AI and knowledge')}
+        <SidebarNavItem icon={Workflow} label="Business rules" tag="Soon" isDisabled isCollapsed={isCollapsed} />
         <SidebarNavItem icon={BookOpen} label="Knowledge base" tag="Soon" isDisabled isCollapsed={isCollapsed} />
+        <SidebarNavItem icon={Sparkles} label="AI settings" tag="Soon" isDisabled isCollapsed={isCollapsed} />
 
-        <p className={styles.sectionTitle}>{isCollapsed ? '' : 'Channels'}</p>
+        {sectionTitle('Workspace')}
+        <SidebarNavItem icon={Users} label="Team" tag="Soon" isDisabled isCollapsed={isCollapsed} />
+        <SidebarNavItem icon={Code2} label="Install widget" tag="Soon" isDisabled isCollapsed={isCollapsed} />
+        <SidebarNavItem icon={History} label="Configuration history" tag="Soon" isDisabled isCollapsed={isCollapsed} />
+
+        {sectionTitle('Channels')}
         <SidebarNavItem to="/agent" icon={MessageSquare} label="Website Chat" isCollapsed={isCollapsed} isActive={false} />
       </nav>
 

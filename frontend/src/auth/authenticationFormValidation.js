@@ -1,5 +1,5 @@
 // Mirrors backend/src/middleware/validateSignUpMiddleware.js so most mistakes are caught before a request.
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const PASSWORD_MINIMUM_LENGTH = 8
 const PASSWORD_MAXIMUM_LENGTH = 72
 const BUSINESS_NAME_MINIMUM_LENGTH = 2

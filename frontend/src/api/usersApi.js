@@ -6,3 +6,19 @@ const USERS_BASE_PATH = '/api/users'
 export function listStaffUsers() {
   return requestJson(USERS_BASE_PATH)
 }
+
+// Owners and admins only. Returns { invitation, invitationLink }. The link is valid for 7 days and is
+// present only while no mail provider delivers invitations, so the UI must cope with it being absent.
+export function createInvitation({ email, role }) {
+  return requestJson(`${USERS_BASE_PATH}/invitations`, { method: 'POST', body: { email, role } })
+}
+
+// role: admin | agent. The owner's role and your own cannot be changed (403). Returns { user }.
+export function updateUserRole(userId, role) {
+  return requestJson(`${USERS_BASE_PATH}/${userId}`, { method: 'PATCH', body: { role } })
+}
+
+// The owner and yourself cannot be removed (403). Returns nothing (204).
+export function removeUser(userId) {
+  return requestJson(`${USERS_BASE_PATH}/${userId}`, { method: 'DELETE' })
+}

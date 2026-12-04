@@ -20,13 +20,7 @@ export function listConversationMessages(conversationId, { cursor, limit } = {})
   return requestJson(`${CONVERSATIONS_BASE_PATH}/${conversationId}/messages${buildQueryString({ cursor, limit })}`)
 }
 
-// clientMessageId is reused on retries, so the server saves the message once (see usePendingClientMessageId).
-export function postConversationMessage(conversationId, messageBody, clientMessageId = null) {
-  return requestJson(`${CONVERSATIONS_BASE_PATH}/${conversationId}/messages`, {
-    method: 'POST',
-    body: clientMessageId ? { body: messageBody, clientMessageId } : { body: messageBody },
-  })
-}
+// Staff replies in Human Copilot go through drafts (draftsApi.js); the server answers 409 to a direct post.
 
 // Replaces the conversation's whole label set.
 export function setConversationLabels(conversationId, labelIds) {

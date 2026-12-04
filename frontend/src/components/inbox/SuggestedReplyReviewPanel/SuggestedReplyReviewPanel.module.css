@@ -1,0 +1,188 @@
+/* The review is AI output, so the panel carries the AI gradient as its top edge. */
+.panel {
+  position: relative;
+  max-height: 45vh;
+  container-type: inline-size;
+  margin: var(--space-3) var(--space-5) var(--space-4);
+  padding: var(--space-4);
+  overflow-y: auto;
+  border: 1px solid color-mix(in srgb, var(--color-ai-start) 22%, transparent);
+  border-radius: var(--radius-medium);
+  background: var(--color-ai-soft);
+  animation: slideUp var(--transition-medium);
+}
+
+.panel::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 3px;
+  background: var(--gradient-ai);
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-ai-start);
+}
+
+.failedTitle {
+  color: var(--color-danger);
+}
+
+.verdicts,
+.skeletonBadges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.skeletons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.note {
+  margin-top: var(--space-3);
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+.warning {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-small);
+  background: var(--color-warning-soft);
+  font-size: var(--font-size-small);
+  color: var(--color-warning-text);
+}
+
+.warning svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.issues {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.issue {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-size: var(--font-size-small);
+}
+
+.issue > :first-child {
+  flex-shrink: 0;
+}
+
+.excerpt {
+  font-weight: var(--font-weight-medium);
+}
+
+.comparison {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.column {
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+  background: var(--color-surface);
+}
+
+.suggestionColumn {
+  border-color: color-mix(in srgb, var(--color-ai-start) 35%, transparent);
+}
+
+.columnLabel {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-muted);
+}
+
+.suggestionLabel {
+  color: var(--color-ai-start);
+}
+
+.originalText,
+.original {
+  font-size: var(--font-size-body);
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.original {
+  margin: var(--space-3) 0 0;
+  padding: var(--space-3);
+  border-left: 3px solid var(--color-border-strong);
+  background: var(--color-surface);
+  border-radius: var(--radius-small);
+}
+
+.blocking {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-small);
+  background: var(--color-danger-soft);
+  font-size: var(--font-size-small);
+  color: var(--color-danger);
+}
+
+.blocking svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+/* The columns go side by side when the panel itself is wide enough, whatever the screen width. */
+@container (min-width: 560px) {
+  .comparison {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .panel {
+    margin: var(--space-3);
+  }
+}

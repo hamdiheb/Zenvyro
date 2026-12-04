@@ -199,3 +199,39 @@ When a website visitor starts a chat (`POST /api/widget/sessions`), the API work
 `origin` shape: `{ status, countryCode, countryName, region, flagImageUrl, languages: [string], currencies: [{ code, name, symbol }], detectedAt }`. Visitors never see it.
 
 Layout: `services/geoOriginService.js`, stored with `repositories/conversationsRepository.js` (`updateConversationOrigin`). `GEO_IP_API_KEY` is not used by ipwho.is, which needs no key.
+
+## Background jobs (#37)
+
+Slow or unreliable work (AI calls, geo lookups, cleanup) runs as jobs, never inside an HTTP request. The queue is one PostgreSQL table, `jobs` (`db/migrations/007_job_queue.sql`), so it needs no new infrastructure.
+
+**Enqueue in the same transaction as the write that needs the job** (outbox pattern). Pass the transaction client:
+
+```js
+await runInTransaction(async (client) => {
+  const { message } = await appendMessageInTransaction(client, { ... })
+  await enqueueJob(client, { queueName: 'autopilot_reply', businessId, payload: { messageId: message.id }, dedupeKey: conversationId })
+})
+```
+
+The job commits or rolls back with the message. `NOTIFY` wakes the workers, and Postgres sends it only on commit.
+
+| Feature | How |
+|---|---|
+| Claiming | `FOR UPDATE SKIP LOCKED`, by `priority` (lower first), then `run_at`. |
+| Wake-up | `LISTEN jobs_queued`, plus a poll every 5 s for delayed jobs and missed notifications. |
+| Retries | Exponential backoff with jitter (per queue: base 1 s, max 5 min). `maximumAttemptCount` per job (default 5). |
+| Poison jobs | After the last attempt, or on a `PermanentJobError`: `failed`, kept with `last_error`. |
+| Dead workers | Each claim takes a lease (`locked_until`, the queue's `timeoutMilliseconds`). A reaper puts back running jobs whose lease ended. A new `lease_token` per claim stops a late worker from overwriting the result. |
+| Dedupe | `dedupeKey`: at most one queued or running job per (queue, business, key). A second enqueue returns the existing job with `isDuplicate: true`. |
+| Delays | `runAt`. |
+| Bulkheads | Per-queue `concurrency` in each worker, and `perBusinessConcurrency` across workers. The tenant cap is soft with several workers. |
+| Cancel | `cancelQueuedJobs` and `supersedeQueuedJobs` (filters: business, queues, `dedupeKey`, `payloadContains`) in the caller's transaction. Running jobs are not touched: their handler re-checks the state. |
+| Shutdown | `worker.stop()` stops claiming, waits for running jobs, then gives the unfinished ones back without counting the attempt. |
+
+Handlers may run a job more than once (a worker can die after the work but before recording it). Make each one idempotent, for example with a unique key on what it writes (`messages.ai_run_id`).
+
+**Running the worker:** `npm run worker` (`src/worker.js`, the worker role), or set `JOB_WORKER_IN_PROCESS=true` to run it inside the API process (Phase 1, one instance). Queues are registered in `src/jobs/jobHandlers.js`. It is empty until the first async feature lands (#42, #44, #55, #56).
+
+**Why not a library:** graphile-worker and pg-boss both enqueue inside a transaction, but neither has a per-tenant in-flight cap. Neither can cancel or supersede by business or conversation without querying its own internal tables. Both also manage their own schema outside `db/migrations`. One table fits the raw-SQL style and the tenant rules. Switching later stays possible: callers only use `enqueueJob`, `cancelQueuedJobs` and `supersedeQueuedJobs`.
+
+Layout: `jobs/jobQueue.js` (enqueue and cancel API), `jobs/jobWorker.js` (worker), `jobs/jobHandlers.js` (queue registry), `repositories/jobsRepository.js` (SQL), `worker.js` (entry point). Tests: `tests/jobs.test.js`, including a real `SIGKILL` of a worker process in the middle of a job.

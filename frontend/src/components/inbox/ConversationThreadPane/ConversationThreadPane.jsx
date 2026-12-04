@@ -28,6 +28,9 @@ export function ConversationThreadPane({
   onBack,
   onToggleDetails,
   isDetailsOpen,
+  modeControls,
+  onTakeOver,
+  isChangingMode,
 }) {
   const scrollAreaReference = useRef(null)
   const isNearBottomReference = useRef(true)
@@ -62,6 +65,7 @@ export function ConversationThreadPane({
         onBack={onBack}
         onToggleDetails={onToggleDetails}
         isDetailsOpen={isDetailsOpen}
+        modeControls={modeControls}
       />
 
       <div className={styles.messageArea} ref={scrollAreaReference} onScroll={trackScrollPosition}>
@@ -103,6 +107,9 @@ export function ConversationThreadPane({
       <ReplyComposer
         key={conversation.id}
         isResolved={conversation.status === 'resolved'}
+        isAiMode={conversation.mode === 'ai'}
+        onTakeOver={onTakeOver}
+        isTakingOver={isChangingMode}
         onSend={onSendReply}
         onReopen={() => onStatusChange('open')}
         isReopening={isUpdatingStatus}

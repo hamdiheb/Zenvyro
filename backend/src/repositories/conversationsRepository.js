@@ -74,9 +74,10 @@ export async function findConversationForBusiness(databaseExecutor, { businessId
 }
 
 // Locks the row until the transaction ends, so two agents cannot change the same conversation at once.
+// Returns the fields the write rules check under the lock (status, mode, assignee).
 export async function lockConversationForBusiness(databaseExecutor, { businessId, conversationId }) {
   const result = await databaseExecutor.query(
-    `SELECT id, status
+    `SELECT id, status, mode, assigned_agent_id
      FROM conversations
      WHERE id = $1 AND business_id = $2
      FOR UPDATE`,
@@ -196,4 +197,15 @@ export async function touchConversationLastMessageAt(databaseExecutor, { busines
      WHERE id = $1 AND business_id = $2`,
     [conversationId, businessId],
   )
+}
+
+// Assigns an unassigned conversation. Returns false when it already had an assignee (nothing is changed).
+export async function assignUnassignedConversation(databaseExecutor, { businessId, conversationId, agentUserId }) {
+  const result = await databaseExecutor.query(
+    `UPDATE conversations
+     SET assigned_agent_id = $3, updated_at = now()
+     WHERE id = $1 AND business_id = $2 AND assigned_agent_id IS NULL`,
+    [conversationId, businessId, agentUserId],
+  )
+  return result.rowCount > 0
 }

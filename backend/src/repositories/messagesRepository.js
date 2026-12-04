@@ -7,20 +7,50 @@
 // so callers do not need to know about the split.
 const SENDER_ID_SQL = `COALESCE(sender_customer_id, sender_user_id) AS sender_id`
 
+// sourceDraftRevisionId is the approved draft revision this message was sent from (#42). It is unique, so one
+// revision can never produce two messages (I-H6).
 export async function insertMessage(
   databaseExecutor,
-  { businessId, conversationId, senderType, senderId, body, clientMessageId = null },
+  { businessId, conversationId, senderType, senderId, body, clientMessageId = null, sourceDraftRevisionId = null },
 ) {
   const senderCustomerId = senderType === 'customer' ? senderId ?? null : null
   const senderUserId = senderType === 'agent' ? senderId ?? null : null
   const result = await databaseExecutor.query(
     `INSERT INTO messages
-       (business_id, conversation_id, sender_type, sender_customer_id, sender_user_id, body, client_message_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)
+       (business_id, conversation_id, sender_type, sender_customer_id, sender_user_id, body, client_message_id,
+        source_draft_revision_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
      RETURNING id, conversation_id, sender_type, ${SENDER_ID_SQL}, body, created_at`,
-    [businessId, conversationId, senderType, senderCustomerId, senderUserId, body, clientMessageId],
+    [businessId, conversationId, senderType, senderCustomerId, senderUserId, body, clientMessageId, sourceDraftRevisionId],
   )
   return result.rows[0]
+}
+
+// The message a draft revision was sent as, or undefined. Used to answer a repeated approve with the first send.
+export async function findMessageBySourceDraftRevisionId(databaseExecutor, { businessId, sourceDraftRevisionId }) {
+  const result = await databaseExecutor.query(
+    `SELECT id, conversation_id, sender_type, ${SENDER_ID_SQL}, body, created_at
+     FROM messages
+     WHERE business_id = $1 AND source_draft_revision_id = $2`,
+    [businessId, sourceDraftRevisionId],
+  )
+  return result.rows[0]
+}
+
+// The newest messageCount messages of a conversation, oldest first. Context for an AI review.
+export async function findRecentMessagesForConversation(databaseExecutor, { businessId, conversationId, messageCount }) {
+  const result = await databaseExecutor.query(
+    `SELECT id, conversation_id, sender_type, ${SENDER_ID_SQL}, body, created_at
+     FROM (
+       SELECT * FROM messages
+       WHERE business_id = $1 AND conversation_id = $2
+       ORDER BY created_at DESC, id DESC
+       LIMIT $3
+     ) AS recent_messages
+     ORDER BY created_at, id`,
+    [businessId, conversationId, messageCount],
+  )
+  return result.rows
 }
 
 // The message a client already sent with this clientMessageId in this conversation, or undefined.

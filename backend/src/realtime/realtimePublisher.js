@@ -2,11 +2,14 @@ import {
   buildConversationRoomName,
   buildConversationVisitorRoomName,
   buildBusinessRoomName,
+  buildUserRoomName,
 } from './conversationRoomNames.js'
 import {
   MESSAGE_CREATED_EVENT,
   CONVERSATION_CREATED_EVENT,
   CONVERSATION_UPDATED_EVENT,
+  DRAFT_REVIEW_COMPLETED_EVENT,
+  DRAFT_REVIEW_FAILED_EVENT,
 } from './realtimeEventNames.js'
 import { toStaffMessage, toVisitorMessage } from '../services/messageViews.js'
 
@@ -17,6 +20,8 @@ import { toStaffMessage, toVisitorMessage } from '../services/messageViews.js'
 //   { type: 'message.created',      businessId, conversationId, message }   message is a messages row
 //   { type: 'conversation.created', businessId, conversation }              conversation is the public shape
 //   { type: 'conversation.updated', businessId, conversation }              conversation is the public shape
+//   { type: 'draft.review_completed', businessId, userId, draft }            draft is the draft view (#42)
+//   { type: 'draft.review_failed',    businessId, userId, draft }            sent to the author's user room
 //
 // Publish only after the database transaction has committed, so clients never see rolled-back data.
 // publish never throws: the data is already saved, so a failed broadcast is logged and dropped.
@@ -54,6 +59,17 @@ function publishSocketEvent(socketServer, event) {
       socketServer
         .to(buildBusinessRoomName(event.businessId))
         .emit(CONVERSATION_UPDATED_EVENT, { conversation: event.conversation })
+      return
+    case 'draft.review_completed':
+    case 'draft.review_failed':
+      socketServer
+        .to(buildUserRoomName(event.userId))
+        .emit(event.type === 'draft.review_completed' ? DRAFT_REVIEW_COMPLETED_EVENT : DRAFT_REVIEW_FAILED_EVENT, {
+          draftId: event.draft.id,
+          revisionId: event.draft.currentRevisionId,
+          status: event.draft.status,
+          draft: event.draft,
+        })
       return
     default:
       throw new Error(`Unknown realtime event type: ${event.type}`)

@@ -14,7 +14,7 @@ import {
 //
 //   reviewText({ businessId, configVersionId, text, purpose: 'agent_draft' | 'ai_reply', conversationContext })
 //     -> { grammar_status, policy_status, tone_status, issues, suggestion, changes, is_meaning_preserved,
-//          is_blocking, review_coverage, config_version_id, prompt_version }
+//          is_blocking, review_coverage, config_version_id, prompt_version, ai_run_id }
 //
 // conversationContext (all optional): { conversationId, messages: [{ role, content }], retrievedArticleIds,
 //   citedArticleIds, allowedContactTexts }.
@@ -94,7 +94,7 @@ export function createRuleEnforcement({
       text,
     })
     try {
-      const { parsedOutput, modelName } = await completeJson({
+      const { parsedOutput, modelName, aiRunId } = await completeJson({
         purpose: PURPOSE_TO_AI_RUN_PURPOSE[purpose],
         messages: [
           { role: 'system', content: systemPrompt },
@@ -110,7 +110,7 @@ export function createRuleEnforcement({
           retrievedArticleIds: conversationContext.retrievedArticleIds ?? [],
         },
       })
-      return { ...parsedOutput, modelName }
+      return { ...parsedOutput, modelName, aiRunId: aiRunId ?? null }
     } catch (error) {
       // A provider failure (timeout, circuit open, bad output) leaves the certain checks as the whole verdict.
       // Anything else is a programming error and must not be hidden.
@@ -181,5 +181,7 @@ function buildVerdict({ text, certainIssues, aiReview, enabledRules, allowlist, 
     review_coverage: reviewCoverage,
     config_version_id: configVersionId,
     prompt_version: promptVersion,
+    // The ai_runs row of the AI review, null when it did not run or its audit row could not be written.
+    ai_run_id: aiReview?.aiRunId ?? null,
   }
 }

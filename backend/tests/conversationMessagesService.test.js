@@ -26,8 +26,10 @@ afterAll(async () => {
   await closeTestDatabase()
 })
 
-// One business, a staff agent and a customer with a conversation in the given status.
-async function setUpConversation({ status = 'open' } = {}) {
+// One business, a staff agent and a customer with a conversation in the given status and mode.
+// AI Mode by default: there a staff message needs no draft, so these tests check the append rules themselves.
+// Human Mode staff messages need an approved draft revision (#42), tested below and in messageDrafts.test.js.
+async function setUpConversation({ status = 'open', mode = 'ai' } = {}) {
   const businessResult = await pool.query(
     `INSERT INTO businesses (name, slug, widget_key) VALUES ('Append Shop', 'append-shop', 'wk_append_shop') RETURNING id`,
   )
@@ -44,10 +46,10 @@ async function setUpConversation({ status = 'open' } = {}) {
     [businessId],
   )
   const conversationResult = await pool.query(
-    `INSERT INTO conversations (business_id, customer_id, status, resolved_at)
-     VALUES ($1, $2, $3, CASE WHEN $3::text = 'resolved' THEN now() ELSE NULL END)
+    `INSERT INTO conversations (business_id, customer_id, status, mode, resolved_at)
+     VALUES ($1, $2, $3, $4, CASE WHEN $3::text = 'resolved' THEN now() ELSE NULL END)
      RETURNING id`,
-    [businessId, customerResult.rows[0].id, status],
+    [businessId, customerResult.rows[0].id, status, mode],
   )
 
   return {
@@ -113,6 +115,39 @@ describe('appendMessageInTransaction', () => {
     expect(await countMessages(conversationId)).toBe(0)
     expect(await readConversationRow(conversationId)).toEqual(expect.objectContaining({ status: 'resolved' }))
     expect(realtimePublisher.publishedEvents).toEqual([])
+  })
+
+  it('refuses a staff message in Human Mode without a draft revision (#42), and saves nothing', async () => {
+    const { businessId, agentId, conversationId } = await setUpConversation({ mode: 'human' })
+    const realtimePublisher = createRecordingRealtimePublisher()
+
+    const attempt = runConversationCommand({ realtimePublisher, failureMessage: FAILURE_MESSAGE }, (client) =>
+      appendMessageInTransaction(client, {
+        businessId,
+        conversationId,
+        senderType: 'agent',
+        senderId: agentId,
+        body: 'Unreviewed reply',
+      }),
+    )
+
+    await expect(attempt).rejects.toMatchObject({ statusCode: 409, message: 'Replies must be approved through drafts.' })
+    expect(await countMessages(conversationId)).toBe(0)
+    expect(realtimePublisher.publishedEvents).toEqual([])
+  })
+
+  it('still accepts a customer message in Human Mode', async () => {
+    const { businessId, customerId, conversationId } = await setUpConversation({ mode: 'human' })
+    await runConversationCommand({ realtimePublisher: createRecordingRealtimePublisher(), failureMessage: FAILURE_MESSAGE }, (client) =>
+      appendMessageInTransaction(client, {
+        businessId,
+        conversationId,
+        senderType: 'customer',
+        senderId: customerId,
+        body: 'Hello?',
+      }),
+    )
+    expect(await countMessages(conversationId)).toBe(1)
   })
 
   it('answers 404 for a conversation that does not exist, instead of a 500', async () => {

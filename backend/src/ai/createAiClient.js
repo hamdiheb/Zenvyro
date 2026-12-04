@@ -7,7 +7,10 @@ import { createCircuitBreaker } from './decorators/circuitBreaker.js'
 // Builds completeJson, the AI provider port:
 //
 //   completeJson({ purpose, messages, jsonSchema, modelTier, timeoutInMilliseconds, audit })
-//     -> { parsedOutput, usage: { inputTokens, outputTokens }, modelName, latency }
+//     -> { parsedOutput, usage: { inputTokens, outputTokens }, modelName, latency, aiRunId }
+//
+// aiRunId is the id of the ai_runs row written for the call (null when no recordRun is given, or when writing
+// the row failed), so a caller can link its own result to the audit row.
 //
 // For each model of the tier, in order: skip it if its circuit is open, else call it with a timeout and
 // retries (429, 5xx, network only). If the reply is not valid JSON for the schema, ask the same model once
@@ -85,8 +88,8 @@ export function createAiClient({
         breaker.recordSuccess(modelName)
         const latency = now() - startedAt
         const usage = { inputTokens: counters.inputTokens, outputTokens: counters.outputTokens }
-        await writeRun({ status: 'succeeded', modelName, latency, counters, responsePayload: parsedOutput })
-        return { parsedOutput, usage, modelName, latency }
+        const aiRunId = await writeRun({ status: 'succeeded', modelName, latency, counters, responsePayload: parsedOutput })
+        return { parsedOutput, usage, modelName, latency, aiRunId }
       } catch (error) {
         lastError = error instanceof AiProviderError ? error : new AiProviderError(AI_ERROR_CODES.providerError, error.message, { cause: error })
         // Bad output or a bad request says nothing about the model's health; availability failures do.
@@ -103,9 +106,9 @@ export function createAiClient({
     throw failure
 
     async function writeRun({ status, modelName, latency, counters: runCounters, errorCode = null, responsePayload = null }) {
-      if (!recordRun) return
+      if (!recordRun) return null
       try {
-        await recordRun({
+        const recordedRunId = await recordRun({
           businessId: audit.businessId,
           conversationId: audit.conversationId ?? null,
           purpose,
@@ -123,9 +126,11 @@ export function createAiClient({
           requestPayload: { messages, jsonSchema },
           responsePayload,
         })
+        return recordedRunId ?? null
       } catch (error) {
         // The audit row must never turn a good AI answer into a failure.
         console.error('Writing the ai_runs row failed:', error.message)
+        return null
       }
     }
   }

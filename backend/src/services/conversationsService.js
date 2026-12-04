@@ -20,6 +20,8 @@ import {
 } from '../repositories/conversationsRepository.js'
 import { findMessagesPageForConversation } from '../repositories/messagesRepository.js'
 import { findUserInBusiness } from '../repositories/usersRepository.js'
+import { discardActiveDrafts } from '../repositories/messageDraftsRepository.js'
+import { RESOLVED_CONVERSATION_STATUS } from '../utils/conversationValues.js'
 import {
   countLabelsInBusiness,
   replaceConversationLabels,
@@ -58,8 +60,8 @@ async function findOrCreateCustomerForBusiness(transactionClient, { businessId, 
   return insertCustomer(transactionClient, { businessId, ...newCustomer })
 }
 
-// Creates a conversation for an existing customer or a new one, with an optional first message.
-export async function createConversationForBusiness({ businessId, staffUserId, input, realtimePublisher }) {
+// Creates a conversation for an existing customer or a new one. The first reply is sent as a draft (#42).
+export async function createConversationForBusiness({ businessId, input, realtimePublisher }) {
   const { conversation } = await runConversationCommand({ realtimePublisher, failureMessage: CONVERSATION_NOT_CREATED_MESSAGE }, async (client) => {
     const customerRow = input.customerId
       ? await findCustomerForBusiness(client, { businessId, customerId: input.customerId })
@@ -69,17 +71,6 @@ export async function createConversationForBusiness({ businessId, staffUserId, i
     }
 
     const conversationRow = await insertConversation(client, { businessId, customerId: customerRow.id })
-    if (input.firstMessageText) {
-      // The message events are dropped on purpose: nobody is in this new conversation's room yet.
-      await appendMessageInTransaction(client, {
-        businessId,
-        conversationId: conversationRow.id,
-        senderType: STAFF_SENDER_TYPE,
-        senderId: staffUserId,
-        body: input.firstMessageText,
-      })
-    }
-
     const savedConversationRow = await findConversationForBusiness(client, {
       businessId,
       conversationId: conversationRow.id,
@@ -145,6 +136,15 @@ export async function updateConversationForBusiness({ businessId, conversationId
     })
     if (!isUpdated) {
       throw new ApplicationError(404, CONVERSATION_NOT_FOUND_MESSAGE)
+    }
+
+    // Open drafts can no longer be sent once the AI owns the conversation or it is resolved (#42). The UPDATE
+    // above holds the conversation's row lock, so an approve cannot slip in between.
+    const draftDiscardReason = changes.mode === 'ai'
+      ? 'mode_changed'
+      : changes.status === RESOLVED_CONVERSATION_STATUS ? 'conversation_resolved' : null
+    if (draftDiscardReason) {
+      await discardActiveDrafts(client, { businessId, conversationId, reason: draftDiscardReason })
     }
 
     const conversationRow = await findConversationForBusiness(client, { businessId, conversationId })

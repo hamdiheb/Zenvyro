@@ -4,6 +4,8 @@ import cookieParser from 'cookie-parser'
 import { environmentConfig } from './config/environmentConfig.js'
 import { authenticationRoutes } from './routes/authenticationRoutes.js'
 import { createConversationsRoutes } from './routes/conversationsRoutes.js'
+import { createMessageDraftsRoutes } from './routes/messageDraftsRoutes.js'
+import { createMessageDraftsController } from './controllers/messageDraftsController.js'
 import { createWidgetRoutes } from './routes/widgetRoutes.js'
 import { labelsRoutes } from './routes/labelsRoutes.js'
 import { usersRoutes } from './routes/usersRoutes.js'
@@ -41,7 +43,9 @@ export function createApp({ realtimePublisher }) {
   app.use(cookieParser())
 
   app.use('/api/authentication', authenticationRoutes)
-  app.use('/api/conversations', createConversationsRoutes({ realtimePublisher }))
+  const draftsController = createMessageDraftsController({ realtimePublisher })
+  app.use('/api/conversations', createConversationsRoutes({ realtimePublisher, draftsController }))
+  app.use('/api/drafts', createMessageDraftsRoutes({ controller: draftsController }))
   app.use('/api/widget', createWidgetRoutes({ realtimePublisher }))
   app.use('/api/labels', labelsRoutes)
   app.use('/api/users', usersRoutes)

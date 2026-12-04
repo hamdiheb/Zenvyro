@@ -77,6 +77,11 @@
   --font-size-large: 16px;
   --font-size-title: 20px;
   --font-size-display: 28px;
+  /* Public website only */
+  --font-size-lead: 18px;
+  --font-size-section-title: 40px;
+  --font-size-hero: 56px;
+  --font-size-hero-mobile: 36px;
   --font-weight-regular: 400;
   --font-weight-medium: 500;
   --font-weight-semibold: 600;
@@ -96,6 +101,8 @@
   --navbar-height: 72px;
   --conversation-list-width: 340px;
   --details-pane-width: 300px;
+  --content-max-width: 1120px;
+  --public-navbar-height: 72px;
 
   /* Motion */
   --transition-fast: 120ms ease;

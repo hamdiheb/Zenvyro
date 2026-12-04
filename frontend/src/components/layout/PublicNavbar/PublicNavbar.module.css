@@ -1,0 +1,89 @@
+.navbar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: transparent;
+  border-bottom: 1px solid transparent;
+  transition: background var(--transition-medium), border-color var(--transition-medium);
+}
+
+.scrolled {
+  background: var(--color-surface);
+  border-bottom-color: var(--color-border);
+}
+
+.inner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  max-width: var(--content-max-width);
+  height: var(--public-navbar-height);
+  margin: 0 auto;
+  padding: 0 var(--space-4);
+}
+
+.brandLink {
+  display: flex;
+  color: var(--color-text);
+}
+
+.links {
+  display: none;
+}
+
+.link {
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-muted);
+  transition: color var(--transition-fast);
+}
+
+.link:hover {
+  color: var(--color-text);
+}
+
+.actions {
+  display: none;
+}
+
+.mobileActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+.signInLink {
+  color: var(--color-text);
+}
+
+@media (min-width: 768px) {
+  .inner {
+    padding: 0 var(--space-8);
+  }
+
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-left: auto;
+  }
+
+  .mobileActions {
+    display: none;
+  }
+}
+
+/* The six section links need room, so they appear from 1024px. */
+@media (min-width: 1024px) {
+  .links {
+    display: flex;
+    align-items: center;
+    gap: var(--space-6);
+    margin: 0 auto;
+  }
+
+  .actions {
+    margin-left: 0;
+  }
+}

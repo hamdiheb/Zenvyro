@@ -1,0 +1,184 @@
+.toggle {
+  display: flex;
+  width: fit-content;
+  margin: 0 auto var(--space-8);
+  padding: var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+}
+
+.toggleButton {
+  height: 40px;
+  padding: 0 var(--space-5);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-muted);
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.toggleActive {
+  background: var(--color-text);
+  color: var(--color-on-primary);
+}
+
+.panels {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-6);
+}
+
+/* Borders: AI Autopilot gets the AI gradient (drawn by 2px of padding over it), Human Copilot the primary. */
+.panel {
+  padding: 2px;
+  border-radius: var(--radius-large);
+  transition: opacity var(--transition-medium), transform var(--transition-medium);
+}
+
+.aiPanel {
+  background: var(--gradient-ai);
+}
+
+.humanPanel {
+  background: var(--color-primary);
+}
+
+.unselected {
+  display: none;
+}
+
+.panelInner {
+  height: 100%;
+  padding: var(--space-6);
+  border-radius: calc(var(--radius-large) - 2px);
+  background: var(--color-surface);
+}
+
+.panelHeader {
+  display: flex;
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+}
+
+.modeIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-medium);
+  color: var(--color-on-primary);
+}
+
+.aiIcon {
+  background: var(--gradient-ai);
+}
+
+.humanIcon {
+  background: var(--color-primary);
+}
+
+.modeName {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-title);
+  font-weight: var(--font-weight-bold);
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-ai-soft);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-ai-start);
+}
+
+.modeSummary {
+  margin-top: var(--space-1);
+  color: var(--color-text-muted);
+}
+
+/* Vertical timeline: a dot per step on a thin line. */
+.timeline {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding-left: var(--space-8);
+}
+
+.timeline::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: 7px;
+  width: 2px;
+  background: var(--color-border);
+}
+
+.step {
+  position: relative;
+}
+
+.step::before {
+  content: '';
+  position: absolute;
+  top: 5px;
+  left: calc(-1 * var(--space-8) + 2px);
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--color-surface);
+  border-radius: 50%;
+  background: var(--color-border-strong);
+  box-shadow: 0 0 0 1px var(--color-border-strong);
+}
+
+.aiPanel .step::before {
+  background: var(--color-ai-end);
+  box-shadow: 0 0 0 1px var(--color-ai-end);
+}
+
+.humanPanel .step::before {
+  background: var(--color-primary);
+  box-shadow: 0 0 0 1px var(--color-primary);
+}
+
+.finalStep {
+  font-weight: var(--font-weight-semibold);
+}
+
+.footnote {
+  max-width: 640px;
+  margin: var(--space-8) auto 0;
+  text-align: center;
+  color: var(--color-text-muted);
+}
+
+@media (min-width: 768px) {
+  .panels {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .unselected {
+    display: block;
+    opacity: 0.55;
+  }
+
+  .selected {
+    transform: translateY(-4px);
+  }
+
+  .unselected:hover {
+    opacity: 0.8;
+  }
+}

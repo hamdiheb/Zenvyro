@@ -14,6 +14,9 @@ import {
   updateConversation,
 } from '../api/conversationsApi.js'
 import { ModeControls } from '../components/inbox/ModeControls'
+import { EscalateDialog } from '../components/inbox/EscalateDialog'
+import { useConversationEvents } from '../hooks/useConversationEvents.js'
+import { useStaffMembers } from '../hooks/useStaffMembers.js'
 import { useAiSettings } from '../hooks/useAiSettings.js'
 import { canHandBackToAi, canSendUnreviewed } from '../utils/staffRoles.js'
 import { CONVERSATION_UPDATED_EVENT } from '../hooks/realtimeEventNames.js'
@@ -55,6 +58,8 @@ export function AgentInboxPage() {
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false)
   const [isSavingActions, setIsSavingActions] = useState(false)
   const [isChangingMode, setIsChangingMode] = useState(false)
+  const [isEscalateDialogOpen, setIsEscalateDialogOpen] = useState(false)
+  const { nameFor } = useStaffMembers()
   const { settings: aiSettings } = useAiSettings()
   // The details pane starts open on wide screens and closed where it would cover the thread.
   const [isDetailsOpen, setIsDetailsOpen] = useState(() => window.innerWidth >= WIDE_SCREEN_MINIMUM_WIDTH)
@@ -149,17 +154,36 @@ export function AgentInboxPage() {
     [setConversation, replaceConversation],
   )
 
-  const changeStatus = async (nextStatus) => {
+  // Returns true when the change was saved. A 409 (a move the state machine refuses, or a conversation that
+  // changed elsewhere) reloads the conversation and shows the server's message.
+  const changeStatus = async (nextStatus, escalationReason = '') => {
     setIsUpdatingStatus(true)
     try {
-      const updateResponse = await updateConversation(conversationId, { status: nextStatus })
+      const changes = { status: nextStatus }
+      if (nextStatus === 'escalated' && escalationReason) {
+        changes.escalationReason = escalationReason
+      }
+      const updateResponse = await updateConversation(conversationId, changes)
       storeUpdatedConversation(updateResponse.conversation)
       showToast({ tone: 'success', message: STATUS_CHANGE_MESSAGES[nextStatus] })
+      return true
     } catch (error) {
+      if (error.statusCode === CONFLICT_STATUS_CODE) {
+        reloadConversation()
+      }
       showToast({ tone: 'error', message: error.message })
+      return false
     } finally {
       setIsUpdatingStatus(false)
     }
+  }
+
+  const confirmEscalation = async (escalationReason) => {
+    const isEscalated = await changeStatus('escalated', escalationReason)
+    if (isEscalated) {
+      setIsEscalateDialogOpen(false)
+    }
+    return isEscalated
   }
 
   // Runs one details-pane change (assign, unassign, labels) and stores the conversation it returns.
@@ -255,6 +279,7 @@ export function AgentInboxPage() {
         copilot={copilot}
         canSendWithoutReview={canSendUnreviewed(currentUser, aiSettings)}
         onStatusChange={changeStatus}
+        onEscalate={() => setIsEscalateDialogOpen(true)}
         isUpdatingStatus={isUpdatingStatus}
         onBack={returnToList}
         onToggleDetails={() => setIsDetailsOpen((isOpen) => !isOpen)}
@@ -276,6 +301,10 @@ export function AgentInboxPage() {
   }
 
   const hasOpenThread = Boolean(selectedConversation.conversation)
+  const conversationActivity = useConversationEvents(
+    hasOpenThread ? conversationId : null,
+    selectedConversation.conversation?.updatedAt,
+  )
 
   return (
     <AppShell title="Inbox" isBodyFlush>
@@ -299,6 +328,8 @@ export function AgentInboxPage() {
           <ConversationDetailsPane
             conversation={selectedConversation.conversation}
             currentUser={currentUser}
+            nameFor={nameFor}
+            activity={conversationActivity}
             allLabels={allLabels}
             isSaving={isSavingActions}
             onAssignToMe={assignToMe}
@@ -309,6 +340,12 @@ export function AgentInboxPage() {
           />
         )}
       </div>
+      <EscalateDialog
+        isOpen={isEscalateDialogOpen}
+        onClose={() => setIsEscalateDialogOpen(false)}
+        onConfirm={confirmEscalation}
+        isSaving={isUpdatingStatus}
+      />
     </AppShell>
   )
 }

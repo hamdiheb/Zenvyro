@@ -1,0 +1,42 @@
+import { History } from 'lucide-react'
+import { describeConversationEvent } from '../../../utils/conversationEventSentences.js'
+import { formatActivityTime } from '../../../utils/dateFormatting.js'
+import { Card } from '../../ui/Card'
+import { Skeleton } from '../../ui/Skeleton'
+import styles from './ConversationActivityCard.module.css'
+
+// The audit trail in plain sentences, newest first: "Ada took over · 14:05", "Status: escalated to open".
+export function ConversationActivityCard({ events, isLoading, errorMessage, nameFor }) {
+  const newestFirstEvents = [...events].reverse()
+
+  return (
+    <Card title="Activity" padding="small">
+      {isLoading && (
+        <div className={styles.loading} role="status">
+          <span className="visuallyHidden">Loading activity</span>
+          <Skeleton height={12} />
+          <Skeleton width="70%" height={12} />
+        </div>
+      )}
+      {!isLoading && errorMessage && <p className={styles.empty}>Activity could not be loaded.</p>}
+      {!isLoading && !errorMessage && newestFirstEvents.length === 0 && (
+        <p className={styles.empty}>
+          <History size={16} aria-hidden="true" />
+          Nothing has happened yet. Takeovers, status changes and approved replies will appear here.
+        </p>
+      )}
+      {newestFirstEvents.length > 0 && (
+        <ol className={styles.timeline}>
+          {newestFirstEvents.map((event) => (
+            <li key={event.id} className={styles.item}>
+              <p className={styles.sentence}>{describeConversationEvent(event, nameFor)}</p>
+              <time className={styles.time} dateTime={event.createdAt}>
+                {formatActivityTime(event.createdAt)}
+              </time>
+            </li>
+          ))}
+        </ol>
+      )}
+    </Card>
+  )
+}

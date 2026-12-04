@@ -20,11 +20,24 @@ export function formatRelativeTime(timestamp, currentTime = Date.now()) {
 }
 
 export function formatFullDateTime(timestamp) {
-  return new Date(timestamp).toLocaleString('en', { dateStyle: 'medium', timeStyle: 'short' })
+  return formatEuropeanDateTime(timestamp)
 }
 
+// 24-hour time: "14:05".
 export function formatMessageTime(timestamp) {
-  return new Date(timestamp).toLocaleTimeString('en', { hour: 'numeric', minute: '2-digit' })
+  return new Date(timestamp).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false })
+}
+
+// European date and 24-hour time: "15/03/2027 14:05".
+export function formatEuropeanDateTime(timestamp) {
+  const date = new Date(timestamp)
+  const dateText = date.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' })
+  return `${dateText} ${formatMessageTime(timestamp)}`
+}
+
+// "14:05" for today, "15/03/2027 14:05" for another day.
+export function formatActivityTime(timestamp, currentTime = Date.now()) {
+  return readDayKey(timestamp) === readDayKey(currentTime) ? formatMessageTime(timestamp) : formatEuropeanDateTime(timestamp)
 }
 
 // "Today", "Yesterday", or "Monday, 5 February" for the day separators.

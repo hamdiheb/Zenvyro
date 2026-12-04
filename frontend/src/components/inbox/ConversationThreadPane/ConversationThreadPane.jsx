@@ -5,6 +5,7 @@ import { Button } from '../../ui/Button'
 import { EmptyState } from '../../ui/EmptyState'
 import { Spinner } from '../../ui/Spinner'
 import { DaySeparator } from '../DaySeparator'
+import { EscalatedBanner } from '../EscalatedBanner'
 import { MessageBubble } from '../MessageBubble'
 import { ReplyComposer } from '../ReplyComposer'
 import { SuggestedReplyReviewPanel } from '../SuggestedReplyReviewPanel'
@@ -26,6 +27,7 @@ export function ConversationThreadPane({
   copilot,
   canSendWithoutReview,
   onStatusChange,
+  onEscalate,
   isUpdatingStatus,
   onBack,
   onToggleDetails,
@@ -69,12 +71,17 @@ export function ConversationThreadPane({
       <ThreadHeader
         conversation={conversation}
         onStatusChange={onStatusChange}
+        onEscalate={onEscalate}
         isUpdatingStatus={isUpdatingStatus}
         onBack={onBack}
         onToggleDetails={onToggleDetails}
         isDetailsOpen={isDetailsOpen}
         modeControls={modeControls}
       />
+
+      {conversation.status === 'escalated' && (
+        <EscalatedBanner escalatedAt={conversation.escalatedAt} escalationReason={conversation.escalationReason} />
+      )}
 
       <div className={styles.messageArea} ref={scrollAreaReference} onScroll={trackScrollPosition}>
         {isLoadingMessages && (

@@ -14,3 +14,9 @@ export function buildConversationVisitorRoomName(conversationId) {
 export function buildBusinessRoomName(businessId) {
   return `business:${businessId}`
 }
+
+// One room per staff member. Every socket of that signed-in user joins it, so results meant for one person
+// (for example their draft's review, #42) reach all their tabs and no one else.
+export function buildUserRoomName(userId) {
+  return `user:${userId}`
+}

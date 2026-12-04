@@ -12,6 +12,7 @@ import {
   clearTestDatabase,
   closeTestDatabase,
 } from './helpers/databaseTestHelper.js'
+import { sendApprovedStaffReply } from './helpers/draftTestHelper.js'
 
 const WIDGET_SESSIONS_PATH = '/api/widget/sessions'
 const UNKNOWN_WIDGET_KEY = 'wk_00000000000000000000000000000000'
@@ -190,10 +191,7 @@ describe('GET /api/widget/session', () => {
     const startResponse = await request(app).post(WIDGET_SESSIONS_PATH).send({ widgetKey })
     const { sessionToken, conversation } = startResponse.body
 
-    await request(app)
-      .post(`/api/conversations/${conversation.id}/messages`)
-      .set('Cookie', staffCookieHeader)
-      .send({ body: 'Hi, how can I help?' })
+    await sendApprovedStaffReply(app, { cookieHeader: staffCookieHeader, conversationId: conversation.id, body: 'Hi, how can I help?' })
 
     const response = await request(app)
       .get('/api/widget/session')

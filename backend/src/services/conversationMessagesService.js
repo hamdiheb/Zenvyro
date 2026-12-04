@@ -5,26 +5,29 @@ import {
   findConversationForBusiness,
   lockConversationForBusiness,
   touchConversationLastMessageAt,
-  updateConversationStatusAndMode,
 } from '../repositories/conversationsRepository.js'
 import { findMessageByClientMessageId, insertMessage } from '../repositories/messagesRepository.js'
 import { toPublicConversation } from './conversationViews.js'
+import { applyConversationTransition, readConversationPolicies } from './conversationStateService.js'
+import { statusAfterMessage } from './conversationStateMachine.js'
 
 // The one place where a message is written. Every sender (staff, website visitor, and later the AI worker
 // and draft approval) goes through appendMessageInTransaction, so the rules below apply everywhere.
 const SENDER_POLICIES = {
   // A visitor who writes to a resolved conversation reopens it, so agents see the new message.
-  customer: { whenResolved: 'reopen' },
-  // Staff must reopen a resolved conversation before they can reply.
-  agent: { whenResolved: 'reject' },
+  customer: { whenResolved: 'reopen', isDraftRequiredInHumanMode: false },
+  // Staff must reopen a resolved conversation before they can reply. In Human Mode a staff reply reaches the
+  // customer only from an approved draft revision (#42, I-H1): the draft commands pass sourceDraftRevisionId.
+  agent: { whenResolved: 'reject', isDraftRequiredInHumanMode: true },
 }
 
-const OPEN_CONVERSATION_STATUS = 'open'
+const HUMAN_MODE = 'human'
 const CONVERSATION_NOT_FOUND_MESSAGE = 'Conversation not found.'
 const CONVERSATION_RESOLVED_MESSAGE = 'This conversation is resolved. Reopen it before sending a message.'
 // One answer for every reuse of a clientMessageId that is not a true retry, so it reveals nothing
 // about the stored message (who sent it or what it says).
 const CLIENT_MESSAGE_ID_REUSED_MESSAGE = 'clientMessageId was already used for a different message.'
+export const DRAFT_REQUIRED_MESSAGE = 'Replies must be approved through drafts.'
 
 // A retry is the same sender sending the same text again. Anything else reusing the id is refused.
 function isSameMessage(storedMessageRow, { senderType, senderId, body }) {
@@ -42,9 +45,13 @@ function isSameMessage(storedMessageRow, { senderType, senderId, body }) {
 //
 // clientMessageId (optional) makes the write idempotent: a second call with the same id in the same
 // conversation returns the first message, changes nothing and publishes nothing (replayed: true).
+//
+// sourceDraftRevisionId: the approved draft revision this message is sent from. Only the draft commands set it,
+// after checking the revision under the same lock (messageDraftsService.js). Without it, a staff message in a
+// Human Mode conversation is refused with 409: there is no other way to reach the customer.
 export async function appendMessageInTransaction(
   transactionClient,
-  { businessId, conversationId, senderType, senderId, body, clientMessageId = null },
+  { businessId, conversationId, senderType, senderId, body, clientMessageId = null, sourceDraftRevisionId = null },
 ) {
   const senderPolicy = SENDER_POLICIES[senderType]
   if (!senderPolicy) {
@@ -80,15 +87,28 @@ export async function appendMessageInTransaction(
     }
   }
 
-  if (lockedConversationRow.status === RESOLVED_CONVERSATION_STATUS) {
-    if (senderPolicy.whenResolved === 'reject') {
-      throw new ApplicationError(409, CONVERSATION_RESOLVED_MESSAGE)
+  if (senderPolicy.isDraftRequiredInHumanMode && lockedConversationRow.mode === HUMAN_MODE && !sourceDraftRevisionId) {
+    throw new ApplicationError(409, DRAFT_REQUIRED_MESSAGE)
+  }
+
+  if (lockedConversationRow.status === RESOLVED_CONVERSATION_STATUS && senderPolicy.whenResolved === 'reject') {
+    throw new ApplicationError(409, CONVERSATION_RESOLVED_MESSAGE)
+  }
+
+  // State machine (#43): a customer message reopens a resolved conversation (in the business default mode) or a
+  // pending one; a staff reply opens an escalated one. The change and its event commit with the message.
+  const nextStatus = statusAfterMessage({ senderType, status: lockedConversationRow.status })
+  if (nextStatus) {
+    const target = { status: nextStatus }
+    if (lockedConversationRow.status === RESOLVED_CONVERSATION_STATUS) {
+      target.mode = (await readConversationPolicies(transactionClient, { businessId })).defaultMode
     }
-    await updateConversationStatusAndMode(transactionClient, {
+    await applyConversationTransition(transactionClient, {
       businessId,
-      conversationId,
-      status: OPEN_CONVERSATION_STATUS,
-      mode: null,
+      lockedConversationRow,
+      target,
+      actor: senderType === 'customer' ? { type: 'customer' } : { type: 'agent', userId: senderId },
+      reason: senderType === 'customer' ? 'customer_message' : 'staff_reply',
     })
   }
 
@@ -99,6 +119,7 @@ export async function appendMessageInTransaction(
     senderId,
     body,
     clientMessageId,
+    sourceDraftRevisionId,
   })
   await touchConversationLastMessageAt(transactionClient, { businessId, conversationId })
 

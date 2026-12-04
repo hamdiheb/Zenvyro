@@ -17,6 +17,9 @@ const SELECT_CONVERSATION_WITH_CUSTOMER = `
          conversations.assigned_agent_id,
          conversations.last_message_at,
          conversations.resolved_at,
+         conversations.escalated_at,
+         conversations.escalation_reason,
+         conversations.mode_changed_at,
          conversations.created_at,
          conversations.updated_at,
          conversations.last_message_at::text AS sort_value,
@@ -52,10 +55,12 @@ const SELECT_CONVERSATION_WITH_CUSTOMER = `
     LIMIT 1
   ) AS last_message ON true`
 
+// A new conversation starts in the business's default mode (business_ai_settings, #40). A business that has
+// not saved settings yet starts in human mode, as before.
 export async function insertConversation(databaseExecutor, { businessId, customerId }) {
   const result = await databaseExecutor.query(
-    `INSERT INTO conversations (business_id, customer_id, last_message_at)
-     VALUES ($1, $2, now())
+    `INSERT INTO conversations (business_id, customer_id, mode, last_message_at)
+     VALUES ($1, $2, COALESCE((SELECT default_mode FROM business_ai_settings WHERE business_id = $1), 'human'), now())
      RETURNING id`,
     [businessId, customerId],
   )
@@ -72,9 +77,10 @@ export async function findConversationForBusiness(databaseExecutor, { businessId
 }
 
 // Locks the row until the transaction ends, so two agents cannot change the same conversation at once.
+// Returns the fields the write rules check under the lock (status, mode, assignee).
 export async function lockConversationForBusiness(databaseExecutor, { businessId, conversationId }) {
   const result = await databaseExecutor.query(
-    `SELECT id, status
+    `SELECT id, status, mode, assigned_agent_id
      FROM conversations
      WHERE id = $1 AND business_id = $2
      FOR UPDATE`,
@@ -129,25 +135,31 @@ export async function findConversationsPageForBusiness(
   return result.rows
 }
 
-// Returns true when a row was changed. The CASE keeps resolved_at in step with the status.
-// assignedAgentId is only changed when hasAssignedAgentChange is true, so null can mean "unassign".
-export async function updateConversationStatusAndMode(
+// Writes a conversation's new state. The caller (conversationStateService.js) has locked the row and checked
+// the move against the state machine, and passes the full target: status, mode and assignee.
+// The CASEs keep the timestamps in step, reading the old values (the right side of SET sees the row as it was):
+//   resolved_at        set when it becomes resolved, cleared when it leaves resolved.
+//   escalated_at, escalation_reason   set when it becomes escalated, kept afterwards as history.
+//   mode_changed_at    set when the mode changes.
+export async function updateConversationState(
   databaseExecutor,
-  { businessId, conversationId, status, mode, hasAssignedAgentChange = false, assignedAgentId = null },
+  { businessId, conversationId, status, mode, assignedAgentId, escalationReason = null },
 ) {
   const result = await databaseExecutor.query(
     `UPDATE conversations
-     SET status = COALESCE($3::text, status),
-         mode = COALESCE($4::text, mode),
-         resolved_at = CASE
-           WHEN $3::text IS NULL THEN resolved_at
-           WHEN $3::text = 'resolved' THEN COALESCE(resolved_at, now())
-           ELSE NULL
+     SET status = $3,
+         mode = $4,
+         assigned_agent_id = $5,
+         resolved_at = CASE WHEN $3 = 'resolved' THEN COALESCE(resolved_at, now()) ELSE NULL END,
+         escalated_at = CASE WHEN $3 = 'escalated' AND status <> 'escalated' THEN now() ELSE escalated_at END,
+         escalation_reason = CASE
+           WHEN $3 = 'escalated' AND status <> 'escalated' THEN $6::text
+           ELSE escalation_reason
          END,
-         assigned_agent_id = CASE WHEN $5::boolean THEN $6::uuid ELSE assigned_agent_id END,
+         mode_changed_at = CASE WHEN mode <> $4 THEN now() ELSE mode_changed_at END,
          updated_at = now()
      WHERE id = $1 AND business_id = $2`,
-    [conversationId, businessId, status ?? null, mode ?? null, hasAssignedAgentChange, assignedAgentId],
+    [conversationId, businessId, status, mode, assignedAgentId, escalationReason],
   )
   return result.rowCount > 0
 }

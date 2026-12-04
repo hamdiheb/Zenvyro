@@ -4,15 +4,19 @@ import { validateConversationIdMiddleware } from '../middleware/validateConversa
 import { validateCreateConversationMiddleware } from '../middleware/validateCreateConversationMiddleware.js'
 import { validateListConversationsMiddleware } from '../middleware/validateListConversationsMiddleware.js'
 import { validateUpdateConversationMiddleware } from '../middleware/validateUpdateConversationMiddleware.js'
-import { requireRoleToHandBackToAiMiddleware } from '../middleware/requireRoleToHandBackToAiMiddleware.js'
 import { validateListMessagesMiddleware } from '../middleware/validateListMessagesMiddleware.js'
 import { validatePostMessageMiddleware } from '../middleware/validatePostMessageMiddleware.js'
 import { validateSetConversationLabelsMiddleware } from '../middleware/validateSetConversationLabelsMiddleware.js'
+import {
+  validateCreateDraftMiddleware,
+  validateListDraftsMiddleware,
+} from '../middleware/validateMessageDraftMiddleware.js'
 import { createConversationsController } from '../controllers/conversationsController.js'
 
 // Mounted at /api/conversations in app.js. Every endpoint needs a staff session.
 // The app passes in the realtime publisher, so tests and the server can each choose their own.
-export function createConversationsRoutes({ realtimePublisher }) {
+// draftsController serves the Copilot draft endpoints under a conversation (#42).
+export function createConversationsRoutes({ realtimePublisher, draftsController }) {
   const conversationsRoutes = Router()
   const controller = createConversationsController({ realtimePublisher })
 
@@ -25,9 +29,12 @@ export function createConversationsRoutes({ realtimePublisher }) {
     '/:conversationId',
     validateConversationIdMiddleware,
     validateUpdateConversationMiddleware,
-    requireRoleToHandBackToAiMiddleware,
     controller.updateConversation,
   )
+  // Mode commands (#43). Who may hand back is a business setting (Q8), checked by the service.
+  conversationsRoutes.post('/:conversationId/takeover', validateConversationIdMiddleware, controller.takeOverConversation)
+  conversationsRoutes.post('/:conversationId/hand-to-ai', validateConversationIdMiddleware, controller.handConversationToAi)
+  conversationsRoutes.get('/:conversationId/events', validateConversationIdMiddleware, controller.listConversationEvents)
   conversationsRoutes.get(
     '/:conversationId/messages',
     validateConversationIdMiddleware,
@@ -40,11 +47,24 @@ export function createConversationsRoutes({ realtimePublisher }) {
     validateSetConversationLabelsMiddleware,
     controller.setConversationLabels,
   )
+  // In Human Mode this answers 409: staff replies there go through drafts (#42). It still serves AI Mode.
   conversationsRoutes.post(
     '/:conversationId/messages',
     validateConversationIdMiddleware,
     validatePostMessageMiddleware,
     controller.postConversationMessage,
+  )
+  conversationsRoutes.post(
+    '/:conversationId/drafts',
+    validateConversationIdMiddleware,
+    validateCreateDraftMiddleware,
+    draftsController.createDraft,
+  )
+  conversationsRoutes.get(
+    '/:conversationId/drafts',
+    validateConversationIdMiddleware,
+    validateListDraftsMiddleware,
+    draftsController.listConversationDrafts,
   )
 
   return conversationsRoutes

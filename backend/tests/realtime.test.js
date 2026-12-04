@@ -16,6 +16,7 @@ import {
   clearTestDatabase,
   closeTestDatabase,
 } from './helpers/databaseTestHelper.js'
+import { sendApprovedStaffReply } from './helpers/draftTestHelper.js'
 
 const SESSION_COOKIE_NAME = environmentConfig.sessionCookieName
 
@@ -202,10 +203,7 @@ describe('message broadcast to a conversation room', () => {
     const receivedMessagePromise = new Promise((resolve) => {
       joinedSocketClient.once(MESSAGE_CREATED_EVENT, resolve)
     })
-    const postResponse = await request(app)
-      .post(`/api/conversations/${conversationId}/messages`)
-      .set('Cookie', staffCookieHeader)
-      .send({ body: 'Hello from the agent' })
+    const postResponse = await sendApprovedStaffReply(app, { cookieHeader: staffCookieHeader, conversationId: conversationId, body: 'Hello from the agent' })
     expect(postResponse.status).toBe(201)
 
     const receivedEvent = await receivedMessagePromise
@@ -234,10 +232,7 @@ describe('message broadcast to a conversation room', () => {
         staffSocketClient.once(MESSAGE_CREATED_EVENT, resolve)
       })
 
-      const postResponse = await request(app)
-        .post(`/api/conversations/${conversationId}/messages`)
-        .set('Cookie', cookieHeader)
-        .send({ body: 'Staff sender check' })
+      const postResponse = await sendApprovedStaffReply(app, { cookieHeader: cookieHeader, conversationId: conversationId, body: 'Staff sender check' })
       expect(postResponse.status).toBe(201)
 
       const receivedEvent = await receivedMessagePromise
@@ -297,10 +292,7 @@ describe('website visitor sockets', () => {
       visitorSocketClient.once(MESSAGE_CREATED_EVENT, resolve)
     })
 
-    const replyResponse = await request(app)
-      .post(`/api/conversations/${conversation.id}/messages`)
-      .set('Cookie', staffCookieHeader)
-      .send({ body: 'Thanks for waiting, here is your answer' })
+    const replyResponse = await sendApprovedStaffReply(app, { cookieHeader: staffCookieHeader, conversationId: conversation.id, body: 'Thanks for waiting, here is your answer' })
     expect(replyResponse.status).toBe(201)
 
     const receivedEvent = await replyReceivedPromise
@@ -323,10 +315,7 @@ describe('website visitor sockets', () => {
         visitorSocketClient.once(MESSAGE_CREATED_EVENT, resolve)
       })
 
-      const replyResponse = await request(app)
-        .post(`/api/conversations/${conversation.id}/messages`)
-        .set('Cookie', staffCookieHeader)
-        .send({ body: 'The visitor should not see which agent sent this' })
+      const replyResponse = await sendApprovedStaffReply(app, { cookieHeader: staffCookieHeader, conversationId: conversation.id, body: 'The visitor should not see which agent sent this' })
       expect(replyResponse.status).toBe(201)
 
       const receivedEvent = await replyReceivedPromise
@@ -352,10 +341,7 @@ describe('website visitor sockets', () => {
       visitorSocketClient.once(MESSAGE_CREATED_EVENT, resolve)
     })
 
-    const replyResponse = await request(app)
-      .post(`/api/conversations/${conversation.id}/messages`)
-      .set('Cookie', staffCookieHeader)
-      .send({ body: 'Reply while the agent is signed in in the same browser' })
+    const replyResponse = await sendApprovedStaffReply(app, { cookieHeader: staffCookieHeader, conversationId: conversation.id, body: 'Reply while the agent is signed in in the same browser' })
     expect(replyResponse.status).toBe(201)
 
     const receivedEvent = await replyReceivedPromise
@@ -495,10 +481,7 @@ describe('business inbox events', () => {
       CONVERSATION_UPDATED_EVENT,
       (event) => event.conversation.id === conversationId,
     )
-    const postResponse = await request(app)
-      .post(`/api/conversations/${conversationId}/messages`)
-      .set('Cookie', staffCookieHeader)
-      .send({ body: 'Checking in' })
+    const postResponse = await sendApprovedStaffReply(app, { cookieHeader: staffCookieHeader, conversationId: conversationId, body: 'Checking in' })
     expect(postResponse.status).toBe(201)
 
     const updatedEvent = await updatedEventPromise

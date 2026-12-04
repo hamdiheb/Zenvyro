@@ -1,0 +1,30 @@
+// A failed AI provider call. `code` is stable and is stored in ai_runs.error_code.
+// `isRetryable` is true only for the failures a retry on the same model can fix: 429, 5xx and network errors.
+export const AI_ERROR_CODES = Object.freeze({
+  rateLimited: 'rate_limited',
+  providerError: 'provider_error',
+  networkError: 'network_error',
+  timeout: 'timeout',
+  badRequest: 'bad_request',
+  invalidOutput: 'invalid_output',
+  circuitOpen: 'circuit_open',
+  notConfigured: 'not_configured',
+  allModelsFailed: 'all_models_failed',
+})
+
+const RETRYABLE_CODES = new Set([
+  AI_ERROR_CODES.rateLimited,
+  AI_ERROR_CODES.providerError,
+  AI_ERROR_CODES.networkError,
+])
+
+export class AiProviderError extends Error {
+  constructor(code, message, { statusCode = null, retryAfterInMilliseconds = null, cause } = {}) {
+    super(message, { cause })
+    this.name = 'AiProviderError'
+    this.code = code
+    this.isRetryable = RETRYABLE_CODES.has(code)
+    this.statusCode = statusCode
+    this.retryAfterInMilliseconds = retryAfterInMilliseconds
+  }
+}

@@ -37,6 +37,9 @@ export function toPublicConversation(conversationRow) {
     lastMessage: toPublicLastMessage(conversationRow),
     lastMessageAt: conversationRow.last_message_at,
     resolvedAt: conversationRow.resolved_at,
+    escalatedAt: conversationRow.escalated_at,
+    escalationReason: conversationRow.escalation_reason,
+    modeChangedAt: conversationRow.mode_changed_at,
     createdAt: conversationRow.created_at,
     updatedAt: conversationRow.updated_at,
   }

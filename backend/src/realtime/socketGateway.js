@@ -15,6 +15,7 @@ import {
   buildConversationRoomName,
   buildConversationVisitorRoomName,
   buildBusinessRoomName,
+  buildUserRoomName,
 } from './conversationRoomNames.js'
 
 const NOT_SIGNED_IN_MESSAGE = 'You must be signed in.'
@@ -138,6 +139,7 @@ export function createSocketGateway(httpServer) {
     }
     if (socket.data.authenticatedUser) {
       socket.join(buildBusinessRoomName(socket.data.authenticatedUser.businessId))
+      socket.join(buildUserRoomName(socket.data.authenticatedUser.id))
     }
     socket.on(CONVERSATION_JOIN_EVENT, (joinRequest, acknowledgeCallback) =>
       joinConversationRoom(socket, joinRequest, acknowledgeCallback),

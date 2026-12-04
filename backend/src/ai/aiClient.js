@@ -1,0 +1,27 @@
+import { environmentConfig } from '../config/environmentConfig.js'
+import { pool } from '../db/databasePool.js'
+import { insertAiRun } from '../repositories/aiRunsRepository.js'
+import { createOpenRouterAdapter } from './adapters/openRouterAdapter.js'
+import { createMockAdapter } from './adapters/mockAdapter.js'
+import { createAiClient } from './createAiClient.js'
+
+// The one entry point for business code: `import { completeJson } from '../ai/aiClient.js'`.
+// Nothing outside src/ai may import an adapter (tests/aiBoundary.test.js checks it).
+// Which provider runs is decided by AI_PROVIDER (openrouter, or mock for development and Jest).
+
+const { aiConfig } = environmentConfig
+
+const adapter = aiConfig.provider === 'openrouter'
+  ? createOpenRouterAdapter({ apiKey: aiConfig.openRouterApiKey, baseUrl: aiConfig.openRouterBaseUrl })
+  : createMockAdapter()
+
+export const aiClient = createAiClient({
+  adapter,
+  modelsByTier: aiConfig.modelsByTier,
+  timeoutInMillisecondsByTier: aiConfig.timeoutInMillisecondsByTier,
+  retry: aiConfig.retry,
+  circuitBreaker: aiConfig.circuitBreaker,
+  recordRun: (run) => insertAiRun(pool, run),
+})
+
+export const { completeJson } = aiClient

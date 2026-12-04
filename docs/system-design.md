@@ -194,7 +194,7 @@ sequenceDiagram
         API->>+Ver: verify(draft, rules, tone)
         Ver->>+LLM: JSON-schema prompt
         LLM-->>-Ver: {grammar, policy, tone, issues[], suggestion}
-        Ver->>DB: INSERT message_verifications, INSERT ai_events
+        Ver->>DB: INSERT message_verifications, INSERT ai_runs
         Ver-->>-API: verdicts
         API-->>-Ag: verdicts + suggested rewrite (nothing sent yet)
         Note over Ag: Verification request ends
@@ -239,7 +239,7 @@ sequenceDiagram
     AI->>+LLM: generate reply (context + knowledge + rules + brand tone)
     LLM-->>-AI: {reply, confidence}
     AI->>AI: confidence gate + rule enforcement check
-    AI->>DB: INSERT ai_events for every step (type, confidence, latency, model)
+    AI->>DB: INSERT ai_runs for every provider call (purpose, status, tokens, latency, model)
     alt confident and compliant
         AI->>DB: INSERT message (sender_type = ai)
         AI->>GW: message:created, conversation:updated
@@ -400,7 +400,7 @@ erDiagram
     businesses ||--o{ business_rules : "enforces"
     businesses ||--o{ knowledge_articles : "publishes"
     businesses ||--o{ canned_responses : "keeps"
-    businesses ||--o{ ai_events : "audits"
+    businesses ||--o{ ai_runs : "audits"
     businesses ||--o{ widget_sessions : "issues"
 
     users ||--o{ sessions : "logs in with"
@@ -416,7 +416,7 @@ erDiagram
     labels ||--o{ conversation_labels : "applied"
     conversations ||--o{ internal_notes : "has"
     conversations ||--o{ message_verifications : "has"
-    conversations |o--o{ ai_events : "logs"
+    conversations |o--o{ ai_runs : "logs"
     conversations ||--o{ widget_sessions : "accessed by"
     messages |o--o{ message_verifications : "verified by"
 
@@ -530,15 +530,25 @@ erDiagram
         text agent_action "approved | edited | rejected"
         text final_body
     }
-    ai_events {
+    ai_runs {
         uuid id PK
         uuid business_id FK
         uuid conversation_id FK
-        text event_type
-        jsonb payload
-        numeric confidence "0 to 1"
+        text purpose "draft_review | autopilot_reply | reply_review | handoff_summary"
+        text status "succeeded | failed"
+        text provider
+        text model
+        text prompt_version
+        uuid config_version_id
+        uuid_array retrieved_article_ids
+        int input_tokens
+        int output_tokens
         int latency_in_milliseconds
-        text model_name
+        int attempts
+        text error_code
+        jsonb request_payload "personal data, purged by retention job"
+        jsonb response_payload "personal data, purged by retention job"
+        timestamptz payloads_purged_at
     }
     canned_responses {
         uuid id PK
@@ -557,7 +567,7 @@ erDiagram
 | Status | Tables |
 |---|---|
 | **Built** (used by code) | `businesses`, `users`, `sessions`, `customers`, `conversations`, `messages`, `widget_sessions`, `labels`, `conversation_labels` |
-| **Planned** (table exists, no code yet) | `teams`, `business_rules`, `knowledge_articles`, `message_verifications`, `ai_events`, `canned_responses`, `internal_notes` |
+| **Planned** (table exists, no code yet) | `teams`, `business_rules`, `knowledge_articles`, `message_verifications`, `canned_responses`, `internal_notes` |
 
 **Invariants**
 

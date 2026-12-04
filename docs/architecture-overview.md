@@ -120,7 +120,7 @@ erDiagram
     USERS |o--o{ CONVERSATIONS : "assigned to"
 ```
 
-These tables exist in `backend/db/schema.sql` but no code uses them yet: `teams`, `business_rules`, `knowledge_articles`, `message_verifications`, `ai_events`, `canned_responses`, `internal_notes`. They are reserved for the planned AI and Copilot features.
+These tables exist in `backend/db/schema.sql` but no code uses them yet: `teams`, `business_rules`, `knowledge_articles`, `message_verifications`, `canned_responses`, `internal_notes`. They are reserved for the planned AI and Copilot features.
 
 ## 6. Conversation lifecycle
 

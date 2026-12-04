@@ -118,8 +118,9 @@ const CROSS_TENANT_CASES = [
     values: (alpha, beta) => [alpha.businessId, alpha.conversationId, beta.agentId],
   },
   {
-    name: 'AI event on a conversation of another business',
-    sql: `INSERT INTO ai_events (business_id, conversation_id, event_type) VALUES ($1, $2, 'test')`,
+    name: 'AI run on a conversation of another business',
+    sql: `INSERT INTO ai_runs (business_id, conversation_id, purpose, status, provider, model, prompt_version)
+          VALUES ($1, $2, 'autopilot_reply', 'succeeded', 'test-provider', 'test-model', 'v1')`,
     values: (alpha, beta) => [alpha.businessId, beta.conversationId],
   },
   {

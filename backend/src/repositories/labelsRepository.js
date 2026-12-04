@@ -34,13 +34,16 @@ export async function countLabelsInBusiness(databaseExecutor, { businessId, labe
 }
 
 // Replaces the whole label set of one conversation. Callers run this inside a transaction.
-export async function replaceConversationLabels(databaseExecutor, { conversationId, labelIds }) {
-  await databaseExecutor.query(`DELETE FROM conversation_labels WHERE conversation_id = $1`, [conversationId])
+export async function replaceConversationLabels(databaseExecutor, { businessId, conversationId, labelIds }) {
+  await databaseExecutor.query(
+    `DELETE FROM conversation_labels WHERE business_id = $1 AND conversation_id = $2`,
+    [businessId, conversationId],
+  )
   if (labelIds.length > 0) {
     await databaseExecutor.query(
-      `INSERT INTO conversation_labels (conversation_id, label_id)
-       SELECT $1, label_id FROM UNNEST($2::uuid[]) AS label_id`,
-      [conversationId, labelIds],
+      `INSERT INTO conversation_labels (business_id, conversation_id, label_id)
+       SELECT $1, $2, label_id FROM UNNEST($3::uuid[]) AS label_id`,
+      [businessId, conversationId, labelIds],
     )
   }
 }

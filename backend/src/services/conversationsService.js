@@ -1,11 +1,15 @@
 import { pool } from '../db/databasePool.js'
 import { ApplicationError } from '../utils/applicationError.js'
 import { encodePaginationCursor } from '../utils/paginationCursor.js'
-import { RESOLVED_CONVERSATION_STATUS } from '../utils/conversationValues.js'
+import { toStaffMessage } from './messageViews.js'
+import { toPublicConversation } from './conversationViews.js'
+import { appendMessageInTransaction, runConversationCommand } from './conversationMessagesService.js'
 import {
   findCustomerForBusiness,
-  findExistingCustomerForBusiness,
+  findCustomerByEmailForBusiness,
   insertCustomer,
+  lockCustomerEmailForBusiness,
+  upsertCustomerByExternalId,
 } from '../repositories/customersRepository.js'
 import {
   insertConversation,
@@ -13,9 +17,8 @@ import {
   findConversationsPageForBusiness,
   lockConversationForBusiness,
   updateConversationStatusAndMode,
-  touchConversationLastMessageAt,
 } from '../repositories/conversationsRepository.js'
-import { insertMessage, findMessagesPageForConversation } from '../repositories/messagesRepository.js'
+import { findMessagesPageForConversation } from '../repositories/messagesRepository.js'
 import { findUserInBusiness } from '../repositories/usersRepository.js'
 import {
   countLabelsInBusiness,
@@ -25,87 +28,39 @@ import {
 const STAFF_SENDER_TYPE = 'agent'
 const CONVERSATION_NOT_FOUND_MESSAGE = 'Conversation not found.'
 const CUSTOMER_NOT_FOUND_MESSAGE = 'Customer not found.'
-const CONVERSATION_RESOLVED_MESSAGE = 'This conversation is resolved. Reopen it before sending a message.'
+const CONVERSATION_NOT_CREATED_MESSAGE = 'The conversation could not be created. Please try again.'
+const CONVERSATION_NOT_UPDATED_MESSAGE = 'The conversation could not be updated. Please try again.'
+const LABELS_NOT_UPDATED_MESSAGE = 'The labels could not be updated. Please try again.'
+const MESSAGE_NOT_SENT_MESSAGE = 'Your message could not be sent. Please try again.'
 
-// The newest message, for the inbox preview. null when the conversation has no messages yet.
-function toPublicLastMessage(conversationRow) {
-  if (conversationRow.last_message_preview === null || conversationRow.last_message_preview === undefined) {
-    return null
+// Reuses a customer in this business, otherwise creates one. Safe under concurrent requests (#28).
+// - With an external id: the external id is the identity. One atomic upsert on it; email is stored
+//   but not used to match, so two external users who share an email stay separate customers.
+// - With only an email: an advisory lock serializes requests for that email, then find or insert.
+// - With neither: always a new customer.
+// The executor must be a transaction client (the advisory lock lasts until the transaction ends).
+async function findOrCreateCustomerForBusiness(transactionClient, { businessId, newCustomer }) {
+  if (newCustomer.externalId) {
+    return upsertCustomerByExternalId(transactionClient, { businessId, ...newCustomer })
   }
-  return {
-    preview: conversationRow.last_message_preview,
-    senderType: conversationRow.last_message_sender_type,
-    createdAt: conversationRow.last_message_created_at,
-  }
-}
 
-function toPublicConversation(conversationRow) {
-  return {
-    id: conversationRow.id,
-    customerId: conversationRow.customer_id,
-    customerName: conversationRow.customer_name,
-    customerEmail: conversationRow.customer_email,
-    channel: conversationRow.channel,
-    mode: conversationRow.mode,
-    status: conversationRow.status,
-    assignedAgentId: conversationRow.assigned_agent_id,
-    labels: conversationRow.labels,
-    origin: {
-      status: conversationRow.origin_detection_status,
-      countryCode: conversationRow.origin_country_code,
-      countryName: conversationRow.origin_country_name,
-      region: conversationRow.origin_region,
-      flagImageUrl: conversationRow.origin_flag_image_url,
-      languages: conversationRow.origin_languages,
-      currencies: conversationRow.origin_currencies,
-      detectedAt: conversationRow.origin_detected_at,
-    },
-    lastMessage: toPublicLastMessage(conversationRow),
-    lastMessageAt: conversationRow.last_message_at,
-    resolvedAt: conversationRow.resolved_at,
-    createdAt: conversationRow.created_at,
-    updatedAt: conversationRow.updated_at,
+  if (newCustomer.email) {
+    await lockCustomerEmailForBusiness(transactionClient, { businessId, email: newCustomer.email })
+    const existingCustomerRow = await findCustomerByEmailForBusiness(transactionClient, {
+      businessId,
+      email: newCustomer.email,
+    })
+    if (existingCustomerRow) {
+      return existingCustomerRow
+    }
   }
-}
 
-function toPublicMessage(messageRow) {
-  return {
-    id: messageRow.id,
-    conversationId: messageRow.conversation_id,
-    senderType: messageRow.sender_type,
-    senderId: messageRow.sender_id,
-    body: messageRow.body,
-    createdAt: messageRow.created_at,
-  }
-}
-
-// Reuses a customer with the same external id or email in this business, otherwise creates one.
-async function findOrCreateCustomerForBusiness(databaseExecutor, { businessId, newCustomer }) {
-  const existingCustomerRow = await findExistingCustomerForBusiness(databaseExecutor, {
-    businessId,
-    externalId: newCustomer.externalId,
-    email: newCustomer.email,
-  })
-  if (existingCustomerRow) {
-    return existingCustomerRow
-  }
-  return insertCustomer(databaseExecutor, { businessId, ...newCustomer })
-}
-
-// Inserts a message and moves the conversation to the top of the inbox, in the same transaction.
-async function insertMessageAndTouchConversation(databaseExecutor, { conversationId, senderType, senderId, body }) {
-  const messageRow = await insertMessage(databaseExecutor, { conversationId, senderType, senderId, body })
-  await touchConversationLastMessageAt(databaseExecutor, { conversationId })
-  return messageRow
+  return insertCustomer(transactionClient, { businessId, ...newCustomer })
 }
 
 // Creates a conversation for an existing customer or a new one, with an optional first message.
-export async function createConversationForBusiness({ businessId, staffUserId, input }) {
-  const client = await pool.connect()
-
-  try {
-    await client.query('BEGIN')
-
+export async function createConversationForBusiness({ businessId, staffUserId, input, realtimePublisher }) {
+  const { conversation } = await runConversationCommand({ realtimePublisher, failureMessage: CONVERSATION_NOT_CREATED_MESSAGE }, async (client) => {
     const customerRow = input.customerId
       ? await findCustomerForBusiness(client, { businessId, customerId: input.customerId })
       : await findOrCreateCustomerForBusiness(client, { businessId, newCustomer: input.newCustomer })
@@ -115,7 +70,9 @@ export async function createConversationForBusiness({ businessId, staffUserId, i
 
     const conversationRow = await insertConversation(client, { businessId, customerId: customerRow.id })
     if (input.firstMessageText) {
-      await insertMessageAndTouchConversation(client, {
+      // The message events are dropped on purpose: nobody is in this new conversation's room yet.
+      await appendMessageInTransaction(client, {
+        businessId,
         conversationId: conversationRow.id,
         senderType: STAFF_SENDER_TYPE,
         senderId: staffUserId,
@@ -127,14 +84,10 @@ export async function createConversationForBusiness({ businessId, staffUserId, i
       businessId,
       conversationId: conversationRow.id,
     })
-    await client.query('COMMIT')
-    return toPublicConversation(savedConversationRow)
-  } catch (error) {
-    await client.query('ROLLBACK')
-    throw error
-  } finally {
-    client.release()
-  }
+    const conversation = toPublicConversation(savedConversationRow)
+    return { conversation, events: [{ type: 'conversation.created', businessId, conversation }] }
+  })
+  return conversation
 }
 
 export async function listConversationsForBusiness({ businessId, staffUserId, filters }) {
@@ -172,35 +125,38 @@ export async function getConversationForBusiness({ businessId, conversationId })
 
 // Changes status, mode and/or assignee. Moving to resolved sets resolved_at; reopening clears it.
 // An assignee must be a staff member of this business; null unassigns the conversation.
-export async function updateConversationForBusiness({ businessId, conversationId, changes }) {
-  const hasAssignedAgentChange = changes.assignedAgentId !== undefined
-  if (hasAssignedAgentChange && changes.assignedAgentId !== null) {
-    const assigneeRow = await findUserInBusiness(pool, { businessId, userId: changes.assignedAgentId })
-    if (!assigneeRow) {
-      throw new ApplicationError(400, 'assignedAgentId must be a staff member of this business.')
+export async function updateConversationForBusiness({ businessId, conversationId, changes, realtimePublisher }) {
+  const { conversation } = await runConversationCommand({ realtimePublisher, failureMessage: CONVERSATION_NOT_UPDATED_MESSAGE }, async (client) => {
+    const hasAssignedAgentChange = changes.assignedAgentId !== undefined
+    if (hasAssignedAgentChange && changes.assignedAgentId !== null) {
+      const assigneeRow = await findUserInBusiness(client, { businessId, userId: changes.assignedAgentId })
+      if (!assigneeRow) {
+        throw new ApplicationError(400, 'assignedAgentId must be a staff member of this business.')
+      }
     }
-  }
 
-  const isUpdated = await updateConversationStatusAndMode(pool, {
-    businessId,
-    conversationId,
-    status: changes.status,
-    mode: changes.mode,
-    hasAssignedAgentChange,
-    assignedAgentId: changes.assignedAgentId ?? null,
+    const isUpdated = await updateConversationStatusAndMode(client, {
+      businessId,
+      conversationId,
+      status: changes.status,
+      mode: changes.mode,
+      hasAssignedAgentChange,
+      assignedAgentId: changes.assignedAgentId ?? null,
+    })
+    if (!isUpdated) {
+      throw new ApplicationError(404, CONVERSATION_NOT_FOUND_MESSAGE)
+    }
+
+    const conversationRow = await findConversationForBusiness(client, { businessId, conversationId })
+    const conversation = toPublicConversation(conversationRow)
+    return { conversation, events: [{ type: 'conversation.updated', businessId, conversation }] }
   })
-  if (!isUpdated) {
-    throw new ApplicationError(404, CONVERSATION_NOT_FOUND_MESSAGE)
-  }
-  return getConversationForBusiness({ businessId, conversationId })
+  return conversation
 }
 
 // Replaces the conversation's label set. Every label must belong to this business.
-export async function replaceConversationLabelsForBusiness({ businessId, conversationId, labelIds }) {
-  const client = await pool.connect()
-  try {
-    await client.query('BEGIN')
-
+export async function replaceConversationLabelsForBusiness({ businessId, conversationId, labelIds, realtimePublisher }) {
+  const { conversation } = await runConversationCommand({ realtimePublisher, failureMessage: LABELS_NOT_UPDATED_MESSAGE }, async (client) => {
     const lockedConversationRow = await lockConversationForBusiness(client, { businessId, conversationId })
     if (!lockedConversationRow) {
       throw new ApplicationError(404, CONVERSATION_NOT_FOUND_MESSAGE)
@@ -212,15 +168,12 @@ export async function replaceConversationLabelsForBusiness({ businessId, convers
       }
     }
 
-    await replaceConversationLabels(client, { conversationId, labelIds })
-    await client.query('COMMIT')
-  } catch (error) {
-    await client.query('ROLLBACK')
-    throw error
-  } finally {
-    client.release()
-  }
-  return getConversationForBusiness({ businessId, conversationId })
+    await replaceConversationLabels(client, { businessId, conversationId, labelIds })
+    const conversationRow = await findConversationForBusiness(client, { businessId, conversationId })
+    const conversation = toPublicConversation(conversationRow)
+    return { conversation, events: [{ type: 'conversation.updated', businessId, conversation }] }
+  })
+  return conversation
 }
 
 // Returns one page of messages, oldest first within the page. nextCursor leads to older messages.
@@ -229,6 +182,7 @@ export async function listMessagesForConversation({ businessId, conversationId, 
 
   const fetchCount = filters.limit + 1
   const messageRows = await findMessagesPageForConversation(pool, {
+    businessId,
     conversationId,
     cursor: filters.cursor,
     fetchCount,
@@ -239,40 +193,34 @@ export async function listMessagesForConversation({ businessId, conversationId, 
   const oldestPageRow = pageRowsNewestFirst[pageRowsNewestFirst.length - 1]
 
   return {
-    messages: pageRowsNewestFirst.reverse().map(toPublicMessage),
+    messages: pageRowsNewestFirst.reverse().map(toStaffMessage),
     nextCursor: hasMoreRows
       ? encodePaginationCursor({ sortValue: oldestPageRow.sort_value, id: oldestPageRow.id })
       : null,
   }
 }
 
-// Locks the conversation so the status check and the insert cannot race with a resolve.
-export async function postStaffMessageToConversation({ businessId, staffUserId, conversationId, body }) {
-  const client = await pool.connect()
-
-  try {
-    await client.query('BEGIN')
-
-    const lockedConversationRow = await lockConversationForBusiness(client, { businessId, conversationId })
-    if (!lockedConversationRow) {
-      throw new ApplicationError(404, CONVERSATION_NOT_FOUND_MESSAGE)
-    }
-    if (lockedConversationRow.status === RESOLVED_CONVERSATION_STATUS) {
-      throw new ApplicationError(409, CONVERSATION_RESOLVED_MESSAGE)
-    }
-
-    const messageRow = await insertMessageAndTouchConversation(client, {
-      conversationId,
-      senderType: STAFF_SENDER_TYPE,
-      senderId: staffUserId,
-      body,
-    })
-    await client.query('COMMIT')
-    return toPublicMessage(messageRow)
-  } catch (error) {
-    await client.query('ROLLBACK')
-    throw error
-  } finally {
-    client.release()
-  }
+// A staff reply. The shared append rules decide what happens when the conversation is resolved (409).
+// replayed is true when clientMessageId matched a message already saved: nothing new was written.
+export async function postStaffMessageToConversation({
+  businessId,
+  staffUserId,
+  conversationId,
+  body,
+  clientMessageId = null,
+  realtimePublisher,
+}) {
+  const { message: messageRow, replayed } = await runConversationCommand(
+    { realtimePublisher, failureMessage: MESSAGE_NOT_SENT_MESSAGE },
+    (client) =>
+      appendMessageInTransaction(client, {
+        businessId,
+        conversationId,
+        senderType: STAFF_SENDER_TYPE,
+        senderId: staffUserId,
+        body,
+        clientMessageId,
+      }),
+  )
+  return { message: toStaffMessage(messageRow), replayed }
 }

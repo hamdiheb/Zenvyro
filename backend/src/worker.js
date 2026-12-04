@@ -1,0 +1,30 @@
+import { pool } from './db/databasePool.js'
+import { environmentConfig } from './config/environmentConfig.js'
+import { createJobWorker } from './jobs/jobWorker.js'
+import { jobHandlers } from './jobs/jobHandlers.js'
+
+// The worker role: runs background jobs, with no HTTP server. Start it with `npm run worker`.
+// The API can also run the same loop in its own process (JOB_WORKER_IN_PROCESS=true, see server.js).
+const worker = createJobWorker({
+  pool,
+  connectionString: environmentConfig.databaseUrl,
+  handlers: jobHandlers,
+})
+
+await worker.start()
+
+// On a stop signal: finish or give back the running jobs, then close the database connections.
+let isStopping = false
+async function stopWorker(signalName) {
+  if (isStopping) {
+    return
+  }
+  isStopping = true
+  console.log(`Job worker received ${signalName}, stopping.`)
+  await worker.stop()
+  await pool.end()
+  process.exit(0)
+}
+
+process.on('SIGTERM', () => stopWorker('SIGTERM'))
+process.on('SIGINT', () => stopWorker('SIGINT'))

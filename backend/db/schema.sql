@@ -1,6 +1,11 @@
 -- Zenvyro: full PostgreSQL schema (baseline).
 -- Raw SQL only, no ORM. Tables are plural snake_case; timestamps end in _at; booleans start with is_, has_ or can_.
 -- Applied once by the migration runner (node src/db/databaseCommands.js migrate). Later changes go in db/migrations/.
+--
+-- Tenant rule: every table that holds business data has business_id NOT NULL. Every reference from one
+-- such table to another is a composite foreign key (business_id, x_id), so the database rejects a link
+-- across businesses. The only single-column foreign keys to tenant data are the ones to businesses(id).
+-- Tests enforce this rule (tests/tenantIsolation.test.js).
 
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 
@@ -20,7 +25,8 @@ CREATE TABLE teams (
   business_id uuid NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
   name text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (business_id, name)
+  UNIQUE (business_id, name),
+  CONSTRAINT teams_business_id_id_key UNIQUE (business_id, id)
 );
 
 CREATE TABLE users (
@@ -30,12 +36,14 @@ CREATE TABLE users (
   email text NOT NULL UNIQUE,
   password_hash text NOT NULL,
   role text NOT NULL CHECK (role IN ('owner', 'admin', 'agent')),
-  created_at timestamptz NOT NULL DEFAULT now()
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT users_business_id_id_key UNIQUE (business_id, id)
 );
 CREATE INDEX users_business_id_idx ON users (business_id);
 
 -- One row per login session. The HttpOnly cookie holds a random session token;
 -- only its SHA-256 hash (token_hash) is stored. Logout deletes the row.
+-- Sessions have no business_id: they belong to a user, and the user belongs to a business.
 CREATE TABLE sessions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -54,19 +62,28 @@ CREATE TABLE customers (
   name text NOT NULL,
   email text,
   created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now()
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT customers_business_id_id_key UNIQUE (business_id, id)
 );
 CREATE INDEX customers_business_id_idx ON customers (business_id);
+-- Customer identity (see db/migrations/003_customers_unique_identity.sql).
+-- Email is indexed but not unique: widget emails are unverified until #51.
+CREATE UNIQUE INDEX customers_business_external_id_idx
+  ON customers (business_id, external_id)
+  WHERE external_id IS NOT NULL;
+CREATE INDEX customers_business_lower_email_idx
+  ON customers (business_id, lower(email))
+  WHERE email IS NOT NULL;
 
 CREATE TABLE conversations (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   business_id uuid NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
-  customer_id uuid NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+  customer_id uuid NOT NULL,
   channel text NOT NULL DEFAULT 'web_widget' CHECK (channel IN ('web_widget')),
   mode text NOT NULL DEFAULT 'human' CHECK (mode IN ('ai', 'human')),
   status text NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'pending', 'resolved', 'escalated')),
-  assigned_agent_id uuid REFERENCES users(id) ON DELETE SET NULL,
-  team_id uuid REFERENCES teams(id) ON DELETE SET NULL,
+  assigned_agent_id uuid,
+  team_id uuid,
   category text,
   sentiment text CHECK (sentiment IN ('positive', 'neutral', 'negative')),
   csat_score smallint CHECK (csat_score BETWEEN 1 AND 5),
@@ -82,23 +99,56 @@ CREATE TABLE conversations (
   last_message_at timestamptz,
   resolved_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now()
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT conversations_business_id_id_key UNIQUE (business_id, id),
+  CONSTRAINT conversations_business_customer_fkey
+    FOREIGN KEY (business_id, customer_id) REFERENCES customers (business_id, id) ON DELETE CASCADE,
+  CONSTRAINT conversations_business_assigned_agent_fkey
+    FOREIGN KEY (business_id, assigned_agent_id) REFERENCES users (business_id, id) ON DELETE SET NULL (assigned_agent_id),
+  CONSTRAINT conversations_business_team_fkey
+    FOREIGN KEY (business_id, team_id) REFERENCES teams (business_id, id) ON DELETE SET NULL (team_id)
 );
 CREATE INDEX conversations_business_status_idx ON conversations (business_id, status);
 CREATE INDEX conversations_business_assigned_agent_idx ON conversations (business_id, assigned_agent_id);
 CREATE INDEX conversations_customer_id_idx ON conversations (customer_id);
 CREATE INDEX conversations_business_last_message_idx ON conversations (business_id, last_message_at DESC, id DESC);
 
+-- Sender: a customer message sets sender_customer_id, an agent message sets sender_user_id, and ai or system
+-- messages set neither. Deleting a staff member clears sender_user_id and keeps the message.
 CREATE TABLE messages (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  conversation_id uuid NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+  business_id uuid NOT NULL,
+  conversation_id uuid NOT NULL,
   sender_type text NOT NULL CHECK (sender_type IN ('customer', 'ai', 'agent', 'system')),
-  sender_id uuid,
+  sender_customer_id uuid,
+  sender_user_id uuid,
   body text NOT NULL,
   original_body text,
-  created_at timestamptz NOT NULL DEFAULT now()
+  -- Idempotency keys (#34): a retried write finds the message it already made instead of adding a row.
+  client_message_id uuid,
+  source_draft_revision_id uuid,
+  ai_run_id uuid,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT messages_business_id_id_key UNIQUE (business_id, id),
+  CONSTRAINT messages_source_draft_revision_id_key UNIQUE (source_draft_revision_id),
+  CONSTRAINT messages_ai_run_id_key UNIQUE (ai_run_id),
+  CONSTRAINT messages_business_conversation_fkey
+    FOREIGN KEY (business_id, conversation_id) REFERENCES conversations (business_id, id) ON DELETE CASCADE,
+  CONSTRAINT messages_business_sender_customer_fkey
+    FOREIGN KEY (business_id, sender_customer_id) REFERENCES customers (business_id, id) ON DELETE SET NULL (sender_customer_id),
+  CONSTRAINT messages_business_sender_user_fkey
+    FOREIGN KEY (business_id, sender_user_id) REFERENCES users (business_id, id) ON DELETE SET NULL (sender_user_id),
+  CONSTRAINT messages_sender_matches_type_check CHECK (
+    num_nonnulls(sender_customer_id, sender_user_id) <= 1
+    AND (sender_type <> 'customer' OR sender_user_id IS NULL)
+    AND (sender_type <> 'agent' OR sender_customer_id IS NULL)
+    AND (sender_type NOT IN ('ai', 'system') OR (sender_customer_id IS NULL AND sender_user_id IS NULL))
+  )
 );
 CREATE INDEX messages_conversation_created_idx ON messages (conversation_id, created_at);
+CREATE UNIQUE INDEX messages_conversation_client_message_id_key
+  ON messages (conversation_id, client_message_id)
+  WHERE client_message_id IS NOT NULL;
 
 CREATE TABLE business_rules (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -130,8 +180,9 @@ CREATE INDEX knowledge_articles_business_id_idx ON knowledge_articles (business_
 
 CREATE TABLE message_verifications (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  conversation_id uuid NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
-  message_id uuid REFERENCES messages(id) ON DELETE SET NULL,
+  business_id uuid NOT NULL,
+  conversation_id uuid NOT NULL,
+  message_id uuid,
   original_body text NOT NULL,
   suggested_body text,
   grammar_status text CHECK (grammar_status IN ('passed', 'failed', 'needs_improvement')),
@@ -140,20 +191,26 @@ CREATE TABLE message_verifications (
   issues jsonb NOT NULL DEFAULT '[]'::jsonb,
   agent_action text CHECK (agent_action IN ('approved', 'edited', 'rejected')),
   final_body text,
-  created_at timestamptz NOT NULL DEFAULT now()
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT message_verifications_business_conversation_fkey
+    FOREIGN KEY (business_id, conversation_id) REFERENCES conversations (business_id, id) ON DELETE CASCADE,
+  CONSTRAINT message_verifications_business_message_fkey
+    FOREIGN KEY (business_id, message_id) REFERENCES messages (business_id, id) ON DELETE SET NULL (message_id)
 );
 CREATE INDEX message_verifications_conversation_idx ON message_verifications (conversation_id);
 
 CREATE TABLE ai_events (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   business_id uuid NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
-  conversation_id uuid REFERENCES conversations(id) ON DELETE CASCADE,
+  conversation_id uuid,
   event_type text NOT NULL,
   payload jsonb NOT NULL DEFAULT '{}'::jsonb,
   confidence numeric(4, 3) CHECK (confidence BETWEEN 0 AND 1),
   latency_in_milliseconds integer,
   model_name text,
-  created_at timestamptz NOT NULL DEFAULT now()
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT ai_events_business_conversation_fkey
+    FOREIGN KEY (business_id, conversation_id) REFERENCES conversations (business_id, id) ON DELETE CASCADE
 );
 CREATE INDEX ai_events_conversation_idx ON ai_events (conversation_id);
 
@@ -163,15 +220,22 @@ CREATE TABLE labels (
   name text NOT NULL,
   color_hex text NOT NULL DEFAULT '#4a6cf7' CHECK (color_hex ~ '^#[0-9A-Fa-f]{6}$'),
   created_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (business_id, name)
+  UNIQUE (business_id, name),
+  CONSTRAINT labels_business_id_id_key UNIQUE (business_id, id)
 );
 
 CREATE TABLE conversation_labels (
-  conversation_id uuid NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
-  label_id uuid NOT NULL REFERENCES labels(id) ON DELETE CASCADE,
+  business_id uuid NOT NULL,
+  conversation_id uuid NOT NULL,
+  label_id uuid NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (conversation_id, label_id)
+  PRIMARY KEY (conversation_id, label_id),
+  CONSTRAINT conversation_labels_business_conversation_fkey
+    FOREIGN KEY (business_id, conversation_id) REFERENCES conversations (business_id, id) ON DELETE CASCADE,
+  CONSTRAINT conversation_labels_business_label_fkey
+    FOREIGN KEY (business_id, label_id) REFERENCES labels (business_id, id) ON DELETE CASCADE
 );
+CREATE INDEX conversation_labels_business_label_idx ON conversation_labels (business_id, label_id);
 
 CREATE TABLE canned_responses (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -184,10 +248,15 @@ CREATE TABLE canned_responses (
 
 CREATE TABLE internal_notes (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  conversation_id uuid NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
-  author_user_id uuid REFERENCES users(id) ON DELETE SET NULL,
+  business_id uuid NOT NULL,
+  conversation_id uuid NOT NULL,
+  author_user_id uuid,
   body text NOT NULL,
-  created_at timestamptz NOT NULL DEFAULT now()
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT internal_notes_business_conversation_fkey
+    FOREIGN KEY (business_id, conversation_id) REFERENCES conversations (business_id, id) ON DELETE CASCADE,
+  CONSTRAINT internal_notes_business_author_fkey
+    FOREIGN KEY (business_id, author_user_id) REFERENCES users (business_id, id) ON DELETE SET NULL (author_user_id)
 );
 CREATE INDEX internal_notes_conversation_idx ON internal_notes (conversation_id);
 
@@ -195,11 +264,65 @@ CREATE INDEX internal_notes_conversation_idx ON internal_notes (conversation_id)
 CREATE TABLE widget_sessions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   business_id uuid NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
-  customer_id uuid NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
-  conversation_id uuid NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+  customer_id uuid NOT NULL,
+  conversation_id uuid NOT NULL,
   token_hash text NOT NULL UNIQUE CHECK (token_hash ~ '^[0-9a-f]{64}$'),
   created_at timestamptz NOT NULL DEFAULT now(),
   expires_at timestamptz NOT NULL,
-  CHECK (expires_at > created_at)
+  CHECK (expires_at > created_at),
+  CONSTRAINT widget_sessions_business_customer_fkey
+    FOREIGN KEY (business_id, customer_id) REFERENCES customers (business_id, id) ON DELETE CASCADE,
+  CONSTRAINT widget_sessions_business_conversation_fkey
+    FOREIGN KEY (business_id, conversation_id) REFERENCES conversations (business_id, id) ON DELETE CASCADE
 );
 CREATE INDEX widget_sessions_expires_at_idx ON widget_sessions (expires_at);
+
+-- Staff invitations (see db/migrations/002_user_invitations.sql).
+CREATE TABLE user_invitations (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  business_id uuid NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  email text NOT NULL,
+  role text NOT NULL CHECK (role IN ('admin', 'agent')),
+  token_hash text NOT NULL UNIQUE CHECK (token_hash ~ '^[0-9a-f]{64}$'),
+  invited_by_user_id uuid,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL,
+  accepted_at timestamptz,
+  CHECK (expires_at > created_at),
+  CONSTRAINT user_invitations_business_inviter_fkey
+    FOREIGN KEY (business_id, invited_by_user_id) REFERENCES users (business_id, id) ON DELETE SET NULL (invited_by_user_id)
+);
+-- At most one open invitation per email in a business. Re-inviting replaces the open one.
+CREATE UNIQUE INDEX user_invitations_open_email_idx
+  ON user_invitations (business_id, email)
+  WHERE accepted_at IS NULL;
+
+-- Background job queue, used as a transactional outbox (see db/migrations/007_job_queue.sql for each column).
+-- business_id is NULL only for platform jobs that belong to no business.
+CREATE TABLE jobs (
+  id bigserial PRIMARY KEY,
+  business_id uuid REFERENCES businesses (id) ON DELETE CASCADE,
+  queue_name text NOT NULL CHECK (queue_name ~ '^[a-z][a-z0-9_]*$'),
+  payload jsonb NOT NULL DEFAULT '{}'::jsonb,
+  status text NOT NULL DEFAULT 'queued'
+    CHECK (status IN ('queued', 'running', 'succeeded', 'failed', 'cancelled', 'superseded')),
+  priority smallint NOT NULL DEFAULT 100,
+  run_at timestamptz NOT NULL DEFAULT now(),
+  attempt_count integer NOT NULL DEFAULT 0 CHECK (attempt_count >= 0),
+  maximum_attempt_count integer NOT NULL DEFAULT 5 CHECK (maximum_attempt_count >= 1),
+  locked_by text,
+  locked_until timestamptz,
+  lease_token uuid,
+  dedupe_key text,
+  last_error text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  finished_at timestamptz,
+  CONSTRAINT jobs_lease_only_while_running CHECK (
+    (status = 'running') = (locked_by IS NOT NULL AND locked_until IS NOT NULL AND lease_token IS NOT NULL)
+  )
+);
+CREATE INDEX jobs_ready_idx ON jobs (queue_name, priority, run_at) WHERE status = 'queued';
+CREATE INDEX jobs_running_locked_until_idx ON jobs (locked_until) WHERE status = 'running';
+CREATE INDEX jobs_running_business_idx ON jobs (queue_name, business_id) WHERE status = 'running';
+CREATE UNIQUE INDEX jobs_active_dedupe_key ON jobs (queue_name, business_id, dedupe_key) NULLS NOT DISTINCT
+  WHERE status IN ('queued', 'running') AND dedupe_key IS NOT NULL;

@@ -8,7 +8,7 @@ Express 5 API for the support platform. Raw SQL on PostgreSQL through `pg`, no O
 2. Start Postgres from `saas/`: `docker compose up -d postgres`. Wait until `docker compose ps` shows the container as `healthy`.
    - The compose file publishes Postgres on host port 5433 (container port 5432). Make sure nothing else uses 5433.
    - The `saad_test` database is created only when the data volume is first created. If it is missing, run `docker compose down -v` and then `docker compose up -d postgres` again. That deletes the volume's data.
-3. Run tests from `backend/`: `npm test`. Tests run against `TEST_DATABASE_URL` (the `saad_test` database). The test setup applies `db/schema.sql` itself if the tables are missing.
+3. Run tests from `backend/`: `npm test`. Tests run against `TEST_DATABASE_URL` (the `saad_test` database). The test setup applies `db/migrations/*.sql` itself, the same way `db/migrate.sh` does: in filename order, each in a transaction, recorded in `schema_migrations`. A test database built earlier from `db/schema.sql` is treated as already having `001_initial_schema.sql`.
 
 `src/config/loadProjectEnvironmentFile.js` loads `saas/.env` whatever folder the command runs from. Values already set in the environment (for example by docker compose) take priority over the file.
 
@@ -24,8 +24,11 @@ Base path: `/api/authentication`. Sessions are opaque random tokens. No JWT is u
 | POST | `/sign-in` | no | 200 `{ user, business }` | Starts a new session and sets the cookie. Wrong password and unknown email both return the same 401. |
 | GET | `/me` | yes | 200 `{ user, business }` | Returns the signed-in user and their business (`id`, `name`, `slug`). |
 | POST | `/sign-out` | yes | 204 | Deletes the session row and clears the cookie. |
+| POST | `/accept-invitation` | no | 201 `{ user, business }` | Body `{ token, name, password }`. Creates the invited staff member with the invited role in the inviting business, starts a session, sets the cookie. See [Staff management](#staff-management-roles-and-invitations). |
 
-Errors are JSON: `{ "error": "message" }`. Expected failures return 400 (validation), 401 (not signed in or wrong credentials) or 409 (email already registered).
+Errors are JSON: `{ "error": "message" }`. Expected failures return 400 (validation), 401 (not signed in or wrong credentials), 403 (signed in, but the role does not allow it), 404 (not found, or belongs to another business) or 409 (conflict, for example email already registered).
+
+Every response has an `X-Request-Id` header (a safe incoming value is kept, otherwise a UUID is generated). A 500 body also includes it: `{ "error": "...", "requestId": "..." }`, so users can report it. The server logs each 5xx as one JSON line with the request id, method, path (no query string), `businessId` and `userId` (or the widget's `customerId`), the error stack, the `pg` code and constraint, and any wrapped `cause`. Request bodies, cookies, tokens and `pg` `detail` are never logged.
 
 ### Session design
 
@@ -66,6 +69,17 @@ Socket.IO runs on the same HTTP server as Express (`src/server.js`). Path: the S
 - Each conversation has one room, named `conversation:<conversationId>`.
 - A socket can join only a conversation that belongs to its own business. Another business's conversation, a missing one and a malformed id all return `Conversation not found.`
 - `message:created` is sent when `POST /api/conversations/:conversationId/messages` saves a message. Only sockets that joined the room receive it.
+
+### Duplicate messages (#34)
+
+Both message routes (`POST /api/conversations/:conversationId/messages` and `POST /api/widget/messages`) accept an optional `clientMessageId`, a UUID the client makes per message and reuses on every retry.
+
+- First send: 201, one row, one `message:created` event.
+- Same id again, same sender and same body: 200 with the original message. Nothing is written or published, and a resolved conversation is not reopened or refused.
+- Same id with another body or sender: 409, with a message that reveals nothing about the stored one.
+- Not a UUID: 400. Without the field, every send is saved, as before.
+
+Unique in the database per `(conversation_id, client_message_id)`. Migration `006_message_idempotency_keys.sql` also adds `messages.source_draft_revision_id` and `messages.ai_run_id` (each UNIQUE, no foreign key yet) for #42 and #44.
 - Each business also has one room, named `business:<businessId>`. Every staff socket joins it automatically on connect, with no join request. Visitor sockets never join it.
 - `conversation:created` is sent when a staff member creates a conversation (`POST /api/conversations`) or a visitor starts a chat (`POST /api/widget/sessions`).
 - `conversation:updated` is sent when a conversation's status, mode or assignee changes (`PATCH`), its labels change (`PUT .../labels`), or a staff or visitor message is saved. A visitor message can reopen a resolved conversation.
@@ -74,7 +88,8 @@ Socket.IO runs on the same HTTP server as Express (`src/server.js`). Path: the S
 ### Layout
 
 - `realtime/socketGateway.js`: authentication, join and leave handlers. Puts staff sockets in their business room.
-- `realtime/conversationRealtimePublisher.js`: sends `message:created` to a conversation room, and `conversation:created` / `conversation:updated` to a business room.
+- `realtime/realtimePublisher.js`: the realtime port. Services return plain events (`message.created`, `conversation.created`, `conversation.updated`). `createSocketRealtimePublisher(socketServer)` turns them into rooms and per-audience views, after the commit. `noopRealtimePublisher` is for tests.
+- `services/conversationMessagesService.js`: the one place a message is written (`appendMessageInTransaction`), with the sender rules (a customer reopens a resolved chat, an agent gets 409). `runConversationCommand` runs a write in a transaction and publishes its events only after COMMIT.
 - `realtime/realtimeEventNames.js`, `realtime/conversationRoomNames.js`: shared names.
 
 ## Website widget (customer chat)
@@ -89,7 +104,7 @@ Widget keys are `wk_` followed by 32 lowercase hex characters. For local develop
 |---|---|---|---|---|
 | POST | `/sessions` | `widgetKey` in body | 201 `{ sessionToken, business, customer, conversation }` | Creates the visitor customer, a conversation and a session token. `name` (default "Website visitor") and `email` are optional. Unknown key: 401. |
 | GET | `/session` | `Authorization: Bearer <sessionToken>` | 200 `{ business, conversation, messages }` | The visitor's conversation and newest 50 messages, oldest first. Only visitor-safe fields. |
-| POST | `/messages` | `Authorization: Bearer <sessionToken>` | 201 `{ message }` | Body `{ body }`, 1 to 5000 characters. Saved as a `customer` message. A resolved conversation is reopened. |
+| POST | `/messages` | `Authorization: Bearer <sessionToken>` | 201 `{ message }`, 200 on a retry | Body `{ body, clientMessageId? }`, body 1 to 5000 characters. Saved as a `customer` message. A resolved conversation is reopened. See duplicate messages below. |
 
 `business` is `{ name }`, the display name the widget shows in its header. No other business data is sent to visitors.
 
@@ -135,6 +150,36 @@ Every conversation object also includes `lastMessage: { preview, senderType, cre
 - `middleware/validateCreateLabelMiddleware.js`, `validateSetConversationLabelsMiddleware.js`
 - `utils/labelValues.js`
 
+## Staff management: roles and invitations
+
+Roles are `owner` (one per business, created at sign-up), `admin` and `agent`. Owners and admins manage staff and anything that changes what the AI tells customers; agents work the inbox. Each staff member belongs to exactly one business, and `users.email` is globally unique.
+
+| Method | Path | Roles | Success | Notes |
+|---|---|---|---|---|
+| GET | `/api/users` | any | 200 `{ users }` | Agent picker (see above). |
+| POST | `/api/users/invitations` | owner, admin | 201 `{ invitation, invitationLink? }` | Body `{ email, role }`, role `admin` or `agent`. 409 when the email is already staff here, or belongs to another business. Re-inviting an email replaces its open invitation. |
+| PATCH | `/api/users/:userId` | owner, admin | 200 `{ user }` | Body `{ role }`, `admin` or `agent`. Ends all the user's sessions when the role changes. 403 for the owner or yourself. |
+| DELETE | `/api/users/:userId` | owner, admin | 204 | Deletes the user and their sessions; their conversations become unassigned. 403 for the owner or yourself. |
+| PATCH | `/api/conversations/:conversationId` with `mode: "ai"` | owner, admin | 200 `{ conversation }` | Handing back to AI is admin-only until a per-business setting exists (Q8). Any staff member may set `mode: "human"` (take over). |
+
+A wrong role gets 403 `You do not have permission to do this.` An id from another business gets 404, the same as an unknown id.
+
+### Invitations
+
+- **Token:** 32 random bytes, base64url, valid 7 days. Only its SHA-256 hash is stored (`user_invitations.token_hash`).
+- **Link:** `{STAFF_APP_BASE_URL}/accept-invitation#token=...`. The token is in the URL fragment, so browsers never send it to a server or in a `Referer` header. `STAFF_APP_BASE_URL` defaults to the first `CORS_ALLOWED_ORIGINS` entry.
+- **Delivery:** no mail provider is chosen yet. `services/invitationMailService.js` is the mail port; its default adapter sends nothing and the API returns `invitationLink` to the inviter. A real adapter (`setInvitationMailer`) returns `isLinkReturnedToInviter: false`, and the link then stays out of the response.
+- **Accepting** is single-use: one `UPDATE ... WHERE accepted_at IS NULL AND expires_at > now()` claims the invitation inside the same transaction that creates the user, so two simultaneous accepts cannot both succeed. Unknown, used and expired tokens all get the same 400.
+
+Live Socket.IO connections of a removed or re-roled user are not cut yet (#50). Their REST requests fail at once.
+
+### Layout
+
+- `middleware/requireRoleMiddleware.js`: `requireRoleMiddleware(allowedRoles)`, placed after `requireSessionMiddleware`. Use it with `STAFF_MANAGER_ROLES` from `utils/userRoles.js` on every new configuration, rules, knowledge or widget-settings write route.
+- `middleware/requireRoleToHandBackToAiMiddleware.js`, `validateCreateInvitationMiddleware.js`, `validateAcceptInvitationMiddleware.js`, `validateUserIdMiddleware.js`, `validateUpdateUserRoleMiddleware.js`
+- `services/usersService.js`, `services/invitationMailService.js`, `repositories/userInvitationsRepository.js`
+- `db/migrations/002_user_invitations.sql` (also in `db/schema.sql`)
+
 ## Visitor origin (geo detection)
 
 When a website visitor starts a chat (`POST /api/widget/sessions`), the API works out where they are from their IP address. The result is stored once on the conversation and shown to agents as `origin` on every conversation object.
@@ -154,3 +199,39 @@ When a website visitor starts a chat (`POST /api/widget/sessions`), the API work
 `origin` shape: `{ status, countryCode, countryName, region, flagImageUrl, languages: [string], currencies: [{ code, name, symbol }], detectedAt }`. Visitors never see it.
 
 Layout: `services/geoOriginService.js`, stored with `repositories/conversationsRepository.js` (`updateConversationOrigin`). `GEO_IP_API_KEY` is not used by ipwho.is, which needs no key.
+
+## Background jobs (#37)
+
+Slow or unreliable work (AI calls, geo lookups, cleanup) runs as jobs, never inside an HTTP request. The queue is one PostgreSQL table, `jobs` (`db/migrations/007_job_queue.sql`), so it needs no new infrastructure.
+
+**Enqueue in the same transaction as the write that needs the job** (outbox pattern). Pass the transaction client:
+
+```js
+await runInTransaction(async (client) => {
+  const { message } = await appendMessageInTransaction(client, { ... })
+  await enqueueJob(client, { queueName: 'autopilot_reply', businessId, payload: { messageId: message.id }, dedupeKey: conversationId })
+})
+```
+
+The job commits or rolls back with the message. `NOTIFY` wakes the workers, and Postgres sends it only on commit.
+
+| Feature | How |
+|---|---|
+| Claiming | `FOR UPDATE SKIP LOCKED`, by `priority` (lower first), then `run_at`. |
+| Wake-up | `LISTEN jobs_queued`, plus a poll every 5 s for delayed jobs and missed notifications. |
+| Retries | Exponential backoff with jitter (per queue: base 1 s, max 5 min). `maximumAttemptCount` per job (default 5). |
+| Poison jobs | After the last attempt, or on a `PermanentJobError`: `failed`, kept with `last_error`. |
+| Dead workers | Each claim takes a lease (`locked_until`, the queue's `timeoutMilliseconds`). A reaper puts back running jobs whose lease ended. A new `lease_token` per claim stops a late worker from overwriting the result. |
+| Dedupe | `dedupeKey`: at most one queued or running job per (queue, business, key). A second enqueue returns the existing job with `isDuplicate: true`. |
+| Delays | `runAt`. |
+| Bulkheads | Per-queue `concurrency` in each worker, and `perBusinessConcurrency` across workers. The tenant cap is soft with several workers. |
+| Cancel | `cancelQueuedJobs` and `supersedeQueuedJobs` (filters: business, queues, `dedupeKey`, `payloadContains`) in the caller's transaction. Running jobs are not touched: their handler re-checks the state. |
+| Shutdown | `worker.stop()` stops claiming, waits for running jobs, then gives the unfinished ones back without counting the attempt. |
+
+Handlers may run a job more than once (a worker can die after the work but before recording it). Make each one idempotent, for example with a unique key on what it writes (`messages.ai_run_id`).
+
+**Running the worker:** `npm run worker` (`src/worker.js`, the worker role), or set `JOB_WORKER_IN_PROCESS=true` to run it inside the API process (Phase 1, one instance). Queues are registered in `src/jobs/jobHandlers.js`. It is empty until the first async feature lands (#42, #44, #55, #56).
+
+**Why not a library:** graphile-worker and pg-boss both enqueue inside a transaction, but neither has a per-tenant in-flight cap. Neither can cancel or supersede by business or conversation without querying its own internal tables. Both also manage their own schema outside `db/migrations`. One table fits the raw-SQL style and the tenant rules. Switching later stays possible: callers only use `enqueueJob`, `cancelQueuedJobs` and `supersedeQueuedJobs`.
+
+Layout: `jobs/jobQueue.js` (enqueue and cancel API), `jobs/jobWorker.js` (worker), `jobs/jobHandlers.js` (queue registry), `repositories/jobsRepository.js` (SQL), `worker.js` (entry point). Tests: `tests/jobs.test.js`, including a real `SIGKILL` of a worker process in the middle of a job.

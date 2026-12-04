@@ -11,7 +11,11 @@ import {
   CONVERSATION_JOIN_EVENT,
   CONVERSATION_LEAVE_EVENT,
 } from './realtimeEventNames.js'
-import { buildConversationRoomName, buildBusinessRoomName } from './conversationRoomNames.js'
+import {
+  buildConversationRoomName,
+  buildConversationVisitorRoomName,
+  buildBusinessRoomName,
+} from './conversationRoomNames.js'
 
 const NOT_SIGNED_IN_MESSAGE = 'You must be signed in.'
 const SESSION_ENDED_MESSAGE = 'Your session has ended. Please sign in again.'
@@ -129,7 +133,8 @@ export function createSocketGateway(httpServer) {
 
   socketServer.on('connection', (socket) => {
     if (socket.data.widgetSession) {
-      socket.join(buildConversationRoomName(socket.data.widgetSession.conversation_id))
+      // A visitor gets only the visitor view of messages, so it joins the visitor room, never the staff room.
+      socket.join(buildConversationVisitorRoomName(socket.data.widgetSession.conversation_id))
     }
     if (socket.data.authenticatedUser) {
       socket.join(buildBusinessRoomName(socket.data.authenticatedUser.businessId))

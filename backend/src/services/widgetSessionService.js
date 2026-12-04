@@ -7,13 +7,12 @@ import {
   insertConversation,
   findConversationForBusiness,
   updateConversationOrigin,
-  lockConversationForBusiness,
-  updateConversationStatusAndMode,
-  touchConversationLastMessageAt,
 } from '../repositories/conversationsRepository.js'
-import { insertMessage, findMessagesPageForConversation } from '../repositories/messagesRepository.js'
-import { RESOLVED_CONVERSATION_STATUS } from '../utils/conversationValues.js'
+import { findMessagesPageForConversation } from '../repositories/messagesRepository.js'
 import { detectOriginForIpAddress } from './geoOriginService.js'
+import { toPublicConversation } from './conversationViews.js'
+import { toVisitorMessage } from './messageViews.js'
+import { appendMessageInTransaction, runConversationCommand } from './conversationMessagesService.js'
 import {
   insertWidgetSession,
   findLiveWidgetSessionByTokenHash,
@@ -22,22 +21,23 @@ import { generateSessionToken, hashSessionToken } from './sessionTokenService.js
 
 const INVALID_WIDGET_KEY_MESSAGE = 'The widget key is not valid.'
 const DEFAULT_VISITOR_NAME = 'Website visitor'
-const OPEN_CONVERSATION_STATUS = 'open'
+const SESSION_NOT_STARTED_MESSAGE = 'The chat could not be started. Please try again.'
+const MESSAGE_NOT_SENT_MESSAGE = 'Your message could not be sent. Please try again.'
+const CONVERSATION_NOT_FOUND_MESSAGE = 'Conversation not found.'
+const VISITOR_SENDER_TYPE = 'customer'
 
 // Creates the visitor (customer), their conversation and a widget session token in one transaction.
 // The widget key identifies the business. It is public, so it grants only this one-visitor session.
 // The visitor's origin is looked up before the transaction opens, so no database lock waits on the network.
-export async function startWidgetSessionForWidgetKey({ widgetKey, visitorName, visitorEmail, ipAddress }) {
+// The new conversation is announced to the business's inbox. The visitor is not in that room yet.
+export async function startWidgetSessionForWidgetKey({ widgetKey, visitorName, visitorEmail, ipAddress, realtimePublisher }) {
   const businessRow = await findBusinessByWidgetKey(pool, { widgetKey })
   if (!businessRow) {
     throw new ApplicationError(401, INVALID_WIDGET_KEY_MESSAGE)
   }
   const visitorOrigin = await detectOriginForIpAddress(ipAddress)
 
-  const client = await pool.connect()
-  try {
-    await client.query('BEGIN')
-
+  return runConversationCommand({ realtimePublisher, failureMessage: SESSION_NOT_STARTED_MESSAGE }, async (client) => {
     const customerRow = await insertCustomer(client, {
       businessId: businessRow.id,
       name: visitorName ?? DEFAULT_VISITOR_NAME,
@@ -48,7 +48,11 @@ export async function startWidgetSessionForWidgetKey({ widgetKey, visitorName, v
       businessId: businessRow.id,
       customerId: customerRow.id,
     })
-    await updateConversationOrigin(client, { conversationId: conversationRow.id, origin: visitorOrigin })
+    await updateConversationOrigin(client, {
+      businessId: businessRow.id,
+      conversationId: conversationRow.id,
+      origin: visitorOrigin,
+    })
 
     const sessionToken = generateSessionToken()
     await insertWidgetSession(client, {
@@ -59,20 +63,20 @@ export async function startWidgetSessionForWidgetKey({ widgetKey, visitorName, v
       durationSeconds: environmentConfig.widgetSessionDurationSeconds,
     })
 
-    await client.query('COMMIT')
-    return {
+    const inboxConversationRow = await findConversationForBusiness(client, {
       businessId: businessRow.id,
+      conversationId: conversationRow.id,
+    })
+    const inboxConversation = toPublicConversation(inboxConversationRow)
+
+    return {
       sessionToken,
       business: { name: businessRow.name },
       customer: { id: customerRow.id, name: customerRow.name },
       conversation: { id: conversationRow.id },
+      events: [{ type: 'conversation.created', businessId: businessRow.id, conversation: inboxConversation }],
     }
-  } catch (error) {
-    await client.query('ROLLBACK')
-    throw error
-  } finally {
-    client.release()
-  }
+  })
 }
 
 // Returns the live widget session for a token from the Authorization header, or null when it is
@@ -85,12 +89,18 @@ const VISITOR_MESSAGE_HISTORY_LIMIT = 50
 
 // Returns the visitor's conversation and its newest messages, oldest first.
 // Only fields the visitor may see are returned: no assigned agent and no sender ids.
+// Deleting a conversation cascades to its widget sessions, but the row can still vanish between the session
+// check and this read, so a missing row is a 404 like in the message path, not a crash.
 export async function getWidgetConversationWithRecentMessages({ widgetSession }) {
   const conversationRow = await findConversationForBusiness(pool, {
     businessId: widgetSession.business_id,
     conversationId: widgetSession.conversation_id,
   })
+  if (!conversationRow) {
+    throw new ApplicationError(404, CONVERSATION_NOT_FOUND_MESSAGE)
+  }
   const messageRowsNewestFirst = await findMessagesPageForConversation(pool, {
+    businessId: widgetSession.business_id,
     conversationId: widgetSession.conversation_id,
     cursor: null,
     fetchCount: VISITOR_MESSAGE_HISTORY_LIMIT,
@@ -103,57 +113,29 @@ export async function getWidgetConversationWithRecentMessages({ widgetSession })
       status: conversationRow.status,
       createdAt: conversationRow.created_at,
     },
-    messages: messageRowsNewestFirst.reverse().map((messageRow) => ({
-      id: messageRow.id,
-      senderType: messageRow.sender_type,
-      body: messageRow.body,
-      createdAt: messageRow.created_at,
-    })),
+    messages: messageRowsNewestFirst.reverse().map(toVisitorMessage),
   }
 }
 
-const VISITOR_SENDER_TYPE = 'customer'
-
-// Saves a visitor message. A visitor who writes to a resolved conversation reopens it, so agents see
-// the new message. The conversation row is locked so this cannot race with a resolve.
-export async function postVisitorMessageToWidgetConversation({ widgetSession, body }) {
-  const client = await pool.connect()
-  try {
-    await client.query('BEGIN')
-
-    const lockedConversationRow = await lockConversationForBusiness(client, {
-      businessId: widgetSession.business_id,
-      conversationId: widgetSession.conversation_id,
-    })
-    if (lockedConversationRow.status === RESOLVED_CONVERSATION_STATUS) {
-      await updateConversationStatusAndMode(client, {
+// A visitor message. The shared append rules reopen the conversation when it was resolved.
+// replayed is true when clientMessageId matched a message already saved: nothing new was written.
+export async function postVisitorMessageToWidgetConversation({
+  widgetSession,
+  body,
+  clientMessageId = null,
+  realtimePublisher,
+}) {
+  const { message: messageRow, replayed } = await runConversationCommand(
+    { realtimePublisher, failureMessage: MESSAGE_NOT_SENT_MESSAGE },
+    (client) =>
+      appendMessageInTransaction(client, {
         businessId: widgetSession.business_id,
         conversationId: widgetSession.conversation_id,
-        status: OPEN_CONVERSATION_STATUS,
-        mode: null,
-      })
-    }
-
-    const messageRow = await insertMessage(client, {
-      conversationId: widgetSession.conversation_id,
-      senderType: VISITOR_SENDER_TYPE,
-      senderId: widgetSession.customer_id,
-      body,
-    })
-    await touchConversationLastMessageAt(client, { conversationId: widgetSession.conversation_id })
-
-    await client.query('COMMIT')
-    return {
-      id: messageRow.id,
-      conversationId: messageRow.conversation_id,
-      senderType: messageRow.sender_type,
-      body: messageRow.body,
-      createdAt: messageRow.created_at,
-    }
-  } catch (error) {
-    await client.query('ROLLBACK')
-    throw error
-  } finally {
-    client.release()
-  }
+        senderType: VISITOR_SENDER_TYPE,
+        senderId: widgetSession.customer_id,
+        body,
+        clientMessageId,
+      }),
+  )
+  return { message: toVisitorMessage(messageRow), replayed }
 }

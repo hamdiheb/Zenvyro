@@ -1,0 +1,24 @@
+.person {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.primaryText {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: var(--font-weight-medium);
+}
+
+.secondaryText {
+  color: var(--color-text-muted);
+}
+
+.youTag {
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-primary-soft);
+  font-size: var(--font-size-caption);
+  color: var(--color-primary);
+}

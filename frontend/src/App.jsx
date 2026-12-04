@@ -9,6 +9,7 @@ import { RulesPage } from './dashboard/RulesPage.jsx'
 import { KnowledgePage } from './dashboard/KnowledgePage.jsx'
 import { AiSettingsPage } from './dashboard/AiSettingsPage.jsx'
 import { ConfigVersionsPage } from './dashboard/ConfigVersionsPage.jsx'
+import { TeamPage } from './dashboard/TeamPage.jsx'
 import { AgentInboxPage } from './agent/AgentInboxPage.jsx'
 import { WidgetPage } from './widget/WidgetPage.jsx'
 import { DemoStorePage } from './demoStore/DemoStorePage.jsx'
@@ -88,6 +89,14 @@ export function App() {
           element={
             <ProtectedRoute>
               <ConfigVersionsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/dashboard/team"
+          element={
+            <ProtectedRoute>
+              <TeamPage />
             </ProtectedRoute>
           }
         />

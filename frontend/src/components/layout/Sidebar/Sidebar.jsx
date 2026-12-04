@@ -80,7 +80,7 @@ export function Sidebar({ businessName, currentUser, isCollapsed, onToggleCollap
         <SidebarNavItem to="/dashboard/settings/ai" icon={Sparkles} label="AI settings" isCollapsed={isCollapsed} />
 
         {sectionTitle('Workspace')}
-        <SidebarNavItem icon={Users} label="Team" tag="Soon" isDisabled isCollapsed={isCollapsed} />
+        <SidebarNavItem to="/dashboard/team" icon={Users} label="Team" isCollapsed={isCollapsed} />
         <SidebarNavItem icon={Code2} label="Install widget" tag="Soon" isDisabled isCollapsed={isCollapsed} />
         <SidebarNavItem to="/dashboard/settings/versions" icon={History} label="Configuration history" isCollapsed={isCollapsed} />
 

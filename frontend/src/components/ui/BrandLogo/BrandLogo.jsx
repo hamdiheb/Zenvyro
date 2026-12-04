@@ -1,9 +1,10 @@
 import styles from './BrandLogo.module.css'
 
 // The Zenvyro mark (a "Z" on the brand gradient) and optional wordmark. Original art.
-export function BrandLogo({ isWordmarkVisible = true, size = 'medium' }) {
+// tone: default (dark wordmark) | light (white wordmark, for dark backgrounds).
+export function BrandLogo({ isWordmarkVisible = true, size = 'medium', tone = 'default' }) {
   return (
-    <span className={`${styles.logo} ${styles[size]}`}>
+    <span className={`${styles.logo} ${styles[size]} ${tone === 'light' ? styles.light : ''}`}>
       <svg className={styles.mark} viewBox="0 0 32 32" aria-hidden="true">
         <defs>
           <linearGradient id="zenvyroLogoGradient" x1="0" y1="0" x2="1" y2="1">

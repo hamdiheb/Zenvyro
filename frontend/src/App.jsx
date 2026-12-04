@@ -8,6 +8,7 @@ import { AgentInboxPage } from './agent/AgentInboxPage.jsx'
 import { WidgetPage } from './widget/WidgetPage.jsx'
 import { DemoStorePage } from './demoStore/DemoStorePage.jsx'
 import { HomePage } from './home/HomePage.jsx'
+import { LegalPlaceholderPage } from './legal/LegalPlaceholderPage.jsx'
 
 // Staff routes share one session. The widget and demo store never load the staff session.
 function StaffSessionLayout() {
@@ -24,6 +25,8 @@ export function App() {
       <Route element={<StaffSessionLayout />}>
         {/* The home page reads the session only to swap Sign in for Open dashboard. */}
         <Route path="/" element={<HomePage />} />
+        <Route path="/privacy" element={<LegalPlaceholderPage title="Privacy policy" />} />
+        <Route path="/terms" element={<LegalPlaceholderPage title="Terms of use" />} />
         <Route path="/sign-in" element={<SignInPage />} />
         <Route path="/sign-up" element={<SignUpPage />} />
         <Route

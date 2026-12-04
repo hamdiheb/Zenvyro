@@ -70,6 +70,30 @@
   font-size: var(--font-size-small);
 }
 
+.aiNotice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-4) var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--color-ai-start) 25%, transparent);
+  border-radius: var(--radius-medium);
+  background: var(--color-ai-soft);
+  color: var(--color-text);
+}
+
+.aiNoticeIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--gradient-ai);
+  color: var(--color-on-primary);
+}
+
 @media (max-width: 600px) {
   .hint {
     display: none;

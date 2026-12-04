@@ -23,7 +23,16 @@ function buildStatusActions(currentStatus) {
   return statusActions
 }
 
-export function ThreadHeader({ conversation, onStatusChange, isUpdatingStatus, onBack, onToggleDetails, isDetailsOpen }) {
+// modeControls is the Take over / Hand back to AI button (ModeControls), passed in by the page.
+export function ThreadHeader({
+  conversation,
+  onStatusChange,
+  isUpdatingStatus,
+  onBack,
+  onToggleDetails,
+  isDetailsOpen,
+  modeControls = null,
+}) {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const menuReference = useRef(null)
   const statusActions = buildStatusActions(conversation.status)
@@ -66,6 +75,7 @@ export function ThreadHeader({ conversation, onStatusChange, isUpdatingStatus, o
       </div>
 
       <div className={styles.actions}>
+        {modeControls}
         <div className={styles.splitButton} ref={menuReference}>
           <Button
             variant={primaryAction.status === 'resolved' ? 'primary' : 'secondary'}

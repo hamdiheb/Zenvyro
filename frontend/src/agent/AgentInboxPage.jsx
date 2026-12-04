@@ -7,13 +7,28 @@ import { ConversationThreadPane } from '../components/inbox/ConversationThreadPa
 import { ConversationDetailsPane } from '../components/inbox/ConversationDetailsPane'
 import { EmptyState } from '../components/ui/EmptyState'
 import { Spinner } from '../components/ui/Spinner'
-import { postConversationMessage, setConversationLabels, updateConversation } from '../api/conversationsApi.js'
+import {
+  handConversationToAi,
+  postConversationMessage,
+  setConversationLabels,
+  takeOverConversation,
+  updateConversation,
+} from '../api/conversationsApi.js'
+import { ModeControls } from '../components/inbox/ModeControls'
+import { useAiSettings } from '../hooks/useAiSettings.js'
+import { canHandBackToAi } from '../utils/staffRoles.js'
+import { CONVERSATION_UPDATED_EVENT } from '../hooks/realtimeEventNames.js'
 import { useConversation } from '../hooks/useConversation.js'
 import { useConversationList } from '../hooks/useConversationList.js'
 import { useConversationMessages } from '../hooks/useConversationMessages.js'
 import { useLabels } from '../hooks/useLabels.js'
 import { useCurrentUser } from '../hooks/useCurrentUser.jsx'
-import { useConversationRoom, useMessageCreatedListener, useRealtimeSocket } from '../hooks/useRealtimeSocket.js'
+import {
+  useConversationRoom,
+  useMessageCreatedListener,
+  useRealtimeEventListener,
+  useRealtimeSocket,
+} from '../hooks/useRealtimeSocket.js'
 import { useToast } from '../hooks/useToast.jsx'
 import { usePendingClientMessageId } from '../hooks/usePendingClientMessageId.js'
 import styles from './AgentInboxPage.module.css'
@@ -41,6 +56,8 @@ export function AgentInboxPage() {
   const pendingClientMessageId = usePendingClientMessageId()
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false)
   const [isSavingActions, setIsSavingActions] = useState(false)
+  const [isChangingMode, setIsChangingMode] = useState(false)
+  const { settings: aiSettings } = useAiSettings()
   // The details pane starts open on wide screens and closed where it would cover the thread.
   const [isDetailsOpen, setIsDetailsOpen] = useState(() => window.innerWidth >= WIDE_SCREEN_MINIMUM_WIDTH)
   const { labels: allLabels, createNewLabel } = useLabels()
@@ -66,6 +83,13 @@ export function AgentInboxPage() {
       reloadConversation()
     }
     refreshConversationList()
+  })
+  // Another agent's takeover, hand-back or status change arrives on the business room.
+  useRealtimeEventListener(realtimeSocket, CONVERSATION_UPDATED_EVENT, (realtimeEvent) => {
+    if (realtimeEvent?.conversation) {
+      setConversation(realtimeEvent.conversation)
+      replaceConversation(realtimeEvent.conversation)
+    }
   })
 
   const updateFilter = useCallback(
@@ -147,6 +171,27 @@ export function AgentInboxPage() {
     }
   }
 
+  // Mode moves through its own commands; PATCH { mode } is refused by the server since #43.
+  const changeMode = async (requestModeChange, successMessage) => {
+    setIsChangingMode(true)
+    try {
+      const modeResponse = await requestModeChange(conversationId)
+      storeUpdatedConversation(modeResponse.conversation)
+      showToast({ tone: 'success', message: successMessage })
+      refreshConversationList()
+    } catch (error) {
+      if (error.statusCode === CONFLICT_STATUS_CODE) {
+        reloadConversation()
+      }
+      showToast({ tone: 'error', message: error.message })
+    } finally {
+      setIsChangingMode(false)
+    }
+  }
+
+  const takeOver = () => changeMode(takeOverConversation, 'You took over. Replies now go through Human Copilot.')
+  const handToAi = () => changeMode(handConversationToAi, 'Conversation handed back to the AI.')
+
   const assignToMe = () =>
     saveConversationChange(
       () => updateConversation(conversationId, { assignedAgentId: currentUser.id }),
@@ -205,6 +250,18 @@ export function AgentInboxPage() {
         onBack={returnToList}
         onToggleDetails={() => setIsDetailsOpen((isOpen) => !isOpen)}
         isDetailsOpen={isDetailsOpen}
+        onTakeOver={takeOver}
+        isChangingMode={isChangingMode}
+        modeControls={
+          <ModeControls
+            mode={selectedConversation.conversation.mode}
+            status={selectedConversation.conversation.status}
+            canHandBack={canHandBackToAi(currentUser, aiSettings)}
+            onTakeOver={takeOver}
+            onHandToAi={handToAi}
+            isChangingMode={isChangingMode}
+          />
+        }
       />
     )
   }

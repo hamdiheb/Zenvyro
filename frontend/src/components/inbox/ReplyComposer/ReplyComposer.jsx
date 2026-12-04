@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { Lock, RotateCcw, SendHorizontal } from 'lucide-react'
+import { Lock, RotateCcw, SendHorizontal, Sparkles, UserRound } from 'lucide-react'
 import { Button } from '../../ui/Button'
 import { Tabs } from '../../ui/Tabs'
 import styles from './ReplyComposer.module.css'
@@ -14,7 +14,17 @@ const MESSAGE_BODY_MAXIMUM_LENGTH = 5000
 // Enter sends, Shift+Enter adds a new line. While the conversation is resolved the composer is
 // locked and offers "Reopen", matching the backend's 409 rule. reviewPanel is the Week 2 slot for
 // SuggestedReplyReviewPanel, which slides up above the text area.
-export function ReplyComposer({ isResolved, onSend, onReopen, isReopening = false, reviewPanel = null }) {
+// In AI Autopilot the AI owns the reply, so the composer gives way to a notice with Take over.
+export function ReplyComposer({
+  isResolved,
+  isAiMode = false,
+  onSend,
+  onReopen,
+  isReopening = false,
+  onTakeOver,
+  isTakingOver = false,
+  reviewPanel = null,
+}) {
   const [draftText, setDraftText] = useState('')
   const [isSending, setIsSending] = useState(false)
   const textAreaReference = useRef(null)
@@ -64,6 +74,25 @@ export function ReplyComposer({ isResolved, onSend, onReopen, isReopening = fals
           isLoading={isReopening}
         >
           Reopen
+        </Button>
+      </div>
+    )
+  }
+
+  if (isAiMode) {
+    return (
+      <div className={styles.aiNotice}>
+        <span className={styles.aiNoticeIcon}>
+          <Sparkles size={16} aria-hidden="true" />
+        </span>
+        <p className={styles.lockedText}>The AI is handling this conversation. Take over to write the replies yourself.</p>
+        <Button
+          size="small"
+          leadingIcon={<UserRound size={14} aria-hidden="true" />}
+          onClick={onTakeOver}
+          isLoading={isTakingOver}
+        >
+          Take over
         </Button>
       </div>
     )

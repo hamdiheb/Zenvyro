@@ -1,0 +1,139 @@
+.teamLayout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  max-width: 880px;
+}
+
+/* Invite form: email grows, role and button keep their size; stacks on narrow screens. */
+.inviteForm {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.inviteEmail {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.inviteRole {
+  display: flex;
+  flex-direction: column;
+  gap: 6px; /* same as TextInput */
+  width: 140px;
+}
+
+.inviteRole > label {
+  width: 100%;
+}
+
+.fieldLabel {
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-medium);
+}
+
+/* Lines the button up with the inputs: skips one label line plus the TextInput label gap. */
+.inviteButton {
+  margin-top: calc(var(--font-size-small) * var(--line-height-body) + 6px);
+}
+
+.formError {
+  margin-top: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-small);
+  background: var(--color-danger-soft);
+  font-size: var(--font-size-small);
+  color: var(--color-danger);
+}
+
+.linkPanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+  padding: var(--space-4);
+  border-radius: var(--radius-medium);
+  background: var(--color-success-soft);
+}
+
+.linkPanelText {
+  font-size: var(--font-size-small);
+}
+
+.linkRow {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.linkInput {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.staffList {
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+}
+
+.staffRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.staffRow:first-child {
+  border-top: none;
+}
+
+.staffIdentity {
+  flex: 1;
+  min-width: 0;
+}
+
+.staffName {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: var(--font-weight-medium);
+}
+
+.staffEmail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+.youTag {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-primary-soft);
+  font-size: var(--font-size-caption);
+  color: var(--color-primary);
+}
+
+.staffActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.roleText {
+  padding-right: var(--space-2);
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+.centered {
+  display: grid;
+  place-items: center;
+  padding: var(--space-8);
+}

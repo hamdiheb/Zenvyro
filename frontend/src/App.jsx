@@ -3,8 +3,10 @@ import { SessionProvider } from './hooks/useCurrentUser.jsx'
 import { ProtectedRoute } from './auth/ProtectedRoute.jsx'
 import { SignInPage } from './auth/SignInPage.jsx'
 import { SignUpPage } from './auth/SignUpPage.jsx'
+import { AcceptInvitationPage } from './auth/AcceptInvitationPage.jsx'
 import { OverviewPage } from './dashboard/OverviewPage.jsx'
 import { AgentInboxPage } from './agent/AgentInboxPage.jsx'
+import { TeamPage } from './team/TeamPage.jsx'
 import { WidgetPage } from './widget/WidgetPage.jsx'
 import { DemoStorePage } from './demoStore/DemoStorePage.jsx'
 
@@ -23,6 +25,7 @@ export function App() {
       <Route element={<StaffSessionLayout />}>
         <Route path="/sign-in" element={<SignInPage />} />
         <Route path="/sign-up" element={<SignUpPage />} />
+        <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
         <Route
           path="/agent"
           element={
@@ -44,6 +47,14 @@ export function App() {
           element={
             <ProtectedRoute>
               <OverviewPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/team"
+          element={
+            <ProtectedRoute>
+              <TeamPage />
             </ProtectedRoute>
           }
         />

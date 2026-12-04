@@ -37,6 +37,8 @@ Only `VITE_` variables reach the browser, so this file never holds secrets.
 | `/agent` | Agent inbox. `?view=mine\|unassigned\|all` and `?status=…` are kept in the URL | Staff |
 | `/agent/conversations/:conversationId` | Inbox with a conversation open | Staff |
 | `/dashboard` | Overview (Week 3 placeholder with greeting) | Staff |
+| `/team` | Invite teammates, change roles, remove staff. Agents see an "owners and admins only" notice; the sidebar shows "Team" only to owners and admins | Staff (owner, admin) |
+| `/accept-invitation#token=…` | Invitee picks a name and password, is signed in and lands on `/agent`. The token is in the URL fragment so it is never sent to a server except in the accept request. A signed-in visitor must sign out first | Public |
 | `/widget?key=wk_…&name=…` | Chat widget page, loaded inside the embed iframe | Visitors |
 | `/demo-store` | Fictional Acme Shoes store that embeds the widget | Public |
 
@@ -85,7 +87,7 @@ Reserved slots for later weeks: `ReplyComposer` takes a `reviewPanel` prop for t
 
 ## Data layer
 
-- [src/api/apiClient.js](src/api/apiClient.js): a `fetch` wrapper with `credentials: 'include'`. Every error becomes one `ApiRequestError` with `statusCode` and the server's message. There is one module per domain: `authenticationApi`, `conversationsApi`, `labelsApi`, `widgetApi`.
+- [src/api/apiClient.js](src/api/apiClient.js): a `fetch` wrapper with `credentials: 'include'`. Every error becomes one `ApiRequestError` with `statusCode` and the server's message. There is one module per domain: `authenticationApi`, `conversationsApi`, `labelsApi`, `usersApi`, `widgetApi`.
 - Hooks in `src/hooks`:
   - `useCurrentUser` (`SessionProvider`)
   - `useConversationList` (cursor pages; refetches every 20s)
@@ -100,5 +102,12 @@ Reserved slots for later weeks: `ReplyComposer` takes a `reviewPanel` prop for t
 
 The backend branch now has two features this UI does not use yet:
 
-1. **`GET /api/users`** (staff of the business). The details pane still offers only "Assign to me" and "Unassign". An agent picker can replace them.
+1. **`GET /api/users`** in the inbox (the Team page uses it). The details pane still offers only "Assign to me" and "Unassign". An agent picker can replace them.
 2. **Per-business realtime room** with `conversation:created` and `conversation:updated`. The list still refetches every 20s and on every `message:created`. It can insert or replace rows from these events instead.
+
+## Team and invitations
+
+- `src/team/TeamPage.jsx` composes `InviteStaffCard` (email + role, then the copyable link) and `StaffListCard` (role select and remove button per member; the owner and yourself are read-only, matching the API rules).
+- No mail provider is chosen yet, so `POST /api/users/invitations` returns `invitationLink` and the page shows it for the admin to share. When the backend gets a mail adapter the response has no link and the page shows "Invitation sent" instead; no frontend change is needed.
+- Changing a role or removing someone ends their sessions on the server, so the page asks for confirmation first.
+- `src/team/staffRoles.js` mirrors `backend/src/utils/userRoles.js`. Hiding controls is convenience only; the API enforces the roles (403).

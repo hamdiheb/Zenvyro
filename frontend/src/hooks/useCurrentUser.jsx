@@ -1,6 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { disconnectStaffSocket } from './useRealtimeSocket.js'
-import { fetchCurrentUser, signInStaffUser, signOutStaffUser, signUpBusinessOwner } from '../api/authenticationApi.js'
+import {
+  acceptStaffInvitation,
+  fetchCurrentUser,
+  signInStaffUser,
+  signOutStaffUser,
+  signUpBusinessOwner,
+} from '../api/authenticationApi.js'
 
 const SessionContext = createContext(null)
 
@@ -49,6 +55,13 @@ export function SessionProvider({ children }) {
     return signUpResponse.user
   }, [])
 
+  const acceptInvitation = useCallback(async (invitationFields) => {
+    const invitationResponse = await acceptStaffInvitation(invitationFields)
+    setCurrentUser(invitationResponse.user)
+    setCurrentBusiness(invitationResponse.business)
+    return invitationResponse.user
+  }, [])
+
   const signOut = useCallback(async () => {
     try {
       await signOutStaffUser()
@@ -61,8 +74,8 @@ export function SessionProvider({ children }) {
 
   const businessName = currentBusiness?.name || ''
   const sessionValue = useMemo(
-    () => ({ currentUser, isSessionLoading, businessName, signIn, signUp, signOut }),
-    [currentUser, isSessionLoading, businessName, signIn, signUp, signOut],
+    () => ({ currentUser, isSessionLoading, businessName, signIn, signUp, acceptInvitation, signOut }),
+    [currentUser, isSessionLoading, businessName, signIn, signUp, acceptInvitation, signOut],
   )
 
   return <SessionContext.Provider value={sessionValue}>{children}</SessionContext.Provider>

@@ -40,6 +40,23 @@ export function findSignUpFieldErrors({ businessName, name, email, password }) {
   return fieldErrors
 }
 
+export function findAcceptInvitationFieldErrors({ name, password }) {
+  const { name: nameError, password: passwordError } = findSignUpFieldErrors({
+    businessName: 'valid business name',
+    name,
+    email: 'valid@example.com',
+    password,
+  })
+  const fieldErrors = {}
+  if (nameError) {
+    fieldErrors.name = nameError
+  }
+  if (passwordError) {
+    fieldErrors.password = passwordError
+  }
+  return fieldErrors
+}
+
 // The API returns one message per error. Show it under the field it is about, or above the button.
 export function placeServerError(serverMessage) {
   const lowerCaseMessage = serverMessage.toLowerCase()

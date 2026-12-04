@@ -47,6 +47,27 @@ Every response has an `X-Request-Id` header (a safe incoming value is kept, othe
 - `services/sessionTokenService.js`: token generation and hashing.
 - `repositories/*Repository.js`: parameterized SQL, one module per table.
 
+## AI provider port
+
+Business code calls one function: `completeJson` from `src/ai/aiClient.js`. It never imports an adapter (`tests/aiBoundary.test.js` checks this).
+
+```js
+const { parsedOutput, usage, modelName, latency } = await completeJson({
+  purpose: 'draft_review',           // an ai_runs purpose
+  messages,                          // [{ role, content }]
+  jsonSchema,                        // strict JSON schema; the output is validated in code
+  modelTier: 'review',               // review | reply | summary
+  timeoutInMilliseconds,             // optional; default 12 s review, 15 s reply and summary
+  audit: { businessId, conversationId, promptVersion, configVersionId, retrievedArticleIds },
+})
+```
+
+- **Adapters** (`src/ai/adapters`): OpenRouter, and a deterministic mock used by all Jest tests. `AI_PROVIDER=openrouter` selects OpenRouter; the default is the mock, which never uses the network.
+- **Resilience**, per model of the tier's chain: a timeout, retries only for 429, 5xx and network errors (exponential backoff with jitter, `Retry-After` respected), a per-model circuit breaker, then the next model. Invalid JSON gets one repair attempt, then that model fails.
+- **Audit:** every call writes one `ai_runs` row (success or failure, attempts, tokens, payloads). `audit.businessId` and `audit.promptVersion` are required.
+- **Models:** `OPENROUTER_MODEL` is the default for every tier; `AI_MODELS_REVIEW`, `AI_MODELS_REPLY` and `AI_MODELS_SUMMARY` set a comma separated fallback chain per tier. `:free` models are capped and are for development and CI only. Choose paid models before any customer traffic.
+- OpenRouter requests ask for providers that do not store or train on inputs (`data_collection: deny`).
+
 ## Realtime (Socket.IO)
 
 Socket.IO runs on the same HTTP server as Express (`src/server.js`). Path: the Socket.IO default (`/socket.io`). Same CORS origins as the REST API, with credentials.

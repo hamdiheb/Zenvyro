@@ -14,8 +14,8 @@ CREATE TABLE businesses (
   name text NOT NULL,
   slug text NOT NULL UNIQUE,
   widget_key text NOT NULL UNIQUE,
-  brand_tone text NOT NULL DEFAULT 'Friendly, clear and professional',
-  settings jsonb NOT NULL DEFAULT '{}'::jsonb,
+  -- The latest business_config_versions row (#40). Foreign key added below, once that table exists.
+  active_config_version_id uuid,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
@@ -168,6 +168,7 @@ CREATE TABLE knowledge_articles (
   title text NOT NULL,
   body text NOT NULL,
   tags text[] NOT NULL DEFAULT '{}',
+  language text NOT NULL DEFAULT 'en' CHECK (language ~ '^[a-z]{2}$'),
   search_vector tsvector GENERATED ALWAYS AS (
     setweight(to_tsvector('english', coalesce(title, '')), 'A') ||
     setweight(to_tsvector('english', coalesce(body, '')), 'B')
@@ -177,6 +178,45 @@ CREATE TABLE knowledge_articles (
 );
 CREATE INDEX knowledge_articles_search_vector_idx ON knowledge_articles USING GIN (search_vector);
 CREATE INDEX knowledge_articles_business_id_idx ON knowledge_articles (business_id);
+
+-- Business AI configuration (#40): one typed settings row per business, and an immutable snapshot
+-- (settings + rules) written on every save. See db/migrations/009_business_config.sql.
+CREATE TABLE business_ai_settings (
+  business_id uuid PRIMARY KEY REFERENCES businesses(id) ON DELETE CASCADE,
+  brand_voice_guidelines text NOT NULL DEFAULT '',
+  ai_instructions text NOT NULL DEFAULT '',
+  escalation_rules jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(escalation_rules) = 'array'),
+  default_mode text NOT NULL DEFAULT 'human' CHECK (default_mode IN ('ai', 'human')),
+  copilot_bypass_policy text NOT NULL DEFAULT 'not_allowed'
+    CHECK (copilot_bypass_policy IN ('not_allowed', 'managers_only', 'all_staff')),
+  model_tier text NOT NULL DEFAULT 'standard' CHECK (model_tier IN ('economy', 'standard', 'premium')),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE business_config_versions (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  business_id uuid NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  version_number integer NOT NULL CHECK (version_number >= 1),
+  snapshot jsonb NOT NULL,
+  created_by_user_id uuid,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT business_config_versions_business_id_id_key UNIQUE (business_id, id),
+  CONSTRAINT business_config_versions_business_number_key UNIQUE (business_id, version_number),
+  CONSTRAINT business_config_versions_business_created_by_fkey
+    FOREIGN KEY (business_id, created_by_user_id) REFERENCES users (business_id, id)
+    ON DELETE SET NULL (created_by_user_id)
+);
+CREATE FUNCTION reject_business_config_version_update() RETURNS trigger AS $$
+BEGIN
+  RAISE EXCEPTION 'business_config_versions rows are immutable';
+END;
+$$ LANGUAGE plpgsql;
+CREATE TRIGGER business_config_versions_immutable
+  BEFORE UPDATE ON business_config_versions
+  FOR EACH ROW EXECUTE FUNCTION reject_business_config_version_update();
+
+ALTER TABLE businesses ADD CONSTRAINT businesses_active_config_version_fkey
+  FOREIGN KEY (id, active_config_version_id) REFERENCES business_config_versions (business_id, id);
 
 CREATE TABLE message_verifications (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -223,6 +263,8 @@ CREATE TABLE ai_runs (
   CONSTRAINT ai_runs_business_id_id_key UNIQUE (business_id, id),
   CONSTRAINT ai_runs_business_conversation_fkey
     FOREIGN KEY (business_id, conversation_id) REFERENCES conversations (business_id, id) ON DELETE CASCADE,
+  CONSTRAINT ai_runs_business_config_version_fkey
+    FOREIGN KEY (business_id, config_version_id) REFERENCES business_config_versions (business_id, id),
   CONSTRAINT ai_runs_error_code_matches_status
     CHECK ((status = 'failed') = (error_code IS NOT NULL))
 );

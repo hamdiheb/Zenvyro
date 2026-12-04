@@ -190,7 +190,7 @@ sequenceDiagram
     rect rgba(127,127,127,0.12)
         Note over Ag,LLM: Planned: Copilot verification
         Ag->>+API: POST /api/conversations/:id/draft-verifications {body}
-        API->>DB: load enabled business_rules and brand_tone
+        API->>DB: load the active business config version (rules + brand voice)
         API->>+Ver: verify(draft, rules, tone)
         Ver->>+LLM: JSON-schema prompt
         LLM-->>-Ver: {grammar, policy, tone, issues[], suggestion}
@@ -425,8 +425,7 @@ erDiagram
         text name
         text slug UK
         text widget_key UK "wk_ + 32 hex"
-        text brand_tone
-        jsonb settings
+        uuid active_config_version_id FK
         timestamptz created_at
     }
     users {
@@ -515,6 +514,7 @@ erDiagram
         text title
         text body
         text_array tags
+        text language "two-letter code"
         tsvector search_vector "generated, GIN"
     }
     message_verifications {
@@ -567,7 +567,7 @@ erDiagram
 | Status | Tables |
 |---|---|
 | **Built** (used by code) | `businesses`, `users`, `sessions`, `customers`, `conversations`, `messages`, `widget_sessions`, `labels`, `conversation_labels` |
-| **Planned** (table exists, no code yet) | `teams`, `business_rules`, `knowledge_articles`, `message_verifications`, `canned_responses`, `internal_notes` |
+| **Planned** (table exists, no code yet) | `teams`, `message_verifications`, `canned_responses`, `internal_notes` |
 
 **Invariants**
 

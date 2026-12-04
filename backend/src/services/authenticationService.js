@@ -5,6 +5,7 @@ import { runInTransaction } from '../db/runInTransaction.js'
 import { environmentConfig } from '../config/environmentConfig.js'
 import { ApplicationError } from '../utils/applicationError.js'
 import { insertBusiness, findBusinessById } from '../repositories/businessesRepository.js'
+import { createInitialConfigForBusiness } from './businessConfigService.js'
 import { insertUser, findUserWithPasswordByEmail } from '../repositories/usersRepository.js'
 import {
   insertSession,
@@ -77,6 +78,7 @@ export async function signUpBusinessOwner({ businessName, name, email, password 
         passwordHash,
         role: OWNER_ROLE,
       })
+      await createInitialConfigForBusiness(client, { businessId: businessRow.id, createdByUserId: userRow.id })
       const sessionToken = await createSessionForUser(client, userRow.id)
 
       return {

@@ -68,6 +68,27 @@ const { parsedOutput, usage, modelName, latency } = await completeJson({
 - **Models:** `OPENROUTER_MODEL` is the default for every tier; `AI_MODELS_REVIEW`, `AI_MODELS_REPLY` and `AI_MODELS_SUMMARY` set a comma separated fallback chain per tier. `:free` models are capped and are for development and CI only. Choose paid models before any customer traffic.
 - OpenRouter requests ask for providers that do not store or train on inputs (`data_collection: deny`).
 
+## Business AI configuration (#40)
+
+Each business configures how its AI behaves. Everything an AI call reads is compiled into an immutable, numbered **config version**, so any AI output can be reproduced against the exact configuration it used.
+
+- **Settings** (`business_ai_settings`, one row per business): `brandVoiceGuidelines`, `aiInstructions`, `escalationRules`, `defaultMode` (`ai` | `human`), `copilotBypassPolicy` (`not_allowed` | `managers_only` | `all_staff`), `modelTier` (`economy` | `standard` | `premium`). An escalation rule is `{ condition: 'keyword' | 'sentiment', value, action: 'switch_to_human' | 'escalate_conversation' }`, at most 20, validated on save. `businesses.brand_tone` and `businesses.settings` were removed.
+- **Versions** (`business_config_versions`): every save of the settings or of a rule (create, update, delete) runs in one transaction that locks the business row, applies the change, writes a new version (`versionNumber` 1, 2, 3, ...) with a snapshot of the settings and all rules, and moves `businesses.active_config_version_id`. A database trigger refuses any update of a saved version. Sign-up writes version 1. `ai_runs.config_version_id` is a composite foreign key to this table. Knowledge articles are not snapshotted: `ai_runs.retrieved_article_ids` records what a run used.
+- **Cache** (`services/configSnapshotCache.js`): an in-process LRU (500 entries) keyed by `config_version_id`. A version never changes, so there is nothing to invalidate across instances: a new save is a new id. Use `getActiveConfigForBusiness({ businessId })` or `getConfigVersionForBusiness({ businessId, configVersionId })`.
+- **Default mode:** a new conversation (staff or widget) starts in `defaultMode`, and a resolved conversation that is reopened without an explicit `mode` goes back to it. A business with no settings row uses `human`.
+
+| Method and path | Who | What |
+|---|---|---|
+| `GET /api/business-rules`, `GET /:ruleId` | any staff | list and read rules |
+| `POST`, `PATCH /:ruleId`, `DELETE /:ruleId` on `/api/business-rules` | owner, admin | write a rule `{ title, description, severity?, isEnabled? }`; returns `configVersion` |
+| `GET /api/knowledge-articles?q=&limit=`, `GET /:articleId` | any staff | list or full-text search (`tsvector` + GIN, best match first); the list has `bodyPreview` |
+| `POST`, `PATCH /:articleId`, `DELETE /:articleId` on `/api/knowledge-articles` | owner, admin | write an article `{ title, body, tags?, language? }` (`language` is a two-letter code, default `en`) |
+| `GET /api/business-settings/ai` | any staff | read settings (defaults when never saved) |
+| `PUT /api/business-settings/ai` | owner, admin | replace all settings; every field is required; returns `configVersion` |
+| `GET /api/business-config-versions?limit=` | any staff | versions, newest first, with `snapshot` and `isActive` |
+
+Writes by an agent return 403. Another business's rule or article, or a malformed id, returns 404.
+
 ## Realtime (Socket.IO)
 
 Socket.IO runs on the same HTTP server as Express (`src/server.js`). Path: the Socket.IO default (`/socket.io`). Same CORS origins as the REST API, with credentials.

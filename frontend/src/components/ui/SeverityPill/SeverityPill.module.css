@@ -1,0 +1,27 @@
+.pill {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-muted);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+  color: var(--color-text-muted);
+}
+
+.medium {
+  background: var(--color-warning-soft);
+  color: var(--color-warning-text);
+}
+
+.high {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.critical {
+  background: var(--color-danger);
+  color: var(--color-on-primary);
+}

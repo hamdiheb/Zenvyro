@@ -9,14 +9,13 @@ import { EmptyState } from '../components/ui/EmptyState'
 import { Spinner } from '../components/ui/Spinner'
 import {
   handConversationToAi,
-  postConversationMessage,
   setConversationLabels,
   takeOverConversation,
   updateConversation,
 } from '../api/conversationsApi.js'
 import { ModeControls } from '../components/inbox/ModeControls'
 import { useAiSettings } from '../hooks/useAiSettings.js'
-import { canHandBackToAi } from '../utils/staffRoles.js'
+import { canHandBackToAi, canSendUnreviewed } from '../utils/staffRoles.js'
 import { CONVERSATION_UPDATED_EVENT } from '../hooks/realtimeEventNames.js'
 import { useConversation } from '../hooks/useConversation.js'
 import { useConversationList } from '../hooks/useConversationList.js'
@@ -30,7 +29,7 @@ import {
   useRealtimeSocket,
 } from '../hooks/useRealtimeSocket.js'
 import { useToast } from '../hooks/useToast.jsx'
-import { usePendingClientMessageId } from '../hooks/usePendingClientMessageId.js'
+import { useCopilotDraft } from '../hooks/useCopilotDraft.js'
 import styles from './AgentInboxPage.module.css'
 
 const LIST_VIEWS = ['mine', 'unassigned', 'all']
@@ -53,7 +52,6 @@ export function AgentInboxPage() {
   const [searchParameters, setSearchParameters] = useSearchParams()
   const { currentUser } = useCurrentUser()
   const { showToast } = useToast()
-  const pendingClientMessageId = usePendingClientMessageId()
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false)
   const [isSavingActions, setIsSavingActions] = useState(false)
   const [isChangingMode, setIsChangingMode] = useState(false)
@@ -76,11 +74,39 @@ export function AgentInboxPage() {
 
   const realtimeSocket = useRealtimeSocket()
   useConversationRoom(realtimeSocket, conversationId)
+  // The reply an agent approved (or sent unreviewed) joins the thread; the list moves it to the top.
+  const handleMessageSent = useCallback(
+    (sentMessage) => {
+      appendMessage(sentMessage)
+      refreshConversationList()
+    },
+    [appendMessage, refreshConversationList],
+  )
+
+  const handleCopilotError = useCallback(
+    (error) => {
+      // The server's message explains blocking (422), stale (409) and permission (403) problems.
+      showToast({ tone: 'error', message: error.message })
+    },
+    [showToast],
+  )
+
+  const copilot = useCopilotDraft({
+    conversationId,
+    mode: selectedConversation.conversation?.mode,
+    status: selectedConversation.conversation?.status,
+    realtimeSocket,
+    onMessageSent: handleMessageSent,
+    onError: handleCopilotError,
+  })
+
   useMessageCreatedListener(realtimeSocket, (realtimeEvent) => {
     appendMessage(realtimeEvent.message)
     // A visitor message can reopen a resolved conversation, so refresh what the agent sees.
     if (realtimeEvent.conversationId === conversationId && realtimeEvent.message.senderType === 'customer') {
       reloadConversation()
+      // The open review then shows its "the customer wrote again" warning.
+      copilot.reloadDraft()
     }
     refreshConversationList()
   })
@@ -122,24 +148,6 @@ export function AgentInboxPage() {
     },
     [setConversation, replaceConversation],
   )
-
-  const sendReply = async (replyText) => {
-    try {
-      // Same reply resent after a failure keeps its id, so the server does not save it twice.
-      const clientMessageId = pendingClientMessageId.idFor(conversationId, replyText)
-      const sendResponse = await postConversationMessage(conversationId, replyText, clientMessageId)
-      pendingClientMessageId.clear()
-      appendMessage(sendResponse.message)
-      refreshConversationList()
-      return true
-    } catch (error) {
-      if (error.statusCode === CONFLICT_STATUS_CODE) {
-        reloadConversation()
-      }
-      showToast({ tone: 'error', message: error.message })
-      return false
-    }
-  }
 
   const changeStatus = async (nextStatus) => {
     setIsUpdatingStatus(true)
@@ -244,7 +252,8 @@ export function AgentInboxPage() {
         onLoadOlderMessages={conversationMessages.loadOlder}
         messagesErrorMessage={conversationMessages.errorMessage}
         currentUserId={currentUser?.id}
-        onSendReply={sendReply}
+        copilot={copilot}
+        canSendWithoutReview={canSendUnreviewed(currentUser, aiSettings)}
         onStatusChange={changeStatus}
         isUpdatingStatus={isUpdatingStatus}
         onBack={returnToList}

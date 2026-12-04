@@ -1,6 +1,7 @@
 .threadHeader {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-5);
   background: var(--color-surface);
@@ -12,7 +13,7 @@
 }
 
 .identity {
-  flex: 1;
+  flex: 1 1 180px;
   min-width: 0;
 }
 
@@ -36,8 +37,10 @@
 
 .actions {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: var(--space-2);
+  margin-left: auto;
 }
 
 .splitButton {

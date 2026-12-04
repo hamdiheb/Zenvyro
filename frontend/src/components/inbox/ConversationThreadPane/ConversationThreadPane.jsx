@@ -7,6 +7,7 @@ import { Spinner } from '../../ui/Spinner'
 import { DaySeparator } from '../DaySeparator'
 import { MessageBubble } from '../MessageBubble'
 import { ReplyComposer } from '../ReplyComposer'
+import { SuggestedReplyReviewPanel } from '../SuggestedReplyReviewPanel'
 import { ThreadHeader } from '../ThreadHeader'
 import styles from './ConversationThreadPane.module.css'
 
@@ -22,7 +23,8 @@ export function ConversationThreadPane({
   onLoadOlderMessages,
   messagesErrorMessage,
   currentUserId,
-  onSendReply,
+  copilot,
+  canSendWithoutReview,
   onStatusChange,
   isUpdatingStatus,
   onBack,
@@ -55,6 +57,12 @@ export function ConversationThreadPane({
   }
 
   const dayGroups = groupMessagesByDay(messages)
+
+  // The review panel replaces the composer while a draft is open. Edit brings the composer back with the
+  // suggestion (or, when there is none, the agent's own text) as the starting point.
+  const showReviewPanel = Boolean(copilot.draft) && !copilot.isEditing
+  const draftRevision = copilot.draft?.currentRevision
+  const editSeedText = draftRevision?.suggestedBody || draftRevision?.inputBody || ''
 
   return (
     <section className={styles.threadPane} aria-label="Conversation">
@@ -104,16 +112,34 @@ export function ConversationThreadPane({
         ))}
       </div>
 
-      <ReplyComposer
-        key={conversation.id}
-        isResolved={conversation.status === 'resolved'}
-        isAiMode={conversation.mode === 'ai'}
-        onTakeOver={onTakeOver}
-        isTakingOver={isChangingMode}
-        onSend={onSendReply}
-        onReopen={() => onStatusChange('open')}
-        isReopening={isUpdatingStatus}
-      />
+      {showReviewPanel ? (
+        <div className={styles.reviewArea}>
+          <SuggestedReplyReviewPanel
+            draft={copilot.draft}
+            isBusy={copilot.isWorking}
+            canSendWithoutReview={canSendWithoutReview}
+            onApprove={copilot.approve}
+            onEdit={copilot.startEditing}
+            onDiscard={copilot.discard}
+            onSendUnreviewed={copilot.sendUnreviewed}
+          />
+        </div>
+      ) : (
+        <ReplyComposer
+          // A new key remounts the composer, so Edit can seed it with the suggestion.
+          key={`${conversation.id}-${copilot.isEditing ? copilot.draft?.currentRevisionId : 'new'}`}
+          isResolved={conversation.status === 'resolved'}
+          isAiMode={conversation.mode === 'ai'}
+          initialText={copilot.isEditing ? editSeedText : ''}
+          editingNotice={copilot.isEditing ? 'Editing your reply. Review it again to send a new version for approval.' : ''}
+          onCancel={copilot.isEditing ? copilot.stopEditing : null}
+          onTakeOver={onTakeOver}
+          isTakingOver={isChangingMode}
+          onSend={copilot.submitForReview}
+          onReopen={() => onStatusChange('open')}
+          isReopening={isUpdatingStatus}
+        />
+      )}
     </section>
   )
 }

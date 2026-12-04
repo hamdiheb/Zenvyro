@@ -77,12 +77,12 @@ export function Sidebar({ businessName, currentUser, isCollapsed, onToggleCollap
         {sectionTitle('AI and knowledge')}
         <SidebarNavItem to="/dashboard/rules" icon={Workflow} label="Business rules" isCollapsed={isCollapsed} />
         <SidebarNavItem to="/dashboard/knowledge" icon={BookOpen} label="Knowledge base" isCollapsed={isCollapsed} />
-        <SidebarNavItem icon={Sparkles} label="AI settings" tag="Soon" isDisabled isCollapsed={isCollapsed} />
+        <SidebarNavItem to="/dashboard/settings/ai" icon={Sparkles} label="AI settings" isCollapsed={isCollapsed} />
 
         {sectionTitle('Workspace')}
         <SidebarNavItem icon={Users} label="Team" tag="Soon" isDisabled isCollapsed={isCollapsed} />
         <SidebarNavItem icon={Code2} label="Install widget" tag="Soon" isDisabled isCollapsed={isCollapsed} />
-        <SidebarNavItem icon={History} label="Configuration history" tag="Soon" isDisabled isCollapsed={isCollapsed} />
+        <SidebarNavItem to="/dashboard/settings/versions" icon={History} label="Configuration history" isCollapsed={isCollapsed} />
 
         {sectionTitle('Channels')}
         <SidebarNavItem to="/agent" icon={MessageSquare} label="Website Chat" isCollapsed={isCollapsed} isActive={false} />

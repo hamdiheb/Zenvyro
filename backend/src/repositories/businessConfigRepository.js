@@ -2,7 +2,7 @@
 // client. Every query filters by business_id.
 
 const SETTINGS_COLUMNS = `brand_voice_guidelines, ai_instructions, escalation_rules, default_mode,
-  copilot_bypass_policy, model_tier, updated_at`
+  copilot_bypass_policy, model_tier, hand_back_policy, updated_at`
 const VERSION_COLUMNS = `business_config_versions.id, business_config_versions.business_id,
   business_config_versions.version_number, business_config_versions.snapshot,
   business_config_versions.created_by_user_id, business_config_versions.created_at`
@@ -15,13 +15,14 @@ export async function findAiSettingsForBusiness(databaseExecutor, { businessId }
   return result.rows[0] ?? null
 }
 
-// Creates the settings row or replaces every field of it.
+// Creates the settings row or replaces every field of it. handBackPolicy is optional (added in #43, so older
+// clients do not send it): when it is missing the stored value is kept, or the column default on a new row.
 export async function upsertAiSettings(databaseExecutor, { businessId, settings }) {
   const result = await databaseExecutor.query(
     `INSERT INTO business_ai_settings
        (business_id, brand_voice_guidelines, ai_instructions, escalation_rules, default_mode,
-        copilot_bypass_policy, model_tier)
-     VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7)
+        copilot_bypass_policy, model_tier, hand_back_policy)
+     VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, COALESCE($8::text, 'all_staff'))
      ON CONFLICT (business_id) DO UPDATE
        SET brand_voice_guidelines = EXCLUDED.brand_voice_guidelines,
            ai_instructions = EXCLUDED.ai_instructions,
@@ -29,6 +30,7 @@ export async function upsertAiSettings(databaseExecutor, { businessId, settings 
            default_mode = EXCLUDED.default_mode,
            copilot_bypass_policy = EXCLUDED.copilot_bypass_policy,
            model_tier = EXCLUDED.model_tier,
+           hand_back_policy = COALESCE($8::text, business_ai_settings.hand_back_policy),
            updated_at = now()
      RETURNING ${SETTINGS_COLUMNS}`,
     [
@@ -39,6 +41,7 @@ export async function upsertAiSettings(databaseExecutor, { businessId, settings 
       settings.defaultMode,
       settings.copilotBypassPolicy,
       settings.modelTier,
+      settings.handBackPolicy ?? null,
     ],
   )
   return result.rows[0]

@@ -2,6 +2,7 @@ import { ApplicationError } from '../utils/applicationError.js'
 import {
   AI_DEFAULT_MODES,
   COPILOT_BYPASS_POLICIES,
+  HAND_BACK_POLICIES,
   MODEL_TIERS,
   AI_TEXT_SETTING_MAXIMUM_LENGTH,
   ESCALATION_CONDITIONS,
@@ -48,6 +49,7 @@ function checkTextSetting(body, fieldName) {
 
 // PUT replaces the whole settings object, so every field is required.
 // Body: { brandVoiceGuidelines, aiInstructions, escalationRules, defaultMode, copilotBypassPolicy, modelTier }
+// and optionally handBackPolicy (#43). When it is left out the stored value is kept.
 export function validateReplaceAiSettingsMiddleware(request, _response, nextFunction) {
   const body = request.body !== null && typeof request.body === 'object' && !Array.isArray(request.body) ? request.body : {}
 
@@ -62,6 +64,9 @@ export function validateReplaceAiSettingsMiddleware(request, _response, nextFunc
     return nextFunction(
       new ApplicationError(400, `copilotBypassPolicy must be one of: ${COPILOT_BYPASS_POLICIES.join(', ')}.`),
     )
+  }
+  if (body.handBackPolicy !== undefined && !HAND_BACK_POLICIES.includes(body.handBackPolicy)) {
+    return nextFunction(new ApplicationError(400, `handBackPolicy must be one of: ${HAND_BACK_POLICIES.join(', ')}.`))
   }
   if (!MODEL_TIERS.includes(body.modelTier)) {
     return nextFunction(new ApplicationError(400, `modelTier must be one of: ${MODEL_TIERS.join(', ')}.`))
@@ -88,6 +93,7 @@ export function validateReplaceAiSettingsMiddleware(request, _response, nextFunc
     defaultMode: body.defaultMode,
     copilotBypassPolicy: body.copilotBypassPolicy,
     modelTier: body.modelTier,
+    handBackPolicy: body.handBackPolicy,
   }
   return nextFunction()
 }

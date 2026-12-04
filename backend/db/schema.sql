@@ -98,6 +98,11 @@ CREATE TABLE conversations (
   origin_detected_at timestamptz,
   last_message_at timestamptz,
   resolved_at timestamptz,
+  -- The latest escalation and the last mode change (#43). escalated_at and escalation_reason are kept after the
+  -- conversation leaves escalated. Every change is also in conversation_events.
+  escalated_at timestamptz,
+  escalation_reason text CHECK (char_length(escalation_reason) <= 500),
+  mode_changed_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT conversations_business_id_id_key UNIQUE (business_id, id),
@@ -190,6 +195,8 @@ CREATE TABLE business_ai_settings (
   copilot_bypass_policy text NOT NULL DEFAULT 'not_allowed'
     CHECK (copilot_bypass_policy IN ('not_allowed', 'managers_only', 'all_staff')),
   model_tier text NOT NULL DEFAULT 'standard' CHECK (model_tier IN ('economy', 'standard', 'premium')),
+  -- Q8 (#43): who may hand a conversation back to the AI. Any staff member may take one over.
+  hand_back_policy text NOT NULL DEFAULT 'all_staff' CHECK (hand_back_policy IN ('all_staff', 'managers_only')),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
@@ -371,7 +378,8 @@ CREATE TABLE conversation_events (
   id bigserial PRIMARY KEY,
   business_id uuid NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
   conversation_id uuid NOT NULL,
-  event_type text NOT NULL CHECK (event_type ~ '^[a-z][a-z_]*$'),
+  event_type text NOT NULL CONSTRAINT conversation_events_event_type_check
+    CHECK (event_type IN ('mode_changed', 'status_changed', 'assigned', 'escalated', 'draft_sent', 'review_bypassed')),
   actor_type text NOT NULL CHECK (actor_type IN ('agent', 'ai', 'system', 'customer')),
   actor_user_id uuid,
   details jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(details) = 'object'),

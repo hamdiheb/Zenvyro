@@ -407,13 +407,6 @@ describe('GET and PATCH /api/conversations/:conversationId', () => {
     expect(resolveResponse.body.conversation.status).toBe('resolved')
     expect(resolveResponse.body.conversation.resolvedAt).not.toBeNull()
 
-    const modeResponse = await request(app)
-      .patch(`${CONVERSATIONS_PATH}/${conversation.id}`)
-      .set('Cookie', staff.cookieHeader)
-      .send({ mode: 'ai' })
-    expect(modeResponse.body.conversation).toMatchObject({ mode: 'ai', status: 'resolved' })
-    expect(modeResponse.body.conversation.resolvedAt).not.toBeNull()
-
     const reopenResponse = await request(app)
       .patch(`${CONVERSATIONS_PATH}/${conversation.id}`)
       .set('Cookie', staff.cookieHeader)

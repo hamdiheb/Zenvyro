@@ -270,8 +270,13 @@ describe('approving a revision', () => {
     expect(messageRow.rows[0].source_draft_revision_id).toBe(revisionId)
     const conversationRow = await pool.query(`SELECT assigned_agent_id FROM conversations WHERE id = $1`, [conversation.id])
     expect(conversationRow.rows[0].assigned_agent_id).toBe(agent.userId)
-    const events = await pool.query(`SELECT event_type, actor_user_id, details FROM conversation_events WHERE conversation_id = $1`, [conversation.id])
+    const events = await pool.query(`SELECT event_type, actor_user_id, details FROM conversation_events WHERE conversation_id = $1 ORDER BY id`, [conversation.id])
     expect(events.rows).toEqual([
+      {
+        event_type: 'assigned',
+        actor_user_id: agent.userId,
+        details: { previousAssigneeId: null, newAssigneeId: agent.userId },
+      },
       {
         event_type: 'draft_sent',
         actor_user_id: agent.userId,
@@ -346,11 +351,10 @@ describe('approving a revision', () => {
   test('after a switch to AI Mode the draft is discarded and approve is refused', async () => {
     const { admin, agent, conversation, draftId, revisionId } = await setUpReviewedDraft()
 
-    const patchResponse = await request(app)
-      .patch(`/api/conversations/${conversation.id}`)
+    const handBackResponse = await request(app)
+      .post(`/api/conversations/${conversation.id}/hand-to-ai`)
       .set('Cookie', admin.cookieHeader)
-      .send({ mode: 'ai' })
-    expect(patchResponse.status).toBe(200)
+    expect(handBackResponse.status).toBe(200)
 
     const response = await approve(agent, draftId, { revisionId })
     expect(response.status).toBe(409)
@@ -536,7 +540,10 @@ describe('review failure and send-unreviewed (Q3)', () => {
 
     expect(response.status).toBe(201)
     expect(response.body.message.body).toBe(AGENT_TEXT)
-    const events = await pool.query(`SELECT event_type, actor_user_id, details FROM conversation_events WHERE conversation_id = $1`, [conversation.id])
+    const events = await pool.query(
+      `SELECT event_type, actor_user_id, details FROM conversation_events WHERE conversation_id = $1 AND event_type <> 'assigned'`,
+      [conversation.id],
+    )
     expect(events.rows).toEqual([
       {
         event_type: 'review_bypassed',

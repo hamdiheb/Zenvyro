@@ -6,6 +6,8 @@ export const RULE_DESCRIPTION_MAXIMUM_LENGTH = 2000
 
 export const AI_DEFAULT_MODES = ['ai', 'human']
 export const COPILOT_BYPASS_POLICIES = ['not_allowed', 'managers_only', 'all_staff']
+// Q8 (#43): who may hand a conversation back to the AI. Any staff member may always take one over.
+export const HAND_BACK_POLICIES = ['all_staff', 'managers_only']
 export const MODEL_TIERS = ['economy', 'standard', 'premium']
 export const AI_TEXT_SETTING_MAXIMUM_LENGTH = 5000
 
@@ -33,4 +35,5 @@ export const DEFAULT_AI_SETTINGS = {
   defaultMode: 'human',
   copilotBypassPolicy: 'not_allowed',
   modelTier: 'standard',
+  handBackPolicy: 'all_staff',
 }

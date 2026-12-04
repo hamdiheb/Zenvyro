@@ -16,12 +16,26 @@ import {
   findConversationForBusiness,
   findConversationsPageForBusiness,
   lockConversationForBusiness,
-  updateConversationStatusAndMode,
 } from '../repositories/conversationsRepository.js'
 import { findMessagesPageForConversation } from '../repositories/messagesRepository.js'
 import { findUserInBusiness } from '../repositories/usersRepository.js'
-import { discardActiveDrafts } from '../repositories/messageDraftsRepository.js'
-import { RESOLVED_CONVERSATION_STATUS } from '../utils/conversationValues.js'
+import { findConversationEvents } from '../repositories/conversationEventsRepository.js'
+import {
+  applyConversationTransition,
+  assertConversationFound,
+  isStaffManager,
+  readConversationPolicies,
+} from './conversationStateService.js'
+import {
+  AI_MODE,
+  ESCALATED_STATUS,
+  HUMAN_MODE,
+  OPEN_STATUS,
+  RESOLVED_STATUS,
+  canHandBackToAi,
+  invalidTransitionMessage,
+  isStaffStatusTransitionAllowed,
+} from './conversationStateMachine.js'
 import {
   countLabelsInBusiness,
   replaceConversationLabels,
@@ -114,44 +128,129 @@ export async function getConversationForBusiness({ businessId, conversationId })
   return toPublicConversation(conversationRow)
 }
 
-// Changes status, mode and/or assignee. Moving to resolved sets resolved_at; reopening clears it.
-// An assignee must be a staff member of this business; null unassigns the conversation.
-export async function updateConversationForBusiness({ businessId, conversationId, changes, realtimePublisher }) {
+const STAFF_ACTOR_TYPE = 'agent'
+const FORBIDDEN_MESSAGE = 'You do not have permission to do this.'
+const RESOLVED_COMMAND_MESSAGE = 'This conversation is resolved. Reopen it first.'
+const ASSIGNED_TO_SOMEONE_ELSE_MESSAGE = 'This conversation is assigned to another agent. Ask an admin to reassign it.'
+
+function staffActor(user) {
+  return { type: STAFF_ACTOR_TYPE, userId: user.id }
+}
+
+// Locks the conversation, runs decide(lockedRow, client) to get the transition, applies it and returns the
+// conversation as it is after the commit. An unchanged conversation is returned as it is, with no event.
+async function runStaffTransition({ businessId, conversationId, realtimePublisher }, decide) {
   const { conversation } = await runConversationCommand({ realtimePublisher, failureMessage: CONVERSATION_NOT_UPDATED_MESSAGE }, async (client) => {
-    const hasAssignedAgentChange = changes.assignedAgentId !== undefined
-    if (hasAssignedAgentChange && changes.assignedAgentId !== null) {
-      const assigneeRow = await findUserInBusiness(client, { businessId, userId: changes.assignedAgentId })
-      if (!assigneeRow) {
-        throw new ApplicationError(400, 'assignedAgentId must be a staff member of this business.')
+    const lockedConversationRow = await lockConversationForBusiness(client, { businessId, conversationId })
+    assertConversationFound(lockedConversationRow)
+
+    const transition = await decide(lockedConversationRow, client)
+    const result = await applyConversationTransition(client, { businessId, lockedConversationRow, ...transition })
+    if (result.isChanged) {
+      return { conversation: result.conversation, events: result.events }
+    }
+    const conversationRow = await findConversationForBusiness(client, { businessId, conversationId })
+    return { conversation: toPublicConversation(conversationRow), events: [] }
+  })
+  return conversation
+}
+
+// PATCH: status and/or assignee. The mode is changed only by takeover and hand-to-ai.
+//   status     checked against the state machine (409 when the move is not allowed). Escalating hands the
+//              conversation to a human; reopening a resolved one puts it back in the business default mode.
+//   assignee   a staff member of this business, or null. An agent may only assign it to themselves or
+//              unassign themselves; owners and admins may assign anyone.
+export async function updateConversationForBusiness({ businessId, user, conversationId, changes, realtimePublisher }) {
+  return runStaffTransition({ businessId, conversationId, realtimePublisher }, async (lockedConversationRow, client) => {
+    const target = {}
+    let reason = 'status_change'
+
+    if (changes.status !== undefined && changes.status !== lockedConversationRow.status) {
+      if (!isStaffStatusTransitionAllowed(lockedConversationRow.status, changes.status)) {
+        throw new ApplicationError(409, invalidTransitionMessage(lockedConversationRow.status, changes.status))
+      }
+      target.status = changes.status
+      if (changes.status === ESCALATED_STATUS) {
+        target.mode = HUMAN_MODE
+        reason = 'escalation'
+      } else if (lockedConversationRow.status === RESOLVED_STATUS) {
+        target.mode = (await readConversationPolicies(client, { businessId })).defaultMode
+        reason = 'reopen'
       }
     }
 
-    const isUpdated = await updateConversationStatusAndMode(client, {
-      businessId,
-      conversationId,
-      status: changes.status,
-      mode: changes.mode,
-      hasAssignedAgentChange,
-      assignedAgentId: changes.assignedAgentId ?? null,
-    })
-    if (!isUpdated) {
-      throw new ApplicationError(404, CONVERSATION_NOT_FOUND_MESSAGE)
+    if (changes.assignedAgentId !== undefined && changes.assignedAgentId !== lockedConversationRow.assigned_agent_id) {
+      const isSelfChange = changes.assignedAgentId === user.id ||
+        (changes.assignedAgentId === null && lockedConversationRow.assigned_agent_id === user.id)
+      if (!isSelfChange && !isStaffManager(user)) {
+        throw new ApplicationError(403, FORBIDDEN_MESSAGE)
+      }
+      if (changes.assignedAgentId !== null) {
+        const assigneeRow = await findUserInBusiness(client, { businessId, userId: changes.assignedAgentId })
+        if (!assigneeRow) {
+          throw new ApplicationError(400, 'assignedAgentId must be a staff member of this business.')
+        }
+      }
+      target.assignedAgentId = changes.assignedAgentId
     }
 
-    // Open drafts can no longer be sent once the AI owns the conversation or it is resolved (#42). The UPDATE
-    // above holds the conversation's row lock, so an approve cannot slip in between.
-    const draftDiscardReason = changes.mode === 'ai'
-      ? 'mode_changed'
-      : changes.status === RESOLVED_CONVERSATION_STATUS ? 'conversation_resolved' : null
-    if (draftDiscardReason) {
-      await discardActiveDrafts(client, { businessId, conversationId, reason: draftDiscardReason })
-    }
-
-    const conversationRow = await findConversationForBusiness(client, { businessId, conversationId })
-    const conversation = toPublicConversation(conversationRow)
-    return { conversation, events: [{ type: 'conversation.updated', businessId, conversation }] }
+    return { target, actor: staffActor(user), reason, escalationReason: changes.escalationReason ?? null }
   })
-  return conversation
+}
+
+// Takeover: a human owns the next reply. Mode human, assigned to the caller, queued AI jobs cancelled, all in
+// one transaction. Any staff member may take over (Q8), but an agent cannot take a conversation from another
+// agent. Taking over again is a no-op.
+export async function takeOverConversationForBusiness({ businessId, user, conversationId, realtimePublisher }) {
+  return runStaffTransition({ businessId, conversationId, realtimePublisher }, async (lockedConversationRow) => {
+    if (lockedConversationRow.status === RESOLVED_STATUS) {
+      throw new ApplicationError(409, RESOLVED_COMMAND_MESSAGE)
+    }
+    const currentAssigneeId = lockedConversationRow.assigned_agent_id
+    if (currentAssigneeId !== null && currentAssigneeId !== user.id && !isStaffManager(user)) {
+      throw new ApplicationError(403, ASSIGNED_TO_SOMEONE_ELSE_MESSAGE)
+    }
+    return {
+      target: { mode: HUMAN_MODE, assignedAgentId: user.id },
+      actor: staffActor(user),
+      reason: 'takeover',
+      shouldCancelAiJobs: true,
+    }
+  })
+}
+
+// Hand to AI: the AI owns the next reply. Open drafts are discarded with reason mode_changed. An escalated
+// conversation goes back to open, since a person decided the AI can carry on. Allowed to any staff member
+// unless the business restricts hand-back to owners and admins (Q8). Handing back again is a no-op.
+export async function handConversationToAiForBusiness({ businessId, user, conversationId, realtimePublisher }) {
+  return runStaffTransition({ businessId, conversationId, realtimePublisher }, async (lockedConversationRow, client) => {
+    const { handBackPolicy } = await readConversationPolicies(client, { businessId })
+    if (!canHandBackToAi({ handBackPolicy, isStaffManager: isStaffManager(user) })) {
+      throw new ApplicationError(403, FORBIDDEN_MESSAGE)
+    }
+    if (lockedConversationRow.status === RESOLVED_STATUS) {
+      throw new ApplicationError(409, RESOLVED_COMMAND_MESSAGE)
+    }
+    const target = { mode: AI_MODE }
+    if (lockedConversationRow.status === ESCALATED_STATUS) {
+      target.status = OPEN_STATUS
+    }
+    return { target, actor: staffActor(user), reason: 'hand_back' }
+  })
+}
+
+// The audit trail of one conversation, oldest first.
+export async function listConversationEventsForBusiness({ businessId, conversationId }) {
+  await getConversationForBusiness({ businessId, conversationId })
+  const eventRows = await findConversationEvents(pool, { businessId, conversationId })
+  return eventRows.map((eventRow) => ({
+    id: eventRow.id,
+    type: eventRow.event_type,
+    actorType: eventRow.actor_type,
+    actorUserId: eventRow.actor_user_id,
+    details: eventRow.details,
+    createdAt: eventRow.created_at,
+  }))
 }
 
 // Replaces the conversation's label set. Every label must belong to this business.

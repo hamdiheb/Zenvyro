@@ -3,6 +3,9 @@ import {
   listConversationsForBusiness,
   getConversationForBusiness,
   updateConversationForBusiness,
+  takeOverConversationForBusiness,
+  handConversationToAiForBusiness,
+  listConversationEventsForBusiness,
   listMessagesForConversation,
   postStaffMessageToConversation,
   replaceConversationLabelsForBusiness,
@@ -41,11 +44,41 @@ export function createConversationsController({ realtimePublisher }) {
     async updateConversation(request, response) {
       const conversation = await updateConversationForBusiness({
         businessId: request.authenticatedUser.businessId,
+        user: request.authenticatedUser,
         conversationId: request.params.conversationId,
         changes: request.validatedBody,
         realtimePublisher,
       })
       response.status(200).json({ conversation })
+    },
+
+    // POST /:conversationId/takeover and /hand-to-ai (#43). Both answer with the conversation as it is now.
+    async takeOverConversation(request, response) {
+      const conversation = await takeOverConversationForBusiness({
+        businessId: request.authenticatedUser.businessId,
+        user: request.authenticatedUser,
+        conversationId: request.params.conversationId,
+        realtimePublisher,
+      })
+      response.status(200).json({ conversation })
+    },
+
+    async handConversationToAi(request, response) {
+      const conversation = await handConversationToAiForBusiness({
+        businessId: request.authenticatedUser.businessId,
+        user: request.authenticatedUser,
+        conversationId: request.params.conversationId,
+        realtimePublisher,
+      })
+      response.status(200).json({ conversation })
+    },
+
+    async listConversationEvents(request, response) {
+      const events = await listConversationEventsForBusiness({
+        businessId: request.authenticatedUser.businessId,
+        conversationId: request.params.conversationId,
+      })
+      response.status(200).json({ events })
     },
 
     async setConversationLabels(request, response) {

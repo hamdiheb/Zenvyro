@@ -1,8 +1,11 @@
 // SQL for conversation_events: the append-only audit of conversation commands. The executor is either the pool
 // or a transaction client. Write the event in the same transaction as the change it describes.
-//   eventType   snake_case, for example draft_sent or review_bypassed (#42); #43 adds mode and status events.
+//   eventType   draft_sent, review_bypassed (#42); mode_changed, status_changed, assigned, escalated (#43).
 //   actorType   agent, ai, system or customer. actorUserId is set for staff actors.
 //   details     a small JSON object of ids and facts. No message text: the linked rows hold it.
+//               #43 events: status_changed {previousStatus, newStatus}, escalated {previousStatus, escalationReason},
+//               mode_changed {previousMode, newMode, reason, cancelledAiJobCount, discardedDraftIds},
+//               assigned {previousAssigneeId, newAssigneeId}. Written by conversationStateService.js.
 
 export async function insertConversationEvent(
   databaseExecutor,

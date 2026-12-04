@@ -1,0 +1,224 @@
+.showcase {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-6);
+}
+
+.rulesCard,
+.workspace {
+  padding: var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-large);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.cardTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+  font-size: var(--font-size-large);
+  font-weight: var(--font-weight-semibold);
+}
+
+.rules {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* LabelChip-style rows: soft background, small icon, text. */
+.rule {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-medium);
+  background: var(--color-surface-muted);
+  font-size: var(--font-size-small);
+  transition: background var(--transition-medium), border-color var(--transition-medium), color var(--transition-medium);
+}
+
+.ruleIcon {
+  display: flex;
+  margin-top: 3px;
+  color: var(--color-success);
+}
+
+.ruleText {
+  flex: 1;
+}
+
+.ruleBroken {
+  border-color: color-mix(in srgb, var(--color-danger) 30%, transparent);
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.ruleBroken .ruleIcon {
+  color: var(--color-danger);
+}
+
+.ruleTag {
+  flex-shrink: 0;
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-semibold);
+}
+
+.blockLabel,
+.suggestionLabel {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-muted);
+}
+
+/* A human bubble: primary colours, right-aligned tail. */
+.draftBubble {
+  padding: var(--space-4);
+  border-radius: 16px 16px 4px 16px;
+  background: var(--color-primary-soft);
+  font-size: var(--font-size-large);
+  line-height: 1.6;
+}
+
+/* The risky phrases are underlined in red from the start, and also tinted once the review flags them. */
+.riskyPhrase {
+  background: transparent;
+  color: inherit;
+  text-decoration: underline wavy var(--color-danger);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+  transition: background var(--transition-medium);
+}
+
+.riskyPhraseFlagged {
+  border-radius: 4px;
+  background: var(--color-danger-soft);
+}
+
+.reviewAction {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--space-6);
+}
+
+.reviewing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+  padding: var(--space-4);
+  border-radius: var(--radius-medium);
+  background: var(--color-ai-soft);
+  font-size: var(--font-size-small);
+  color: var(--color-ai-start);
+}
+
+.result {
+  margin-top: var(--space-6);
+  animation: revealResult 420ms ease both;
+}
+
+.verdicts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* The suggestion is AI output: AI gradient border drawn by 2px of padding. */
+.suggestion {
+  margin-top: var(--space-5);
+  padding: var(--space-4);
+  border: 2px solid transparent;
+  border-radius: 16px 16px 4px 16px;
+  background:
+    linear-gradient(var(--color-surface), var(--color-surface)) padding-box,
+    var(--gradient-ai) border-box;
+}
+
+.suggestionLabel {
+  color: var(--color-ai-start);
+}
+
+.suggestionText {
+  font-size: var(--font-size-large);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}
+
+.replayButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: auto;
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-small);
+  background: transparent;
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+.replayButton:hover {
+  color: var(--color-text);
+}
+
+.previewNote {
+  margin-top: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-medium);
+  background: var(--color-info-soft);
+  font-size: var(--font-size-small);
+  color: var(--color-text);
+}
+
+.caption {
+  margin-top: var(--space-6);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+  font-size: var(--font-size-small);
+  font-style: italic;
+  color: var(--color-text-muted);
+}
+
+@keyframes revealResult {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (min-width: 1024px) {
+  .showcase {
+    grid-template-columns: 340px 1fr;
+    align-items: start;
+  }
+
+  .workspace {
+    padding: var(--space-8);
+  }
+}
+
+@media (max-width: 480px) {
+  .rulesCard,
+  .workspace {
+    padding: var(--space-4);
+  }
+
+  .replayButton {
+    margin-left: 0;
+  }
+}

@@ -1,0 +1,42 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-caption);
+  white-space: nowrap;
+}
+
+.category {
+  font-weight: var(--font-weight-semibold);
+}
+
+.category::after {
+  content: ':';
+}
+
+.verdict {
+  font-weight: var(--font-weight-medium);
+}
+
+.passed {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+
+.failed {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.needsImprovement {
+  background: var(--color-warning-soft);
+  color: var(--color-warning-text);
+}
+
+.notRun {
+  background: var(--color-surface-muted);
+  color: var(--color-text-muted);
+}

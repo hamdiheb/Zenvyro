@@ -1,0 +1,22 @@
+.diff {
+  font-size: var(--font-size-body);
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.removed {
+  padding: 1px 2px;
+  border-radius: 4px;
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+  text-decoration: line-through;
+}
+
+.added {
+  padding: 1px 2px;
+  border-radius: 4px;
+  background: var(--color-success-soft);
+  color: var(--color-success);
+  text-decoration: none;
+}

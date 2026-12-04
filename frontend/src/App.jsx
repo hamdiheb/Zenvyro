@@ -7,6 +7,8 @@ import { AcceptInvitationPage } from './auth/AcceptInvitationPage.jsx'
 import { OverviewPage } from './dashboard/OverviewPage.jsx'
 import { RulesPage } from './dashboard/RulesPage.jsx'
 import { KnowledgePage } from './dashboard/KnowledgePage.jsx'
+import { AiSettingsPage } from './dashboard/AiSettingsPage.jsx'
+import { ConfigVersionsPage } from './dashboard/ConfigVersionsPage.jsx'
 import { AgentInboxPage } from './agent/AgentInboxPage.jsx'
 import { WidgetPage } from './widget/WidgetPage.jsx'
 import { DemoStorePage } from './demoStore/DemoStorePage.jsx'
@@ -70,6 +72,22 @@ export function App() {
           element={
             <ProtectedRoute>
               <KnowledgePage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/dashboard/settings/ai"
+          element={
+            <ProtectedRoute>
+              <AiSettingsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/dashboard/settings/versions"
+          element={
+            <ProtectedRoute>
+              <ConfigVersionsPage />
             </ProtectedRoute>
           }
         />

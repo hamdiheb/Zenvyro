@@ -63,6 +63,27 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  # Public MCP server (docs/mcp/README.md): same image as the API, its own process, read-only database role.
+  # No env_file on purpose: it gets only the variables it needs, never the API's secrets.
+  # If MCP_PUBLIC_KEY is empty the service exits with a message; the rest of the stack is not affected.
+  # Needs the role password set once: ALTER ROLE zenvyro_mcp WITH LOGIN PASSWORD '<MCP_DATABASE_PASSWORD>'
+  mcp:
+    build: ./backend
+    restart: always
+    command: ["node", "src/mcp/httpServer.js"]
+    environment:
+      # URL-encode the password if it has special characters.
+      MCP_DATABASE_URL: postgres://zenvyro_mcp:${MCP_DATABASE_PASSWORD:-}@db:5432/${POSTGRES_DB}
+      MCP_PUBLIC_KEY: ${MCP_PUBLIC_KEY:-}
+      MCP_PORT: 4100
+    ports:
+      - "4100:4100"
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
   adminer:
     image: adminer
     restart: always

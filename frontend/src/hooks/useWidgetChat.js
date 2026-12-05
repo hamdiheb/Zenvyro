@@ -94,7 +94,7 @@ export function useWidgetChat(widgetKey) {
     if (!loadedToken) {
       return undefined
     }
-    const visitorSocket = io({ auth: { widgetSessionToken: loadedToken } })
+    const visitorSocket = io({ auth: { widgetSessionToken: loadedToken }, addTrailingSlash: false })
     visitorSocket.on(MESSAGE_CREATED_EVENT, (realtimeEvent) => {
       setMessages((currentMessages) => mergeMessagesById(currentMessages, [realtimeEvent.message]))
       if (realtimeEvent.message?.senderType !== 'customer') {

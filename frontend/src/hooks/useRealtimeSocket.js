@@ -7,13 +7,14 @@ import {
 } from './realtimeEventNames.js'
 
 // One shared staff socket for the whole app. It authenticates with the same HttpOnly cookie as REST,
-// which works because Vite proxies /socket.io on the same origin. It is created on first use and
-// closed on sign-out, so a new session's cookie is used on the next connect.
+// which works because Vite (dev) and Vercel (deployed) proxy /socket.io on the same origin. It is
+// created on first use and closed on sign-out, so a new session's cookie is used on the next connect.
+// addTrailingSlash: false because Vercel drops that slash when proxying, and the server matches /socket.io.
 let sharedStaffSocket = null
 
 function getStaffSocket() {
   if (!sharedStaffSocket) {
-    sharedStaffSocket = io({ withCredentials: true })
+    sharedStaffSocket = io({ withCredentials: true, addTrailingSlash: false })
   }
   return sharedStaffSocket
 }

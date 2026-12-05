@@ -518,3 +518,27 @@ CREATE INDEX jobs_running_locked_until_idx ON jobs (locked_until) WHERE status =
 CREATE INDEX jobs_running_business_idx ON jobs (queue_name, business_id) WHERE status = 'running';
 CREATE UNIQUE INDEX jobs_active_dedupe_key ON jobs (queue_name, business_id, dedupe_key) NULLS NOT DISTINCT
   WHERE status IN ('queued', 'running') AND dedupe_key IS NOT NULL;
+
+-- Read-only role and request log for the Zenvyro MCP server (migration 012, issue #116).
+-- The role is NOLOGIN: set its password by hand, see db/migrations/012_mcp_readonly_role.sql.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'zenvyro_mcp') THEN
+    CREATE ROLE zenvyro_mcp NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT;
+  END IF;
+END
+$$;
+
+CREATE TABLE mcp_requests (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  requested_at timestamptz NOT NULL DEFAULT now(),
+  tool text NOT NULL,
+  query text NOT NULL,
+  ip text NOT NULL,
+  result_count integer NOT NULL CHECK (result_count >= 0)
+);
+CREATE INDEX mcp_requests_requested_at_idx ON mcp_requests (requested_at);
+
+GRANT USAGE ON SCHEMA public TO zenvyro_mcp;
+GRANT SELECT ON businesses, business_config_versions TO zenvyro_mcp;
+GRANT INSERT ON mcp_requests TO zenvyro_mcp;

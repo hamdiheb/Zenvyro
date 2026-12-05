@@ -47,6 +47,22 @@ services:
       - ./backend/db/migrate.sh:/migrate.sh:ro
     command: sh /migrate.sh
 
+  application:
+    build: ./backend
+    restart: always
+    env_file: .env
+    environment:
+      # Inside the compose network the database is the "db" service on 5432, not localhost.
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      PORT: 4000
+    ports:
+      - "4000:4000"
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
   adminer:
     image: adminer
     restart: always

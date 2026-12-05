@@ -22,3 +22,10 @@
   text-align: center;
   color: var(--color-text-muted);
 }
+
+.typingRow {
+  display: flex;
+  margin-top: var(--space-2);
+  /* Lines up with the business bubbles: the avatar column plus its gap. */
+  padding-left: calc(28px + var(--space-2));
+}

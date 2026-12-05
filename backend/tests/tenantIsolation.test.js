@@ -254,8 +254,8 @@ describe('tenant isolation in the database', () => {
 
   describe('schema rules for every table', () => {
     // Tables with no business_id on purpose: the root table, the login sessions (reached through
-    // their user) and the migration log.
-    const TABLES_WITHOUT_BUSINESS_ID = ['businesses', 'schema_migrations', 'sessions']
+    // their user), the MCP request log (no business data) and the migration log.
+    const TABLES_WITHOUT_BUSINESS_ID = ['businesses', 'mcp_requests', 'schema_migrations', 'sessions']
 
     it('gives every other table a business_id column', async () => {
       const result = await pool.query(

@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "zenvyro": {
+      "type": "http",
+      "url": "https://zenvyromigracode.vercel.app/mcp/9690d71405b518116d8b95fa57b2a4531e092f71744df53a"
+    },
+    "zenvyro-local": {
+      "command": "node",
+      "args": ["backend/src/mcp/stdioServer.js"],
+      "env": {
+        "MCP_DATABASE_URL": "${MCP_DATABASE_URL}"
+      }
+    }
+  }
+}

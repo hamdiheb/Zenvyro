@@ -28,6 +28,10 @@ if (environmentConfig.isJobWorkerInProcess) {
     handlers: createJobHandlers({ realtimePublisher }),
   })
   await jobWorker.start()
+  console.log('Job worker running in the API process (Copilot reviews and autopilot replies).')
+} else {
+  // Without a worker, Copilot reviews stay "in review" and the AI never answers in AI mode.
+  console.warn('JOB_WORKER_IN_PROCESS is false: start `npm run worker`, or no background job (Copilot review, autopilot reply) will run.')
 }
 
 export { server }

@@ -9,16 +9,21 @@ import {
 import { findMessageByClientMessageId, insertMessage } from '../repositories/messagesRepository.js'
 import { toPublicConversation } from './conversationViews.js'
 import { applyConversationTransition, readConversationPolicies } from './conversationStateService.js'
-import { statusAfterMessage } from './conversationStateMachine.js'
+import { AI_MODE, statusAfterMessage } from './conversationStateMachine.js'
+import { enqueueAutopilotReply } from './autopilotTrigger.js'
 
-// The one place where a message is written. Every sender (staff, website visitor, and later the AI worker
-// and draft approval) goes through appendMessageInTransaction, so the rules below apply everywhere.
+// The one place where a message is written. Every sender (staff, website visitor, the autopilot worker and
+// draft approval) goes through appendMessageInTransaction, so the rules below apply everywhere.
 const SENDER_POLICIES = {
-  // A visitor who writes to a resolved conversation reopens it, so agents see the new message.
-  customer: { whenResolved: 'reopen', isDraftRequiredInHumanMode: false },
+  // A visitor who writes to a resolved conversation reopens it, so agents see the new message. In AI Mode the
+  // message also queues an autopilot reply (#44).
+  customer: { whenResolved: 'reopen', isDraftRequiredInHumanMode: false, isAiModeRequired: false },
   // Staff must reopen a resolved conversation before they can reply. In Human Mode a staff reply reaches the
   // customer only from an approved draft revision (#42, I-H1): the draft commands pass sourceDraftRevisionId.
-  agent: { whenResolved: 'reject', isDraftRequiredInHumanMode: true },
+  agent: { whenResolved: 'reject', isDraftRequiredInHumanMode: true, isAiModeRequired: false },
+  // The autopilot writes only while the conversation is in AI Mode (I-A2). The job checks the rest of I-A2
+  // (no newer customer message) under the same lock before it calls this.
+  'ai': { whenResolved: 'reject', isDraftRequiredInHumanMode: false, isAiModeRequired: true },
 }
 
 const HUMAN_MODE = 'human'
@@ -28,6 +33,7 @@ const CONVERSATION_RESOLVED_MESSAGE = 'This conversation is resolved. Reopen it 
 // about the stored message (who sent it or what it says).
 const CLIENT_MESSAGE_ID_REUSED_MESSAGE = 'clientMessageId was already used for a different message.'
 export const DRAFT_REQUIRED_MESSAGE = 'Replies must be approved through drafts.'
+export const AI_MODE_REQUIRED_MESSAGE = 'The AI can only reply while the conversation is in AI mode.'
 
 // A retry is the same sender sending the same text again. Anything else reusing the id is refused.
 function isSameMessage(storedMessageRow, { senderType, senderId, body }) {
@@ -46,12 +52,23 @@ function isSameMessage(storedMessageRow, { senderType, senderId, body }) {
 // clientMessageId (optional) makes the write idempotent: a second call with the same id in the same
 // conversation returns the first message, changes nothing and publishes nothing (replayed: true).
 //
+// aiRunId: the ai_runs row of the AI reply (sender 'ai' only). Unique, so one run can never send twice (I-A3).
+//
 // sourceDraftRevisionId: the approved draft revision this message is sent from. Only the draft commands set it,
 // after checking the revision under the same lock (messageDraftsService.js). Without it, a staff message in a
 // Human Mode conversation is refused with 409: there is no other way to reach the customer.
 export async function appendMessageInTransaction(
   transactionClient,
-  { businessId, conversationId, senderType, senderId, body, clientMessageId = null, sourceDraftRevisionId = null },
+  {
+    businessId,
+    conversationId,
+    senderType,
+    senderId,
+    body,
+    clientMessageId = null,
+    sourceDraftRevisionId = null,
+    aiRunId = null,
+  },
 ) {
   const senderPolicy = SENDER_POLICIES[senderType]
   if (!senderPolicy) {
@@ -91,6 +108,10 @@ export async function appendMessageInTransaction(
     throw new ApplicationError(409, DRAFT_REQUIRED_MESSAGE)
   }
 
+  if (senderPolicy.isAiModeRequired && lockedConversationRow.mode !== AI_MODE) {
+    throw new ApplicationError(409, AI_MODE_REQUIRED_MESSAGE)
+  }
+
   if (lockedConversationRow.status === RESOLVED_CONVERSATION_STATUS && senderPolicy.whenResolved === 'reject') {
     throw new ApplicationError(409, CONVERSATION_RESOLVED_MESSAGE)
   }
@@ -120,12 +141,19 @@ export async function appendMessageInTransaction(
     body,
     clientMessageId,
     sourceDraftRevisionId,
+    aiRunId,
   })
   await touchConversationLastMessageAt(transactionClient, { businessId, conversationId })
 
   // Read the snapshot inside the transaction, so the event carries the state this commit will store.
   const conversationRow = await findConversationForBusiness(transactionClient, { businessId, conversationId })
   const conversation = toPublicConversation(conversationRow)
+
+  // AI Mode: the customer's message asks for an AI reply, queued with this commit (#44). Read after the
+  // transition, so a resolved conversation that reopened in AI Mode is answered too.
+  if (senderType === 'customer' && conversationRow.mode === AI_MODE && conversationRow.status !== RESOLVED_CONVERSATION_STATUS) {
+    await enqueueAutopilotReply(transactionClient, { businessId, conversationId, customerMessageId: messageRow.id })
+  }
 
   return {
     message: messageRow,

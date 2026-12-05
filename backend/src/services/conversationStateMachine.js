@@ -20,8 +20,9 @@ export const ESCALATED_STATUS = 'escalated'
 export const RESOLVED_STATUS = 'resolved'
 
 // The queues that do work for the AI on a conversation. A takeover (or anything else that moves the conversation
-// to human mode or resolves it) cancels their queued jobs. autopilot_reply arrives with #44.
-export const AI_REPLY_QUEUE_NAMES = ['autopilot_reply']
+// to human mode or resolves it) cancels their queued jobs.
+export const AUTOPILOT_REPLY_QUEUE_NAME = 'autopilot_reply'
+export const AI_REPLY_QUEUE_NAMES = [AUTOPILOT_REPLY_QUEUE_NAME]
 
 // What a staff member may set with PATCH { status }, from each status. A move to the same status is a no-op.
 // A resolved conversation can only be reopened.

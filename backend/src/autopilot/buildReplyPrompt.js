@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { HOLDING_MESSAGE } from './escalationPolicy.js'
 
 // Builds the messages of one autopilot generation call (#44, #45). Sections in precedence order:
 //   1. platform policy (the versioned prompt file): the business cannot override it
@@ -8,7 +9,8 @@ import { join } from 'node:path'
 //   4. conversation history, newest last, trimmed to a budget, customer text marked as data
 // Internal notes are never part of the history: they live in another table and are not read here.
 
-export const AUTOPILOT_REPLY_PROMPT_VERSION = 'autopilotReply.v1'
+// v2: the business rules are a source of answers (cited by id), not only limits on the reply.
+export const AUTOPILOT_REPLY_PROMPT_VERSION = 'autopilotReply.v2'
 
 const HISTORY_MESSAGE_LIMIT = 12
 const HISTORY_MESSAGE_MAXIMUM_LENGTH = 1_000
@@ -26,11 +28,18 @@ export function loadAutopilotPrompt(promptVersion = AUTOPILOT_REPLY_PROMPT_VERSI
   return promptTemplatesByVersion.get(promptVersion)
 }
 
-// The newest messages that fit the budget, oldest first. System messages are left out.
+// The AI's fixed hand-over text says nothing about the customer's question. Kept in the history, it shows the
+// model a past hand-over and pushes it to hand over again, so it is left out.
+function isHoldingMessage(messageRow) {
+  return messageRow.sender_type === 'ai' && messageRow.body === HOLDING_MESSAGE
+}
+
+// The newest messages that fit the budget, oldest first. System messages and holding messages are left out.
 export function trimConversationHistory(messageRows) {
   const keptMessages = []
   let usedCharacters = 0
-  for (const messageRow of [...messageRows].reverse().slice(0, HISTORY_MESSAGE_LIMIT)) {
+  const historyRows = messageRows.filter((messageRow) => !isHoldingMessage(messageRow))
+  for (const messageRow of [...historyRows].reverse().slice(0, HISTORY_MESSAGE_LIMIT)) {
     const role = SENDER_TYPE_TO_ROLE[messageRow.sender_type]
     if (!role) continue
     const content = String(messageRow.body ?? '').slice(0, HISTORY_MESSAGE_MAXIMUM_LENGTH)

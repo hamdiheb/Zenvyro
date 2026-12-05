@@ -1,10 +1,12 @@
 import { Fragment, useLayoutEffect, useRef } from 'react'
 import { groupMessagesByDay } from '../../../utils/dateFormatting.js'
 import { ChatMessageBubble } from '../ChatMessageBubble'
+import { TypingIndicator } from '../../ui/TypingIndicator'
 import styles from './ChatMessageList.module.css'
 
-// Scrolls to the newest message and shows a day label above each day's messages.
-export function ChatMessageList({ messages, businessName, welcomeText }) {
+// Scrolls to the newest message and shows a day label above each day's messages. While the AI writes a reply,
+// typing dots sit below the last message.
+export function ChatMessageList({ messages, businessName, welcomeText, isAiTyping = false }) {
   const scrollAreaReference = useRef(null)
   const newestMessageId = messages[messages.length - 1]?.id
 
@@ -13,7 +15,7 @@ export function ChatMessageList({ messages, businessName, welcomeText }) {
     if (scrollArea) {
       scrollArea.scrollTop = scrollArea.scrollHeight
     }
-  }, [newestMessageId])
+  }, [newestMessageId, isAiTyping])
 
   const dayGroups = groupMessagesByDay(messages)
 
@@ -39,6 +41,11 @@ export function ChatMessageList({ messages, businessName, welcomeText }) {
           })}
         </Fragment>
       ))}
+      {isAiTyping && (
+        <div className={styles.typingRow}>
+          <TypingIndicator label={`${businessName} is typing`} />
+        </div>
+      )}
     </div>
   )
 }

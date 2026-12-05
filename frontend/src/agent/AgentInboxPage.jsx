@@ -33,6 +33,7 @@ import {
 } from '../hooks/useRealtimeSocket.js'
 import { useToast } from '../hooks/useToast.jsx'
 import { useCopilotDraft } from '../hooks/useCopilotDraft.js'
+import { useAiTyping } from '../hooks/useAiTyping.js'
 import styles from './AgentInboxPage.module.css'
 
 const LIST_VIEWS = ['mine', 'unassigned', 'all']
@@ -79,6 +80,7 @@ export function AgentInboxPage() {
 
   const realtimeSocket = useRealtimeSocket()
   useConversationRoom(realtimeSocket, conversationId)
+  const isAiTyping = useAiTyping(realtimeSocket, conversationId)
   // The reply an agent approved (or sent unreviewed) joins the thread; the list moves it to the top.
   const handleMessageSent = useCallback(
     (sentMessage) => {
@@ -270,6 +272,7 @@ export function AgentInboxPage() {
       <ConversationThreadPane
         conversation={selectedConversation.conversation}
         messages={conversationMessages.messages}
+        isAiTyping={isAiTyping}
         isLoadingMessages={conversationMessages.isLoading}
         hasOlderMessages={conversationMessages.hasOlder}
         isLoadingOlderMessages={conversationMessages.isLoadingOlder}

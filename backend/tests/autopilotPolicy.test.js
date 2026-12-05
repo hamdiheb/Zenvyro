@@ -3,6 +3,7 @@ import {
   decideAfterReview,
   decideBeforeGeneration,
   detectRepeatedMessage,
+  HOLDING_MESSAGE,
   matchKeywordRule,
 } from '../src/autopilot/escalationPolicy.js'
 import { buildKnowledgeSearchQuery } from '../src/autopilot/knowledgeRetrieval.js'
@@ -156,6 +157,20 @@ describe('trimConversationHistory', () => {
       { role: 'customer', content: 'Hi' },
       { role: 'assistant', content: 'Hello' },
       { role: 'agent', content: 'I am here too' },
+    ])
+  })
+
+  it('leaves the AI holding message out, but keeps the same words from a person', () => {
+    const rows = [
+      { sender_type: 'customer', body: 'When will I get my refund?' },
+      { sender_type: 'ai', body: HOLDING_MESSAGE },
+      { sender_type: 'agent', body: HOLDING_MESSAGE },
+      { sender_type: 'customer', body: 'Any news?' },
+    ]
+    expect(trimConversationHistory(rows)).toEqual([
+      { role: 'customer', content: 'When will I get my refund?' },
+      { role: 'agent', content: HOLDING_MESSAGE },
+      { role: 'customer', content: 'Any news?' },
     ])
   })
 

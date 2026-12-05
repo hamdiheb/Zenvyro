@@ -38,6 +38,7 @@ export function ChatWindow({ businessName, chat, onMinimize, isFullScreen = fals
       <>
         <ChatMessageList
           messages={chat.messages}
+          isAiTyping={chat.isAiTyping}
           businessName={businessName}
           welcomeText={`Welcome to ${businessName}! Ask us anything and we'll reply here.`}
         />

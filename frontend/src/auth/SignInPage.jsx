@@ -1,23 +1,34 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { Lock, Mail } from 'lucide-react'
+import { Mail } from 'lucide-react'
 import { useCurrentUser } from '../hooks/useCurrentUser.jsx'
+import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
+import { useFocusFirstInvalidField } from '../hooks/useFocusFirstInvalidField.js'
 import { AuthCardSection } from '../components/sections/AuthCardSection'
 import { TextInput } from '../components/ui/TextInput'
+import { PasswordInput } from '../components/ui/PasswordInput'
 import { Button } from '../components/ui/Button'
 import { findSignInFieldErrors, placeServerError } from './authenticationFormValidation.js'
 import styles from './AuthenticationForm.module.css'
 
+const DEFAULT_LANDING_PATH = '/dashboard'
+
+// "Forgot password?" stays hidden until password reset exists in the backend (DESIGN_GUIDELINES.md §11).
 export function SignInPage() {
+  useDocumentTitle('Sign in')
   const { currentUser, signIn } = useCurrentUser()
   const navigate = useNavigate()
   const location = useLocation()
+  const formReference = useRef(null)
   const [formValues, setFormValues] = useState({ email: '', password: '' })
   const [fieldErrors, setFieldErrors] = useState({})
+  const [failedSubmitCount, setFailedSubmitCount] = useState(0)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  useFocusFirstInvalidField(formReference, failedSubmitCount)
 
+  const returnPath = location.state?.returnPath || DEFAULT_LANDING_PATH
   if (currentUser) {
-    return <Navigate to="/agent" replace />
+    return <Navigate to={returnPath} replace />
   }
 
   const updateField = (fieldName) => (event) => {
@@ -25,19 +36,25 @@ export function SignInPage() {
     setFieldErrors((currentErrors) => ({ ...currentErrors, [fieldName]: '', form: '' }))
   }
 
+  const showErrors = (nextErrors) => {
+    setFieldErrors(nextErrors)
+    setFailedSubmitCount((count) => count + 1)
+  }
+
   const handleSubmit = async (event) => {
     event.preventDefault()
     const validationErrors = findSignInFieldErrors(formValues)
     if (Object.keys(validationErrors).length > 0) {
-      setFieldErrors(validationErrors)
+      showErrors(validationErrors)
       return
     }
     setIsSubmitting(true)
     try {
       await signIn({ email: formValues.email.trim(), password: formValues.password })
-      navigate(location.state?.returnPath || '/agent', { replace: true })
+      navigate(returnPath, { replace: true })
     } catch (error) {
-      setFieldErrors(placeServerError(error.message))
+      // A wrong email or password is one message above the button; it never says which one was wrong.
+      showErrors(error.statusCode === 401 ? { form: error.message } : placeServerError(error.message))
       setIsSubmitting(false)
     }
   }
@@ -48,11 +65,11 @@ export function SignInPage() {
       description="Sign in to answer your customers."
       footer={
         <>
-          New to Zenvyro? <Link to="/sign-up">Create an account</Link>
+          New to Zenvyro? <Link to="/sign-up">Create a workspace</Link>
         </>
       }
     >
-      <form className={styles.form} onSubmit={handleSubmit} noValidate>
+      <form ref={formReference} className={styles.form} onSubmit={handleSubmit} noValidate>
         <TextInput
           label="Email"
           type="email"
@@ -64,12 +81,10 @@ export function SignInPage() {
           errorMessage={fieldErrors.email}
           autoFocus
         />
-        <TextInput
+        <PasswordInput
           label="Password"
-          type="password"
           autoComplete="current-password"
           placeholder="Your password"
-          leadingIcon={<Lock size={16} />}
           value={formValues.password}
           onChange={updateField('password')}
           errorMessage={fieldErrors.password}

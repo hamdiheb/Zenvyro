@@ -7,14 +7,33 @@ import { ConversationThreadPane } from '../components/inbox/ConversationThreadPa
 import { ConversationDetailsPane } from '../components/inbox/ConversationDetailsPane'
 import { EmptyState } from '../components/ui/EmptyState'
 import { Spinner } from '../components/ui/Spinner'
-import { postConversationMessage, setConversationLabels, updateConversation } from '../api/conversationsApi.js'
+import {
+  handConversationToAi,
+  setConversationLabels,
+  takeOverConversation,
+  updateConversation,
+} from '../api/conversationsApi.js'
+import { ModeControls } from '../components/inbox/ModeControls'
+import { EscalateDialog } from '../components/inbox/EscalateDialog'
+import { useConversationEvents } from '../hooks/useConversationEvents.js'
+import { useStaffMembers } from '../hooks/useStaffMembers.js'
+import { useAiSettings } from '../hooks/useAiSettings.js'
+import { canHandBackToAi, canSendUnreviewed } from '../utils/staffRoles.js'
+import { CONVERSATION_UPDATED_EVENT } from '../hooks/realtimeEventNames.js'
 import { useConversation } from '../hooks/useConversation.js'
 import { useConversationList } from '../hooks/useConversationList.js'
 import { useConversationMessages } from '../hooks/useConversationMessages.js'
 import { useLabels } from '../hooks/useLabels.js'
 import { useCurrentUser } from '../hooks/useCurrentUser.jsx'
-import { useConversationRoom, useMessageCreatedListener, useRealtimeSocket } from '../hooks/useRealtimeSocket.js'
+import {
+  useConversationRoom,
+  useMessageCreatedListener,
+  useRealtimeEventListener,
+  useRealtimeSocket,
+} from '../hooks/useRealtimeSocket.js'
 import { useToast } from '../hooks/useToast.jsx'
+import { useCopilotDraft } from '../hooks/useCopilotDraft.js'
+import { useAiTyping } from '../hooks/useAiTyping.js'
 import styles from './AgentInboxPage.module.css'
 
 const LIST_VIEWS = ['mine', 'unassigned', 'all']
@@ -39,6 +58,10 @@ export function AgentInboxPage() {
   const { showToast } = useToast()
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false)
   const [isSavingActions, setIsSavingActions] = useState(false)
+  const [isChangingMode, setIsChangingMode] = useState(false)
+  const [isEscalateDialogOpen, setIsEscalateDialogOpen] = useState(false)
+  const { nameFor } = useStaffMembers()
+  const { settings: aiSettings } = useAiSettings()
   // The details pane starts open on wide screens and closed where it would cover the thread.
   const [isDetailsOpen, setIsDetailsOpen] = useState(() => window.innerWidth >= WIDE_SCREEN_MINIMUM_WIDTH)
   const { labels: allLabels, createNewLabel } = useLabels()
@@ -57,13 +80,49 @@ export function AgentInboxPage() {
 
   const realtimeSocket = useRealtimeSocket()
   useConversationRoom(realtimeSocket, conversationId)
+  const isAiTyping = useAiTyping(realtimeSocket, conversationId)
+  // The reply an agent approved (or sent unreviewed) joins the thread; the list moves it to the top.
+  const handleMessageSent = useCallback(
+    (sentMessage) => {
+      appendMessage(sentMessage)
+      refreshConversationList()
+    },
+    [appendMessage, refreshConversationList],
+  )
+
+  const handleCopilotError = useCallback(
+    (error) => {
+      // The server's message explains blocking (422), stale (409) and permission (403) problems.
+      showToast({ tone: 'error', message: error.message })
+    },
+    [showToast],
+  )
+
+  const copilot = useCopilotDraft({
+    conversationId,
+    mode: selectedConversation.conversation?.mode,
+    status: selectedConversation.conversation?.status,
+    realtimeSocket,
+    onMessageSent: handleMessageSent,
+    onError: handleCopilotError,
+  })
+
   useMessageCreatedListener(realtimeSocket, (realtimeEvent) => {
     appendMessage(realtimeEvent.message)
     // A visitor message can reopen a resolved conversation, so refresh what the agent sees.
     if (realtimeEvent.conversationId === conversationId && realtimeEvent.message.senderType === 'customer') {
       reloadConversation()
+      // The open review then shows its "the customer wrote again" warning.
+      copilot.reloadDraft()
     }
     refreshConversationList()
+  })
+  // Another agent's takeover, hand-back or status change arrives on the business room.
+  useRealtimeEventListener(realtimeSocket, CONVERSATION_UPDATED_EVENT, (realtimeEvent) => {
+    if (realtimeEvent?.conversation) {
+      setConversation(realtimeEvent.conversation)
+      replaceConversation(realtimeEvent.conversation)
+    }
   })
 
   const updateFilter = useCallback(
@@ -97,11 +156,18 @@ export function AgentInboxPage() {
     [setConversation, replaceConversation],
   )
 
-  const sendReply = async (replyText) => {
+  // Returns true when the change was saved. A 409 (a move the state machine refuses, or a conversation that
+  // changed elsewhere) reloads the conversation and shows the server's message.
+  const changeStatus = async (nextStatus, escalationReason = '') => {
+    setIsUpdatingStatus(true)
     try {
-      const sendResponse = await postConversationMessage(conversationId, replyText)
-      appendMessage(sendResponse.message)
-      refreshConversationList()
+      const changes = { status: nextStatus }
+      if (nextStatus === 'escalated' && escalationReason) {
+        changes.escalationReason = escalationReason
+      }
+      const updateResponse = await updateConversation(conversationId, changes)
+      storeUpdatedConversation(updateResponse.conversation)
+      showToast({ tone: 'success', message: STATUS_CHANGE_MESSAGES[nextStatus] })
       return true
     } catch (error) {
       if (error.statusCode === CONFLICT_STATUS_CODE) {
@@ -109,20 +175,17 @@ export function AgentInboxPage() {
       }
       showToast({ tone: 'error', message: error.message })
       return false
-    }
-  }
-
-  const changeStatus = async (nextStatus) => {
-    setIsUpdatingStatus(true)
-    try {
-      const updateResponse = await updateConversation(conversationId, { status: nextStatus })
-      storeUpdatedConversation(updateResponse.conversation)
-      showToast({ tone: 'success', message: STATUS_CHANGE_MESSAGES[nextStatus] })
-    } catch (error) {
-      showToast({ tone: 'error', message: error.message })
     } finally {
       setIsUpdatingStatus(false)
     }
+  }
+
+  const confirmEscalation = async (escalationReason) => {
+    const isEscalated = await changeStatus('escalated', escalationReason)
+    if (isEscalated) {
+      setIsEscalateDialogOpen(false)
+    }
+    return isEscalated
   }
 
   // Runs one details-pane change (assign, unassign, labels) and stores the conversation it returns.
@@ -141,6 +204,27 @@ export function AgentInboxPage() {
       setIsSavingActions(false)
     }
   }
+
+  // Mode moves through its own commands; PATCH { mode } is refused by the server since #43.
+  const changeMode = async (requestModeChange, successMessage) => {
+    setIsChangingMode(true)
+    try {
+      const modeResponse = await requestModeChange(conversationId)
+      storeUpdatedConversation(modeResponse.conversation)
+      showToast({ tone: 'success', message: successMessage })
+      refreshConversationList()
+    } catch (error) {
+      if (error.statusCode === CONFLICT_STATUS_CODE) {
+        reloadConversation()
+      }
+      showToast({ tone: 'error', message: error.message })
+    } finally {
+      setIsChangingMode(false)
+    }
+  }
+
+  const takeOver = () => changeMode(takeOverConversation, 'You took over. Replies now go through Human Copilot.')
+  const handToAi = () => changeMode(handConversationToAi, 'Conversation handed back to the AI.')
 
   const assignToMe = () =>
     saveConversationChange(
@@ -188,23 +272,42 @@ export function AgentInboxPage() {
       <ConversationThreadPane
         conversation={selectedConversation.conversation}
         messages={conversationMessages.messages}
+        isAiTyping={isAiTyping}
         isLoadingMessages={conversationMessages.isLoading}
         hasOlderMessages={conversationMessages.hasOlder}
         isLoadingOlderMessages={conversationMessages.isLoadingOlder}
         onLoadOlderMessages={conversationMessages.loadOlder}
         messagesErrorMessage={conversationMessages.errorMessage}
         currentUserId={currentUser?.id}
-        onSendReply={sendReply}
+        copilot={copilot}
+        canSendWithoutReview={canSendUnreviewed(currentUser, aiSettings)}
         onStatusChange={changeStatus}
+        onEscalate={() => setIsEscalateDialogOpen(true)}
         isUpdatingStatus={isUpdatingStatus}
         onBack={returnToList}
         onToggleDetails={() => setIsDetailsOpen((isOpen) => !isOpen)}
         isDetailsOpen={isDetailsOpen}
+        onTakeOver={takeOver}
+        isChangingMode={isChangingMode}
+        modeControls={
+          <ModeControls
+            mode={selectedConversation.conversation.mode}
+            status={selectedConversation.conversation.status}
+            canHandBack={canHandBackToAi(currentUser, aiSettings)}
+            onTakeOver={takeOver}
+            onHandToAi={handToAi}
+            isChangingMode={isChangingMode}
+          />
+        }
       />
     )
   }
 
   const hasOpenThread = Boolean(selectedConversation.conversation)
+  const conversationActivity = useConversationEvents(
+    hasOpenThread ? conversationId : null,
+    selectedConversation.conversation?.updatedAt,
+  )
 
   return (
     <AppShell title="Inbox" isBodyFlush>
@@ -228,6 +331,8 @@ export function AgentInboxPage() {
           <ConversationDetailsPane
             conversation={selectedConversation.conversation}
             currentUser={currentUser}
+            nameFor={nameFor}
+            activity={conversationActivity}
             allLabels={allLabels}
             isSaving={isSavingActions}
             onAssignToMe={assignToMe}
@@ -238,6 +343,12 @@ export function AgentInboxPage() {
           />
         )}
       </div>
+      <EscalateDialog
+        isOpen={isEscalateDialogOpen}
+        onClose={() => setIsEscalateDialogOpen(false)}
+        onConfirm={confirmEscalation}
+        isSaving={isUpdatingStatus}
+      />
     </AppShell>
   )
 }

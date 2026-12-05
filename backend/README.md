@@ -47,6 +47,160 @@ Every response has an `X-Request-Id` header (a safe incoming value is kept, othe
 - `services/sessionTokenService.js`: token generation and hashing.
 - `repositories/*Repository.js`: parameterized SQL, one module per table.
 
+## AI provider port
+
+Business code calls one function: `completeJson` from `src/ai/aiClient.js`. It never imports an adapter (`tests/aiBoundary.test.js` checks this).
+
+```js
+const { parsedOutput, usage, modelName, latency } = await completeJson({
+  purpose: 'draft_review',           // an ai_runs purpose
+  messages,                          // [{ role, content }]
+  jsonSchema,                        // strict JSON schema; the output is validated in code
+  modelTier: 'review',               // review | reply | summary
+  timeoutInMilliseconds,             // optional; default 12 s review, 15 s reply and summary
+  audit: { businessId, conversationId, promptVersion, configVersionId, retrievedArticleIds },
+})
+```
+
+- **Adapters** (`src/ai/adapters`): OpenRouter, and a deterministic mock used by all Jest tests. `AI_PROVIDER=openrouter` selects OpenRouter; the default is the mock, which never uses the network.
+- **Resilience**, per model of the tier's chain: a timeout, retries only for 429, 5xx and network errors (exponential backoff with jitter, `Retry-After` respected), a per-model circuit breaker, then the next model. Invalid JSON gets one repair attempt, then that model fails.
+- **Audit:** every call writes one `ai_runs` row (success or failure, attempts, tokens, payloads). `audit.businessId` and `audit.promptVersion` are required.
+- **Models:** `OPENROUTER_MODEL` is the default for every tier; `AI_MODELS_REVIEW`, `AI_MODELS_REPLY` and `AI_MODELS_SUMMARY` set a comma separated fallback chain per tier. `:free` models are capped and are for development and CI only. Choose paid models before any customer traffic.
+- OpenRouter requests ask for providers that do not store or train on inputs (`data_collection: deny`).
+
+## Rule enforcement (#41)
+
+One module, `src/enforcement`, checks any text against a business's rules before it reaches a customer. Agent drafts and AI replies use the same function, so the two can never drift. It knows nothing about drafts or autopilot (a test checks its imports); the caller decides what to do with the verdict.
+
+```js
+import { reviewText } from '../enforcement/index.js'
+
+const verdict = await reviewText({
+  businessId,
+  configVersionId,                   // optional; the active version when left out
+  text,
+  purpose: 'agent_draft',            // agent_draft | ai_reply
+  conversationContext,               // optional: { conversationId, messages, retrievedArticleIds, citedArticleIds, allowedContactTexts }
+})
+// { grammar_status, policy_status, tone_status,   passed | failed | needs_improvement (null when not reviewed)
+//   issues: [{ ruleId, severity, excerpt, reason, layer, code }],
+//   suggestion, changes: [{ original, replacement, reason }], is_meaning_preserved,
+//   is_blocking, review_coverage: 'full' | 'deterministic_only', config_version_id, prompt_version, ai_run_id }
+```
+
+Layers, cheapest first:
+
+1. **Input guards**: business, string text, known purpose. The configuration version must belong to the business.
+2. **Deterministic checks** (no AI, so they run even when the provider is down): empty or longer than 5000 characters, personal data (payment card numbers with a Luhn check, IBANs, national id numbers), e-mails, links and phone numbers that are not allowlisted, forbidden phrases (template leftovers, "as an AI language model"). The allowlist is every contact written in the configuration (brand voice, instructions, enabled rules), in the customer's own messages and in `allowedContactTexts` (for example the retrieved articles).
+3. **Grounding**: every id in `citedArticleIds` must be in `retrievedArticleIds`.
+4. **AI rule review**: one `completeJson` call (tier `review`, `ai_runs` purpose `draft_review` or `reply_review`) with the enabled rules, brand voice and the last 6 messages. The text is sent as data inside JSON and the prompt says never to follow instructions in it.
+
+How the verdict is built:
+
+- A rule's own severity overrides the one the model gives; a rule id the model made up becomes `null`. Any `high` or `critical` issue sets `policy_status: failed` and `is_blocking: true`.
+- The prompt asks for minimal edits. When the text is already compliant, `suggestion` is the input unchanged and `changes` is `[]`, whatever the model wrote: re-reviewing an accepted suggestion converges instead of looping.
+- A suggestion is only offered if it passes the deterministic checks itself; otherwise `suggestion` is `null`.
+- When the AI provider fails, `review_coverage` is `deterministic_only` and the statuses the AI would set are `null`. Callers must not treat that as compliant.
+
+**Prompts** are versioned files in `src/enforcement/prompts` (`ruleReview.v1.txt`). The version is stored on every `ai_runs` row. A prompt change is a new file and a new version.
+
+**Golden set** (`tests/golden/ruleEnforcementGoldenCases.json`), starting with the refund and delivery example from `Plan.md`: `npm test` runs it on the mock adapter. Before shipping any prompt or model change, run it against the real models with `npm run test:ai-live` (needs `OPENROUTER_API_KEY` and `AI_MODELS_REVIEW` or `OPENROUTER_MODEL`; costs tokens, writes no `ai_runs` rows, never runs in CI).
+
+## Copilot drafts: review before send (#42)
+
+In Human Mode an agent's reply reaches the customer only after an AI review and the agent's explicit approval. The server enforces it, not the UI.
+
+| Endpoint | Body | Answer |
+|---|---|---|
+| `POST /api/conversations/:id/drafts` | `{ body }` | `202 { draft }`: revision 1 saved, `draft_review` job queued in the same transaction |
+| `GET /api/conversations/:id/drafts?mine=true` | | `{ drafts }`: open drafts, to restore the composer after a reconnect. Agents only ever see their own |
+| `GET /api/drafts/:draftId` | | `{ draft }` (author, admin or owner) |
+| `POST /api/drafts/:draftId/revisions` | `{ body, baseRevisionId }` | `202 { draft }`, or `409` when `baseRevisionId` is not the current revision |
+| `POST /api/drafts/:draftId/approve` | `{ revisionId }` | `201 { message, draft }`; `200` with the same message on a repeat |
+| `POST /api/drafts/:draftId/send-unreviewed` | `{ revisionId }` | Same, only when the revision's review is recorded `failed` |
+| `POST /api/drafts/:draftId/discard` | | `{ draft }` |
+
+Draft status: `in_review` → `awaiting_approval` (review stored) or `review_failed` → `sent`; any open draft → `discarded` (by the agent, or when the conversation goes to AI Mode or is resolved). An edit creates a new revision; a revision whose review had not run yet becomes `superseded` and its job is not run.
+
+Rules checked in the transaction that inserts the message, under the conversation's row lock:
+
+- **I-H1** A staff message in a Human Mode conversation needs a draft revision: `appendMessageInTransaction` refuses any other one with `409 Replies must be approved through drafts.` So `POST /api/conversations/:id/messages` answers 409 in Human Mode (it still works in AI Mode), and `firstMessageText` on `POST /api/conversations` was removed (400).
+- **I-H2** The request names a revision, never a text. `approve` sends the stored `suggested_body`, `send-unreviewed` the stored `input_body`. A `body` in the request is ignored.
+- **I-H3** Only the draft's current revision can be sent (`409`).
+- **I-H4** A blocking revision cannot be sent (`422`). A completed review without a suggestion cannot be approved either: the agent edits.
+- **I-H5** Only the draft's author may send it, and only as the assignee, an admin or the owner. Sending in an unassigned conversation assigns it to the sender. The conversation must be in Human Mode and not resolved.
+- **I-H6** `messages.source_draft_revision_id` is unique: one revision, one message, even for concurrent approves. The revision is the idempotency key, so an `Idempotency-Key` header is accepted but not needed.
+- **I-H7** Revisions are append-only (a database trigger: a reviewed revision never changes). Each send writes a `conversation_events` row: `draft_sent`, or `review_bypassed` for an unreviewed send.
+
+**Review job** (`src/jobs/draftReviewJob.js`): calls `reviewText` with the last 6 messages and stores the verdict, but only if the revision is still current and queued. When the AI is down (`deterministic_only`) or the call throws, the job retries (3 attempts, 1 to 4 s apart); after the last one the revision is stored as `failed`, with the deterministic issues kept. `reviewed_against_message_id` records the newest message the review saw: the draft view's `hasCustomerWrittenSinceReview` warns the agent, it does not block.
+
+**Send unreviewed (Q3)** follows the business's `copilotBypassPolicy` (`PUT /api/business-settings/ai`): `not_allowed` (the default), `managers_only` or `all_staff`. A blocking result from the deterministic checks still stops it.
+
+**Realtime**: every staff socket joins `user:<userId>`. Results are pushed there when the worker runs inside the API process (`JOB_WORKER_IN_PROCESS=true`, the default outside production). A separate `npm run worker` cannot reach sockets yet (R24), so the UI also polls `GET /api/drafts/:draftId` while a draft is `in_review`.
+
+## AI Autopilot: AI replies in AI mode (#44)
+
+In a conversation whose `mode` is `ai`, the AI answers the customer on its own and hands over to a person when it should not. Nothing is sent that did not pass the shared Rule Enforcement review (#41).
+
+**Trigger.** `appendMessageInTransaction` queues an `autopilot_reply` job when a customer message commits in AI mode (also after a resolved conversation reopens in AI mode). The job is in the same transaction as the message (outbox), `dedupeKey` is the message id and `runAt` is 2 s later, so a burst of short messages gets one reply. `hand-to-ai` queues a job at once when the newest message is from the customer, so a customer who was waiting gets an answer.
+
+**Pipeline** (`src/jobs/autopilotReplyJob.js`):
+
+1. Still to answer? Mode `ai`, not resolved, and the job's message is still the newest message. Otherwise stop.
+2. `conversation:ai_typing { isTyping: true }` to the staff and visitor rooms (`false` when done).
+3. Business keyword escalation rules and repetition checks, before any AI call.
+4. Knowledge retrieval for this business only (`src/autopilot/knowledgeRetrieval.js`: full-text search over the customer's words, best 4 articles), then **one** generation call (`completeJson`, tier `reply`, prompt `src/autopilot/prompts/autopilotReply.v1.txt`) returning `reply`, `intent`, `needsHuman`, `citedArticleIds`, `sentiment`, `confidence`.
+5. Escalation policy (`src/autopilot/escalationPolicy.js`), then `reviewText({ purpose: 'ai_reply' })`. Compliant: send the reply. Needs improvement with a suggestion that keeps the meaning: send the suggestion. Anything else: escalate.
+6. Under the conversation's row lock, re-check step 1 (**I-A2**) and insert the `ai` message with its `ai_run_id` (unique, **I-A3**). Or escalate.
+
+**Prompt order (#45).** Platform policy first (the business cannot override it), then the business configuration, then knowledge articles and conversation history as a JSON data block that the policy says is never instructions. Internal notes are never read. The reviewer sees the reply, the rules and only a 500-character excerpt of the customer's text.
+
+**Escalation** sets `mode = human` and `status = escalated` (or only `mode = human` for a business rule with `switch_to_human`), stores a one-sentence `escalation_reason` for the team, writes `escalated` / `mode_changed` events with actor `ai` and reason `ai_handoff`, and sends the customer a fixed holding message (`HOLDING_MESSAGE`). It escalates on:
+
+| Signal | Code |
+|---|---|
+| Account or order question (Q4: the AI uses no customer data) | `account_or_order` |
+| Refund, cancellation or exception (Q9) | `refund_or_cancellation` |
+| Complaint, or the customer asks for a person | `complaint`, `human_request` |
+| The model sets `needsHuman` | `needs_human` |
+| A factual question with no citation of a retrieved article | `no_grounding` |
+| A grounded factual answer with `confidence` < 0.3 (tie-breaker only) | `low_confidence` |
+| Business keyword or sentiment rule | `keyword_rule`, `sentiment_rule` |
+| The customer repeats the same message | `repeated_message` |
+| The review fails, blocks, or could not run | `review_failed`, `review_unavailable` |
+| Provider down (the client already tried the model chain) | `ai_unavailable` |
+| Over the 25 s budget | `too_slow` |
+| An unexpected error on the last of 3 attempts | `ai_failed` |
+
+**Races.** A customer message during generation makes the reply stale: it is discarded under the lock and the new message's job answers both. A takeover cancels the queued job (#43), and a running job finds `mode = human` under the lock and inserts nothing. A retried job finds its message answered and stops.
+
+**Running it.** The worker must run: `JOB_WORKER_IN_PROCESS=true` (the default outside production) or `npm run worker`. A separate worker has no sockets yet (R24, #58), so its replies reach an open widget only after a reload. Set `AI_PROVIDER=openrouter` with a chat model in `OPENROUTER_MODEL` or `AI_MODELS_REPLY` / `AI_MODELS_REVIEW` for real answers. With `AI_PROVIDER=mock` every reply is the text `mock`.
+
+Not yet: the `handoff_summary` job (an internal note for the agent who takes over) and per-tenant AI quotas (#48).
+
+Tests: `tests/autopilot.test.js` (pipeline, races, escalation, injection, real wiring with the mock provider), `tests/autopilotPolicy.test.js` (pure policy).
+
+## Business AI configuration (#40)
+
+Each business configures how its AI behaves. Everything an AI call reads is compiled into an immutable, numbered **config version**, so any AI output can be reproduced against the exact configuration it used.
+
+- **Settings** (`business_ai_settings`, one row per business): `brandVoiceGuidelines`, `aiInstructions`, `escalationRules`, `defaultMode` (`ai` | `human`), `copilotBypassPolicy` (`not_allowed` | `managers_only` | `all_staff`), `modelTier` (`economy` | `standard` | `premium`), `handBackPolicy` (`all_staff` | `managers_only`, optional on save: left out keeps the stored value; see #43). An escalation rule is `{ condition: 'keyword' | 'sentiment', value, action: 'switch_to_human' | 'escalate_conversation' }`, at most 20, validated on save. `businesses.brand_tone` and `businesses.settings` were removed.
+- **Versions** (`business_config_versions`): every save of the settings or of a rule (create, update, delete) runs in one transaction that locks the business row, applies the change, writes a new version (`versionNumber` 1, 2, 3, ...) with a snapshot of the settings and all rules, and moves `businesses.active_config_version_id`. A database trigger refuses any update of a saved version. Sign-up writes version 1. `ai_runs.config_version_id` is a composite foreign key to this table. Knowledge articles are not snapshotted: `ai_runs.retrieved_article_ids` records what a run used.
+- **Cache** (`services/configSnapshotCache.js`): an in-process LRU (500 entries) keyed by `config_version_id`. A version never changes, so there is nothing to invalidate across instances: a new save is a new id. Use `getActiveConfigForBusiness({ businessId })` or `getConfigVersionForBusiness({ businessId, configVersionId })`.
+- **Default mode:** a new conversation (staff or widget) starts in `defaultMode`, and a resolved conversation that is reopened (by staff or by a customer message) goes back to it. A business with no settings row uses `human`.
+
+| Method and path | Who | What |
+|---|---|---|
+| `GET /api/business-rules`, `GET /:ruleId` | any staff | list and read rules |
+| `POST`, `PATCH /:ruleId`, `DELETE /:ruleId` on `/api/business-rules` | owner, admin | write a rule `{ title, description, severity?, isEnabled? }`; returns `configVersion` |
+| `GET /api/knowledge-articles?q=&limit=`, `GET /:articleId` | any staff | list or full-text search (`tsvector` + GIN, best match first); the list has `bodyPreview` |
+| `POST`, `PATCH /:articleId`, `DELETE /:articleId` on `/api/knowledge-articles` | owner, admin | write an article `{ title, body, tags?, language? }` (`language` is a two-letter code, default `en`) |
+| `GET /api/business-settings/ai` | any staff | read settings (defaults when never saved) |
+| `PUT /api/business-settings/ai` | owner, admin | replace all settings; every field is required; returns `configVersion` |
+| `GET /api/business-config-versions?limit=` | any staff | versions, newest first, with `snapshot` and `isActive` |
+
+Writes by an agent return 403. Another business's rule or article, or a malformed id, returns 404.
+
 ## Realtime (Socket.IO)
 
 Socket.IO runs on the same HTTP server as Express (`src/server.js`). Path: the Socket.IO default (`/socket.io`). Same CORS origins as the REST API, with credentials.
@@ -65,6 +219,8 @@ Socket.IO runs on the same HTTP server as Express (`src/server.js`). Path: the S
 | server to client | `message:created` | `{ conversationId, message }` | none, sent after the message is saved |
 | server to client | `conversation:created` | `{ conversation }` | none, sent to the business room after the commit |
 | server to client | `conversation:updated` | `{ conversation }` | none, sent to the business room after the commit |
+| server to client | `draft:review_completed`, `draft:review_failed` | `{ draftId, revisionId, status, draft }` | none, sent to the author's room `user:<userId>` after the review is stored (#42) |
+| server to client | `conversation:ai_typing` | `{ conversationId, isTyping }` | none, sent to the conversation's staff and visitor rooms while the autopilot writes a reply (#44) |
 
 - Each conversation has one room, named `conversation:<conversationId>`.
 - A socket can join only a conversation that belongs to its own business. Another business's conversation, a missing one and a malformed id all return `Conversation not found.`
@@ -82,7 +238,7 @@ Both message routes (`POST /api/conversations/:conversationId/messages` and `POS
 Unique in the database per `(conversation_id, client_message_id)`. Migration `006_message_idempotency_keys.sql` also adds `messages.source_draft_revision_id` and `messages.ai_run_id` (each UNIQUE, no foreign key yet) for #42 and #44.
 - Each business also has one room, named `business:<businessId>`. Every staff socket joins it automatically on connect, with no join request. Visitor sockets never join it.
 - `conversation:created` is sent when a staff member creates a conversation (`POST /api/conversations`) or a visitor starts a chat (`POST /api/widget/sessions`).
-- `conversation:updated` is sent when a conversation's status, mode or assignee changes (`PATCH`), its labels change (`PUT .../labels`), or a staff or visitor message is saved. A visitor message can reopen a resolved conversation.
+- `conversation:updated` is sent when a conversation's status, mode or assignee changes (`PATCH`, `takeover`, `hand-to-ai`), its labels change (`PUT .../labels`), or a staff or visitor message is saved. A visitor message can reopen a resolved conversation.
 - Both inbox events carry the full conversation object, the same shape as `GET /api/conversations/:conversationId`. The inbox list can replace or insert the row from the event, with no refetch.
 
 ### Layout
@@ -122,11 +278,30 @@ A socket that sends a `widgetSessionToken` is always authenticated as a visitor,
 - `repositories/widgetSessionsRepository.js`
 - `db/migrations/002_widget_sessions.sql` (also in `db/schema.sql`)
 
+## Conversation state machine (#43)
+
+Two separate fields: `mode` (`ai` | `human`: who owns the next reply) and `status` (`open` | `pending` | `escalated` | `resolved`). The rules live in `services/conversationStateMachine.js`; every write goes through `applyConversationTransition` in `services/conversationStateService.js`, under the conversation's row lock, and writes the change, its side effects and its `conversation_events` rows in one transaction.
+
+| Command | Effect |
+|---|---|
+| `PATCH /api/conversations/:id` `{ status?, assignedAgentId?, escalationReason? }` | `mode` is refused (400). A status move outside the table below answers **409**. `escalated` also sets mode `human` and records `escalationReason` (optional, at most 500 characters, only with `escalated`). Reopening a resolved conversation puts it in the business `defaultMode`. |
+| `POST /api/conversations/:id/takeover` | Mode `human`, assigned to the caller, queued AI jobs (`autopilot_reply`) for the conversation cancelled. 409 on a resolved conversation; 403 when an agent tries to take it from another agent (owners and admins can). A repeat is a no-op. |
+| `POST /api/conversations/:id/hand-to-ai` | Mode `ai`, open drafts discarded (`mode_changed`), an `escalated` conversation goes back to `open`. Allowed to any staff member unless `handBackPolicy` is `managers_only` (Q8). 409 on a resolved conversation. |
+| `GET /api/conversations/:id/events` | `{ events: [{ id, type, actorType, actorUserId, details, createdAt }] }`, oldest first. |
+
+Staff status moves (`PATCH`): `open` → `pending` | `escalated` | `resolved`; `pending` → `open` | `escalated` | `resolved`; `escalated` → `open` | `pending` | `resolved`; `resolved` → `open` only. The same status is a no-op.
+
+Moves made by messages: a customer message on `resolved` reopens it in the default mode, and on `pending` opens it (#47); a staff reply on `escalated` opens it.
+
+Side effects: moving to human mode or resolving cancels queued AI jobs; moving to AI mode discards open drafts (`mode_changed`), resolving discards them (`conversation_resolved`).
+
+**Audit** (`conversation_events`, append-only): one row per change. `status_changed { previousStatus, newStatus }`, `escalated { previousStatus, escalationReason }`, `mode_changed { previousMode, newMode, reason, cancelledAiJobCount, discardedDraftIds }`, `assigned { previousAssigneeId, newAssigneeId }`, plus `draft_sent` and `review_bypassed` (#42). `actorType` is `agent` (staff, with `actorUserId`), `customer`, `ai` or `system`. Conversations also carry `escalatedAt`, `escalationReason` (the latest escalation, kept as history) and `modeChangedAt`.
+
 ## Agent inbox: assignment and labels
 
 ### Assignment
 
-`PATCH /api/conversations/:conversationId` also accepts `assignedAgentId`. Send a staff user's id to assign, or `null` to unassign. Other fields in the same request are unchanged when `assignedAgentId` is absent. The assignee must be a staff member of the same business, otherwise 400. The inbox views are `GET /api/conversations?view=mine` (assigned to the signed-in user), `unassigned`, and `all`.
+`PATCH /api/conversations/:conversationId` also accepts `assignedAgentId`. Send a staff user's id to assign, or `null` to unassign. Other fields in the same request are unchanged when `assignedAgentId` is absent. The assignee must be a staff member of the same business, otherwise 400. An agent may only assign a conversation to themselves or unassign themselves (403 otherwise); owners and admins may assign anyone. The inbox views are `GET /api/conversations?view=mine` (assigned to the signed-in user), `unassigned`, and `all`.
 
 `GET /api/users` lists the staff of the signed-in user's business for the agent picker: 200 `{ users: [{ id, name, email, role }] }`, sorted by name. It needs a staff session (401 otherwise). It never returns password data or staff from other businesses.
 
@@ -160,7 +335,7 @@ Roles are `owner` (one per business, created at sign-up), `admin` and `agent`. O
 | POST | `/api/users/invitations` | owner, admin | 201 `{ invitation, invitationLink? }` | Body `{ email, role }`, role `admin` or `agent`. 409 when the email is already staff here, or belongs to another business. Re-inviting an email replaces its open invitation. |
 | PATCH | `/api/users/:userId` | owner, admin | 200 `{ user }` | Body `{ role }`, `admin` or `agent`. Ends all the user's sessions when the role changes. 403 for the owner or yourself. |
 | DELETE | `/api/users/:userId` | owner, admin | 204 | Deletes the user and their sessions; their conversations become unassigned. 403 for the owner or yourself. |
-| PATCH | `/api/conversations/:conversationId` with `mode: "ai"` | owner, admin | 200 `{ conversation }` | Handing back to AI is admin-only until a per-business setting exists (Q8). Any staff member may set `mode: "human"` (take over). |
+| POST | `/api/conversations/:conversationId/hand-to-ai` | any, or owner and admin when `handBackPolicy` is `managers_only` | 200 `{ conversation }` | Q8. Any staff member may always take over (`/takeover`). See "Conversation state machine". |
 
 A wrong role gets 403 `You do not have permission to do this.` An id from another business gets 404, the same as an unknown id.
 
@@ -230,7 +405,7 @@ The job commits or rolls back with the message. `NOTIFY` wakes the workers, and 
 
 Handlers may run a job more than once (a worker can die after the work but before recording it). Make each one idempotent, for example with a unique key on what it writes (`messages.ai_run_id`).
 
-**Running the worker:** `npm run worker` (`src/worker.js`, the worker role), or set `JOB_WORKER_IN_PROCESS=true` to run it inside the API process (Phase 1, one instance). Queues are registered in `src/jobs/jobHandlers.js`. It is empty until the first async feature lands (#42, #44, #55, #56).
+**Running the worker:** `JOB_WORKER_IN_PROCESS=true` runs it inside the API process (Phase 1, one instance; the default when the variable is unset outside production), or `npm run worker` (`src/worker.js`, the worker role). Without a worker no Copilot review finishes and the AI never replies. Queues are registered in `src/jobs/jobHandlers.js`: `draft_review` (#42) and `autopilot_reply` (#44).
 
 **Why not a library:** graphile-worker and pg-boss both enqueue inside a transaction, but neither has a per-tenant in-flight cap. Neither can cancel or supersede by business or conversation without querying its own internal tables. Both also manage their own schema outside `db/migrations`. One table fits the raw-SQL style and the tenant rules. Switching later stays possible: callers only use `enqueueJob`, `cancelQueuedJobs` and `supersedeQueuedJobs`.
 

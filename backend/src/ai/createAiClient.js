@@ -1,0 +1,144 @@
+import { AiProviderError, AI_ERROR_CODES } from './aiProviderError.js'
+import { parseAndValidateJson } from './jsonSchemaValidation.js'
+import { withTimeout } from './decorators/withTimeout.js'
+import { withRetry } from './decorators/withRetry.js'
+import { createCircuitBreaker } from './decorators/circuitBreaker.js'
+
+// Builds completeJson, the AI provider port:
+//
+//   completeJson({ purpose, messages, jsonSchema, modelTier, timeoutInMilliseconds, audit })
+//     -> { parsedOutput, usage: { inputTokens, outputTokens }, modelName, latency, aiRunId }
+//
+// aiRunId is the id of the ai_runs row written for the call (null when no recordRun is given, or when writing
+// the row failed), so a caller can link its own result to the audit row.
+//
+// For each model of the tier, in order: skip it if its circuit is open, else call it with a timeout and
+// retries (429, 5xx, network only). If the reply is not valid JSON for the schema, ask the same model once
+// to repair it, then fail that model. A failed model hands over to the next one in the chain.
+// When every model failed, throws an AiProviderError.
+//
+// audit ({ businessId, conversationId, promptVersion, configVersionId, retrievedArticleIds }) is written to
+// ai_runs through recordRun, one row per completeJson call, for a success and for a failure. It is required
+// when recordRun is given.
+
+const PURPOSE_TO_ERROR_PREFIX = 'AI call'
+
+export function createAiClient({
+  adapter,
+  modelsByTier,
+  timeoutInMillisecondsByTier,
+  retry = {},
+  circuitBreaker = {},
+  recordRun,
+  sleep = (delay) => new Promise((resolve) => setTimeout(resolve, delay)),
+  random = Math.random,
+  now = Date.now,
+}) {
+  const breaker = createCircuitBreaker({ ...circuitBreaker, now })
+
+  async function callModelWithRepair({ modelName, messages, jsonSchema, timeoutInMilliseconds, counters }) {
+    const resilientAdapter = withTimeout(
+      withRetry(adapter, { ...retry, sleep, random, onAttempt: () => { counters.attempts += 1 } }),
+    )
+    const request = { model: modelName, jsonSchema, timeoutInMilliseconds }
+
+    const firstReply = await resilientAdapter.complete({ ...request, messages })
+    addUsage(counters, firstReply.usage)
+    const firstResult = parseAndValidateJson(firstReply.rawText, jsonSchema)
+    if (!('problem' in firstResult)) return firstResult.parsedOutput
+
+    // One repair attempt: show the model its own reply and what was wrong with it.
+    const repairMessages = [
+      ...messages,
+      { role: 'assistant', content: firstReply.rawText },
+      {
+        role: 'user',
+        content: `Your reply was rejected: ${firstResult.problem}. Reply again with only JSON that matches the schema.`,
+      },
+    ]
+    const secondReply = await resilientAdapter.complete({ ...request, messages: repairMessages })
+    addUsage(counters, secondReply.usage)
+    const secondResult = parseAndValidateJson(secondReply.rawText, jsonSchema)
+    if ('problem' in secondResult) {
+      throw new AiProviderError(AI_ERROR_CODES.invalidOutput, `Invalid output after one repair attempt: ${secondResult.problem}`)
+    }
+    return secondResult.parsedOutput
+  }
+
+  async function completeJson({ purpose, messages, jsonSchema, modelTier, timeoutInMilliseconds, audit }) {
+    const modelNames = modelsByTier[modelTier]
+    if (!modelNames) throw new TypeError(`Unknown model tier: ${modelTier}`)
+    if (recordRun && !audit?.businessId) throw new TypeError(`${PURPOSE_TO_ERROR_PREFIX} "${purpose}" needs audit.businessId`)
+    if (recordRun && !audit?.promptVersion) throw new TypeError(`${PURPOSE_TO_ERROR_PREFIX} "${purpose}" needs audit.promptVersion`)
+
+    const effectiveTimeout = timeoutInMilliseconds ?? timeoutInMillisecondsByTier[modelTier]
+    const counters = { attempts: 0, inputTokens: null, outputTokens: null }
+    const startedAt = now()
+    let lastError = null
+    let lastModelName = modelNames[0] ?? 'none'
+
+    for (const modelName of modelNames) {
+      if (!breaker.allowsCall(modelName)) {
+        lastError = new AiProviderError(AI_ERROR_CODES.circuitOpen, `The circuit for ${modelName} is open`)
+        continue
+      }
+      lastModelName = modelName
+      try {
+        const parsedOutput = await callModelWithRepair({ modelName, messages, jsonSchema, timeoutInMilliseconds: effectiveTimeout, counters })
+        breaker.recordSuccess(modelName)
+        const latency = now() - startedAt
+        const usage = { inputTokens: counters.inputTokens, outputTokens: counters.outputTokens }
+        const aiRunId = await writeRun({ status: 'succeeded', modelName, latency, counters, responsePayload: parsedOutput })
+        return { parsedOutput, usage, modelName, latency, aiRunId }
+      } catch (error) {
+        lastError = error instanceof AiProviderError ? error : new AiProviderError(AI_ERROR_CODES.providerError, error.message, { cause: error })
+        // Bad output or a bad request says nothing about the model's health; availability failures do.
+        if (lastError.code === AI_ERROR_CODES.invalidOutput || lastError.code === AI_ERROR_CODES.badRequest) {
+          breaker.releaseTrial(modelName)
+        } else {
+          breaker.recordFailure(modelName)
+        }
+      }
+    }
+
+    const failure = lastError ?? new AiProviderError(AI_ERROR_CODES.notConfigured, `No model is configured for tier ${modelTier}`)
+    await writeRun({ status: 'failed', modelName: lastModelName, latency: now() - startedAt, counters, errorCode: failure.code })
+    throw failure
+
+    async function writeRun({ status, modelName, latency, counters: runCounters, errorCode = null, responsePayload = null }) {
+      if (!recordRun) return null
+      try {
+        const recordedRunId = await recordRun({
+          businessId: audit.businessId,
+          conversationId: audit.conversationId ?? null,
+          purpose,
+          status,
+          provider: adapter.providerName,
+          model: modelName,
+          promptVersion: audit.promptVersion,
+          configVersionId: audit.configVersionId ?? null,
+          retrievedArticleIds: audit.retrievedArticleIds ?? [],
+          inputTokens: runCounters.inputTokens,
+          outputTokens: runCounters.outputTokens,
+          latencyInMilliseconds: latency,
+          attempts: Math.max(1, runCounters.attempts),
+          errorCode,
+          requestPayload: { messages, jsonSchema },
+          responsePayload,
+        })
+        return recordedRunId ?? null
+      } catch (error) {
+        // The audit row must never turn a good AI answer into a failure.
+        console.error('Writing the ai_runs row failed:', error.message)
+        return null
+      }
+    }
+  }
+
+  return { completeJson, circuitBreaker: breaker }
+}
+
+function addUsage(counters, usage) {
+  if (typeof usage?.inputTokens === 'number') counters.inputTokens = (counters.inputTokens ?? 0) + usage.inputTokens
+  if (typeof usage?.outputTokens === 'number') counters.outputTokens = (counters.outputTokens ?? 0) + usage.outputTokens
+}

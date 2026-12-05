@@ -61,15 +61,6 @@ const PROTECTED_ROUTES = [
     successStatus: 204,
     buildRequest: (targets) => ({ method: 'delete', path: `/api/users/${targets.targetUserId}` }),
   },
-  {
-    name: 'PATCH /api/conversations/:conversationId with mode ai (hand back to AI)',
-    successStatus: 200,
-    buildRequest: (targets) => ({
-      method: 'patch',
-      path: `/api/conversations/${targets.conversationId}`,
-      body: { mode: 'ai' },
-    }),
-  },
 ]
 
 describe.each(PROTECTED_ROUTES)('$name', ({ successStatus, buildRequest }) => {
@@ -132,34 +123,89 @@ describe('POST /api/users/invitations (role check)', () => {
   })
 })
 
-describe('Conversation mode changes (Q8)', () => {
-  it('lets an agent take a conversation over (mode human)', async () => {
+describe('Conversation mode commands (Q8)', () => {
+  async function setHandBackPolicy(businessId, handBackPolicy) {
+    await pool.query(
+      `INSERT INTO business_ai_settings (business_id, hand_back_policy) VALUES ($1, $2)
+       ON CONFLICT (business_id) DO UPDATE SET hand_back_policy = EXCLUDED.hand_back_policy`,
+      [businessId, handBackPolicy],
+    )
+  }
+
+  it('lets an agent take a conversation over', async () => {
     const business = await createBusinessWithStaff('home')
     const targets = await createTargets(business.businessId, 'home')
     await pool.query(`UPDATE conversations SET mode = 'ai' WHERE id = $1`, [targets.conversationId])
 
     const response = await sendAs(business.agent, {
-      method: 'patch',
-      path: `/api/conversations/${targets.conversationId}`,
-      body: { mode: 'human' },
+      method: 'post',
+      path: `/api/conversations/${targets.conversationId}/takeover`,
     })
 
     expect(response.status).toBe(200)
-    expect(response.body.conversation.mode).toBe('human')
+    expect(response.body.conversation).toMatchObject({ mode: 'human', assignedAgentId: business.agent.userId })
   })
 
-  it('leaves the conversation unchanged when an agent tries to hand it to AI', async () => {
+  it('lets an agent hand a conversation back by default', async () => {
     const business = await createBusinessWithStaff('home')
     const targets = await createTargets(business.businessId, 'home')
 
-    await sendAs(business.agent, {
-      method: 'patch',
-      path: `/api/conversations/${targets.conversationId}`,
-      body: { mode: 'ai', status: 'resolved' },
+    const response = await sendAs(business.agent, {
+      method: 'post',
+      path: `/api/conversations/${targets.conversationId}/hand-to-ai`,
     })
 
-    const result = await pool.query('SELECT mode, status FROM conversations WHERE id = $1', [targets.conversationId])
-    expect(result.rows[0]).toEqual({ mode: 'human', status: 'open' })
+    expect(response.status).toBe(200)
+    expect(response.body.conversation.mode).toBe('ai')
+  })
+
+  describe('when the business restricts hand-back to managers', () => {
+    let homeBusiness
+    let targets
+
+    beforeEach(async () => {
+      homeBusiness = await createBusinessWithStaff('home')
+      targets = await createTargets(homeBusiness.businessId, 'home')
+      await setHandBackPolicy(homeBusiness.businessId, 'managers_only')
+    })
+
+    it('refuses an agent with 403 and leaves the conversation unchanged', async () => {
+      const response = await sendAs(homeBusiness.agent, {
+        method: 'post',
+        path: `/api/conversations/${targets.conversationId}/hand-to-ai`,
+      })
+
+      expect(response.status).toBe(403)
+      expect(response.body.error).toBe(FORBIDDEN_MESSAGE)
+      const result = await pool.query('SELECT mode, status FROM conversations WHERE id = $1', [targets.conversationId])
+      expect(result.rows[0]).toEqual({ mode: 'human', status: 'open' })
+    })
+
+    it.each(['owner', 'admin'])('lets the %s through', async (role) => {
+      const response = await sendAs(homeBusiness[role], {
+        method: 'post',
+        path: `/api/conversations/${targets.conversationId}/hand-to-ai`,
+      })
+      expect(response.status).toBe(200)
+    })
+
+    it.each(['owner', 'admin'])('answers 404 to the %s of another business', async (role) => {
+      const otherBusiness = await createBusinessWithStaff('other')
+      const response = await sendAs(otherBusiness[role], {
+        method: 'post',
+        path: `/api/conversations/${targets.conversationId}/hand-to-ai`,
+      })
+      expect(response.status).toBe(404)
+    })
+  })
+
+  it('refuses mode commands without a session with 401', async () => {
+    const business = await createBusinessWithStaff('home')
+    const targets = await createTargets(business.businessId, 'home')
+    for (const command of ['takeover', 'hand-to-ai']) {
+      const response = await request(app).post(`/api/conversations/${targets.conversationId}/${command}`)
+      expect(response.status).toBe(401)
+    }
   })
 })
 

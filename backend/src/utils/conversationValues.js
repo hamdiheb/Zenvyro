@@ -4,3 +4,5 @@ export const CONVERSATION_MODES = ['ai', 'human']
 export const CONVERSATION_LIST_VIEWS = ['all', 'mine', 'unassigned']
 export const RESOLVED_CONVERSATION_STATUS = 'resolved'
 export const MESSAGE_BODY_MAXIMUM_LENGTH = 5000
+// Matches the CHECK on conversations.escalation_reason (#43).
+export const ESCALATION_REASON_MAXIMUM_LENGTH = 500

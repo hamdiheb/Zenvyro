@@ -1,0 +1,14 @@
+.counter {
+  font-size: var(--font-size-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-subtle);
+}
+
+.near {
+  color: var(--color-warning-text);
+}
+
+.over {
+  color: var(--color-danger);
+  font-weight: var(--font-weight-medium);
+}

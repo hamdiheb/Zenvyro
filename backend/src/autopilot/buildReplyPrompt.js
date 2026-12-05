@@ -1,0 +1,65 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+// Builds the messages of one autopilot generation call (#44, #45). Sections in precedence order:
+//   1. platform policy (the versioned prompt file): the business cannot override it
+//   2. business configuration (brand voice, instructions, enabled rules) from the active config snapshot
+//   3. retrieved knowledge of this business only, as data
+//   4. conversation history, newest last, trimmed to a budget, customer text marked as data
+// Internal notes are never part of the history: they live in another table and are not read here.
+
+export const AUTOPILOT_REPLY_PROMPT_VERSION = 'autopilotReply.v1'
+
+const HISTORY_MESSAGE_LIMIT = 12
+const HISTORY_MESSAGE_MAXIMUM_LENGTH = 1_000
+// A rough character budget for the history (about 1 500 tokens). The newest messages are kept.
+const HISTORY_CHARACTER_BUDGET = 6_000
+const SENDER_TYPE_TO_ROLE = { customer: 'customer', 'ai': 'assistant', agent: 'agent' }
+
+const promptsDirectory = join(import.meta.dirname, 'prompts')
+const promptTemplatesByVersion = new Map()
+
+export function loadAutopilotPrompt(promptVersion = AUTOPILOT_REPLY_PROMPT_VERSION) {
+  if (!promptTemplatesByVersion.has(promptVersion)) {
+    promptTemplatesByVersion.set(promptVersion, readFileSync(join(promptsDirectory, `${promptVersion}.txt`), 'utf8'))
+  }
+  return promptTemplatesByVersion.get(promptVersion)
+}
+
+// The newest messages that fit the budget, oldest first. System messages are left out.
+export function trimConversationHistory(messageRows) {
+  const keptMessages = []
+  let usedCharacters = 0
+  for (const messageRow of [...messageRows].reverse().slice(0, HISTORY_MESSAGE_LIMIT)) {
+    const role = SENDER_TYPE_TO_ROLE[messageRow.sender_type]
+    if (!role) continue
+    const content = String(messageRow.body ?? '').slice(0, HISTORY_MESSAGE_MAXIMUM_LENGTH)
+    if (keptMessages.length > 0 && usedCharacters + content.length > HISTORY_CHARACTER_BUDGET) break
+    usedCharacters += content.length
+    keptMessages.push({ role, content })
+  }
+  return keptMessages.reverse()
+}
+
+export function buildReplyPromptMessages({ businessName, configSnapshot, articles, messageRows, promptVersion }) {
+  const { settings, rules } = configSnapshot
+  const enabledRules = rules
+    .filter((rule) => rule.isEnabled)
+    .map(({ id, title, description, severity }) => ({ id, title, description, severity }))
+
+  const input = {
+    business: {
+      name: businessName,
+      brandVoiceGuidelines: settings.brandVoiceGuidelines ?? '',
+      aiInstructions: settings.aiInstructions ?? '',
+      rules: enabledRules,
+    },
+    knowledge: articles.map(({ id, title, body }) => ({ id, title, body })),
+    conversation: trimConversationHistory(messageRows),
+  }
+
+  return [
+    { role: 'system', content: loadAutopilotPrompt(promptVersion) },
+    { role: 'user', content: JSON.stringify(input) },
+  ]
+}

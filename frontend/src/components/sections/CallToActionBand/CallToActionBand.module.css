@@ -1,0 +1,61 @@
+.band {
+  padding: var(--space-12) var(--space-4);
+  background: var(--gradient-ai);
+  color: var(--color-on-primary);
+  text-align: center;
+}
+
+.inner {
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.title {
+  font-size: var(--font-size-display);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: -0.02em;
+  line-height: var(--line-height-tight);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  margin-top: var(--space-8);
+}
+
+/* White button with primary text, as the guidelines ask. */
+.primaryButton {
+  background: var(--color-surface);
+  color: var(--color-primary);
+  font-weight: var(--font-weight-bold);
+}
+
+.primaryButton:hover {
+  background: var(--color-primary-soft);
+  color: var(--color-primary-hover);
+}
+
+.secondaryLink {
+  color: var(--color-on-primary);
+  font-weight: var(--font-weight-bold);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.secondaryLink:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--color-on-primary);
+}
+
+@media (min-width: 768px) {
+  .band {
+    padding: var(--space-16) var(--space-8);
+  }
+
+  .title {
+    font-size: var(--font-size-section-title);
+  }
+}

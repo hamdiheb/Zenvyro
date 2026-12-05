@@ -12,6 +12,12 @@ body,
   height: 100%;
 }
 
+/* Anchor links on the public website scroll smoothly and stop below the sticky navbar. */
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: var(--public-navbar-height);
+}
+
 body {
   margin: 0;
   font-family: var(--font-family);
@@ -113,6 +119,10 @@ a {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
   *,
   *::before,
   *::after {

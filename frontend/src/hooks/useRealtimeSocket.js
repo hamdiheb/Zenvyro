@@ -47,21 +47,26 @@ export function useConversationRoom(realtimeSocket, conversationId) {
   }, [realtimeSocket, conversationId])
 }
 
-// Calls onMessageCreated({ conversationId, message }) for every message:created event.
-// The latest callback is kept in a ref so the listener is attached only once per socket.
-export function useMessageCreatedListener(realtimeSocket, onMessageCreated) {
-  const callbackReference = useRef(onMessageCreated)
+// Calls onRealtimeEvent(payload) for every eventName event. The latest callback is kept in a ref
+// so the listener is attached only once per socket.
+export function useRealtimeEventListener(realtimeSocket, eventName, onRealtimeEvent) {
+  const callbackReference = useRef(onRealtimeEvent)
 
   useEffect(() => {
-    callbackReference.current = onMessageCreated
+    callbackReference.current = onRealtimeEvent
   })
 
   useEffect(() => {
     if (!realtimeSocket) {
       return undefined
     }
-    const handleMessageCreated = (realtimeEvent) => callbackReference.current(realtimeEvent)
-    realtimeSocket.on(MESSAGE_CREATED_EVENT, handleMessageCreated)
-    return () => realtimeSocket.off(MESSAGE_CREATED_EVENT, handleMessageCreated)
-  }, [realtimeSocket])
+    const handleRealtimeEvent = (realtimeEvent) => callbackReference.current(realtimeEvent)
+    realtimeSocket.on(eventName, handleRealtimeEvent)
+    return () => realtimeSocket.off(eventName, handleRealtimeEvent)
+  }, [realtimeSocket, eventName])
+}
+
+// Calls onMessageCreated({ conversationId, message }) for every message:created event.
+export function useMessageCreatedListener(realtimeSocket, onMessageCreated) {
+  useRealtimeEventListener(realtimeSocket, MESSAGE_CREATED_EVENT, onMessageCreated)
 }

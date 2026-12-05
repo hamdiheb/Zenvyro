@@ -6,3 +6,9 @@ export const CONVERSATION_LEAVE_EVENT = 'conversation:leave'
 export const MESSAGE_CREATED_EVENT = 'message:created'
 export const CONVERSATION_CREATED_EVENT = 'conversation:created'
 export const CONVERSATION_UPDATED_EVENT = 'conversation:updated'
+// Sent to one staff member's user room when the review of their draft revision is stored (#42).
+export const DRAFT_REVIEW_COMPLETED_EVENT = 'draft:review_completed'
+export const DRAFT_REVIEW_FAILED_EVENT = 'draft:review_failed'
+// Sent to a conversation's staff room and its visitor room while the autopilot writes a reply (#44).
+// Payload { conversationId, isTyping }. isTyping false comes when the reply is sent, discarded or escalated.
+export const CONVERSATION_AI_TYPING_EVENT = 'conversation:ai_typing'

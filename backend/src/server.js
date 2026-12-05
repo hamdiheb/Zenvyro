@@ -5,14 +5,15 @@ import { createSocketGateway } from './realtime/socketGateway.js'
 import { createSocketRealtimePublisher } from './realtime/realtimePublisher.js'
 import { pool } from './db/databasePool.js'
 import { createJobWorker } from './jobs/jobWorker.js'
-import { jobHandlers } from './jobs/jobHandlers.js'
+import { createJobHandlers } from './jobs/jobHandlers.js'
 
 // Express and Socket.IO share one HTTP server. The HTTP server needs a request listener before Socket.IO
 // attaches to it, so the listener forwards to the app, which is built once the gateway exists.
 // The listener only runs on a request, which is after app is initialised, so the forward reference is safe.
 const httpServer = createServer((request, response) => app(request, response))
 const socketServer = createSocketGateway(httpServer)
-const app = createApp({ realtimePublisher: createSocketRealtimePublisher(socketServer) })
+const realtimePublisher = createSocketRealtimePublisher(socketServer)
+const app = createApp({ realtimePublisher })
 
 const server = httpServer.listen(environmentConfig.port, () => {
   console.log(`API listening on port ${environmentConfig.port}`)
@@ -24,9 +25,13 @@ if (environmentConfig.isJobWorkerInProcess) {
   const jobWorker = createJobWorker({
     pool,
     connectionString: environmentConfig.databaseUrl,
-    handlers: jobHandlers,
+    handlers: createJobHandlers({ realtimePublisher }),
   })
   await jobWorker.start()
+  console.log('Job worker running in the API process (Copilot reviews and autopilot replies).')
+} else {
+  // Without a worker, Copilot reviews stay "in review" and the AI never answers in AI mode.
+  console.warn('JOB_WORKER_IN_PROCESS is false: start `npm run worker`, or no background job (Copilot review, autopilot reply) will run.')
 }
 
 export { server }

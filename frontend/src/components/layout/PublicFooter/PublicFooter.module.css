@@ -1,0 +1,12 @@
+.brand {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.tagline {
+  max-width: 260px;
+  font-size: var(--font-size-small);
+  color: var(--color-footer-text);
+}

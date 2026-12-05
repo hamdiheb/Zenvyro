@@ -17,6 +17,7 @@
   --color-surface-muted: #f1f2f7;
   --color-border: #e7e8f0;
   --color-border-strong: #d6d8e4;
+  --color-overlay: rgba(27, 29, 41, 0.42);
 
   /* Text */
   --color-text: #1b1d29;
@@ -39,6 +40,14 @@
   --color-ai-end: #a78bfa;
   --gradient-ai: linear-gradient(135deg, var(--color-ai-start) 0%, var(--color-ai-end) 100%);
   --color-ai-soft: #f1efff;
+
+  /* Code boxes (embed snippet, invitation links) */
+  --color-code-background: #1b1d29;
+  --color-code-text: #e7e8f0;
+  --color-code-muted: #9a9db0;
+
+  /* Dark footer text (on --color-text) */
+  --color-footer-text: #c9cbe0;
 
   /* Message bubbles */
   --color-bubble-customer: #f1f2f7;
@@ -64,12 +73,18 @@
 
   /* Typography */
   --font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-family-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
   --font-size-caption: 12px;
   --font-size-small: 13px;
   --font-size-body: 14px;
   --font-size-large: 16px;
   --font-size-title: 20px;
   --font-size-display: 28px;
+  /* Public website only */
+  --font-size-lead: 18px;
+  --font-size-section-title: 40px;
+  --font-size-hero: 56px;
+  --font-size-hero-mobile: 36px;
   --font-weight-regular: 400;
   --font-weight-medium: 500;
   --font-weight-semibold: 600;
@@ -89,6 +104,8 @@
   --navbar-height: 72px;
   --conversation-list-width: 340px;
   --details-pane-width: 300px;
+  --content-max-width: 1120px;
+  --public-navbar-height: 72px;
 
   /* Motion */
   --transition-fast: 120ms ease;

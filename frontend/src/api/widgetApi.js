@@ -23,11 +23,12 @@ export function getWidgetSession(widgetSessionToken) {
   })
 }
 
-export function postWidgetMessage(widgetSessionToken, messageBody) {
+// clientMessageId is reused on retries, so the server saves the message once (see usePendingClientMessageId).
+export function postWidgetMessage(widgetSessionToken, messageBody, clientMessageId = null) {
   return requestJson(`${WIDGET_BASE_PATH}/messages`, {
     method: 'POST',
     credentials: 'omit',
     headers: buildWidgetAuthorizationHeaders(widgetSessionToken),
-    body: { body: messageBody },
+    body: clientMessageId ? { body: messageBody, clientMessageId } : { body: messageBody },
   })
 }

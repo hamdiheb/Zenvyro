@@ -14,3 +14,5 @@ process.env.GEO_IP_LOOKUP_BASE_URL = 'https://geo-lookup.test'
 process.env.REST_COUNTRIES_BASE_URL = 'https://rest-countries.test/v3.1'
 // One trusted proxy hop, so a test can give the visitor a public address with X-Forwarded-For.
 process.env.TRUST_PROXY_HOP_COUNT = '1'
+// The AI provider is always the deterministic mock in tests, whatever the root .env says.
+process.env.AI_PROVIDER = 'mock'

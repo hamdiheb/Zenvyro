@@ -1,0 +1,84 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.label {
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-medium);
+}
+
+.control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 40px;
+  padding: 4px var(--space-2);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.control:focus-within {
+  border-color: var(--color-primary);
+  box-shadow: var(--focus-ring);
+}
+
+.hasError {
+  border-color: var(--color-danger);
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 4px 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-primary-soft);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-primary);
+}
+
+.removeButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+}
+
+.removeButton:hover {
+  background: rgba(91, 91, 246, 0.16);
+}
+
+.input {
+  flex: 1;
+  min-width: 120px;
+  height: 30px;
+  border: 0;
+  background: transparent;
+  font-size: var(--font-size-body);
+}
+
+.input:focus-visible {
+  box-shadow: none;
+}
+
+.errorMessage {
+  font-size: var(--font-size-caption);
+  color: var(--color-danger);
+}
+
+.hint {
+  font-size: var(--font-size-caption);
+  color: var(--color-text-muted);
+}

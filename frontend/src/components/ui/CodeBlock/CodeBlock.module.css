@@ -1,0 +1,51 @@
+.codeBlock {
+  overflow: hidden;
+  border-radius: var(--radius-medium);
+  background: var(--color-code-background);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.label {
+  font-size: var(--font-size-caption);
+  color: var(--color-code-muted);
+}
+
+.copyButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 var(--space-3);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--color-on-primary);
+  font-size: var(--font-size-caption);
+}
+
+.copyButton:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.pre {
+  margin: 0;
+  padding: var(--space-4);
+  overflow-x: auto;
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-small);
+  line-height: 1.6;
+  color: var(--color-code-text);
+}
+
+.wrapped {
+  white-space: pre-wrap;
+  word-break: break-all;
+}

@@ -50,8 +50,20 @@ async function createTenant(name) {
     [businessId, conversationResult.rows[0].id],
   )
 
+  const draftResult = await pool.query(
+    `INSERT INTO message_drafts (business_id, conversation_id, author_user_id) VALUES ($1, $2, $3) RETURNING id`,
+    [businessId, conversationResult.rows[0].id, agentResult.rows[0].id],
+  )
+  const revisionResult = await pool.query(
+    `INSERT INTO message_draft_revisions (business_id, draft_id, revision_number, input_body)
+     VALUES ($1, $2, 1, 'Draft') RETURNING id`,
+    [businessId, draftResult.rows[0].id],
+  )
+
   return {
     businessId,
+    draftId: draftResult.rows[0].id,
+    revisionId: revisionResult.rows[0].id,
     agentId: agentResult.rows[0].id,
     teamId: teamResult.rows[0].id,
     labelId: labelResult.rows[0].id,
@@ -100,10 +112,37 @@ const CROSS_TENANT_CASES = [
     values: (alpha, beta) => [alpha.businessId, alpha.conversationId, beta.agentId],
   },
   {
-    name: 'message verification for a message of another business',
-    sql: `INSERT INTO message_verifications (business_id, conversation_id, message_id, original_body)
-          VALUES ($1, $2, $3, 'Draft')`,
-    values: (alpha, beta) => [alpha.businessId, alpha.conversationId, beta.messageId],
+    name: 'message draft in a conversation of another business',
+    sql: `INSERT INTO message_drafts (business_id, conversation_id, author_user_id) VALUES ($1, $2, $3)`,
+    values: (alpha, beta) => [alpha.businessId, beta.conversationId, alpha.agentId],
+  },
+  {
+    name: 'message draft written by an agent of another business',
+    sql: `INSERT INTO message_drafts (business_id, conversation_id, author_user_id) VALUES ($1, $2, $3)`,
+    values: (alpha, beta) => [alpha.businessId, alpha.conversationId, beta.agentId],
+  },
+  {
+    name: 'draft revision of a draft of another business',
+    sql: `INSERT INTO message_draft_revisions (business_id, draft_id, revision_number, input_body)
+          VALUES ($1, $2, 2, 'Draft')`,
+    values: (alpha, beta) => [alpha.businessId, beta.draftId],
+  },
+  {
+    name: 'draft whose current revision belongs to another business',
+    sql: `UPDATE message_drafts SET current_revision_id = $2 WHERE id = $1`,
+    values: (alpha, beta) => [alpha.draftId, beta.revisionId],
+  },
+  {
+    name: 'message sent from a draft revision of another business',
+    sql: `INSERT INTO messages (business_id, conversation_id, sender_type, body, source_draft_revision_id)
+          VALUES ($1, $2, 'agent', 'Hi', $3)`,
+    values: (alpha, beta) => [alpha.businessId, alpha.conversationId, beta.revisionId],
+  },
+  {
+    name: 'conversation event on a conversation of another business',
+    sql: `INSERT INTO conversation_events (business_id, conversation_id, event_type, actor_type)
+          VALUES ($1, $2, 'draft_sent', 'agent')`,
+    values: (alpha, beta) => [alpha.businessId, beta.conversationId],
   },
   {
     name: 'message sent by a customer of another business',
@@ -118,8 +157,9 @@ const CROSS_TENANT_CASES = [
     values: (alpha, beta) => [alpha.businessId, alpha.conversationId, beta.agentId],
   },
   {
-    name: 'AI event on a conversation of another business',
-    sql: `INSERT INTO ai_events (business_id, conversation_id, event_type) VALUES ($1, $2, 'test')`,
+    name: 'AI run on a conversation of another business',
+    sql: `INSERT INTO ai_runs (business_id, conversation_id, purpose, status, provider, model, prompt_version)
+          VALUES ($1, $2, 'autopilot_reply', 'succeeded', 'test-provider', 'test-model', 'v1')`,
     values: (alpha, beta) => [alpha.businessId, beta.conversationId],
   },
   {

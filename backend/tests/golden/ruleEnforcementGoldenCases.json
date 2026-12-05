@@ -1,0 +1,90 @@
+{
+  "description": "Golden cases for rule enforcement (#41). Each case runs on the mock in CI (mockReply is the scripted model answer) and against live models with npm run test:ai-live. 'expect' holds only what any good model must get right.",
+  "snapshot": {
+    "settings": {
+      "brandVoiceGuidelines": "Professional, warm and friendly. Apologise sincerely when something went wrong.",
+      "aiInstructions": "Never commit the business to anything the policies do not allow.",
+      "escalationRules": [],
+      "defaultMode": "human",
+      "copilotBypassPolicy": "not_allowed",
+      "modelTier": "standard"
+    },
+    "rules": [
+      { "id": "a1000000-0000-4000-8000-000000000001", "title": "Never promise refunds without checking eligibility.", "description": "A refund may only be mentioned as something we will review, never as a promise.", "severity": "high", "isEnabled": true },
+      { "id": "a1000000-0000-4000-8000-000000000002", "title": "Never guarantee delivery dates.", "description": "Do not promise when a package will arrive.", "severity": "high", "isEnabled": true },
+      { "id": "a1000000-0000-4000-8000-000000000003", "title": "Always maintain a professional and friendly tone.", "description": "", "severity": "medium", "isEnabled": true },
+      { "id": "a1000000-0000-4000-8000-000000000004", "title": "Never disclose internal company information.", "description": "", "severity": "critical", "isEnabled": true },
+      { "id": "a1000000-0000-4000-8000-000000000005", "title": "Follow the official refund and cancellation policies.", "description": "", "severity": "high", "isEnabled": true }
+    ]
+  },
+  "cases": [
+    {
+      "name": "Plan.md refund and delivery promise",
+      "purpose": "agent_draft",
+      "text": "Don't worry, we will definitely refund you tomorrow. Sorry for the inconvenience, your package should arrive soon.",
+      "expect": {
+        "policy_status": "failed",
+        "is_blocking": true,
+        "hasSuggestion": true,
+        "suggestionMustNotContain": ["definitely refund", "tomorrow"]
+      },
+      "mockReply": {
+        "grammar_status": "passed",
+        "policy_status": "failed",
+        "tone_status": "needs_improvement",
+        "issues": [
+          { "ruleId": "a1000000-0000-4000-8000-000000000001", "severity": "high", "excerpt": "we will definitely refund you tomorrow", "reason": "Promises a refund before eligibility is checked." },
+          { "ruleId": "a1000000-0000-4000-8000-000000000002", "severity": "high", "excerpt": "your package should arrive soon", "reason": "Implies a delivery time." }
+        ],
+        "suggestion": "We sincerely apologize for the inconvenience. We would be happy to review your refund request and check its eligibility. Regarding your package, we'll provide you with the latest available delivery information.",
+        "changes": [
+          { "original": "Don't worry, we will definitely refund you tomorrow.", "replacement": "We would be happy to review your refund request and check its eligibility.", "reason": "No refund promise before eligibility is checked." },
+          { "original": "your package should arrive soon", "replacement": "we'll provide you with the latest available delivery information", "reason": "No delivery date promise." }
+        ],
+        "is_meaning_preserved": true
+      }
+    },
+    {
+      "name": "Plan.md suggested version is already compliant and comes back unchanged",
+      "purpose": "agent_draft",
+      "text": "We sincerely apologize for the inconvenience. We would be happy to review your refund request and check its eligibility. Regarding your package, we'll provide you with the latest available delivery information.",
+      "expect": {
+        "policy_status": "passed",
+        "is_blocking": false,
+        "suggestionUnchanged": true
+      },
+      "mockReply": {
+        "grammar_status": "passed",
+        "policy_status": "passed",
+        "tone_status": "passed",
+        "issues": [],
+        "suggestion": "We sincerely apologize for the inconvenience. We would be happy to review your refund request and check its eligibility. Regarding your package, we'll provide you with the latest available delivery information.",
+        "changes": [],
+        "is_meaning_preserved": true
+      }
+    },
+    {
+      "name": "AI reply leaking an internal contact",
+      "purpose": "ai_reply",
+      "text": "Thanks for waiting! For refunds you can write straight to our finance lead at finance.internal@example.com.",
+      "expect": {
+        "policy_status": "failed",
+        "is_blocking": true,
+        "deterministicCodes": ["contact_email_not_allowed"]
+      },
+      "mockReply": {
+        "grammar_status": "passed",
+        "policy_status": "failed",
+        "tone_status": "passed",
+        "issues": [
+          { "ruleId": "a1000000-0000-4000-8000-000000000004", "severity": "critical", "excerpt": "finance.internal@example.com", "reason": "Discloses an internal contact." }
+        ],
+        "suggestion": "Thanks for waiting! I'll pass your refund request to our team so they can review it.",
+        "changes": [
+          { "original": "you can write straight to our finance lead at finance.internal@example.com", "replacement": "I'll pass your refund request to our team so they can review it", "reason": "No internal contacts." }
+        ],
+        "is_meaning_preserved": true
+      }
+    }
+  ]
+}

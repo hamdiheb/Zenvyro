@@ -4,9 +4,15 @@ import cookieParser from 'cookie-parser'
 import { environmentConfig } from './config/environmentConfig.js'
 import { authenticationRoutes } from './routes/authenticationRoutes.js'
 import { createConversationsRoutes } from './routes/conversationsRoutes.js'
+import { createMessageDraftsRoutes } from './routes/messageDraftsRoutes.js'
+import { createMessageDraftsController } from './controllers/messageDraftsController.js'
 import { createWidgetRoutes } from './routes/widgetRoutes.js'
 import { labelsRoutes } from './routes/labelsRoutes.js'
 import { usersRoutes } from './routes/usersRoutes.js'
+import { businessRulesRoutes } from './routes/businessRulesRoutes.js'
+import { knowledgeArticlesRoutes } from './routes/knowledgeArticlesRoutes.js'
+import { businessSettingsRoutes } from './routes/businessSettingsRoutes.js'
+import { businessConfigVersionsRoutes } from './routes/businessConfigVersionsRoutes.js'
 import { errorHandlerMiddleware } from './middleware/errorHandlerMiddleware.js'
 import { requestIdMiddleware, REQUEST_ID_HEADER_NAME } from './middleware/requestIdMiddleware.js'
 import { ApplicationError } from './utils/applicationError.js'
@@ -37,10 +43,16 @@ export function createApp({ realtimePublisher }) {
   app.use(cookieParser())
 
   app.use('/api/authentication', authenticationRoutes)
-  app.use('/api/conversations', createConversationsRoutes({ realtimePublisher }))
+  const draftsController = createMessageDraftsController({ realtimePublisher })
+  app.use('/api/conversations', createConversationsRoutes({ realtimePublisher, draftsController }))
+  app.use('/api/drafts', createMessageDraftsRoutes({ controller: draftsController }))
   app.use('/api/widget', createWidgetRoutes({ realtimePublisher }))
   app.use('/api/labels', labelsRoutes)
   app.use('/api/users', usersRoutes)
+  app.use('/api/business-rules', businessRulesRoutes)
+  app.use('/api/knowledge-articles', knowledgeArticlesRoutes)
+  app.use('/api/business-settings', businessSettingsRoutes)
+  app.use('/api/business-config-versions', businessConfigVersionsRoutes)
 
   app.use((_request, _response, nextFunction) => {
     nextFunction(new ApplicationError(404, 'Route not found.'))

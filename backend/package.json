@@ -10,6 +10,7 @@
     "dev": "node --watch src/server.js",
     "worker": "node src/worker.js",
     "mcp:stdio": "node src/mcp/stdioServer.js",
+    "mcp:http": "node src/mcp/httpServer.js",
     "test": "NODE_OPTIONS=--experimental-vm-modules jest --runInBand",
     "lint": "eslint .",
     "test:ai-live": "NODE_OPTIONS=--experimental-vm-modules jest --config jest.live.config.js --runInBand"

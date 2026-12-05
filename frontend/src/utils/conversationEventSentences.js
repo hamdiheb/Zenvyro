@@ -47,6 +47,10 @@ function describeModeChange(details, actorName) {
       return `${actorName} handed the conversation back to the AI`
     case 'escalation':
       return 'Switched to Human Copilot because it was escalated'
+    case 'ai_handoff':
+      return details.escalationReason
+        ? `${actorName} handed the conversation to a person: ${details.escalationReason}`
+        : `${actorName} handed the conversation to a person`
     case 'reopen':
       return `Reopened in ${MODE_LABELS[details.newMode] || details.newMode}`
     case 'customer_message':

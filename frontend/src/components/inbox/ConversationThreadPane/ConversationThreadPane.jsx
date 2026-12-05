@@ -4,6 +4,7 @@ import { groupMessagesByDay } from '../../../utils/dateFormatting.js'
 import { Button } from '../../ui/Button'
 import { EmptyState } from '../../ui/EmptyState'
 import { Spinner } from '../../ui/Spinner'
+import { TypingIndicator } from '../../ui/TypingIndicator'
 import { DaySeparator } from '../DaySeparator'
 import { EscalatedBanner } from '../EscalatedBanner'
 import { MessageBubble } from '../MessageBubble'
@@ -18,6 +19,7 @@ const NEAR_BOTTOM_PIXELS = 120
 export function ConversationThreadPane({
   conversation,
   messages,
+  isAiTyping = false,
   isLoadingMessages,
   hasOlderMessages,
   isLoadingOlderMessages,
@@ -46,7 +48,7 @@ export function ConversationThreadPane({
     if (scrollArea && isNearBottomReference.current) {
       scrollArea.scrollTop = scrollArea.scrollHeight
     }
-  }, [newestMessageId])
+  }, [newestMessageId, isAiTyping])
 
   useEffect(() => {
     isNearBottomReference.current = true
@@ -117,6 +119,11 @@ export function ConversationThreadPane({
             ))}
           </Fragment>
         ))}
+        {isAiTyping && (
+          <div className={styles.aiTypingRow}>
+            <TypingIndicator label="Zenvyro AI is writing a reply" showLabel />
+          </div>
+        )}
       </div>
 
       {showReviewPanel ? (

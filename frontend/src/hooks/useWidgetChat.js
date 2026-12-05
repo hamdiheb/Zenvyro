@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { io } from 'socket.io-client'
 import { getWidgetSession, postWidgetMessage, startWidgetSession } from '../api/widgetApi.js'
-import { MESSAGE_CREATED_EVENT } from './realtimeEventNames.js'
+import { CONVERSATION_AI_TYPING_EVENT, MESSAGE_CREATED_EVENT } from './realtimeEventNames.js'
 import { mergeMessagesById } from './messageListUpdates.js'
 import { usePendingClientMessageId } from './usePendingClientMessageId.js'
 
 const UNAUTHORIZED_STATUS_CODE = 401
+// If the "typing" end never arrives (a lost socket event), the dots go away on their own.
+const AI_TYPING_TIMEOUT_MILLISECONDS = 45_000
 const WIDGET_KEY_PATTERN = /^wk_[0-9a-f]{32}$/
 
 // The 30-day visitor session lives in the iframe's own localStorage, one entry per widget key.
@@ -44,6 +46,7 @@ export function useWidgetChat(widgetKey) {
   const [sessionBusinessName, setSessionBusinessName] = useState('')
   const [errorMessage, setErrorMessage] = useState('')
   const [isStarting, setIsStarting] = useState(false)
+  const [isAiTyping, setIsAiTyping] = useState(false)
 
   const endSession = useCallback(
     (endMessage) => {
@@ -94,9 +97,27 @@ export function useWidgetChat(widgetKey) {
     const visitorSocket = io({ auth: { widgetSessionToken: loadedToken } })
     visitorSocket.on(MESSAGE_CREATED_EVENT, (realtimeEvent) => {
       setMessages((currentMessages) => mergeMessagesById(currentMessages, [realtimeEvent.message]))
+      if (realtimeEvent.message?.senderType !== 'customer') {
+        setIsAiTyping(false)
+      }
     })
-    return () => visitorSocket.disconnect()
+    // In AI mode the business's AI answers: show it is writing, like a person typing.
+    visitorSocket.on(CONVERSATION_AI_TYPING_EVENT, (realtimeEvent) => {
+      setIsAiTyping(Boolean(realtimeEvent?.isTyping))
+    })
+    return () => {
+      visitorSocket.disconnect()
+      setIsAiTyping(false)
+    }
   }, [loadedToken])
+
+  useEffect(() => {
+    if (!isAiTyping) {
+      return undefined
+    }
+    const typingTimeoutId = setTimeout(() => setIsAiTyping(false), AI_TYPING_TIMEOUT_MILLISECONDS)
+    return () => clearTimeout(typingTimeoutId)
+  }, [isAiTyping])
 
   const startChat = useCallback(
     async ({ name = '', email = '' } = {}) => {
@@ -152,5 +173,5 @@ export function useWidgetChat(widgetKey) {
   }
 
   // The business name from the API, once a session exists. Before that the page uses the embed's name.
-  return { phase, messages, sessionBusinessName, errorMessage, isStarting, startChat, sendMessage }
+  return { phase, messages, isAiTyping, sessionBusinessName, errorMessage, isStarting, startChat, sendMessage }
 }

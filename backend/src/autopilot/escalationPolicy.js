@@ -126,6 +126,8 @@ export function decideAfterGeneration({ output, retrievedArticleIds, enabledRule
 //   compliant (suggestion is the reply)    send the reply
 //   needs improvement with a suggestion    send the suggestion (it passed the certain checks itself), unless the
 //                                          reviewer says it changes the meaning
+//   only grammar or tone notes, and no     send the reply as written: no business rule is broken, so a style
+//   usable suggestion                      note is not a reason to leave the customer waiting for a person
 //   anything else                          escalate
 export function decideAfterReview({ verdict, reply }) {
   if (verdict.is_blocking || verdict.policy_status === 'failed') {
@@ -140,7 +142,17 @@ export function decideAfterReview({ verdict, reply }) {
   if (typeof verdict.suggestion === 'string' && verdict.suggestion.trim() && verdict.is_meaning_preserved !== false) {
     return { send: verdict.suggestion }
   }
+  if (hasOnlyStyleNotes(verdict)) {
+    return { send: reply }
+  }
   return { escalate: decision('review_failed', ESCALATION_REASONS.reviewFailed) }
+}
+
+// The reviewer reported issues, but none of them is a broken business rule or a certain check: only grammar or
+// tone observations (code 'ai_observation'), and none of them blocking. Blocking issues were handled above.
+function hasOnlyStyleNotes(verdict) {
+  const issues = verdict.issues ?? []
+  return issues.length > 0 && issues.every((issue) => issue.code === 'ai_observation')
 }
 
 export function platformEscalation(code, reason) {

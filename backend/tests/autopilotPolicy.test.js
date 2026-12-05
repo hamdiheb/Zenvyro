@@ -116,6 +116,21 @@ describe('decideAfterReview', () => {
     expect(decideAfterReview({ verdict: verdict({ suggestion: 'Other', is_meaning_preserved: false }), reply: 'Hello!' }).escalate.code).toBe('review_failed')
     expect(decideAfterReview({ verdict: verdict({ suggestion: null }), reply: 'Hello!' }).escalate.code).toBe('review_failed')
   })
+
+  it('sends the reply as written when the reviewer only has style notes and no usable suggestion', () => {
+    const styleNote = { ruleId: null, severity: 'low', code: 'ai_observation', layer: 'llm' }
+    const noted = { policy_status: 'needs_improvement', issues: [styleNote] }
+    expect(decideAfterReview({ verdict: verdict({ ...noted, suggestion: null }), reply: 'Hello!' })).toEqual({ send: 'Hello!' })
+    expect(decideAfterReview({ verdict: verdict({ ...noted, suggestion: 'Hi.', is_meaning_preserved: false }), reply: 'Hello!' }))
+      .toEqual({ send: 'Hello!' })
+  })
+
+  it('still escalates a broken business rule that has no usable suggestion', () => {
+    const ruleIssue = { ruleId: 'r1', severity: 'medium', code: 'rule_violation', layer: 'llm' }
+    const styleNote = { ruleId: null, severity: 'low', code: 'ai_observation', layer: 'llm' }
+    const broken = verdict({ policy_status: 'needs_improvement', issues: [styleNote, ruleIssue], suggestion: null })
+    expect(decideAfterReview({ verdict: broken, reply: 'Hello!' }).escalate.code).toBe('review_failed')
+  })
 })
 
 describe('buildKnowledgeSearchQuery', () => {

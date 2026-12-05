@@ -42,11 +42,14 @@ function buildGeneration(overrides = {}) {
     needsHuman: false,
     needsHumanReason: '',
     citedArticleIds: [ARTICLE_ID],
+    citedRuleIds: [],
     sentiment: 'neutral',
     confidence: 0.9,
     ...overrides,
   }
 }
+
+const REFUND_RULE_ID = 'rule-1'
 
 function buildConfig({ escalationRules = [] } = {}) {
   return {
@@ -304,11 +307,29 @@ describe('autopilot_reply job', () => {
     expect((await readMessages(conversationId)).at(-1)).toMatchObject({ sender_type: 'ai', body: suggestion })
   })
 
+  it('answers a refund request by following the business rule, without handing over', async () => {
+    const { conversationId, sessionToken } = await startAiModeChat()
+    const message = await sendVisitorMessage(sessionToken, 'When will I receive my refund?')
+    const ruleReply = 'Refunds go through a verification process, so I cannot promise a date yet.'
+    const { queue, calls } = buildQueue({
+      generate: buildGeneration({ intent: 'refund_or_cancellation', reply: ruleReply, citedArticleIds: [], citedRuleIds: [REFUND_RULE_ID] }),
+      articles: [],
+    })
+
+    await runJobFor(queue, message.id)
+
+    expect(calls.review).toHaveLength(1)
+    expect((await readMessages(conversationId)).at(-1)).toMatchObject({ sender_type: 'ai', body: ruleReply })
+    expect(await readConversation(conversationId)).toMatchObject({ mode: 'ai', status: 'open' })
+  })
+
   it.each([
-    ['an account or order question', { intent: 'account_or_order' }, /account or an order/],
-    ['a refund request', { intent: 'refund_or_cancellation' }, /refund/],
+    ['an account or order question no rule covers', { intent: 'account_or_order', citedArticleIds: [] }, /account or an order/],
+    ['a refund request no rule covers', { intent: 'refund_or_cancellation', citedArticleIds: [] }, /refund/],
+    ['a request to talk to a person', { intent: 'human_request', citedRuleIds: [REFUND_RULE_ID] }, /talk to a person/],
     ['a factual answer without knowledge', { citedArticleIds: [] }, /knowledge base/],
     ['a citation of an article that was not retrieved', { citedArticleIds: ['22222222-2222-4222-8222-222222222222'] }, /knowledge base/],
+    ['a citation of a rule that does not exist', { citedArticleIds: [], citedRuleIds: ['rule-made-up'] }, /knowledge base/],
     ['the model asking for a person', { intent: 'other', needsHuman: true, needsHumanReason: 'Unclear request.' }, /Unclear request/],
   ])('escalates %s without sending the generated text', async (_label, overrides, reasonPattern) => {
     const { conversationId, sessionToken } = await startAiModeChat()

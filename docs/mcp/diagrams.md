@@ -1,6 +1,6 @@
 # Zenvyro MCP server: diagrams
 
-Visual companion to [README.md](README.md). Status: **planned, not built yet** (agreed on 05/12/2026).
+Visual companion to [README.md](README.md). Status: **built** (agreed on 05/12/2026), not yet deployed to the VM.
 
 GitHub renders each `mermaid` block below as a diagram.
 
@@ -65,13 +65,13 @@ flowchart LR
     MCP -- "read-only role" --> PG
     API --> PG
 
-    classDef planned fill:#15d4be,stroke:#000,color:#fff
+    classDef built fill:#15d4be,stroke:#000,color:#fff
     classDef infra fill:#00b5e2,stroke:#000,color:#fff
-    class STDIO,MCP,RW planned
+    class STDIO,MCP,RW built
     class PG,API,FE infra
 ```
 
-Teal boxes are new pieces this plan adds. Blue boxes already exist.
+Teal boxes are the pieces the MCP server adds. Blue boxes already existed.
 
 ## 3. Code structure
 
@@ -217,8 +217,8 @@ flowchart LR
     F --> R["zenvyro<br/>remote URL with the public key"]
     F --> L["zenvyro-local<br/>stdio server"]
     R --> P["https://&lt;vercel-domain&gt;/mcp/&lt;key&gt;"]
-    L --> E["DB URL from env variable"]
-    K["Key rotation:<br/>change env variable, redeploy"] -.-> R
+    L --> E["DB URL from env variable<br/>MCP_DATABASE_URL"]
+    K["Key rotation:<br/>change MCP_PUBLIC_KEY on the VM,<br/>docker compose up -d mcp,<br/>update .mcp.json"] -.-> R
 ```
 
 ## 9. Tests
@@ -229,8 +229,9 @@ flowchart TB
         U1["Matching, cap of 5, refine note"]
         U2["Enabled-only filtering, output shape"]
         U3["Key check, rate limit, logging"]
+        U4["Read-only role permissions"]
     end
-    subgraph LIVE["Live tests: backend/tests-live/ (e.g. npm run test:mcp-live)"]
+    subgraph LIVE["Live tests: backend/tests-live/ (npm run test:mcp-live)"]
         L1["Through the stdio server"]
         L2["Through the public /mcp URL"]
         L3["Read-only: check response shape<br/>against existing businesses,<br/>never write data"]

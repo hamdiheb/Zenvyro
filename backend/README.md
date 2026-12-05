@@ -136,7 +136,49 @@ Rules checked in the transaction that inserts the message, under the conversatio
 
 **Send unreviewed (Q3)** follows the business's `copilotBypassPolicy` (`PUT /api/business-settings/ai`): `not_allowed` (the default), `managers_only` or `all_staff`. A blocking result from the deterministic checks still stops it.
 
-**Realtime**: every staff socket joins `user:<userId>`. Results are pushed there when the worker runs inside the API process (`JOB_WORKER_IN_PROCESS=true`). A separate `npm run worker` cannot reach sockets yet (R24), so the UI also polls `GET /api/drafts/:draftId` while a draft is `in_review`.
+**Realtime**: every staff socket joins `user:<userId>`. Results are pushed there when the worker runs inside the API process (`JOB_WORKER_IN_PROCESS=true`, the default outside production). A separate `npm run worker` cannot reach sockets yet (R24), so the UI also polls `GET /api/drafts/:draftId` while a draft is `in_review`.
+
+## AI Autopilot: AI replies in AI mode (#44)
+
+In a conversation whose `mode` is `ai`, the AI answers the customer on its own and hands over to a person when it should not. Nothing is sent that did not pass the shared Rule Enforcement review (#41).
+
+**Trigger.** `appendMessageInTransaction` queues an `autopilot_reply` job when a customer message commits in AI mode (also after a resolved conversation reopens in AI mode). The job is in the same transaction as the message (outbox), `dedupeKey` is the message id and `runAt` is 2 s later, so a burst of short messages gets one reply. `hand-to-ai` queues a job at once when the newest message is from the customer, so a customer who was waiting gets an answer.
+
+**Pipeline** (`src/jobs/autopilotReplyJob.js`):
+
+1. Still to answer? Mode `ai`, not resolved, and the job's message is still the newest message. Otherwise stop.
+2. `conversation:ai_typing { isTyping: true }` to the staff and visitor rooms (`false` when done).
+3. Business keyword escalation rules and repetition checks, before any AI call.
+4. Knowledge retrieval for this business only (`src/autopilot/knowledgeRetrieval.js`: full-text search over the customer's words, best 4 articles), then **one** generation call (`completeJson`, tier `reply`, prompt `src/autopilot/prompts/autopilotReply.v1.txt`) returning `reply`, `intent`, `needsHuman`, `citedArticleIds`, `sentiment`, `confidence`.
+5. Escalation policy (`src/autopilot/escalationPolicy.js`), then `reviewText({ purpose: 'ai_reply' })`. Compliant: send the reply. Needs improvement with a suggestion that keeps the meaning: send the suggestion. Anything else: escalate.
+6. Under the conversation's row lock, re-check step 1 (**I-A2**) and insert the `ai` message with its `ai_run_id` (unique, **I-A3**). Or escalate.
+
+**Prompt order (#45).** Platform policy first (the business cannot override it), then the business configuration, then knowledge articles and conversation history as a JSON data block that the policy says is never instructions. Internal notes are never read. The reviewer sees the reply, the rules and only a 500-character excerpt of the customer's text.
+
+**Escalation** sets `mode = human` and `status = escalated` (or only `mode = human` for a business rule with `switch_to_human`), stores a one-sentence `escalation_reason` for the team, writes `escalated` / `mode_changed` events with actor `ai` and reason `ai_handoff`, and sends the customer a fixed holding message (`HOLDING_MESSAGE`). It escalates on:
+
+| Signal | Code |
+|---|---|
+| Account or order question (Q4: the AI uses no customer data) | `account_or_order` |
+| Refund, cancellation or exception (Q9) | `refund_or_cancellation` |
+| Complaint, or the customer asks for a person | `complaint`, `human_request` |
+| The model sets `needsHuman` | `needs_human` |
+| A factual question with no citation of a retrieved article | `no_grounding` |
+| A grounded factual answer with `confidence` < 0.3 (tie-breaker only) | `low_confidence` |
+| Business keyword or sentiment rule | `keyword_rule`, `sentiment_rule` |
+| The customer repeats the same message | `repeated_message` |
+| The review fails, blocks, or could not run | `review_failed`, `review_unavailable` |
+| Provider down (the client already tried the model chain) | `ai_unavailable` |
+| Over the 25 s budget | `too_slow` |
+| An unexpected error on the last of 3 attempts | `ai_failed` |
+
+**Races.** A customer message during generation makes the reply stale: it is discarded under the lock and the new message's job answers both. A takeover cancels the queued job (#43), and a running job finds `mode = human` under the lock and inserts nothing. A retried job finds its message answered and stops.
+
+**Running it.** The worker must run: `JOB_WORKER_IN_PROCESS=true` (the default outside production) or `npm run worker`. A separate worker has no sockets yet (R24, #58), so its replies reach an open widget only after a reload. Set `AI_PROVIDER=openrouter` with a chat model in `OPENROUTER_MODEL` or `AI_MODELS_REPLY` / `AI_MODELS_REVIEW` for real answers. With `AI_PROVIDER=mock` every reply is the text `mock`.
+
+Not yet: the `handoff_summary` job (an internal note for the agent who takes over) and per-tenant AI quotas (#48).
+
+Tests: `tests/autopilot.test.js` (pipeline, races, escalation, injection, real wiring with the mock provider), `tests/autopilotPolicy.test.js` (pure policy).
 
 ## Business AI configuration (#40)
 
@@ -178,6 +220,7 @@ Socket.IO runs on the same HTTP server as Express (`src/server.js`). Path: the S
 | server to client | `conversation:created` | `{ conversation }` | none, sent to the business room after the commit |
 | server to client | `conversation:updated` | `{ conversation }` | none, sent to the business room after the commit |
 | server to client | `draft:review_completed`, `draft:review_failed` | `{ draftId, revisionId, status, draft }` | none, sent to the author's room `user:<userId>` after the review is stored (#42) |
+| server to client | `conversation:ai_typing` | `{ conversationId, isTyping }` | none, sent to the conversation's staff and visitor rooms while the autopilot writes a reply (#44) |
 
 - Each conversation has one room, named `conversation:<conversationId>`.
 - A socket can join only a conversation that belongs to its own business. Another business's conversation, a missing one and a malformed id all return `Conversation not found.`
@@ -362,7 +405,7 @@ The job commits or rolls back with the message. `NOTIFY` wakes the workers, and 
 
 Handlers may run a job more than once (a worker can die after the work but before recording it). Make each one idempotent, for example with a unique key on what it writes (`messages.ai_run_id`).
 
-**Running the worker:** `npm run worker` (`src/worker.js`, the worker role), or set `JOB_WORKER_IN_PROCESS=true` to run it inside the API process (Phase 1, one instance). Queues are registered in `src/jobs/jobHandlers.js`. It is empty until the first async feature lands (#42, #44, #55, #56).
+**Running the worker:** `JOB_WORKER_IN_PROCESS=true` runs it inside the API process (Phase 1, one instance; the default when the variable is unset outside production), or `npm run worker` (`src/worker.js`, the worker role). Without a worker no Copilot review finishes and the AI never replies. Queues are registered in `src/jobs/jobHandlers.js`: `draft_review` (#42) and `autopilot_reply` (#44).
 
 **Why not a library:** graphile-worker and pg-boss both enqueue inside a transaction, but neither has a per-tenant in-flight cap. Neither can cancel or supersede by business or conversation without querying its own internal tables. Both also manage their own schema outside `db/migrations`. One table fits the raw-SQL style and the tenant rules. Switching later stays possible: callers only use `enqueueJob`, `cancelQueuedJobs` and `supersedeQueuedJobs`.
 

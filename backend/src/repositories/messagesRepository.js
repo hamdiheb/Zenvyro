@@ -8,20 +8,44 @@
 const SENDER_ID_SQL = `COALESCE(sender_customer_id, sender_user_id) AS sender_id`
 
 // sourceDraftRevisionId is the approved draft revision this message was sent from (#42). It is unique, so one
-// revision can never produce two messages (I-H6).
+// revision can never produce two messages (I-H6). aiRunId is the ai_runs row that wrote an AI reply (#44), also
+// unique (I-A3).
+//
+// created_at is clock_timestamp(), not now(): every writer inserts under the conversation's row lock, so the
+// time the row is written gives the true order. now() is the start of the transaction, and a transaction that
+// waited for the lock would sort its message before one that was written earlier.
 export async function insertMessage(
   databaseExecutor,
-  { businessId, conversationId, senderType, senderId, body, clientMessageId = null, sourceDraftRevisionId = null },
+  {
+    businessId,
+    conversationId,
+    senderType,
+    senderId,
+    body,
+    clientMessageId = null,
+    sourceDraftRevisionId = null,
+    aiRunId = null,
+  },
 ) {
   const senderCustomerId = senderType === 'customer' ? senderId ?? null : null
   const senderUserId = senderType === 'agent' ? senderId ?? null : null
   const result = await databaseExecutor.query(
     `INSERT INTO messages
        (business_id, conversation_id, sender_type, sender_customer_id, sender_user_id, body, client_message_id,
-        source_draft_revision_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        source_draft_revision_id, ai_run_id, created_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, clock_timestamp())
      RETURNING id, conversation_id, sender_type, ${SENDER_ID_SQL}, body, created_at`,
-    [businessId, conversationId, senderType, senderCustomerId, senderUserId, body, clientMessageId, sourceDraftRevisionId],
+    [
+      businessId,
+      conversationId,
+      senderType,
+      senderCustomerId,
+      senderUserId,
+      body,
+      clientMessageId,
+      sourceDraftRevisionId,
+      aiRunId,
+    ],
   )
   return result.rows[0]
 }

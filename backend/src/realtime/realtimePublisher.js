@@ -10,6 +10,7 @@ import {
   CONVERSATION_UPDATED_EVENT,
   DRAFT_REVIEW_COMPLETED_EVENT,
   DRAFT_REVIEW_FAILED_EVENT,
+  CONVERSATION_AI_TYPING_EVENT,
 } from './realtimeEventNames.js'
 import { toStaffMessage, toVisitorMessage } from '../services/messageViews.js'
 
@@ -22,6 +23,7 @@ import { toStaffMessage, toVisitorMessage } from '../services/messageViews.js'
 //   { type: 'conversation.updated', businessId, conversation }              conversation is the public shape
 //   { type: 'draft.review_completed', businessId, userId, draft }            draft is the draft view (#42)
 //   { type: 'draft.review_failed',    businessId, userId, draft }            sent to the author's user room
+//   { type: 'conversation.ai_typing', businessId, conversationId, isTyping } the autopilot is writing (#44)
 //
 // Publish only after the database transaction has committed, so clients never see rolled-back data.
 // publish never throws: the data is already saved, so a failed broadcast is logged and dropped.
@@ -71,6 +73,13 @@ function publishSocketEvent(socketServer, event) {
           draft: event.draft,
         })
       return
+    case 'conversation.ai_typing': {
+      // Both audiences see the same payload: it carries no sender ids.
+      const typingPayload = { conversationId: event.conversationId, isTyping: event.isTyping }
+      socketServer.to(buildConversationRoomName(event.conversationId)).emit(CONVERSATION_AI_TYPING_EVENT, typingPayload)
+      socketServer.to(buildConversationVisitorRoomName(event.conversationId)).emit(CONVERSATION_AI_TYPING_EVENT, typingPayload)
+      return
+    }
     default:
       throw new Error(`Unknown realtime event type: ${event.type}`)
   }

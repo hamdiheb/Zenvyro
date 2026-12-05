@@ -17,7 +17,8 @@ import {
   findConversationsPageForBusiness,
   lockConversationForBusiness,
 } from '../repositories/conversationsRepository.js'
-import { findMessagesPageForConversation } from '../repositories/messagesRepository.js'
+import { findMessagesPageForConversation, findRecentMessagesForConversation } from '../repositories/messagesRepository.js'
+import { enqueueAutopilotReply } from './autopilotTrigger.js'
 import { findUserInBusiness } from '../repositories/usersRepository.js'
 import { findConversationEvents } from '../repositories/conversationEventsRepository.js'
 import {
@@ -234,6 +235,17 @@ export async function handConversationToAiForBusiness({ businessId, user, conver
     const target = { mode: AI_MODE }
     if (lockedConversationRow.status === ESCALATED_STATUS) {
       target.status = OPEN_STATUS
+    }
+    // The customer is still waiting when their message is the newest one: the AI answers it now (#44).
+    // The job's dedupe key is the message id, so handing back twice queues one reply.
+    const [newestMessageRow] = await findRecentMessagesForConversation(client, { businessId, conversationId, messageCount: 1 })
+    if (newestMessageRow?.sender_type === 'customer') {
+      await enqueueAutopilotReply(client, {
+        businessId,
+        conversationId,
+        customerMessageId: newestMessageRow.id,
+        delayMilliseconds: 0,
+      })
     }
     return { target, actor: staffActor(user), reason: 'hand_back' }
   })

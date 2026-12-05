@@ -519,7 +519,8 @@ CREATE INDEX jobs_running_business_idx ON jobs (queue_name, business_id) WHERE s
 CREATE UNIQUE INDEX jobs_active_dedupe_key ON jobs (queue_name, business_id, dedupe_key) NULLS NOT DISTINCT
   WHERE status IN ('queued', 'running') AND dedupe_key IS NOT NULL;
 
--- Read-only role and request log for the Zenvyro MCP server (migration 012, issue #116).
+-- Read-only role and request log for the Zenvyro MCP server (migrations 012 and 013, issues #116 and #123).
+-- ip_hash is a keyed hash of the caller's IP, never the IP itself.
 -- The role is NOLOGIN: set its password by hand, see db/migrations/012_mcp_readonly_role.sql.
 DO $$
 BEGIN
@@ -534,7 +535,7 @@ CREATE TABLE mcp_requests (
   requested_at timestamptz NOT NULL DEFAULT now(),
   tool text NOT NULL,
   query text NOT NULL,
-  ip text NOT NULL,
+  ip_hash text NOT NULL,
   result_count integer NOT NULL CHECK (result_count >= 0)
 );
 CREATE INDEX mcp_requests_requested_at_idx ON mcp_requests (requested_at);

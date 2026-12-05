@@ -15,15 +15,18 @@ export const SWITCH_TO_HUMAN_ACTION = 'switch_to_human'
 export const HOLDING_MESSAGE =
   "Thanks for your message. I'm passing this to a member of our team, who will reply here as soon as possible."
 
-// Intents the AI never handles alone. Q4 (b): no customer specific data. Q9: no refunds or cancellations.
-const SENSITIVE_INTENT_REASONS = {
-  account_or_order: 'The customer asked about their account or an order. The AI does not use customer data.',
-  refund_or_cancellation: 'The customer asked for a refund, a cancellation or an exception. Only a person can decide this.',
-  complaint: 'The customer made a complaint.',
+// Intents the AI never handles alone: the customer asked for a person.
+const ALWAYS_HUMAN_INTENT_REASONS = {
   human_request: 'The customer asked to talk to a person.',
 }
-// Intents that state facts about the business, so the reply must use the knowledge base.
-const FACTUAL_INTENTS = new Set(['business_question'])
+// Intents whose reply states facts about the business, so it must follow a business rule or a retrieved
+// knowledge article. The AI answers them when a rule or an article covers them, and hands over otherwise.
+const UNGROUNDED_INTENT_REASONS = {
+  business_question: "The knowledge base and the business rules do not answer the customer's question.",
+  account_or_order: 'The customer asked about their account or an order, and no business rule or article covers it.',
+  refund_or_cancellation: 'The customer asked for a refund, a cancellation or an exception, and no business rule or article covers it.',
+  complaint: 'The customer made a complaint that no business rule or article covers.',
+}
 // Below this, a factual answer is handed over even with citations.
 const LOW_CONFIDENCE_THRESHOLD = 0.3
 const REASON_MAXIMUM_LENGTH = 500
@@ -35,7 +38,7 @@ export const ESCALATION_REASONS = Object.freeze({
   aiUnavailable: 'The AI could not reply because the AI provider is unavailable.',
   aiFailed: 'The AI could not reply because of an internal error.',
   tooSlow: 'The AI took too long to reply.',
-  noGrounding: "The knowledge base does not answer the customer's question.",
+  noGrounding: UNGROUNDED_INTENT_REASONS.business_question,
   lowConfidence: 'The AI was not sure its answer was correct.',
   reviewFailed: 'The AI reply broke a business rule, so it was not sent.',
   reviewUnavailable: 'The AI reply could not be checked against the business rules, so it was not sent.',
@@ -80,10 +83,21 @@ export function decideBeforeGeneration({ customerText, earlierCustomerTexts, esc
   return matchKeywordRule({ customerText, escalationRules }) ?? detectRepeatedMessage([...earlierCustomerTexts, customerText])
 }
 
-// Checks the generation's signals. citedArticleIds that were not retrieved do not count as grounding.
-export function decideAfterGeneration({ output, retrievedArticleIds, escalationRules }) {
-  if (SENSITIVE_INTENT_REASONS[output.intent]) {
-    return decision(output.intent, SENSITIVE_INTENT_REASONS[output.intent])
+// The sources the reply really used: cited articles that were retrieved, and cited rules that are enabled.
+// An id the model made up does not count.
+export function findGroundedSources({ output, retrievedArticleIds, enabledRuleIds }) {
+  const retrievedIds = new Set(retrievedArticleIds)
+  const ruleIds = new Set(enabledRuleIds)
+  return {
+    articleIds: (output.citedArticleIds ?? []).filter((articleId) => retrievedIds.has(articleId)),
+    ruleIds: (output.citedRuleIds ?? []).filter((ruleId) => ruleIds.has(ruleId)),
+  }
+}
+
+// Checks the generation's signals. A factual reply must follow an enabled business rule or a retrieved article.
+export function decideAfterGeneration({ output, retrievedArticleIds, enabledRuleIds = [], escalationRules }) {
+  if (ALWAYS_HUMAN_INTENT_REASONS[output.intent]) {
+    return decision(output.intent, ALWAYS_HUMAN_INTENT_REASONS[output.intent])
   }
   if (output.needsHuman) {
     const modelReason = String(output.needsHumanReason ?? '').trim()
@@ -94,11 +108,10 @@ export function decideAfterGeneration({ output, retrievedArticleIds, escalationR
       return decision('sentiment_rule', `Escalation rule: the customer's message is ${output.sentiment}.`, rule.action)
     }
   }
-  if (FACTUAL_INTENTS.has(output.intent)) {
-    const retrievedIds = new Set(retrievedArticleIds)
-    const groundedCitations = (output.citedArticleIds ?? []).filter((articleId) => retrievedIds.has(articleId))
-    if (groundedCitations.length === 0) {
-      return decision('no_grounding', ESCALATION_REASONS.noGrounding)
+  if (UNGROUNDED_INTENT_REASONS[output.intent]) {
+    const sources = findGroundedSources({ output, retrievedArticleIds, enabledRuleIds })
+    if (sources.articleIds.length === 0 && sources.ruleIds.length === 0) {
+      return decision('no_grounding', UNGROUNDED_INTENT_REASONS[output.intent])
     }
     if (output.confidence < LOW_CONFIDENCE_THRESHOLD) {
       return decision('low_confidence', ESCALATION_REASONS.lowConfidence)

@@ -8,7 +8,8 @@ import { join } from 'node:path'
 //   4. conversation history, newest last, trimmed to a budget, customer text marked as data
 // Internal notes are never part of the history: they live in another table and are not read here.
 
-export const AUTOPILOT_REPLY_PROMPT_VERSION = 'autopilotReply.v1'
+// v2: the business rules are a source of answers (cited by id), not only limits on the reply.
+export const AUTOPILOT_REPLY_PROMPT_VERSION = 'autopilotReply.v2'
 
 const HISTORY_MESSAGE_LIMIT = 12
 const HISTORY_MESSAGE_MAXIMUM_LENGTH = 1_000

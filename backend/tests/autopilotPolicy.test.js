@@ -11,6 +11,7 @@ import { trimConversationHistory } from '../src/autopilot/buildReplyPrompt.js'
 // The pure parts of the autopilot (#44): escalation decisions, the knowledge query and the history budget.
 
 const ARTICLE_ID = 'a1'
+const RULE_ID = 'r1'
 
 function output(overrides = {}) {
   return {
@@ -19,6 +20,7 @@ function output(overrides = {}) {
     needsHuman: false,
     needsHumanReason: '',
     citedArticleIds: [],
+    citedRuleIds: [],
     sentiment: 'neutral',
     confidence: 0.9,
     ...overrides,
@@ -48,11 +50,36 @@ describe('decideAfterGeneration', () => {
       .toMatchObject({ code: 'sentiment_rule', action: 'switch_to_human' })
   })
 
-  it('always escalates sensitive intents, whatever the business rules say', () => {
-    for (const intent of ['account_or_order', 'refund_or_cancellation', 'complaint', 'human_request']) {
-      expect(decideAfterGeneration({ output: output({ intent }), retrievedArticleIds: [], escalationRules: [] }))
-        .toMatchObject({ code: intent, action: 'escalate_conversation' })
+  it('always escalates a customer who asks for a person, even with a rule cited', () => {
+    const humanRequest = output({ intent: 'human_request', citedRuleIds: [RULE_ID] })
+    expect(decideAfterGeneration({ output: humanRequest, retrievedArticleIds: [], enabledRuleIds: [RULE_ID], escalationRules: [] }))
+      .toMatchObject({ code: 'human_request', action: 'escalate_conversation' })
+  })
+
+  it('lets a business rule ground a factual answer, without any article', () => {
+    const factual = output({ intent: 'business_question', citedRuleIds: [RULE_ID] })
+    expect(decideAfterGeneration({ output: factual, retrievedArticleIds: [], enabledRuleIds: [RULE_ID], escalationRules: [] })).toBeNull()
+  })
+
+  it('does not count a cited rule that is not enabled', () => {
+    const factual = output({ intent: 'business_question', citedRuleIds: ['made-up-rule'] })
+    expect(decideAfterGeneration({ output: factual, retrievedArticleIds: [], enabledRuleIds: [RULE_ID], escalationRules: [] }).code)
+      .toBe('no_grounding')
+  })
+
+  it('answers refunds, orders and complaints that a rule or article covers, and hands over the others', () => {
+    for (const intent of ['account_or_order', 'refund_or_cancellation', 'complaint']) {
+      const covered = output({ intent, citedRuleIds: [RULE_ID] })
+      expect(decideAfterGeneration({ output: covered, retrievedArticleIds: [], enabledRuleIds: [RULE_ID], escalationRules: [] })).toBeNull()
+      const uncovered = decideAfterGeneration({ output: output({ intent }), retrievedArticleIds: [], enabledRuleIds: [RULE_ID], escalationRules: [] })
+      expect(uncovered).toMatchObject({ code: 'no_grounding', action: 'escalate_conversation' })
+      expect(uncovered.reason).toMatch(/no business rule or article/)
     }
+  })
+
+  it('still hands over when the model asks for a person', () => {
+    const unsure = output({ intent: 'refund_or_cancellation', citedRuleIds: [RULE_ID], needsHuman: true, needsHumanReason: 'Unclear.' })
+    expect(decideAfterGeneration({ output: unsure, retrievedArticleIds: [], enabledRuleIds: [RULE_ID], escalationRules: [] }).code).toBe('needs_human')
   })
 })
 

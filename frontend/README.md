@@ -20,6 +20,14 @@ The backend must run on `http://localhost:4000` (see the root README). Vite prox
 | `npm run preview` | Serves the production build |
 | `npm run lint` | ESLint with the naming rules from ROADMAP.md §5b (`id-length`, `camelcase`) plus React hooks rules |
 
+## Deploying to Vercel
+
+Set the Vercel project's root directory to `frontend`. [vercel.json](vercel.json) does in production what the Vite proxy does in development: it forwards `/api/*` and `/socket.io/*` to the deployed backend, so the browser only ever talks to the Vercel origin and the `SameSite=lax` session cookie stays first-party. Calling the backend directly from the browser would make the cookie cross-site, and it would be dropped. Every other path falls back to `index.html` for client-side routing.
+
+- The backend address is written in `vercel.json` (rewrites cannot read environment variables). Change it there when the backend moves.
+- The backend's `CORS_ALLOWED_ORIGINS` must include the Vercel URL, and it must run with `NODE_ENV=production` so the cookie is marked `Secure` (the browser sees HTTPS).
+- Vercel rewrites do not carry WebSocket upgrades, so Socket.IO falls back to HTTP long-polling through the proxy. It works, with a little more latency. For real WebSockets, give the backend its own HTTPS domain under the same site (for example `api.` next to `app.`) later.
+
 ## Environment variables
 
 Only `VITE_` variables reach the browser, so this file never holds secrets.

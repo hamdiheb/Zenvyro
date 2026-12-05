@@ -122,6 +122,9 @@ async function authenticateWidgetVisitor(socket, nextFunction) {
 // Attaches Socket.IO to the HTTP server. Only signed-in staff sessions can connect.
 export function createSocketGateway(httpServer) {
   const socketServer = new SocketIoServer(httpServer, {
+    // Serve /socket.io without a trailing slash. Vercel's rewrite drops that slash when it proxies
+    // the handshake, which made it 404. The match is by prefix, so /socket.io/ clients still work.
+    addTrailingSlash: false,
     cors: {
       origin: environmentConfig.corsAllowedOrigins,
       credentials: true,

@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from 'node:crypto'
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 import express from 'express'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import { createMcpServer } from './createMcpServer.js'
@@ -27,22 +27,29 @@ function callerIpAddress(request) {
 // long-lived streams and it works behind the Vercel proxy. Every request goes through, in this order:
 //   1. the shared public key in the URL (/mcp/<key>)
 //   2. the rate limit per IP
-//   3. the request log (mcp_requests)
+//   3. the request log (mcp_requests), with a keyed hash of the IP instead of the IP
 //   database    anything with query(text, values), connected as the read-only role
 //   publicKey   the shared key; rotating it means changing the variable and redeploying
-export function createMcpHttpApp({ database, publicKey, rateLimiter, logError = console.error }) {
+//   ipHashSecret  secret key for hashing IPs before they are logged
+export function createMcpHttpApp({ database, publicKey, ipHashSecret, rateLimiter, logError = console.error }) {
   if (!publicKey) {
     throw new Error('createMcpHttpApp needs a publicKey.')
+  }
+  if (!ipHashSecret) {
+    throw new Error('createMcpHttpApp needs an ipHashSecret.')
   }
   const limiter =
     rateLimiter ?? createRateLimiter({ maximumRequests: MCP_REQUESTS_PER_MINUTE, windowMilliseconds: 60_000 })
 
   // A failed log write must never break the answer the caller is waiting for.
+  // The IP itself is never stored (GDPR, issue #123): only a keyed hash, so the same caller gives the same
+  // value but the address cannot be read back from the table.
   async function writeLogRow({ tool, query, ipAddress, resultCount }) {
     try {
+      const ipHash = createHmac('sha256', ipHashSecret).update(ipAddress).digest('hex')
       await database.query(
-        `INSERT INTO mcp_requests (tool, query, ip, result_count) VALUES ($1, $2, $3, $4)`,
-        [tool, query, ipAddress, resultCount],
+        `INSERT INTO mcp_requests (tool, query, ip_hash, result_count) VALUES ($1, $2, $3, $4)`,
+        [tool, query, ipHash, resultCount],
       )
     } catch (error) {
       logError(`mcp: could not write the request log: ${error.message}`)

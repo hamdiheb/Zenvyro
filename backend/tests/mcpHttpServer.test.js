@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto'
 import { jest } from '@jest/globals'
 import request from 'supertest'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
@@ -6,6 +7,8 @@ import { createMcpHttpApp } from '../src/mcp/createMcpHttpApp.js'
 import { createRateLimiter } from '../src/mcp/rateLimiter.js'
 
 const KEY = 'test-public-key'
+const IP_HASH_SECRET = 'test-ip-hash-secret'
+const hashOf = (ipAddress) => createHmac('sha256', IP_HASH_SECRET).update(ipAddress).digest('hex')
 const MCP_HEADERS = { Accept: 'application/json, text/event-stream', 'Content-Type': 'application/json' }
 const LIST_TOOLS = { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }
 
@@ -17,8 +20,8 @@ function createFakeDatabase({ failLogWrites = false } = {}) {
       if (failLogWrites) {
         throw new Error('log table unavailable')
       }
-      const [tool, queryText, ipAddress, resultCount] = values
-      logRows.push({ tool, query: queryText, ipAddress, resultCount })
+      const [tool, queryText, ipHash, resultCount] = values
+      logRows.push({ tool, query: queryText, ipHash, resultCount })
       return { rows: [] }
     }
     return {
@@ -39,7 +42,7 @@ function createFakeDatabase({ failLogWrites = false } = {}) {
 
 function buildApp(options = {}) {
   const database = options.database ?? createFakeDatabase()
-  const app = createMcpHttpApp({ database, publicKey: KEY, logError: () => {}, ...options.app })
+  const app = createMcpHttpApp({ database, publicKey: KEY, ipHashSecret: IP_HASH_SECRET, logError: () => {}, ...options.app })
   return { app, database }
 }
 
@@ -63,7 +66,11 @@ describe('key check', () => {
   })
 
   it('refuses to start without a key', () => {
-    expect(() => createMcpHttpApp({ database: createFakeDatabase(), publicKey: '' })).toThrow('publicKey')
+    expect(() => createMcpHttpApp({ database: createFakeDatabase(), publicKey: '', ipHashSecret: 'x' })).toThrow('publicKey')
+  })
+
+  it('refuses to start without an IP hash secret', () => {
+    expect(() => createMcpHttpApp({ database: createFakeDatabase(), publicKey: KEY })).toThrow('ipHashSecret')
   })
 
   it('accepts only POST, with the right key', async () => {
@@ -114,12 +121,26 @@ describe('rate limit', () => {
   it('uses the first address of x-forwarded-for', async () => {
     const { app, database } = buildApp()
     await post(app, '203.0.113.9, 10.0.0.1')
-    expect(database.logRows[0].ipAddress).toBe('203.0.113.9')
+    expect(database.logRows[0].ipHash).toBe(hashOf('203.0.113.9'))
   })
 })
 
 describe('request log', () => {
-  it('writes one row for each accepted tool call, with tool, query, ipAddress and result count', async () => {
+  it('never stores the IP address itself, and the same IP always gives the same hash', async () => {
+    const { app, database } = buildApp()
+    const send = (ipAddress) =>
+      request(app).post(`/mcp/${KEY}`).set(MCP_HEADERS).set('X-Forwarded-For', ipAddress).send(LIST_TOOLS)
+    await send('203.0.113.5')
+    await send('203.0.113.5')
+    await send('203.0.113.6')
+    const hashes = database.logRows.map((row) => row.ipHash)
+    expect(hashes[0]).toBe(hashes[1])
+    expect(hashes[0]).not.toBe(hashes[2])
+    expect(hashes[0]).toMatch(/^[0-9a-f]{64}$/)
+    expect(JSON.stringify(database.query.mock.calls)).not.toContain('203.0.113')
+  })
+
+  it('writes one row for each accepted tool call, with tool, query, ip hash and result count', async () => {
     const { app, database } = buildApp()
     const response = await request(app)
       .post(`/mcp/${KEY}`)
@@ -132,13 +153,13 @@ describe('request log', () => {
         params: { name: 'search_businesses', arguments: { query: 'acme' } },
       })
     expect(response.status).toBe(200)
-    expect(database.logRows).toEqual([{ tool: 'search_businesses', query: 'acme', ipAddress: '203.0.113.5', resultCount: 1 }])
+    expect(database.logRows).toEqual([{ tool: 'search_businesses', query: 'acme', ipHash: hashOf('203.0.113.5'), resultCount: 1 }])
   })
 
   it('writes one row for other requests, under the method name', async () => {
     const { app, database } = buildApp()
     await request(app).post(`/mcp/${KEY}`).set(MCP_HEADERS).set('X-Forwarded-For', '203.0.113.5').send(LIST_TOOLS)
-    expect(database.logRows).toEqual([{ tool: 'tools/list', query: '', ipAddress: '203.0.113.5', resultCount: 0 }])
+    expect(database.logRows).toEqual([{ tool: 'tools/list', query: '', ipHash: hashOf('203.0.113.5'), resultCount: 0 }])
   })
 
   it('still answers when the log write fails', async () => {

@@ -85,7 +85,7 @@ describe('zenvyro_mcp read-only role', () => {
   it('can INSERT into mcp_requests but not read, change or delete it', async () => {
     await asMcpRole(async (client) => {
       await client.query(
-        `INSERT INTO mcp_requests (tool, query, ip, result_count) VALUES ('search_businesses', 'acme', '203.0.113.7', 2)`,
+        `INSERT INTO mcp_requests (tool, query, ip_hash, result_count) VALUES ('search_businesses', 'acme', 'hash-of-an-ip', 2)`,
       )
     })
     expect(await deniedMessage('SELECT * FROM mcp_requests')).toMatch(/permission denied for table mcp_requests/)

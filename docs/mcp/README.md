@@ -20,7 +20,7 @@ The `zenvyro` MCP server lets AI agents (Claude Code) look up the business rules
 | Transports | stdio (dev team) and remote Streamable HTTP (public) |
 | Remote auth | One shared public key, placed in the URL, read from an env variable, rotated by redeploy |
 | Rate limit | 60 requests per minute per IP |
-| Logging | Every remote request stored in the database, kept forever for now |
+| Logging | Every remote request stored in the database with a keyed hash of the IP (never the IP), kept forever for now |
 | Database user | Separate read-only Postgres role |
 | Language | English only for tool descriptions and errors |
 | Server name | `zenvyro` |
@@ -70,7 +70,7 @@ One-time setup for the remote server:
 
 1. Run the migrations (`docker compose up` does this through the `migrate` service). Migration `012` creates the `zenvyro_mcp` role **without a login**.
 2. Give the role a password, once, as the database owner: `ALTER ROLE zenvyro_mcp WITH LOGIN PASSWORD '<password>';`
-3. In the VM's `.env`, set `MCP_DATABASE_PASSWORD` (the same password; URL-encode special characters) and `MCP_PUBLIC_KEY` (the same key as in the `.mcp.json` URL). See `.env.example`.
+3. In the VM's `.env`, set `MCP_DATABASE_PASSWORD` (the same password; URL-encode special characters) and `MCP_PUBLIC_KEY` (the same key as in the `.mcp.json` URL) and `MCP_IP_HASH_SECRET` (make one with `openssl rand -hex 32`, keep it stable). See `.env.example`.
 4. Start the service: `docker compose up -d --build mcp`.
 5. Open port 4100 on the VM firewall, and deploy the frontend so Vercel picks up the `/mcp` rewrite in `frontend/vercel.json`.
 6. Check it: `curl -s -o /dev/null -w "%{http_code}\n" -X POST -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' https://<vercel-domain>/mcp/<key>` should print `200`, and the same call with a wrong key should print `401`. Then run `npm run test:mcp-live` in `backend/` (needs `MCP_DATABASE_URL`).
@@ -103,7 +103,7 @@ Claude Code
 
 - **Code:** new folder `backend/src/mcp/`, with one shared query layer and two entry points, stdio and HTTP. Both register the same tools. New dependency: `@modelcontextprotocol/sdk`.
 - **Data:** reads `businesses` and `business_config_versions` only. Rules come from the active snapshot, so the MCP returns exactly what Zenvyro's AI enforces.
-- **Migration:** creates the read-only role (SELECT on the tables above, INSERT on the log table) and an `mcp_requests` table (time, tool, query, IP, result count).
+- **Migration:** creates the read-only role (SELECT on the tables above, INSERT on the log table) and an `mcp_requests` table (time, tool, query, hashed IP, result count).
 - **Remote service:** its own docker-compose service on the same Google VM as the API, port 4100. It runs in stateless mode and returns JSON, with no long-lived streams, so it works behind the Vercel proxy. For each request it:
   1. checks the key in the URL
   2. applies the per-IP rate limit, reading the caller's IP from `x-forwarded-for`
@@ -135,7 +135,7 @@ Each phase follows the usual flow: feature branch, then PR into `backend` (or `f
 
 These were accepted for the testing phase and are to be revisited before wider use:
 
-- **GDPR:** request logs store IP addresses and are kept forever. A retention period or hashed IPs is needed.
+- **GDPR:** done for IPs (issue #123): the log stores a keyed hash (HMAC-SHA256 with `MCP_IP_HASH_SECRET`), never the IP. The same caller gives the same hash, so abuse can still be spotted. Keep the secret stable and private. Logs are still kept forever; a retention period can be added later.
 - **Business notice:** existing businesses signed up while their rules were private. Terms and signup notices are unchanged for now.
 - **Postgres exposed:** port 3333 is open to the internet. Later, restrict it in the Google Cloud firewall or use an SSH tunnel.
 - **IP spoofing:** port 4100 is reachable directly, so a caller can fake `x-forwarded-for` and dodge the rate limit. The fix is HTTPS directly on the VM (Caddy or nginx) with a subdomain.

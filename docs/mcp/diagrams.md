@@ -193,7 +193,7 @@ erDiagram
         timestamp time
         string tool
         string query
-        string ip
+        string ip_hash "keyed hash, never the IP"
         int result_count
     }
 ```
@@ -271,8 +271,8 @@ Accepted for the testing phase, to revisit before wider use.
 ```mermaid
 flowchart LR
     RISKS(("Risks"))
-    RISKS --> G["GDPR<br/>IPs logged and kept forever"]
-    G --> GF["Fix: retention period or hashed IPs"]
+    RISKS --> G["GDPR<br/>IPs hashed before logging, logs kept forever"]
+    G --> GF["Done: keyed IP hash. Open: retention period"]
     RISKS --> N["Business notice<br/>rules were private at signup"]
     N --> NF["Fix: update terms and signup notices"]
     RISKS --> PG["Postgres :3333 open to the internet"]

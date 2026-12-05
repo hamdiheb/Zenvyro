@@ -13,7 +13,8 @@
     "mcp:http": "node src/mcp/httpServer.js",
     "test": "NODE_OPTIONS=--experimental-vm-modules jest --runInBand",
     "lint": "eslint .",
-    "test:ai-live": "NODE_OPTIONS=--experimental-vm-modules jest --config jest.live.config.js --runInBand"
+    "test:ai-live": "NODE_OPTIONS=--experimental-vm-modules jest --config jest.live.config.js --runInBand",
+    "test:mcp-live": "NODE_OPTIONS=--experimental-vm-modules jest --config jest.mcp-live.config.js --runInBand"
   },
   "engines": {
     "node": ">=20"

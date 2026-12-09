@@ -18,4 +18,5 @@ EXPOSE 4000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD wget -qO- "http://127.0.0.1:${PORT:-4000}/health/live" > /dev/null || exit 1
 
-CMD ["node", "src/server.js"]
+# telemetry.js starts OpenTelemetry only when OTEL_EXPORTER_OTLP_ENDPOINT is set (docker-compose.prod.yml).
+CMD ["node", "--import", "./src/observability/telemetry.js", "src/server.js"]

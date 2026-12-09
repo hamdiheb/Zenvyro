@@ -70,6 +70,8 @@ main() {
   log "Pulling $BACKEND_IMAGE"
   printf '%s' "$REGISTRY_TOKEN" | docker login --username oauth2accesstoken --password-stdin "https://$REGISTRY_HOST" > /dev/null
   export BACKEND_IMAGE
+  # Reported as service.version on traces and metrics (docker-compose.prod.yml).
+  export DEPLOY_SHA
   docker pull --quiet "$BACKEND_IMAGE"
   docker logout "https://$REGISTRY_HOST" > /dev/null
 
@@ -104,6 +106,13 @@ main() {
   if wait_until_ready; then
     printf '%s\n' "$BACKEND_IMAGE" > .deploy/current-image
     printf '%s\n' "$DEPLOY_SHA" > .deploy/current-sha
+    # Observability is optional: start or update Grafana Alloy only when Grafana Cloud is configured.
+    if grep -Eq '^GRAFANA_CLOUD_API_TOKEN=.+' .env 2>/dev/null; then
+      log "Starting Grafana Alloy"
+      "${COMPOSE[@]}" --profile observability up -d --no-deps alloy
+    else
+      echo "GRAFANA_CLOUD_API_TOKEN is not set in .env; skipping Grafana Alloy (docs/observability.md)."
+    fi
     docker image prune -f > /dev/null
     log "Deployed $DEPLOY_SHA"
     exit 0

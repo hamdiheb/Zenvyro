@@ -3,6 +3,7 @@ import { environmentConfig } from './config/environmentConfig.js'
 import { createJobWorker } from './jobs/jobWorker.js'
 import { createJobHandlers } from './jobs/jobHandlers.js'
 import { noopRealtimePublisher } from './realtime/realtimePublisher.js'
+import { logger } from './observability/logger.js'
 
 // The worker role: runs background jobs, with no HTTP server. Start it with `npm run worker`.
 // The API can also run the same loop in its own process (JOB_WORKER_IN_PROCESS=true, see server.js).
@@ -22,7 +23,7 @@ async function stopWorker(signalName) {
     return
   }
   isStopping = true
-  console.log(`Job worker received ${signalName}, stopping.`)
+  logger.info(`Job worker received ${signalName}, stopping.`)
   await worker.stop()
   await pool.end()
   process.exit(0)

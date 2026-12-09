@@ -1,0 +1,57 @@
+# Production override, used on the Google VM by the deploy pipeline (scripts/deploy/remote-deploy.sh):
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml ...
+# The API runs the image CI built and tested (Artifact Registry, tagged with the commit SHA) instead of
+# building from source on the server. The deploy script sets BACKEND_IMAGE and records it in
+# .deploy/current-image, so a manual restart is:
+#   BACKEND_IMAGE=$(cat .deploy/current-image) docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d application
+services:
+  application:
+    image: ${BACKEND_IMAGE:?set BACKEND_IMAGE to the image to run (see .deploy/current-image)}
+    pull_policy: missing
+    # Give in-flight requests time to finish when a deploy replaces the container.
+    stop_grace_period: 30s
+    environment:
+      # Observability (docs/observability.md): JSON logs for Loki, traces and metrics to Alloy over OTLP.
+      LOG_FORMAT: json
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4318
+      OTEL_SERVICE_NAME: zenvyro-api
+      OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=production,service.version=${DEPLOY_SHA:-unknown}
+
+  # Grafana Alloy: ships app telemetry, container logs, host and Postgres metrics to Grafana Cloud.
+  # Started by the deploy only when GRAFANA_CLOUD_API_TOKEN is set in .env (profile "observability").
+  # Gets only the variables it needs, not the whole .env.
+  alloy:
+    image: grafana/alloy:v1.12.0
+    profiles: [observability]
+    restart: always
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy/config.alloy
+    environment:
+      GRAFANA_CLOUD_API_TOKEN: ${GRAFANA_CLOUD_API_TOKEN:-}
+      GRAFANA_CLOUD_OTLP_ENDPOINT: ${GRAFANA_CLOUD_OTLP_ENDPOINT:-}
+      GRAFANA_CLOUD_OTLP_USER: ${GRAFANA_CLOUD_OTLP_USER:-}
+      GRAFANA_CLOUD_LOKI_URL: ${GRAFANA_CLOUD_LOKI_URL:-}
+      GRAFANA_CLOUD_LOKI_USER: ${GRAFANA_CLOUD_LOKI_USER:-}
+      # URL-encode the password if it has special characters.
+      POSTGRES_EXPORTER_DSN: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}?sslmode=disable
+    volumes:
+      - ./observability/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - alloy-data:/var/lib/alloy/data
+      # Container discovery and logs (read only).
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      # Host metrics.
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro,rslave
+    # Alloy's debug UI, from the VM only (or through an SSH tunnel).
+    ports:
+      - "127.0.0.1:12345:12345"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  alloy-data:

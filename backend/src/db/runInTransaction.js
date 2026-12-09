@@ -1,4 +1,5 @@
 import { pool } from './databasePool.js'
+import { logger } from '../observability/logger.js'
 
 /**
  * Runs a callback inside a database transaction with safe error handling.
@@ -51,7 +52,7 @@ export async function runInTransaction(callback) {
       await client.query('ROLLBACK')
     } catch (rollbackError) {
       // Log the rollback failure but don't rethrow it
-      console.error(
+      logger.error(
         'Failed to rollback transaction:',
         rollbackError.message,
         'Original error was:',

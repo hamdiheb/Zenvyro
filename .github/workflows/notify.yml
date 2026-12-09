@@ -1,0 +1,82 @@
+name: Pipeline notifications
+
+# When CI or the deploy fails: a Slack message (if the SLACK_WEBHOOK_URL secret is set) and a GitHub issue
+# labelled ci-failure, one per workflow and branch (later failures comment on it). The next green run of that
+# workflow on that branch closes the issue. GitHub also emails the person whose push started a failed run.
+# Note: workflow_run only fires once this file is on the default branch (main).
+on:
+  workflow_run:
+    workflows: [CI, Deploy backend]
+    types: [completed]
+
+permissions:
+  issues: write
+  actions: read
+
+jobs:
+  notify:
+    if: contains(fromJSON('["failure", "timed_out", "success"]'), github.event.workflow_run.conclusion)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      WORKFLOW_NAME: ${{ github.event.workflow_run.name }}
+      CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+      BRANCH: ${{ github.event.workflow_run.head_branch }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
+      RUN_URL: ${{ github.event.workflow_run.html_url }}
+      ACTOR: ${{ github.event.workflow_run.actor.login }}
+      COMMIT_MESSAGE: ${{ github.event.workflow_run.head_commit.message }}
+    steps:
+      - name: Slack
+        if: github.event.workflow_run.conclusion != 'success'
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: |
+          if [ -z "$SLACK_WEBHOOK_URL" ]; then
+            echo "SLACK_WEBHOOK_URL is not set; skipping Slack."
+            exit 0
+          fi
+          title=$(printf '%s' "$COMMIT_MESSAGE" | head -n 1 | cut -c1-120)
+          text=$(printf ':x: *%s %s* on `%s` (%s)\n%s by %s\n<%s|Open the run>' \
+            "$WORKFLOW_NAME" "$CONCLUSION" "$BRANCH" "${SHA:0:7}" "$title" "$ACTOR" "$RUN_URL")
+          jq -n --arg text "$text" '{text: $text}' \
+            | curl -fsS -X POST -H 'Content-Type: application/json' --data @- "$SLACK_WEBHOOK_URL"
+
+      - name: Open, update or close the ci-failure issue
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { WORKFLOW_NAME, CONCLUSION, BRANCH, SHA, RUN_URL, ACTOR, COMMIT_MESSAGE } = process.env
+            const title = `CI failing: ${WORKFLOW_NAME} on ${BRANCH}`
+            const { owner, repo } = context.repo
+            const openIssues = await github.paginate(github.rest.issues.listForRepo, {
+              owner, repo, state: 'open', labels: 'ci-failure', per_page: 100,
+            })
+            const existing = openIssues.find((issue) => issue.title === title)
+            const firstLine = (COMMIT_MESSAGE || '').split('\n')[0]
+
+            if (CONCLUSION === 'success') {
+              if (existing) {
+                await github.rest.issues.createComment({ owner, repo, issue_number: existing.number,
+                  body: `Fixed: ${WORKFLOW_NAME} passed on \`${BRANCH}\` at ${SHA.slice(0, 7)}. ${RUN_URL}` })
+                await github.rest.issues.update({ owner, repo, issue_number: existing.number, state: 'closed' })
+              }
+              return
+            }
+
+            const details = `**${WORKFLOW_NAME}** ${CONCLUSION} on \`${BRANCH}\`\n\n` +
+              `- Commit: ${SHA.slice(0, 7)} ${firstLine}\n- Pushed by: @${ACTOR}\n- Run: ${RUN_URL}`
+            if (existing) {
+              await github.rest.issues.createComment({ owner, repo, issue_number: existing.number,
+                body: `Failed again.\n\n${details}` })
+            } else {
+              const newIssue = { owner, repo, title, labels: ['ci-failure'],
+                body: `${details}\n\nThis issue closes itself when ${WORKFLOW_NAME} passes on \`${BRANCH}\` again.` }
+              try {
+                await github.rest.issues.create({ ...newIssue, assignees: [ACTOR] })
+              } catch (error) {
+                // The pusher may not be assignable (for example a bot); open the issue anyway.
+                core.warning(`Could not assign ${ACTOR}: ${error.message}`)
+                await github.rest.issues.create(newIssue)
+              }
+            }

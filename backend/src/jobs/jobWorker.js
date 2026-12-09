@@ -9,6 +9,8 @@ import {
   releaseJob,
 } from '../repositories/jobsRepository.js'
 import { JOBS_QUEUED_CHANNEL, toJob } from './jobQueue.js'
+import { logger as applicationLogger } from '../observability/logger.js'
+import { recordJobAttempt } from '../observability/metrics.js'
 
 // Runs jobs from the jobs table. One worker can serve several queues; each queue has its own handler and
 // its own limits, so a slow queue cannot take the slots of another (bulkhead).
@@ -77,7 +79,7 @@ export function createJobWorker({
   workerId = `${hostname()}:${process.pid}:${randomUUID().slice(0, 8)}`,
   pollIntervalMilliseconds = 5_000,
   reapIntervalMilliseconds = 15_000,
-  logger = console,
+  logger = applicationLogger,
 }) {
   const queues = new Map(
     Object.entries(handlers).map(([queueName, definition]) => {
@@ -155,6 +157,7 @@ export function createJobWorker({
 
   async function runAttempt(queue, jobRow) {
     const leaseToken = jobRow.lease_token
+    const attemptStartedAt = Date.now()
     const abortController = new AbortController()
     let timeoutTimer
     const timeoutPromise = new Promise((_resolve, reject) => {
@@ -171,8 +174,18 @@ export function createJobWorker({
       if (!isRecorded) {
         logger.warn(`Job ${jobRow.id} (${queue.queueName}) finished after its lease was taken over.`)
       }
+      recordJobAttempt({
+        queueName: queue.queueName,
+        outcome: isRecorded ? 'succeeded' : 'lease_lost',
+        durationMilliseconds: Date.now() - attemptStartedAt,
+      })
     } catch (error) {
-      await recordFailedAttempt(queue, jobRow, error)
+      const isFinalAttempt = await recordFailedAttempt(queue, jobRow, error)
+      recordJobAttempt({
+        queueName: queue.queueName,
+        outcome: isFinalAttempt ? 'failed' : 'retry',
+        durationMilliseconds: Date.now() - attemptStartedAt,
+      })
     } finally {
       clearTimeout(timeoutTimer)
     }
@@ -197,6 +210,7 @@ export function createJobWorker({
       // The lease will expire and the reaper puts the job back.
       logger.error(`Job worker ${workerId} could not record the failure of job ${jobRow.id}:`, recordError.message)
     }
+    return isFinalAttempt
   }
 
   async function reap() {

@@ -11,3 +11,7 @@ coverage/
 # Logs and OS files
 *.log
 .DS_Store
+
+# Deploy state and pre-migration database backups on the server (scripts/deploy/remote-deploy.sh)
+.deploy/
+backups/

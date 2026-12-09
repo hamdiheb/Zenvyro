@@ -1,0 +1,81 @@
+# Deployment and CI/CD
+
+The backend runs on a Google Compute Engine VM with docker compose (Postgres, migrations, API, MCP). The frontend is on Vercel. GitHub Actions tests every push and deploys the backend when `main` changes.
+
+## Pipeline
+
+```
+push / pull request (any branch)
+  └─ CI (.github/workflows/ci.yml)
+       backend: npm ci, lint, jest on a Postgres 16 service
+       frontend: npm ci, lint, vite build
+       backend Docker image builds
+       npm audit (report only for now)
+        │
+        ├─ failed ──> notify.yml: Slack message + GitHub issue labelled ci-failure (+ GitHub's email)
+        │
+        └─ passed on a push to main
+             └─ Deploy backend (.github/workflows/deploy.yml), environment "production"
+                  1. build the image once, push to Artifact Registry as backend:<commit sha>
+                  2. log in to Google with Workload Identity Federation (no stored key)
+                  3. gcloud compute ssh --tunnel-through-iap, then on the VM (scripts/deploy/remote-deploy.sh):
+                       fetch the commit, fast-forward the VM's main
+                       pull the image
+                       pg_dump backup to backups/ (newest 10 kept)
+                       run migrations (compose "migrate" service)
+                       switch the API container to the new image
+                       wait for /health/ready; if it never gets ready, put the previous image back
+```
+
+A failed deploy notifies the same way as a failed CI run. The issue closes itself on the next green run of that workflow on that branch.
+
+**Migrations are never rolled back automatically.** Write them so the previous app version still works (add columns and tables first; remove old ones in a later deploy). If a deploy needs the data back, the pre-migration dump is in `backups/` on the VM.
+
+## One-time setup
+
+1. On the VM, check that `$VM_APP_DIR` is a clean clone of this repo with `.env` filled in, and that `docker compose version` is v2.20 or newer.
+2. From Cloud Shell or any machine with `gcloud` logged in as a project owner, run:
+   ```bash
+   PROJECT_ID=<project> ZONE=<zone> VM_NAME=<instance> VM_APP_DIR=<path of the clone on the VM> \
+     bash scripts/gcp/setup-github-deploy.sh
+   ```
+   It creates the Artifact Registry repository, the `github-deployer` service account, the Workload Identity provider (trusting only this repository's `production` environment), turns on OS Login for the VM, opens SSH from Google's IAP range only and blocks ports 3332, 3333 and 8080. If `gh` is logged in it also sets the repository variables and the `production` environment.
+3. Optional: add the repository secret `SLACK_WEBHOOK_URL` (a Slack incoming webhook) for Slack messages.
+4. Optional: in Settings > Branches, require the CI checks before merging into `main`.
+
+Repository variables used by the deploy: `GCP_PROJECT_ID`, `GCP_REGION`, `ARTIFACT_REPOSITORY`, `GCE_INSTANCE`, `GCE_ZONE`, `VM_APP_DIR`, `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_DEPLOY_SERVICE_ACCOUNT`.
+
+`notify.yml` and `deploy.yml` use `workflow_run`, which GitHub only runs from the default branch: they start working once they are merged into `main`.
+
+## Day to day on the VM
+
+The pipeline owns the API container. Do not `git pull` and `docker compose up --build` by hand any more; push to `main` instead.
+
+```bash
+cd $VM_APP_DIR
+cat .deploy/current-image .deploy/current-sha        # what is running
+export BACKEND_IMAGE=$(cat .deploy/current-image)
+docker compose -f docker-compose.yml -f docker-compose.prod.yml logs -f application
+docker compose -f docker-compose.yml -f docker-compose.prod.yml restart application
+```
+
+Redeploy an older commit of `main`: Actions > Deploy backend > Run workflow, and give the commit SHA.
+
+Restore the database from a pre-deploy backup (stops writes while it runs):
+
+```bash
+docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' < backups/<file>.dump
+```
+
+Reach Postgres from your laptop (it only listens on the VM's localhost now):
+
+```bash
+gcloud compute ssh <instance> --zone <zone> --tunnel-through-iap -- -L 3333:localhost:3333
+```
+
+## Health endpoints
+
+- `GET /health/live`: the process answers. Used by the Docker healthcheck.
+- `GET /health/ready`: the API can reach the database (503 otherwise). Used by the deploy.
+
+They are not under `/api`, so the Vercel proxy does not expose them.

@@ -1,0 +1,12 @@
+# Production override, used on the Google VM by the deploy pipeline (scripts/deploy/remote-deploy.sh):
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml ...
+# The API runs the image CI built and tested (Artifact Registry, tagged with the commit SHA) instead of
+# building from source on the server. The deploy script sets BACKEND_IMAGE and records it in
+# .deploy/current-image, so a manual restart is:
+#   BACKEND_IMAGE=$(cat .deploy/current-image) docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d application
+services:
+  application:
+    image: ${BACKEND_IMAGE:?set BACKEND_IMAGE to the image to run (see .deploy/current-image)}
+    pull_policy: missing
+    # Give in-flight requests time to finish when a deploy replaces the container.
+    stop_grace_period: 30s

@@ -1,0 +1,8 @@
+node_modules
+coverage
+tests
+tests-live
+.env
+.env.*
+*.log
+*.md

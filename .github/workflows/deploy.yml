@@ -1,0 +1,140 @@
+name: Deploy backend
+
+# Runs after CI succeeds for a push to main: build and push the backend image once, then on the Google VM
+# back up the database, run migrations, switch the API container and check /health/ready (rollback on failure).
+# Can also be started by hand (Actions > Deploy backend > Run workflow) to redeploy a commit of main.
+# One-time Google Cloud setup: scripts/gcp/setup-github-deploy.sh and docs/deployment.md.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Commit SHA on main to deploy (empty = latest main)
+        required: false
+
+permissions:
+  contents: read
+  id-token: write # to get a GitHub OIDC token for Workload Identity Federation
+
+# Never two deploys at once; queue instead of cancelling a deploy half way through.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build, migrate and deploy
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: production
+    env:
+      GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      GCP_REGION: ${{ vars.GCP_REGION }}
+      ARTIFACT_REPOSITORY: ${{ vars.ARTIFACT_REPOSITORY }}
+      GCE_INSTANCE: ${{ vars.GCE_INSTANCE }}
+      GCE_ZONE: ${{ vars.GCE_ZONE }}
+      VM_APP_DIR: ${{ vars.VM_APP_DIR }}
+    steps:
+      - name: Choose the commit
+        id: commit
+        env:
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          INPUT_SHA: ${{ inputs.commit }}
+        run: |
+          sha="${RUN_SHA:-${INPUT_SHA:-$GITHUB_SHA}}"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Deploying $sha"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.commit.outputs.sha }}
+          fetch-depth: 0
+
+      - name: Check the commit is on main and the settings exist
+        env:
+          SHA: ${{ steps.commit.outputs.sha }}
+        run: |
+          git merge-base --is-ancestor "$SHA" origin/main || { echo "::error::$SHA is not on main"; exit 1; }
+          missing=0
+          for name in GCP_PROJECT_ID GCP_REGION ARTIFACT_REPOSITORY GCE_INSTANCE GCE_ZONE VM_APP_DIR; do
+            if [ -z "${!name}" ]; then echo "::error::Repository variable $name is not set (see docs/deployment.md)"; missing=1; fi
+          done
+          exit $missing
+
+      - name: Authenticate to Google Cloud (Workload Identity Federation)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Compute the image name
+        id: image
+        env:
+          SHA: ${{ steps.commit.outputs.sha }}
+        run: |
+          registry="${GCP_REGION}-docker.pkg.dev"
+          echo "registry=$registry" >> "$GITHUB_OUTPUT"
+          echo "name=$registry/$GCP_PROJECT_ID/$ARTIFACT_REPOSITORY/backend:$SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to Artifact Registry
+        run: gcloud auth configure-docker "${{ steps.image.outputs.registry }}" --quiet
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build and push the backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          push: true
+          tags: ${{ steps.image.outputs.name }}
+          labels: |
+            org.opencontainers.image.revision=${{ steps.commit.outputs.sha }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+
+      - name: Migrate and redeploy on the VM
+        env:
+          SHA: ${{ steps.commit.outputs.sha }}
+          IMAGE: ${{ steps.image.outputs.name }}
+          REGISTRY: ${{ steps.image.outputs.registry }}
+          FETCH_TOKEN: ${{ github.token }}
+        run: |
+          token=$(gcloud auth print-access-token)
+          echo "::add-mask::$token"
+          # Values go through stdin, not the command line, so the token never shows in the VM's process list.
+          {
+            printf 'APP_DIR=%q\n' "$VM_APP_DIR"
+            printf 'DEPLOY_SHA=%q\n' "$SHA"
+            printf 'BACKEND_IMAGE=%q\n' "$IMAGE"
+            printf 'REGISTRY_HOST=%q\n' "$REGISTRY"
+            printf 'REGISTRY_TOKEN=%q\n' "$token"
+            printf 'GITHUB_REPOSITORY=%q\n' "$GITHUB_REPOSITORY"
+            printf 'GITHUB_FETCH_TOKEN=%q\n' "$FETCH_TOKEN"
+            cat scripts/deploy/remote-deploy.sh
+          } | gcloud compute ssh "$GCE_INSTANCE" \
+                --project "$GCP_PROJECT_ID" --zone "$GCE_ZONE" \
+                --tunnel-through-iap --quiet \
+                --ssh-flag="-o ServerAliveInterval=30" \
+                --command 'sudo bash -s'
+
+      - name: Summary
+        if: always()
+        env:
+          SHA: ${{ steps.commit.outputs.sha }}
+          IMAGE: ${{ steps.image.outputs.name }}
+        run: |
+          {
+            echo "### Backend deploy: ${{ job.status }}"
+            echo "- Commit: \`$SHA\`"
+            echo "- Image: \`$IMAGE\`"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -79,3 +79,7 @@ gcloud compute ssh <instance> --zone <zone> --tunnel-through-iap -- -L 3333:loca
 - `GET /health/ready`: the API can reach the database (503 otherwise). Used by the deploy.
 
 They are not under `/api`, so the Vercel proxy does not expose them.
+
+## Monitoring
+
+Traces, metrics, logs, the Grafana dashboard and alert rules: see [observability.md](observability.md).

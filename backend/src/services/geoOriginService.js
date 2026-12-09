@@ -1,6 +1,7 @@
 // Works out where a website visitor is, from their IP address. Every failure becomes a status, never an error,
 // so starting a chat never fails because the geo lookup is down.
 import { environmentConfig } from '../config/environmentConfig.js'
+import { logger } from '../observability/logger.js'
 
 export const ORIGIN_STATUS = Object.freeze({
   notAttempted: 'not_attempted',
@@ -121,7 +122,7 @@ export async function detectOriginForIpAddress(rawIpAddress, { fetchFunction = f
       currencies: toCurrencies(countryDetails?.currencies),
     })
   } catch (error) {
-    console.error('Geo origin lookup failed:', error.message)
+    logger.error('Geo origin lookup failed:', error.message)
     return buildOrigin({ status: ORIGIN_STATUS.unavailable })
   }
 }

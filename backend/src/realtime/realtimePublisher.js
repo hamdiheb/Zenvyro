@@ -13,6 +13,7 @@ import {
   CONVERSATION_AI_TYPING_EVENT,
 } from './realtimeEventNames.js'
 import { toStaffMessage, toVisitorMessage } from '../services/messageViews.js'
+import { logger } from '../observability/logger.js'
 
 // The realtime port. Services describe what changed as plain data events and hand them to a publisher.
 // Only this adapter knows about rooms, Socket.IO event names and the per-audience message views.
@@ -34,7 +35,7 @@ export function createSocketRealtimePublisher(socketServer) {
         try {
           publishSocketEvent(socketServer, event)
         } catch (error) {
-          console.error(`Failed to publish realtime event ${event?.type}:`, error.message)
+          logger.error(`Failed to publish realtime event ${event?.type}:`, error.message)
         }
       }
     },

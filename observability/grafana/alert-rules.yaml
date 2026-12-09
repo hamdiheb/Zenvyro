@@ -1,0 +1,97 @@
+# Alert rules for Grafana Cloud (Prometheus rule format). Import them in Grafana: Alerting > Alert rules >
+# "Import to Grafana-managed rules" (source: this YAML file), or load them into the hosted Prometheus with
+#   mimirtool rules load observability/grafana/alert-rules.yaml --address=<prometheus url> --id=<user> --key=<token>
+# Route them to Slack and email with a contact point and a notification policy (docs/observability.md).
+groups:
+  - name: zenvyro-api
+    rules:
+      - alert: ZenvyroApiDown
+        expr: absent_over_time(http_server_request_duration_seconds_count{job=~".*zenvyro-api"}[5m]) and absent_over_time(nodejs_eventloop_delay_p99_seconds{job=~".*zenvyro-api"}[5m])
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: The API has sent no telemetry for 5 minutes (down, or the telemetry path is broken).
+
+      - alert: ZenvyroApiErrorRateHigh
+        expr: |
+          sum(rate(http_server_request_duration_seconds_count{job=~".*zenvyro-api", http_response_status_code=~"5.."}[5m]))
+            / sum(rate(http_server_request_duration_seconds_count{job=~".*zenvyro-api"}[5m])) > 0.02
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: More than 2% of API requests fail with a 5xx.
+
+      - alert: ZenvyroApiSlow
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{job=~".*zenvyro-api"}[5m]))) > 1.5
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: API p95 latency is above 1.5 s.
+
+      - alert: ZenvyroEventLoopBlocked
+        expr: max(nodejs_eventloop_delay_p99_seconds{job=~".*zenvyro-api"}) > 0.2
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: Event loop p99 delay above 200 ms; API, sockets and in-process jobs are slowed.
+
+  - name: zenvyro-jobs-and-ai
+    rules:
+      - alert: ZenvyroJobQueueStuck
+        expr: max(zenvyro_jobs_oldest_ready_age_seconds) > 120
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: A job has been ready for over 2 minutes without being picked up; customers are waiting for AI replies or reviews.
+
+      - alert: ZenvyroJobsFailing
+        expr: sum(increase(zenvyro_jobs_attempts_total{outcome="failed"}[15m])) > 3
+        for: 0m
+        labels: { severity: warning }
+        annotations:
+          summary: More than 3 jobs failed for good in 15 minutes.
+
+      - alert: ZenvyroAiFailureRateHigh
+        expr: |
+          sum(rate(zenvyro_ai_calls_total{status="failed"}[10m])) / sum(rate(zenvyro_ai_calls_total[10m])) > 0.2
+        for: 10m
+        labels: { severity: critical }
+        annotations:
+          summary: More than 20% of AI calls fail (provider outage, quota or configuration).
+
+      - alert: ZenvyroAiReplySlow
+        expr: histogram_quantile(0.95, sum by (le) (rate(zenvyro_ai_call_duration_seconds_bucket{purpose="autopilot_reply"}[15m]))) > 10
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: AI reply p95 above 10 s (target from open question Q10).
+
+      - alert: ZenvyroAiTokenSpike
+        expr: sum(increase(zenvyro_ai_tokens_total[1h])) > 3 * sum(increase(zenvyro_ai_tokens_total[1h] offset 1d)) and sum(increase(zenvyro_ai_tokens_total[1h])) > 200000
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: AI token use this hour is over 3x the same hour yesterday (possible abuse or a loop).
+
+  - name: zenvyro-server
+    rules:
+      - alert: ZenvyroDiskAlmostFull
+        expr: 1 - sum(node_filesystem_avail_bytes{mountpoint="/"}) / sum(node_filesystem_size_bytes{mountpoint="/"}) > 0.85
+        for: 10m
+        labels: { severity: critical }
+        annotations:
+          summary: The VM disk is over 85% full (Postgres and backups live on it).
+
+      - alert: ZenvyroMemoryHigh
+        expr: 1 - sum(node_memory_MemAvailable_bytes) / sum(node_memory_MemTotal_bytes) > 0.9
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: The VM is using over 90% of its memory.
+
+      - alert: ZenvyroPostgresDown
+        expr: max(pg_up) < 1
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: Alloy cannot reach Postgres.

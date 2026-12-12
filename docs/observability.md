@@ -8,7 +8,7 @@ Traces, metrics and logs from production go to Grafana Cloud. Nothing changes in
 API container (node --import src/observability/telemetry.js)
   traces + metrics ──OTLP http──> alloy:4318 ─┐
   JSON logs on stdout ──Docker──> Alloy ──────┤
-VM /proc, /sys ─────────────────> Alloy ──────┼──> Grafana Cloud: Tempo (traces), Mimir (metrics), Loki (logs)
+VM /proc, /sys ─────────────────> Alloy ──────┼──OTLP──> Grafana Cloud: Tempo (traces), Mimir (metrics), Loki (logs)
 Postgres (db:5432) ─────────────> Alloy ──────┘
 ```
 
@@ -22,23 +22,20 @@ Postgres (db:5432) ─────────────> Alloy ────�
   - Realtime: `zenvyro_realtime_connections` (staff, visitor).
   - VM: CPU, memory, disk, network (`node_*`). Postgres: connections, transactions, locks, size (`pg_*`).
   - No metric carries a business, user, customer or conversation id: per-tenant AI cost comes from the `ai_runs` table.
-- **Logs**: the API writes one JSON object per line (`level`, `message`, `trace_id`, `span_id`, error name, message and stack). Postgres error `detail` (which can hold row values) is never logged, nor are request bodies, cookies, tokens or message text. In Grafana, a log line with a `trace_id` links to its trace.
+- **Logs**: the API writes one JSON object per line (`level`, `message`, `trace_id`, `span_id`, error name, message and stack). Alloy reads every container's logs and sends them over OTLP like the rest: in Loki, `service_name` (the compose service) is a label, and `level` is structured metadata, so filter it after the selector: `{service_name="application"} | level="error"`. Postgres error `detail` (which can hold row values) is never logged, nor are request bodies, cookies, tokens or message text. In Grafana, a log line with a `trace_id` links to its trace.
 
 Code: [`backend/src/observability/`](../backend/src/observability/) (`telemetry.js` SDK bootstrap, `logger.js`, `metrics.js`).
 
 ## Setup (once)
 
-1. In Grafana Cloud, open your stack (**My Account**):
-   - **OpenTelemetry** tile > Configure: note the OTLP endpoint and the instance ID.
-   - **Loki** tile > Details: note the URL (ending in `/loki/api/v1/push`) and the user number.
-   - **Access Policies**: create a policy with `metrics:write`, `logs:write`, `traces:write`, and a token for it.
+1. In Grafana Cloud, open your stack (**My Account**), **OpenTelemetry** tile > Configure:
+   - Create a token there (its policy has `metrics:write`, `logs:write` and `traces:write`).
+   - Note the OTLP endpoint and the instance ID. If only `OTEL_EXPORTER_OTLP_HEADERS` is shown, the instance ID is the part before the `:` once decoded: `echo '<text after Basic>' | base64 -d | cut -d: -f1`.
 2. On the VM, add to `.env` (next to `docker-compose.yml`):
    ```
    GRAFANA_CLOUD_API_TOKEN=<token>
    GRAFANA_CLOUD_OTLP_ENDPOINT=https://otlp-gateway-prod-<region>.grafana.net/otlp
    GRAFANA_CLOUD_OTLP_USER=<instance id>
-   GRAFANA_CLOUD_LOKI_URL=https://logs-prod-<n>.grafana.net/loki/api/v1/push
-   GRAFANA_CLOUD_LOKI_USER=<loki user>
    ```
 3. The next deploy starts Alloy. To start it now:
    ```bash

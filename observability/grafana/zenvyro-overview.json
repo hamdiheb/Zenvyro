@@ -1121,7 +1121,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "{service_name=\"application\", level=~\"error|warn\"}",
+          "expr": "{service_name=\"application\"} | level=~\"error|warn\"",
           "datasource": {
             "type": "loki",
             "uid": "${logs}"

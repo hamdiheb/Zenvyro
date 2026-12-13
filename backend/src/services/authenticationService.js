@@ -1,4 +1,4 @@
-import bcrypt from 'bcryptjs'
+import bcrypt from 'bcrypt'
 import { randomBytes } from 'node:crypto'
 import { pool } from '../db/databasePool.js'
 import { runInTransaction } from '../db/runInTransaction.js'
@@ -18,7 +18,9 @@ import {
 import { OWNER_ROLE } from '../utils/userRoles.js'
 import { generateSessionToken, hashSessionToken } from './sessionTokenService.js'
 
-const PASSWORD_HASH_COST = 12
+// Native bcrypt hashes on the libuv thread pool, so a sign-in does not block the event loop (#145).
+// Hashes made earlier by bcryptjs ($2a$/$2b$) verify unchanged.
+const PASSWORD_HASH_COST = environmentConfig.passwordHashCost
 // Unique among active users only (migration 014, #175).
 const EMAIL_UNIQUE_CONSTRAINT_NAME = 'users_active_email_key'
 const UNIQUE_VIOLATION_CODE = '23505'

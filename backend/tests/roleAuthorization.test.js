@@ -1,4 +1,4 @@
-import bcrypt from 'bcryptjs'
+import bcrypt from 'bcrypt'
 import request from 'supertest'
 import { app } from './helpers/testApp.js'
 import { pool } from '../src/db/databasePool.js'

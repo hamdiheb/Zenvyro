@@ -35,6 +35,14 @@ const chatMessages = meter.createCounter('zenvyro.chat.messages', {
 const autopilotOutcomes = meter.createCounter('zenvyro.autopilot.outcomes', {
   description: 'Autopilot decisions, by outcome (answered, escalated) and escalation code (none when answered)',
 })
+const rateLimitedRequests = meter.createCounter('zenvyro.http.rate_limited', {
+  description: 'Requests refused with 429 by a rate limit, by rule',
+})
+
+// A request refused by the rate limit `rule` (#145), for example 'sign-in:ip'.
+export function recordRateLimited(rule) {
+  rateLimitedRequests.add(1, { rule })
+}
 
 const COUNTRY_CODE_PATTERN = /^[A-Z]{2}$/
 const KNOWN_SENDER_TYPES = new Set(['customer', 'ai', 'agent'])
@@ -99,6 +107,22 @@ export function recordSocketConnected(kind) {
 
 export function recordSocketDisconnected(kind) {
   socketConnections.add(-1, { kind })
+}
+
+// The connection pool of this process (#178): open, idle, and queries waiting for a connection.
+// A steady waiting count above 0 means DATABASE_POOL_MAX is too low or queries are too slow.
+export function registerDatabasePoolGauges(databasePool) {
+  const connections = meter.createObservableGauge('zenvyro.db.pool.connections', {
+    description: 'Database connections of this process, by state (idle or in use)',
+  })
+  const waitingRequests = meter.createObservableGauge('zenvyro.db.pool.waiting', {
+    description: 'Queries waiting for a free database connection',
+  })
+  meter.addBatchObservableCallback((observer) => {
+    observer.observe(connections, databasePool.idleCount, { state: 'idle' })
+    observer.observe(connections, databasePool.totalCount - databasePool.idleCount, { state: 'used' })
+    observer.observe(waitingRequests, databasePool.waitingCount)
+  }, [connections, waitingRequests])
 }
 
 // Queue depth and the age of the oldest ready job, read from the jobs table at each metric export.

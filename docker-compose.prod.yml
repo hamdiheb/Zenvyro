@@ -16,6 +16,10 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4318
       OTEL_SERVICE_NAME: zenvyro-api
       OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=production,service.version=${DEPLOY_SHA:-unknown}
+      # Logged at start-up ("API started"): the deploy markers on the Grafana dashboards.
+      APP_VERSION: ${DEPLOY_SHA:-unknown}
+      # Website telemetry (Grafana Faro) is passed on to Alloy's Faro receiver, on the Docker network only.
+      FARO_RECEIVER_URL: http://alloy:12347/collect
 
   # Grafana Alloy: ships app telemetry, container logs, host and Postgres metrics to Grafana Cloud.
   # Started by the deploy only when GRAFANA_CLOUD_API_TOKEN is set in .env (profile "observability").

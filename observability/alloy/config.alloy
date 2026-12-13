@@ -120,6 +120,39 @@ otelcol.processor.transform "container_logs" {
   }
 }
 
+// ---------------------------------------------------------------- website telemetry (Grafana Faro)
+
+// The browser posts to the API (POST /api/telemetry/web), which strips personal data and forwards here over
+// the Docker network: this port is not published. Faro events become log lines (kind=event, measurement,
+// exception), sent to Loki as service_name="zenvyro-web".
+faro.receiver "web" {
+  server {
+    listen_address           = "0.0.0.0"
+    listen_port              = 12347
+    max_allowed_payload_size = "100KiB"
+
+    rate_limiting {
+      rate       = 50
+      burst_size = 100
+    }
+  }
+
+  sourcemaps {
+    download = false
+  }
+
+  output {
+    logs = [loki.process.web.receiver]
+  }
+}
+
+loki.process "web" {
+  stage.static_labels {
+    values = { service_name = "zenvyro-web" }
+  }
+  forward_to = [otelcol.receiver.loki.containers.receiver]
+}
+
 // ---------------------------------------------------------------- host and Postgres metrics
 
 prometheus.exporter.unix "host" {

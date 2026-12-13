@@ -201,6 +201,16 @@ export async function touchConversationLastMessageAt(databaseExecutor, { busines
   )
 }
 
+// A removed staff member's conversations go back to the unassigned queue (#175). Returns their ids.
+export async function unassignConversationsFromUser(databaseExecutor, { businessId, userId }) {
+  const result = await databaseExecutor.query(
+    `UPDATE conversations
+     SET assigned_agent_id = NULL, updated_at = now()
+     WHERE business_id = $1 AND assigned_agent_id = $2
+     RETURNING id`,
+    [businessId, userId],
+  )
+  return result.rows.map((row) => row.id)
 // AI-mode conversations whose customer is still waiting with nothing on the way (#176): not resolved, the
 // newest message is the customer's and older than waitedMilliseconds, and no queued or running job of
 // jobQueueName is about this conversation. Across all businesses: the Autopilot sweeper hands each one to a

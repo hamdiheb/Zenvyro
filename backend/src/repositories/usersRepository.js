@@ -11,10 +11,12 @@ export async function insertUser(databaseExecutor, { businessId, name, email, pa
   return result.rows[0]
 }
 
-// Emails are globally unique (one business per staff member), so this finds at most one user.
+// Emails are unique among active users (one business per staff member), so this finds at most one user.
+// Deactivated users (removed staff, #175) are never returned by the lookups below: they keep their rows
+// only so history still shows who did what.
 export async function findUserByEmail(databaseExecutor, email) {
   const result = await databaseExecutor.query(
-    `SELECT id, business_id, role FROM users WHERE email = $1`,
+    `SELECT id, business_id, role FROM users WHERE email = $1 AND deactivated_at IS NULL`,
     [email],
   )
   return result.rows[0] ?? null
@@ -26,18 +28,21 @@ export async function updateUserRoleInBusiness(databaseExecutor, { businessId, u
   const result = await databaseExecutor.query(
     `UPDATE users
      SET role = $3
-     WHERE id = $1 AND business_id = $2 AND role <> 'owner'
+     WHERE id = $1 AND business_id = $2 AND role <> 'owner' AND deactivated_at IS NULL
      RETURNING id, name, email, role`,
     [userId, businessId, role],
   )
   return result.rows[0] ?? null
 }
 
-// Removes a staff member from one business. Their sessions go with them (ON DELETE CASCADE);
-// conversations they were assigned become unassigned (ON DELETE SET NULL). The owner is never removed.
-export async function deleteUserInBusiness(databaseExecutor, { businessId, userId }) {
+// Removes a staff member from one business by deactivating them (#175): the row stays, so the messages,
+// approvals and versions they made keep their author. The owner is never removed. Returns 0 when there is
+// no active non-owner user with this id in the business.
+export async function deactivateUserInBusiness(databaseExecutor, { businessId, userId }) {
   const result = await databaseExecutor.query(
-    `DELETE FROM users WHERE id = $1 AND business_id = $2 AND role <> 'owner'`,
+    `UPDATE users
+     SET deactivated_at = now()
+     WHERE id = $1 AND business_id = $2 AND role <> 'owner' AND deactivated_at IS NULL`,
     [userId, businessId],
   )
   return result.rowCount
@@ -49,7 +54,7 @@ export async function findUserWithPasswordByEmail(databaseExecutor, email) {
             businesses.name AS business_name, businesses.slug AS business_slug
      FROM users
      JOIN businesses ON businesses.id = users.business_id
-     WHERE users.email = $1`,
+     WHERE users.email = $1 AND users.deactivated_at IS NULL`,
     [email],
   )
   return result.rows[0] ?? null
@@ -60,7 +65,7 @@ export async function findUserInBusiness(databaseExecutor, { businessId, userId 
   const result = await databaseExecutor.query(
     `SELECT id, business_id, name, email, role
      FROM users
-     WHERE id = $1 AND business_id = $2`,
+     WHERE id = $1 AND business_id = $2 AND deactivated_at IS NULL`,
     [userId, businessId],
   )
   return result.rows[0] ?? null
@@ -71,7 +76,7 @@ export async function findUsersForBusiness(databaseExecutor, { businessId }) {
   const result = await databaseExecutor.query(
     `SELECT id, name, email, role
      FROM users
-     WHERE business_id = $1
+     WHERE business_id = $1 AND deactivated_at IS NULL
      ORDER BY name, id`,
     [businessId],
   )

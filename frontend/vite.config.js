@@ -9,6 +9,12 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react()],
+    // The commit Vercel builds, reported with the website telemetry (see src/observability/webTelemetry.js).
+    define: {
+      'import.meta.env.VITE_APP_VERSION': JSON.stringify(
+        environmentValues.VITE_APP_VERSION || process.env.VERCEL_GIT_COMMIT_SHA || 'dev',
+      ),
+    },
     server: {
       port: 5173,
       proxy: {

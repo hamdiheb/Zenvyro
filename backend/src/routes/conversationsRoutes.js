@@ -47,7 +47,8 @@ export function createConversationsRoutes({ realtimePublisher, draftsController 
     validateSetConversationLabelsMiddleware,
     controller.setConversationLabels,
   )
-  // In Human Mode this answers 409: staff replies there go through drafts (#42). It still serves AI Mode.
+  // Answers 409 in every mode: staff replies go through drafts (#42, #149). Kept so an old client gets a clear
+  // answer instead of a 404.
   conversationsRoutes.post(
     '/:conversationId/messages',
     validateConversationIdMiddleware,

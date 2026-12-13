@@ -27,8 +27,7 @@ afterAll(async () => {
 })
 
 // One business, a staff agent and a customer with a conversation in the given status and mode.
-// AI Mode by default: there a staff message needs no draft, so these tests check the append rules themselves.
-// Human Mode staff messages need an approved draft revision (#42), tested below and in messageDrafts.test.js.
+// A staff message always needs a draft revision (#42, #149): staff tests pass one from insertDraftRevision.
 async function setUpConversation({ status = 'open', mode = 'ai' } = {}) {
   const businessResult = await pool.query(
     `INSERT INTO businesses (name, slug, widget_key) VALUES ('Append Shop', 'append-shop', 'wk_append_shop') RETURNING id`,
@@ -58,6 +57,21 @@ async function setUpConversation({ status = 'open', mode = 'ai' } = {}) {
     customerId: customerResult.rows[0].id,
     conversationId: conversationResult.rows[0].id,
   }
+}
+
+// A draft revision row for a staff message, standing in for an approved draft (the draft flow itself is tested in
+// messageDrafts.test.js). Each message needs its own revision: one revision sends one message.
+async function insertDraftRevision({ businessId, conversationId, agentId }) {
+  const draftResult = await pool.query(
+    `INSERT INTO message_drafts (business_id, conversation_id, author_user_id) VALUES ($1, $2, $3) RETURNING id`,
+    [businessId, conversationId, agentId],
+  )
+  const revisionResult = await pool.query(
+    `INSERT INTO message_draft_revisions (business_id, draft_id, revision_number, input_body)
+     VALUES ($1, $2, 1, 'Draft text') RETURNING id`,
+    [businessId, draftResult.rows[0].id],
+  )
+  return revisionResult.rows[0].id
 }
 
 async function readConversationRow(conversationId) {
@@ -100,6 +114,7 @@ describe('appendMessageInTransaction', () => {
   it('refuses an agent message to a resolved conversation with 409 and saves nothing', async () => {
     const { businessId, agentId, conversationId } = await setUpConversation({ status: 'resolved' })
     const realtimePublisher = createRecordingRealtimePublisher()
+    const sourceDraftRevisionId = await insertDraftRevision({ businessId, conversationId, agentId })
 
     const attempt = runConversationCommand({ realtimePublisher, failureMessage: FAILURE_MESSAGE }, (client) =>
       appendMessageInTransaction(client, {
@@ -108,17 +123,18 @@ describe('appendMessageInTransaction', () => {
         senderType: 'agent',
         senderId: agentId,
         body: 'Replying to a closed chat',
+        sourceDraftRevisionId,
       }),
     )
 
-    await expect(attempt).rejects.toMatchObject({ statusCode: 409 })
+    await expect(attempt).rejects.toMatchObject({ statusCode: 409, message: expect.stringMatching(/resolved/) })
     expect(await countMessages(conversationId)).toBe(0)
     expect(await readConversationRow(conversationId)).toEqual(expect.objectContaining({ status: 'resolved' }))
     expect(realtimePublisher.publishedEvents).toEqual([])
   })
 
-  it('refuses a staff message in Human Mode without a draft revision (#42), and saves nothing', async () => {
-    const { businessId, agentId, conversationId } = await setUpConversation({ mode: 'human' })
+  it.each(['human', 'ai'])('refuses a staff message without a draft revision in %s mode (#42, #149), and saves nothing', async (mode) => {
+    const { businessId, agentId, conversationId } = await setUpConversation({ mode })
     const realtimePublisher = createRecordingRealtimePublisher()
 
     const attempt = runConversationCommand({ realtimePublisher, failureMessage: FAILURE_MESSAGE }, (client) =>
@@ -245,6 +261,7 @@ describe('appendMessageInTransaction with a clientMessageId (#34)', () => {
       senderId: agentId,
       body: 'Your order has shipped',
       clientMessageId: randomUUID(),
+      sourceDraftRevisionId: await insertDraftRevision({ businessId, conversationId, agentId }),
     }
 
     const firstResult = await appendWithClientMessageId(createRecordingRealtimePublisher(), input)
@@ -267,6 +284,7 @@ describe('appendMessageInTransaction with a clientMessageId (#34)', () => {
       senderId: agentId,
       body: 'Closing this now',
       clientMessageId: randomUUID(),
+      sourceDraftRevisionId: await insertDraftRevision({ businessId, conversationId, agentId }),
     }
     const firstResult = await appendWithClientMessageId(createRecordingRealtimePublisher(), input)
     await pool.query(`UPDATE conversations SET status = 'resolved', resolved_at = now() WHERE id = $1`, [conversationId])

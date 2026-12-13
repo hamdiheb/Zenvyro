@@ -108,8 +108,10 @@ main() {
     printf '%s\n' "$DEPLOY_SHA" > .deploy/current-sha
     # Observability is optional: start or update Grafana Alloy only when Grafana Cloud is configured.
     if grep -Eq '^GRAFANA_CLOUD_API_TOKEN=.+' .env 2>/dev/null; then
+      # Recreated every time: its config (observability/alloy/config.alloy) is a mounted file, and compose
+      # does not notice when only that file changes. Telemetry pauses for a few seconds.
       log "Starting Grafana Alloy"
-      "${COMPOSE[@]}" --profile observability up -d --no-deps alloy
+      "${COMPOSE[@]}" --profile observability up -d --no-deps --force-recreate alloy
     else
       echo "GRAFANA_CLOUD_API_TOKEN is not set in .env; skipping Grafana Alloy (docs/observability.md)."
     fi

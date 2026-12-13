@@ -26,7 +26,7 @@ AVAILABILITY_OBJECTIVE = 0.995
 LATENCY_OBJECTIVE = 0.95
 LATENCY_THRESHOLD = "1"
 AUTOPILOT_OBJECTIVE = 0.99
-PLATFORM_FAILURE_CODES = "ai_failed|ai_unavailable|too_slow|not_configured|review_unavailable"
+PLATFORM_FAILURE_CODES = "ai_failed|ai_unavailable|too_slow|not_configured|review_unavailable|unanswered"
 
 BRAND_TEAL = "#15d4be"
 BRAND_BLUE = "#00b5e2"
@@ -581,6 +581,10 @@ def build_infrastructure():
         prom(f"sum(increase(pg_stat_database_deadlocks{{{database}}}[$__rate_interval]))", "deadlocks"),
         prom(f"sum(increase(pg_stat_database_conflicts{{{database}}}[$__rate_interval]))", "conflicts", ref="B"),
     ]), 8, 8)
+    layout.add(timeseries("App connection pool", [prom("sum by (job, state) (zenvyro_db_pool_connections)", "{{job}} {{state}}")],
+                          stack=True, description="Connections the API (and a separate worker) hold, by state. Capped by DATABASE_POOL_MAX."), 12, 8)
+    layout.add(timeseries("Queries waiting for a connection", [prom("sum by (job) (zenvyro_db_pool_waiting)", "{{job}}")],
+                          description="Above 0 for long: the pool is too small or queries are slow. A wait longer than DATABASE_CONNECTION_TIMEOUT_MS answers 503."), 12, 8)
 
     layout.row("Container logs")
     layout.add(logs("Logs", '{service_name=~"$service"} |~ "$search"'), 24, 12)

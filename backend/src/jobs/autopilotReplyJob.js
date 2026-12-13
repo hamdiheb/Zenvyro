@@ -5,6 +5,7 @@ import { PermanentJobError } from './jobWorker.js'
 import { findBusinessById } from '../repositories/businessesRepository.js'
 import {
   findConversationForBusiness,
+  findUnansweredAiConversations,
   lockConversationForBusiness,
   touchConversationLastMessageAt,
 } from '../repositories/conversationsRepository.js'
@@ -13,7 +14,13 @@ import { appendMessageInTransaction } from '../services/conversationMessagesServ
 import { recordAutopilotOutcome } from '../observability/metrics.js'
 import { applyConversationTransition } from '../services/conversationStateService.js'
 import { toPublicConversation } from '../services/conversationViews.js'
-import { AI_MODE, ESCALATED_STATUS, HUMAN_MODE, RESOLVED_STATUS } from '../services/conversationStateMachine.js'
+import {
+  AI_MODE,
+  AUTOPILOT_REPLY_QUEUE_NAME,
+  ESCALATED_STATUS,
+  HUMAN_MODE,
+  RESOLVED_STATUS,
+} from '../services/conversationStateMachine.js'
 import { autopilotReplyJsonSchema } from '../autopilot/replySchema.js'
 import { AUTOPILOT_REPLY_PROMPT_VERSION, buildReplyPromptMessages } from '../autopilot/buildReplyPrompt.js'
 import {
@@ -44,7 +51,10 @@ import { logger as applicationLogger } from '../observability/logger.js'
 // Exactly once: a retried job finds its message answered (step 1 or 6) and stops. A takeover cancels the queued
 // job (#43) and a running job finds mode human at step 6. A customer message that arrives mid-generation makes
 // this job's reply stale: it is discarded at step 6, and the new message's job answers both.
-// Never silent: a provider failure, a timeout or an error on the last attempt escalates with the holding message.
+// Never silent (#176): a provider failure, the reply budget running out, or an error on the last attempt
+// escalates with the holding message. The AI calls stop when the budget or the job's own timeout ends (signal).
+// When the last attempt times out or its worker dies, onPermanentFailure escalates. And the sweeper hands to a
+// person any AI-mode customer still waiting after UNANSWERED_AFTER_MILLISECONDS with no job on the way.
 
 const HISTORY_MESSAGE_COUNT = 20
 // How much of the customer's latest messages the reviewer sees: enough to judge relevance, not their instructions.
@@ -57,7 +67,11 @@ export const AUTOPILOT_REPLY_QUEUE_DEFINITION = Object.freeze({
   timeoutMilliseconds: 60_000,
   retryBaseDelayMilliseconds: 1_000,
   retryMaximumDelayMilliseconds: 4_000,
+  sweepIntervalMilliseconds: 60_000,
 })
+// Well past the burst delay, every retry and the job timeout: a customer waiting this long was missed.
+export const UNANSWERED_AFTER_MILLISECONDS = 5 * 60_000
+const SWEEP_BATCH_SIZE = 50
 
 // completeJson, reviewText, getActiveConfig and retrieveKnowledge are injected, so tests script them.
 export function createAutopilotReplyQueue({
@@ -69,8 +83,9 @@ export function createAutopilotReplyQueue({
   logger = applicationLogger,
   now = Date.now,
   replyBudgetMilliseconds = AUTOPILOT_REPLY_BUDGET_MILLISECONDS,
+  unansweredAfterMilliseconds = UNANSWERED_AFTER_MILLISECONDS,
 }) {
-  async function handle(job) {
+  async function handle(job, { signal } = {}) {
     const { conversationId, customerMessageId } = job.payload ?? {}
     const businessId = job.businessId
     if (!isValidUuid(businessId) || !isValidUuid(conversationId) || !isValidUuid(customerMessageId)) {
@@ -87,14 +102,15 @@ export function createAutopilotReplyQueue({
     const isFinalAttempt = job.attemptCount >= job.maximumAttemptCount
     publishTyping(target, true)
     try {
-      const outcome = await composeReply(target)
+      const outcome = await composeReply(target, signal)
       if (outcome.escalation) {
         await escalate(target, outcome.escalation)
       } else {
         await sendReply(target, outcome)
       }
     } catch (error) {
-      if (!isFinalAttempt) {
+      // The job's own timeout: the worker has recorded it already, and its onPermanentFailure escalates.
+      if (!isFinalAttempt || signal?.aborted) {
         throw error
       }
       logger.error(`Autopilot reply for conversation ${conversationId} failed for good, escalating:`, error)
@@ -104,9 +120,51 @@ export function createAutopilotReplyQueue({
     }
   }
 
+  // The last attempt timed out or lost its worker: the customer must not be left without an answer.
+  async function onPermanentFailure(job) {
+    const { conversationId, customerMessageId } = job.payload ?? {}
+    if (!isValidUuid(job.businessId) || !isValidUuid(conversationId) || !isValidUuid(customerMessageId)) {
+      return
+    }
+    await escalate(
+      { businessId: job.businessId, conversationId, customerMessageId },
+      platformEscalation('ai_failed', ESCALATION_REASONS.aiFailed),
+    )
+  }
+
+  // The safety net: customers waiting in AI mode with no job to answer them (a lost enqueue, a bug).
+  async function sweep() {
+    const unansweredRows = await findUnansweredAiConversations(pool, {
+      waitedMilliseconds: unansweredAfterMilliseconds,
+      jobQueueName: AUTOPILOT_REPLY_QUEUE_NAME,
+      rowLimit: SWEEP_BATCH_SIZE,
+    })
+    for (const unansweredRow of unansweredRows) {
+      const target = {
+        businessId: unansweredRow.business_id,
+        conversationId: unansweredRow.conversation_id,
+        customerMessageId: unansweredRow.customer_message_id,
+      }
+      try {
+        await escalate(target, platformEscalation('unanswered', ESCALATION_REASONS.unanswered))
+      } catch (error) {
+        logger.error(`The Autopilot sweep could not escalate conversation ${target.conversationId}:`, error)
+      }
+    }
+  }
+
   // Steps 3 to 5. Returns { body, aiRunId } to send, or { escalation }.
-  async function composeReply({ businessId, conversationId }) {
+  // jobSignal aborts when the job times out; the reply budget adds its own deadline for the AI calls.
+  async function composeReply({ businessId, conversationId }, jobSignal) {
     const startedAt = now()
+    const budgetSignal = AbortSignal.timeout(replyBudgetMilliseconds)
+    const aiSignal = jobSignal ? AbortSignal.any([jobSignal, budgetSignal]) : budgetSignal
+    // After an aborted AI call: the job's timeout ends the attempt, the budget hands over to a person.
+    function abortedOutcome() {
+      jobSignal?.throwIfAborted()
+      return budgetSignal.aborted ? { escalation: platformEscalation('too_slow', ESCALATION_REASONS.tooSlow) } : null
+    }
+
     const configVersion = await getActiveConfig({ businessId })
     if (!configVersion) {
       return { escalation: platformEscalation('not_configured', ESCALATION_REASONS.notConfigured) }
@@ -140,6 +198,7 @@ export function createAutopilotReplyQueue({
         }),
         jsonSchema: autopilotReplyJsonSchema,
         modelTier: 'reply',
+        signal: aiSignal,
         audit: {
           businessId,
           conversationId,
@@ -149,6 +208,10 @@ export function createAutopilotReplyQueue({
         },
       })
     } catch (error) {
+      const outcome = abortedOutcome()
+      if (outcome) {
+        return outcome
+      }
       // The client already tried every model of the chain with retries. Waiting longer leaves the customer alone.
       if (error?.name === 'AiProviderError') {
         return { escalation: platformEscalation('ai_unavailable', ESCALATION_REASONS.aiUnavailable) }
@@ -171,6 +234,7 @@ export function createAutopilotReplyQueue({
       configVersionId: configVersion.id,
       text: output.reply,
       purpose: 'ai_reply',
+      signal: aiSignal,
       conversationContext: {
         conversationId,
         // The reviewer judges the reply against the rules. It sees only a short excerpt of what the customer
@@ -183,6 +247,11 @@ export function createAutopilotReplyQueue({
       },
     })
 
+    // An aborted review returns a partial verdict; it must not count as the review's own decision.
+    const abortedReviewOutcome = abortedOutcome()
+    if (abortedReviewOutcome) {
+      return abortedReviewOutcome
+    }
     const reviewDecision = decideAfterReview({ verdict, reply: output.reply })
     if (reviewDecision.escalate) {
       return { escalation: reviewDecision.escalate }
@@ -261,7 +330,7 @@ export function createAutopilotReplyQueue({
     realtimePublisher.publish([{ type: 'conversation.ai_typing', businessId, conversationId, isTyping }])
   }
 
-  return { ...AUTOPILOT_REPLY_QUEUE_DEFINITION, handle }
+  return { ...AUTOPILOT_REPLY_QUEUE_DEFINITION, handle, onPermanentFailure, sweep }
 }
 
 function isStillToAnswer(conversationRow, newestMessageRow, customerMessageId) {

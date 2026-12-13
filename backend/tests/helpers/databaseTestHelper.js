@@ -55,7 +55,7 @@ export async function prepareTestDatabase() {
 // Empties the tables the tests write to. Cascades to users, sessions, invitations and conversations.
 // jobs is listed too: platform jobs (business_id NULL) are not reached by the cascade.
 export async function clearTestDatabase() {
-  await pool.query('TRUNCATE TABLE businesses, jobs CASCADE')
+  await pool.query('TRUNCATE TABLE businesses, jobs, rate_limit_counters CASCADE')
 }
 
 export async function closeTestDatabase() {

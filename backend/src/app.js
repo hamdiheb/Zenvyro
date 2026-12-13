@@ -20,9 +20,10 @@ import { createHealthRoutes } from './routes/healthRoutes.js'
 import { createWebTelemetryRoutes } from './routes/webTelemetryRoutes.js'
 import { pool } from './db/databasePool.js'
 
-// Builds the whole HTTP app. The realtime publisher is the only thing a caller chooses: the server passes a
-// Socket.IO publisher, tests pass a no-op or a recording one. Each call returns a new, independent app.
-export function createApp({ realtimePublisher }) {
+// Builds the whole HTTP app. The server passes a Socket.IO publisher, tests pass a no-op or a recording one.
+// readiness (optional): turns /health/ready to 503 when a graceful shutdown starts (src/lifecycle/gracefulShutdown.js).
+// Each call returns a new, independent app.
+export function createApp({ realtimePublisher, readiness }) {
   const app = express()
 
   // Behind a load balancer, req.ip must be the visitor's address, not the proxy's (see TRUST_PROXY_HOP_COUNT).
@@ -32,7 +33,7 @@ export function createApp({ realtimePublisher }) {
   app.use(requestIdMiddleware)
 
   // Before CORS and body parsing: health checks come from the server itself, never from a browser.
-  app.use('/health', createHealthRoutes({ pool }))
+  app.use('/health', createHealthRoutes({ pool, readiness }))
 
   // The widget runs on other websites, so its routes accept any origin. They use a bearer token,
   // not the cookie, so no credentials are allowed. The staff allowlist below does not apply to them.

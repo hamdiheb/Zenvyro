@@ -12,8 +12,9 @@ function rejectAfter(milliseconds) {
 // so the Vercel proxy never exposes them; they are called on the server itself.
 // - /health/live: the process is up and the event loop answers. No dependency is checked, so a database
 //   outage never makes the container restart in a loop.
-// - /health/ready: the API can serve traffic, which needs the database. 503 otherwise.
-export function createHealthRoutes({ pool }) {
+// - /health/ready: the API can serve traffic, which needs the database. 503 otherwise, and 503 as soon as a
+//   graceful shutdown starts (readiness, #177).
+export function createHealthRoutes({ pool, readiness }) {
   const router = Router()
 
   router.get('/live', (_request, response) => {
@@ -21,6 +22,10 @@ export function createHealthRoutes({ pool }) {
   })
 
   router.get('/ready', async (_request, response) => {
+    if (readiness && !readiness.isReady()) {
+      response.status(503).json({ status: 'stopping' })
+      return
+    }
     try {
       await Promise.race([pool.query('SELECT 1'), rejectAfter(DATABASE_CHECK_TIMEOUT_MILLISECONDS)])
       response.json({ status: 'ok', checks: { database: 'ok' } })

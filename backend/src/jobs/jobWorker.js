@@ -24,10 +24,18 @@ import { recordJobAttempt } from '../observability/metrics.js'
 //   concurrency                    jobs of this queue that run at once in this worker. Default 5.
 //   perBusinessConcurrency         jobs of one business that run at once in this queue, across all workers.
 //                                  Default 2.
-//   timeoutMilliseconds            how long one attempt may take. Also the lease: after it, any worker may
-//                                  take the job back. Default 60 s.
+//   timeoutMilliseconds            how long one attempt may take. The lease is this plus LEASE_GRACE_MILLISECONDS,
+//                                  so the worker records its own timeout before any other worker may take the
+//                                  job back (#176). Default 60 s.
 //   retryBaseDelayMilliseconds     delay before the first retry; it doubles each attempt. Default 1 s.
 //   retryMaximumDelayMilliseconds  upper bound of that delay. Default 5 min.
+//   onPermanentFailure(job)        optional. Runs once a job has failed for good: its last attempt failed or
+//                                  timed out, or its worker died on the last attempt. For work that must not
+//                                  end in silence, such as handing an unanswered customer to a person (#176).
+//                                  Must be idempotent. Its errors are logged, never thrown.
+//   sweep()                        optional. Runs every sweepIntervalMilliseconds (default 60 s) to repair
+//                                  what jobs alone cannot, such as work whose job was never enqueued.
+//                                  Its errors are logged, never thrown.
 //
 // How work is found: a NOTIFY from enqueueJob wakes the queue at once, a poll every pollIntervalMilliseconds
 // catches delayed jobs and missed notifications, and a reaper every reapIntervalMilliseconds puts back jobs
@@ -40,6 +48,9 @@ const DEFAULT_QUEUE_DEFINITION = Object.freeze({
   retryBaseDelayMilliseconds: 1_000,
   retryMaximumDelayMilliseconds: 5 * 60_000,
 })
+// Time between an attempt's own timeout and the end of its lease, so the timeout is always recorded first.
+export const LEASE_GRACE_MILLISECONDS = 5_000
+const DEFAULT_SWEEP_INTERVAL_MILLISECONDS = 60_000
 const LISTENER_RECONNECT_DELAY_MILLISECONDS = 5_000
 const MAXIMUM_ERROR_MESSAGE_LENGTH = 2_000
 
@@ -75,10 +86,13 @@ export function computeRetryDelayMilliseconds(
 export function createJobWorker({
   pool,
   connectionString,
+  // TLS options for the LISTEN connection, the same as the pool's (environmentConfig.databasePool.ssl).
+  ssl = false,
   handlers,
   workerId = `${hostname()}:${process.pid}:${randomUUID().slice(0, 8)}`,
   pollIntervalMilliseconds = 5_000,
   reapIntervalMilliseconds = 15_000,
+  leaseGraceMilliseconds = LEASE_GRACE_MILLISECONDS,
   logger = applicationLogger,
 }) {
   const queues = new Map(
@@ -104,6 +118,7 @@ export function createJobWorker({
   let isRunning = false
   let pollTimer = null
   let reapTimer = null
+  let sweepTimers = []
   let listenerClient = null
   let listenerReconnectTimer = null
 
@@ -122,7 +137,7 @@ export function createJobWorker({
           const jobRow = await claimNextJob(pool, {
             queueName: queue.queueName,
             workerId,
-            leaseMilliseconds: queue.timeoutMilliseconds,
+            leaseMilliseconds: queue.timeoutMilliseconds + leaseGraceMilliseconds,
             perBusinessConcurrency: queue.perBusinessConcurrency,
           })
           if (!jobRow) {
@@ -205,12 +220,34 @@ export function createJobWorker({
     }
 
     try {
-      await failJob(pool, { jobId: jobRow.id, leaseToken: jobRow.lease_token, errorMessage, retryDelayMilliseconds })
+      const isRecorded = await failJob(pool, { jobId: jobRow.id, leaseToken: jobRow.lease_token, errorMessage, retryDelayMilliseconds })
+      if (isFinalAttempt && isRecorded) {
+        await runPermanentFailureHook(queue, toJob({ ...jobRow, status: 'failed' }))
+      }
     } catch (recordError) {
-      // The lease will expire and the reaper puts the job back.
+      // The lease will expire and the reaper puts the job back (or fails it, and runs the hook then).
       logger.error(`Job worker ${workerId} could not record the failure of job ${jobRow.id}:`, recordError.message)
     }
     return isFinalAttempt
+  }
+
+  async function runPermanentFailureHook(queue, job) {
+    if (typeof queue?.onPermanentFailure !== 'function') {
+      return
+    }
+    try {
+      await queue.onPermanentFailure(job)
+    } catch (error) {
+      logger.error(`The permanent-failure hook of job ${job.id} (${job.queueName}) failed:`, error)
+    }
+  }
+
+  async function sweepQueue(queue) {
+    try {
+      await queue.sweep()
+    } catch (error) {
+      logger.error(`The sweep of queue ${queue.queueName} failed:`, error)
+    }
   }
 
   async function reap() {
@@ -218,6 +255,9 @@ export function createJobWorker({
       const reapedRows = await reapExpiredJobs(pool)
       for (const reapedRow of reapedRows) {
         logger.warn(`Job ${reapedRow.id} (${reapedRow.queue_name}) lost its worker; now ${reapedRow.status}.`)
+        if (reapedRow.status === 'failed') {
+          await runPermanentFailureHook(queues.get(reapedRow.queue_name), toJob(reapedRow))
+        }
       }
       if (reapedRows.length > 0) {
         fillAllQueues()
@@ -229,7 +269,7 @@ export function createJobWorker({
 
   // A dedicated connection, not one from the pool: LISTEN needs a session that stays open.
   async function connectListener() {
-    const client = new Client({ connectionString })
+    const client = new Client({ connectionString, ssl })
     client.on('notification', (notification) => {
       const queue = queues.get(notification.payload)
       if (queue && isRunning) {
@@ -275,6 +315,9 @@ export function createJobWorker({
     await connectListener()
     pollTimer = setInterval(fillAllQueues, pollIntervalMilliseconds)
     reapTimer = setInterval(reap, reapIntervalMilliseconds)
+    sweepTimers = [...queues.values()]
+      .filter((queue) => typeof queue.sweep === 'function')
+      .map((queue) => setInterval(() => sweepQueue(queue), queue.sweepIntervalMilliseconds ?? DEFAULT_SWEEP_INTERVAL_MILLISECONDS))
     await reap()
     fillAllQueues()
     logger.log?.(`Job worker ${workerId} started for queues: ${[...queues.keys()].join(', ') || '(none)'}`)
@@ -289,6 +332,8 @@ export function createJobWorker({
     isRunning = false
     clearInterval(pollTimer)
     clearInterval(reapTimer)
+    sweepTimers.forEach(clearInterval)
+    sweepTimers = []
     clearTimeout(listenerReconnectTimer)
     listenerReconnectTimer = null
     if (listenerClient) {

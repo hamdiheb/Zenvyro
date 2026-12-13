@@ -162,7 +162,7 @@ export async function reapExpiredJobs(databaseExecutor) {
          last_error = $1,
          locked_by = NULL, locked_until = NULL, lease_token = NULL
      WHERE status = 'running' AND locked_until < now()
-     RETURNING id, queue_name, status`,
+     RETURNING ${JOB_COLUMNS_SQL}`,
     [LEASE_EXPIRED_ERROR_MESSAGE],
   )
   return result.rows

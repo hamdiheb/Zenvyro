@@ -1,0 +1,84 @@
+import { createPostgresRateLimiter } from './postgresRateLimiter.js'
+import { logger } from '../observability/logger.js'
+import { recordRateLimited } from '../observability/metrics.js'
+
+// Express middleware for the rate limits of one route (#145). Each rule has:
+//   name               shown in logs and metrics, for example 'sign-in:ip'
+//   limit              hits allowed per window
+//   windowMilliseconds the window length
+//   key(request)       what is counted: an IP, an email, a widget key. A rule whose key is empty is skipped.
+//   countOnStatus      optional: count only responses with these status codes (for example [401], so only
+//                      failed sign-ins count towards an account's lockout). Checked before the request runs,
+//                      counted after it answers.
+// Over the limit: 429 with Retry-After, before any work (and before any password hashing).
+
+const DEFAULT_MESSAGE = 'Too many requests. Please wait a moment and try again.'
+
+let sharedLimiter = null
+function getSharedLimiter() {
+  sharedLimiter ??= createPostgresRateLimiter()
+  return sharedLimiter
+}
+
+export function rateLimit(rules, { limiter, message = DEFAULT_MESSAGE } = {}) {
+  return async function rateLimitMiddleware(request, response, nextFunction) {
+    const activeLimiter = limiter ?? getSharedLimiter()
+    try {
+      for (const rule of rules) {
+        const keyValue = rule.key(request)
+        if (!keyValue) {
+          continue
+        }
+        const key = `${rule.name}:${String(keyValue).toLowerCase()}`
+        const decision = rule.countOnStatus
+          ? await activeLimiter.check(key, rule)
+          : await activeLimiter.consume(key, rule)
+        if (!decision.isAllowed) {
+          recordRateLimited(rule.name)
+          logger.warn(`Rate limit ${rule.name} reached`, { path: request.baseUrl + request.path, requestId: request.requestId })
+          response.set('Retry-After', String(decision.retryAfterSeconds))
+          response.status(429).json({ error: message })
+          return
+        }
+        if (rule.countOnStatus) {
+          response.on('finish', () => {
+            if (rule.countOnStatus.includes(response.statusCode)) {
+              activeLimiter.consume(key, rule)
+            }
+          })
+        }
+      }
+    } catch (error) {
+      nextFunction(error)
+      return
+    }
+    nextFunction()
+  }
+}
+
+const MINUTE = 60_000
+
+// The limits of each public route. The IP is request.ip, so TRUST_PROXY_HOP_COUNT must be right in production.
+export const RATE_LIMIT_RULES = Object.freeze({
+  signIn: [
+    { name: 'sign-in:ip', limit: 50, windowMilliseconds: 15 * MINUTE, key: (request) => request.ip },
+    // Lockout of one account after repeated wrong passwords, whatever the IP.
+    {
+      name: 'sign-in:email-failures',
+      limit: 5,
+      windowMilliseconds: 15 * MINUTE,
+      key: (request) => request.body?.email,
+      countOnStatus: [401],
+    },
+  ],
+  signUp: [{ name: 'sign-up:ip', limit: 10, windowMilliseconds: 60 * MINUTE, key: (request) => request.ip }],
+  acceptInvitation: [{ name: 'accept-invitation:ip', limit: 20, windowMilliseconds: 15 * MINUTE, key: (request) => request.ip }],
+  startWidgetSession: [
+    { name: 'widget-session:ip', limit: 30, windowMilliseconds: 10 * MINUTE, key: (request) => request.ip },
+    { name: 'widget-session:widget-key', limit: 600, windowMilliseconds: 10 * MINUTE, key: (request) => request.body?.widgetKey },
+  ],
+  postWidgetMessage: [
+    { name: 'widget-message:session', limit: 30, windowMilliseconds: MINUTE, key: (request) => request.widgetSession?.id },
+    { name: 'widget-message:ip', limit: 120, windowMilliseconds: MINUTE, key: (request) => request.ip },
+  ],
+})

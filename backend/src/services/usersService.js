@@ -8,9 +8,10 @@ import {
   findUserByEmail,
   findUserInBusiness,
   updateUserRoleInBusiness,
-  deleteUserInBusiness,
+  deactivateUserInBusiness,
 } from '../repositories/usersRepository.js'
 import { deleteSessionsForUser } from '../repositories/sessionsRepository.js'
+import { unassignConversationsFromUser } from '../repositories/conversationsRepository.js'
 import {
   deleteOpenInvitationForEmail,
   insertInvitation,
@@ -127,8 +128,9 @@ export async function changeStaffMemberRole({ businessId, actingUserId, userId, 
   })
 }
 
-// Removes another staff member. Their sessions are deleted with them (ON DELETE CASCADE).
-// The owner and yourself cannot be removed.
+// Removes another staff member (#175): they are deactivated, not deleted, so the replies, approvals and
+// versions they made keep their author. In one transaction: no more sign-in, every session ends, and their
+// conversations go back to the unassigned queue. The owner and yourself cannot be removed.
 export async function removeStaffMember({ businessId, actingUserId, userId }) {
   if (userId === actingUserId) {
     throw new ApplicationError(403, 'You cannot remove yourself.')
@@ -142,8 +144,12 @@ export async function removeStaffMember({ businessId, actingUserId, userId }) {
     throw new ApplicationError(403, 'The owner cannot be removed.')
   }
 
-  const deletedCount = await deleteUserInBusiness(pool, { businessId, userId })
-  if (deletedCount === 0) {
-    throw new ApplicationError(404, STAFF_MEMBER_NOT_FOUND_MESSAGE)
-  }
+  await runInTransaction(async (client) => {
+    const deactivatedCount = await deactivateUserInBusiness(client, { businessId, userId })
+    if (deactivatedCount === 0) {
+      throw new ApplicationError(404, STAFF_MEMBER_NOT_FOUND_MESSAGE)
+    }
+    await deleteSessionsForUser(client, userId)
+    await unassignConversationsFromUser(client, { businessId, userId })
+  })
 }

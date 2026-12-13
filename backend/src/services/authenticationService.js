@@ -19,7 +19,8 @@ import { OWNER_ROLE } from '../utils/userRoles.js'
 import { generateSessionToken, hashSessionToken } from './sessionTokenService.js'
 
 const PASSWORD_HASH_COST = 12
-const EMAIL_UNIQUE_CONSTRAINT_NAME = 'users_email_key'
+// Unique among active users only (migration 014, #175).
+const EMAIL_UNIQUE_CONSTRAINT_NAME = 'users_active_email_key'
 const UNIQUE_VIOLATION_CODE = '23505'
 const INVALID_CREDENTIALS_MESSAGE = 'Email or password is incorrect.'
 const INVALID_INVITATION_MESSAGE = 'This invitation link is invalid, already used or expired.'

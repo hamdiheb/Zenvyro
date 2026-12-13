@@ -365,6 +365,59 @@ describe('job worker', () => {
     expect(receivedSignal.aborted).toBe(true)
   })
 
+  it('runs the permanent-failure hook once, after the last attempt fails', async () => {
+    const failedJobs = []
+    await startWorker({
+      [TEST_QUEUE_NAME]: {
+        retryBaseDelayMilliseconds: 1,
+        retryMaximumDelayMilliseconds: 1,
+        handle: async () => { throw new Error('still broken') },
+        onPermanentFailure: async (job) => { failedJobs.push(job) },
+      },
+    })
+    const { job } = await enqueueCommitted({ maximumAttemptCount: 2, payload: { conversationId: 'c-1' } })
+
+    await waitForJobStatus(job.id, 'failed')
+    await waitFor(async () => failedJobs.length === 1)
+    expect(failedJobs[0]).toMatchObject({ id: job.id, status: 'failed', attemptCount: 2, payload: { conversationId: 'c-1' } })
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(failedJobs).toHaveLength(1)
+  })
+
+  it('runs the permanent-failure hook for a timed-out last attempt, and a hook error does not stop the worker', async () => {
+    const failedJobIds = []
+    await startWorker({
+      [TEST_QUEUE_NAME]: {
+        timeoutMilliseconds: 50,
+        handle: (job) => (job.payload.hangs ? new Promise(() => {}) : Promise.resolve()),
+        onPermanentFailure: async (job) => {
+          failedJobIds.push(job.id)
+          throw new Error('hook broke')
+        },
+      },
+    })
+    const { job: hangingJob } = await enqueueCommitted({ maximumAttemptCount: 1, payload: { hangs: true } })
+    await waitFor(async () => failedJobIds.includes(hangingJob.id))
+
+    const { job: nextJob } = await enqueueCommitted({ payload: { hangs: false } })
+    await waitForJobStatus(nextJob.id, 'succeeded')
+  })
+
+  it('runs each queue\'s sweep on its interval', async () => {
+    let sweepCount = 0
+    await startWorker({
+      [TEST_QUEUE_NAME]: {
+        handle: async () => {},
+        sweepIntervalMilliseconds: 20,
+        sweep: async () => {
+          sweepCount += 1
+          if (sweepCount === 1) throw new Error('first sweep broke')
+        },
+      },
+    })
+    await waitFor(async () => sweepCount >= 3)
+  })
+
   it('caps the running jobs of one business so others are not starved', async () => {
     const busyBusinessId = await createBusiness('busy-tenant')
     const quietBusinessId = await createBusiness('quiet-tenant')
@@ -476,7 +529,8 @@ describe('worker loss (visibility timeout)', () => {
     await new Promise((resolve) => setTimeout(resolve, 20))
 
     const reapedRows = await reapExpiredJobs(pool)
-    expect(reapedRows).toEqual([{ id: job.id, queue_name: TEST_QUEUE_NAME, status: 'queued' }])
+    expect(reapedRows).toHaveLength(1)
+    expect(reapedRows[0]).toMatchObject({ id: job.id, queue_name: TEST_QUEUE_NAME, status: 'queued' })
     const freshClaim = await claimNextJob(pool, { ...claimOptions, workerId: 'fresh', leaseMilliseconds: 60_000 })
 
     expect(await completeJob(pool, { jobId: job.id, leaseToken: slowClaim.lease_token })).toBe(false)
@@ -492,6 +546,19 @@ describe('worker loss (visibility timeout)', () => {
 
     await reapExpiredJobs(pool)
     expect(await findJob(job.id)).toMatchObject({ status: 'failed', attempt_count: 1 })
+  })
+
+  it('runs the permanent-failure hook of a job the reaper fails', async () => {
+    const { job } = await enqueueCommitted({ maximumAttemptCount: 1 })
+    await claimNextJob(pool, { queueName: TEST_QUEUE_NAME, workerId: 'dead', leaseMilliseconds: 1, perBusinessConcurrency: 1 })
+    await new Promise((resolve) => setTimeout(resolve, 20))
+
+    const failedJobs = []
+    await startWorker({
+      [TEST_QUEUE_NAME]: { handle: async () => {}, onPermanentFailure: async (failedJob) => { failedJobs.push(failedJob) } },
+    })
+    await waitFor(async () => failedJobs.length === 1)
+    expect(failedJobs[0]).toMatchObject({ id: job.id, status: 'failed', queueName: TEST_QUEUE_NAME })
   })
 })
 

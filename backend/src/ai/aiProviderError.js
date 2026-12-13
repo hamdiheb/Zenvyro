@@ -10,6 +10,9 @@ export const AI_ERROR_CODES = Object.freeze({
   circuitOpen: 'circuit_open',
   notConfigured: 'not_configured',
   allModelsFailed: 'all_models_failed',
+  // The caller stopped waiting (its job timed out or the process is shutting down, #176). Says nothing about
+  // the model's health and is never retried.
+  cancelled: 'cancelled',
 })
 
 const RETRYABLE_CODES = new Set([

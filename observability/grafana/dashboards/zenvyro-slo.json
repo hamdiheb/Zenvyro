@@ -686,7 +686,7 @@
             "type": "prometheus",
             "uid": "${metrics}"
           },
-          "expr": "1 - ((sum(increase(zenvyro_autopilot_outcomes_total{outcome=\"escalated\",code=~\"ai_failed|ai_unavailable|too_slow|not_configured|review_unavailable\"}[30d])) or vector(0)) / sum(increase(zenvyro_autopilot_outcomes_total[30d])))",
+          "expr": "1 - ((sum(increase(zenvyro_autopilot_outcomes_total{outcome=\"escalated\",code=~\"ai_failed|ai_unavailable|too_slow|not_configured|review_unavailable|unanswered\"}[30d])) or vector(0)) / sum(increase(zenvyro_autopilot_outcomes_total[30d])))",
           "legendFormat": "",
           "refId": "A",
           "instant": true,
@@ -747,7 +747,7 @@
             "type": "prometheus",
             "uid": "${metrics}"
           },
-          "expr": "1 - ((sum(increase(zenvyro_autopilot_outcomes_total{outcome=\"escalated\",code=~\"ai_failed|ai_unavailable|too_slow|not_configured|review_unavailable\"}[30d])) or vector(0)) / sum(increase(zenvyro_autopilot_outcomes_total[30d]))) / 0.010000000000000009",
+          "expr": "1 - ((sum(increase(zenvyro_autopilot_outcomes_total{outcome=\"escalated\",code=~\"ai_failed|ai_unavailable|too_slow|not_configured|review_unavailable|unanswered\"}[30d])) or vector(0)) / sum(increase(zenvyro_autopilot_outcomes_total[30d]))) / 0.010000000000000009",
           "legendFormat": "",
           "refId": "A",
           "instant": true,
@@ -807,7 +807,7 @@
             "type": "prometheus",
             "uid": "${metrics}"
           },
-          "expr": "((sum(increase(zenvyro_autopilot_outcomes_total{outcome=\"escalated\",code=~\"ai_failed|ai_unavailable|too_slow|not_configured|review_unavailable\"}[1h])) or vector(0)) / sum(increase(zenvyro_autopilot_outcomes_total[1h]))) / 0.010000000000000009",
+          "expr": "((sum(increase(zenvyro_autopilot_outcomes_total{outcome=\"escalated\",code=~\"ai_failed|ai_unavailable|too_slow|not_configured|review_unavailable|unanswered\"}[1h])) or vector(0)) / sum(increase(zenvyro_autopilot_outcomes_total[1h]))) / 0.010000000000000009",
           "legendFormat": "1 h",
           "refId": "A",
           "instant": true,
@@ -818,7 +818,7 @@
             "type": "prometheus",
             "uid": "${metrics}"
           },
-          "expr": "((sum(increase(zenvyro_autopilot_outcomes_total{outcome=\"escalated\",code=~\"ai_failed|ai_unavailable|too_slow|not_configured|review_unavailable\"}[6h])) or vector(0)) / sum(increase(zenvyro_autopilot_outcomes_total[6h]))) / 0.010000000000000009",
+          "expr": "((sum(increase(zenvyro_autopilot_outcomes_total{outcome=\"escalated\",code=~\"ai_failed|ai_unavailable|too_slow|not_configured|review_unavailable|unanswered\"}[6h])) or vector(0)) / sum(increase(zenvyro_autopilot_outcomes_total[6h]))) / 0.010000000000000009",
           "legendFormat": "6 h",
           "refId": "B",
           "instant": true,
@@ -883,7 +883,7 @@
             "type": "prometheus",
             "uid": "${metrics}"
           },
-          "expr": "1 - ((sum(increase(zenvyro_autopilot_outcomes_total{outcome=\"escalated\",code=~\"ai_failed|ai_unavailable|too_slow|not_configured|review_unavailable\"}[30d])) or vector(0)) / sum(increase(zenvyro_autopilot_outcomes_total[30d]))) / 0.010000000000000009",
+          "expr": "1 - ((sum(increase(zenvyro_autopilot_outcomes_total{outcome=\"escalated\",code=~\"ai_failed|ai_unavailable|too_slow|not_configured|review_unavailable|unanswered\"}[30d])) or vector(0)) / sum(increase(zenvyro_autopilot_outcomes_total[30d]))) / 0.010000000000000009",
           "legendFormat": "budget left",
           "refId": "A"
         }

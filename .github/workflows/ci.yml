@@ -82,11 +82,11 @@ jobs:
           cache-to: type=gha,mode=max,scope=backend
 
   dependency-audit:
-    name: Dependency audit (report only)
+    name: Dependency audit
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    # Report only until the known socket.io / engine.io / ws advisories are fixed; then make it blocking.
-    continue-on-error: true
+    # Blocking: a high or critical advisory in a production dependency fails CI, so it cannot be deployed.
+    # Development-only tools (Jest, ESLint, Vite) are not audited here.
     strategy:
       fail-fast: false
       matrix:

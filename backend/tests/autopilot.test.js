@@ -68,6 +68,7 @@ function buildQueue({
   config = buildConfig(),
   articles = [SHIPPING_ARTICLE],
   now,
+  replyBudgetMilliseconds,
 } = {}) {
   const calls = { generation: [], review: [], retrieval: [] }
   const queue = createAutopilotReplyQueue({
@@ -88,6 +89,7 @@ function buildQueue({
     realtimePublisher,
     logger: silentLogger,
     ...(now ? { now } : {}),
+    ...(replyBudgetMilliseconds ? { replyBudgetMilliseconds } : {}),
   })
   return { queue, calls }
 }
@@ -389,6 +391,73 @@ describe('autopilot_reply job', () => {
     await runJobFor(queue, message.id, { attempt: 'final' })
     expect(await readConversation(conversationId)).toMatchObject({ mode: 'human', status: 'escalated' })
     expect((await readMessages(conversationId)).at(-1).body).toBe(HOLDING_MESSAGE)
+  })
+
+  // A generation that only ends when its signal aborts, like a hung provider call (#176).
+  function generateUntilAborted(input) {
+    return new Promise((_resolve, reject) => {
+      input.signal.addEventListener('abort', () => reject(new AiProviderError(AI_ERROR_CODES.cancelled, 'cancelled')), { once: true })
+    })
+  }
+
+  it('stops the AI call when the reply budget ends, and hands over to a person', async () => {
+    const { conversationId, sessionToken } = await startAiModeChat()
+    const message = await sendVisitorMessage(sessionToken, 'Do you ship to Spain?')
+    const { queue } = buildQueue({ replyBudgetMilliseconds: 50, generate: generateUntilAborted })
+
+    await runJobFor(queue, message.id)
+    expect(await readConversation(conversationId)).toMatchObject({ mode: 'human', status: 'escalated' })
+    expect((await readConversation(conversationId)).escalation_reason).toMatch(/too long/)
+  })
+
+  it('stops the AI call when the job times out, and leaves the escalation to the worker', async () => {
+    const { conversationId, sessionToken } = await startAiModeChat()
+    const message = await sendVisitorMessage(sessionToken, 'Do you ship to Spain?')
+    const { queue, calls } = buildQueue({ generate: generateUntilAborted })
+    const job = await findAutopilotJobFor(message.id)
+    const jobAbortController = new AbortController()
+    setTimeout(() => jobAbortController.abort(new Error('job timed out')), 30)
+
+    await expect(
+      queue.handle({ ...job, attemptCount: job.maximumAttemptCount }, { signal: jobAbortController.signal }),
+    ).rejects.toThrow('job timed out')
+    expect(calls.generation[0].signal.aborted).toBe(true)
+    expect(await readConversation(conversationId)).toMatchObject({ mode: 'ai' })
+  })
+
+  it('escalates once when the last attempt failed for good (onPermanentFailure)', async () => {
+    const { conversationId, sessionToken } = await startAiModeChat()
+    const message = await sendVisitorMessage(sessionToken, 'Do you ship to Spain?')
+    const { queue } = buildQueue()
+    const job = await findAutopilotJobFor(message.id)
+
+    await queue.onPermanentFailure(job)
+    await queue.onPermanentFailure(job)
+
+    expect(await readConversation(conversationId)).toMatchObject({ mode: 'human', status: 'escalated' })
+    expect((await readConversation(conversationId)).escalation_reason).toMatch(/internal error/)
+    const holdingMessages = (await readMessages(conversationId)).filter((row) => row.body === HOLDING_MESSAGE)
+    expect(holdingMessages).toHaveLength(1)
+  })
+
+  it('sweeps a customer left waiting with no job to a person, and skips one whose job is still queued', async () => {
+    const forgotten = await startAiModeChat('forgotten')
+    const forgottenMessage = await sendVisitorMessage(forgotten.sessionToken, 'Hello?')
+    const waiting = await startAiModeChat('waiting')
+    await sendVisitorMessage(waiting.sessionToken, 'Hello?')
+    // Both customers wrote 10 minutes ago; only the forgotten one lost its job.
+    for (const { conversationId } of [forgotten, waiting]) {
+      await pool.query(`UPDATE messages SET created_at = now() - interval '10 minutes' WHERE conversation_id = $1`, [conversationId])
+      await pool.query(`UPDATE conversations SET last_message_at = now() - interval '10 minutes' WHERE id = $1`, [conversationId])
+    }
+    await pool.query(`DELETE FROM jobs WHERE dedupe_key = $1`, [forgottenMessage.id])
+    const { queue } = buildQueue()
+
+    await queue.sweep()
+
+    expect(await readConversation(forgotten.conversationId)).toMatchObject({ mode: 'human', status: 'escalated' })
+    expect((await readConversation(forgotten.conversationId)).escalation_reason).toMatch(/waited too long/)
+    expect(await readConversation(waiting.conversationId)).toMatchObject({ mode: 'ai' })
   })
 
   it('refuses an AI message once the conversation is in human mode', async () => {

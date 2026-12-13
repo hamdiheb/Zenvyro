@@ -57,6 +57,39 @@ describe('AI provider port (completeJson) with the mock adapter', () => {
     await expect(call(client, { timeoutInMilliseconds: 20 })).rejects.toMatchObject({ code: AI_ERROR_CODES.timeout })
   })
 
+  test('stops a call when the caller aborts, without retrying or trying another model (#176)', async () => {
+    const rows = []
+    const { adapter, client } = buildClient({
+      modelNames: ['model-a', 'model-b'],
+      script: [{ delayInMilliseconds: 500, ...validReply }, validReply],
+      recordRun: async (row) => { rows.push(row) },
+    })
+    const abortController = new AbortController()
+    setTimeout(() => abortController.abort(), 20)
+    const audit = { businessId: 'business-1', conversationId: null, promptVersion: 'v1' }
+
+    await expect(call(client, { signal: abortController.signal, audit })).rejects.toMatchObject({ code: AI_ERROR_CODES.cancelled })
+    expect(adapter.calls).toHaveLength(1)
+    expect(rows).toEqual([expect.objectContaining({ status: 'failed', errorCode: AI_ERROR_CODES.cancelled })])
+  })
+
+  test('makes no call when the caller has already aborted', async () => {
+    const { adapter, client } = buildClient({ script: [validReply] })
+    await expect(call(client, { signal: AbortSignal.abort() })).rejects.toMatchObject({ code: AI_ERROR_CODES.cancelled })
+    expect(adapter.calls).toHaveLength(0)
+  })
+
+  test('a cancelled call does not count against the model in the circuit breaker', async () => {
+    const { client } = buildClient({
+      script: [{ delayInMilliseconds: 500, ...validReply }, validReply],
+      circuitBreaker: { failureThreshold: 1, cooldownInMilliseconds: 60_000 },
+    })
+    const abortController = new AbortController()
+    setTimeout(() => abortController.abort(), 20)
+    await expect(call(client, { signal: abortController.signal })).rejects.toMatchObject({ code: AI_ERROR_CODES.cancelled })
+    await expect(call(client)).resolves.toMatchObject({ modelName: 'model-a' })
+  })
+
   test('retries a 429 with backoff and respects Retry-After', async () => {
     const { adapter, client, sleeps } = buildClient({ script: [rateLimited(3000), serverError(), validReply] })
     const result = await call(client)

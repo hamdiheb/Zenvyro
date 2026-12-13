@@ -26,7 +26,7 @@ AVAILABILITY_OBJECTIVE = 0.995
 LATENCY_OBJECTIVE = 0.95
 LATENCY_THRESHOLD = "1"
 AUTOPILOT_OBJECTIVE = 0.99
-PLATFORM_FAILURE_CODES = "ai_failed|ai_unavailable|too_slow|not_configured|review_unavailable"
+PLATFORM_FAILURE_CODES = "ai_failed|ai_unavailable|too_slow|not_configured|review_unavailable|unanswered"
 
 BRAND_TEAL = "#15d4be"
 BRAND_BLUE = "#00b5e2"

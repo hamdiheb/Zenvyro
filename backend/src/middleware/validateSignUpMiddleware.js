@@ -1,8 +1,7 @@
 import { ApplicationError } from '../utils/applicationError.js'
 import { readBodyText, isValidEmail } from '../utils/inputValidation.js'
+import { BUSINESS_NAME_MINIMUM_LENGTH, BUSINESS_NAME_MAXIMUM_LENGTH } from '../utils/businessValues.js'
 
-const BUSINESS_NAME_MINIMUM_LENGTH = 2
-const BUSINESS_NAME_MAXIMUM_LENGTH = 120
 const NAME_MAXIMUM_LENGTH = 120
 const PASSWORD_MINIMUM_LENGTH = 8
 // bcrypt only uses the first 72 bytes, so longer passwords are rejected instead of silently truncated.

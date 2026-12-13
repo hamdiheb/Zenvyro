@@ -24,6 +24,7 @@ import {
   platformEscalation,
   SWITCH_TO_HUMAN_ACTION,
 } from '../autopilot/escalationPolicy.js'
+import { logger as applicationLogger } from '../observability/logger.js'
 
 // The autopilot_reply queue (#44): writes, checks and sends one AI reply to a customer message, or hands the
 // conversation to a person. The job carries ids only ({ conversationId, customerMessageId }) and reads the
@@ -64,7 +65,7 @@ export function createAutopilotReplyQueue({
   getActiveConfig,
   retrieveKnowledge,
   realtimePublisher,
-  logger = console,
+  logger = applicationLogger,
   now = Date.now,
   replyBudgetMilliseconds = AUTOPILOT_REPLY_BUDGET_MILLISECONDS,
 }) {

@@ -3,6 +3,8 @@ import { parseAndValidateJson } from './jsonSchemaValidation.js'
 import { withTimeout } from './decorators/withTimeout.js'
 import { withRetry } from './decorators/withRetry.js'
 import { createCircuitBreaker } from './decorators/circuitBreaker.js'
+import { logger } from '../observability/logger.js'
+import { recordAiCall } from '../observability/metrics.js'
 
 // Builds completeJson, the AI provider port:
 //
@@ -106,6 +108,16 @@ export function createAiClient({
     throw failure
 
     async function writeRun({ status, modelName, latency, counters: runCounters, errorCode = null, responsePayload = null }) {
+      recordAiCall({
+        purpose,
+        modelTier,
+        modelName,
+        status,
+        errorCode,
+        latencyMilliseconds: latency,
+        inputTokens: runCounters.inputTokens,
+        outputTokens: runCounters.outputTokens,
+      })
       if (!recordRun) return null
       try {
         const recordedRunId = await recordRun({
@@ -129,7 +141,7 @@ export function createAiClient({
         return recordedRunId ?? null
       } catch (error) {
         // The audit row must never turn a good AI answer into a failure.
-        console.error('Writing the ai_runs row failed:', error.message)
+        logger.error('Writing the ai_runs row failed:', error.message)
         return null
       }
     }

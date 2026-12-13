@@ -103,5 +103,13 @@ export const environmentConfig = Object.freeze({
     timeoutInMillisecondsByTier: Object.freeze({ review: 12000, reply: 15000, summary: 15000 }),
     retry: Object.freeze({ maximumAttemptCount: 3, baseDelayInMilliseconds: 500, maximumDelayInMilliseconds: 10000 }),
     circuitBreaker: Object.freeze({ failureThreshold: 5, cooldownInMilliseconds: 30000 }),
+    // Spend limits (#146), in tokens (input + output) and calls. Starting values to tune against real usage;
+    // one business can be given its own token limits in business_ai_settings.
+    budget: Object.freeze({
+      businessDailyTokenLimit: readPositiveInteger('AI_BUSINESS_DAILY_TOKEN_LIMIT', 500_000),
+      businessMonthlyTokenLimit: readPositiveInteger('AI_BUSINESS_MONTHLY_TOKEN_LIMIT', 5_000_000),
+      businessCallsPerMinute: readPositiveInteger('AI_BUSINESS_CALLS_PER_MINUTE', 60),
+      platformDailyTokenLimit: readPositiveInteger('AI_PLATFORM_DAILY_TOKEN_LIMIT', 10_000_000),
+    }),
   }),
 })

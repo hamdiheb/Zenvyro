@@ -295,9 +295,26 @@ describe('POST /api/conversations/:id/hand-to-ai', () => {
 })
 
 describe('messages move the status', () => {
+  // A staff message needs a draft revision (#42, #149); a stand-in row is enough for the state rules here.
+  async function insertDraftRevision({ businessId, conversationId, authorUserId }) {
+    const draftResult = await pool.query(
+      `INSERT INTO message_drafts (business_id, conversation_id, author_user_id) VALUES ($1, $2, $3) RETURNING id`,
+      [businessId, conversationId, authorUserId],
+    )
+    const revisionResult = await pool.query(
+      `INSERT INTO message_draft_revisions (business_id, draft_id, revision_number, input_body)
+       VALUES ($1, $2, 1, 'Hello') RETURNING id`,
+      [businessId, draftResult.rows[0].id],
+    )
+    return revisionResult.rows[0].id
+  }
+
   async function appendAs(senderType, { businessId, conversationId, senderId = null }) {
+    const sourceDraftRevisionId = senderType === 'agent'
+      ? await insertDraftRevision({ businessId, conversationId, authorUserId: senderId })
+      : null
     return runInTransaction((client) =>
-      appendMessageInTransaction(client, { businessId, conversationId, senderType, senderId, body: 'Hello' }),
+      appendMessageInTransaction(client, { businessId, conversationId, senderType, senderId, body: 'Hello', sourceDraftRevisionId }),
     )
   }
 

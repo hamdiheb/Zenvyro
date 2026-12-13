@@ -3,6 +3,7 @@ import {
   buildConversationVisitorRoomName,
   buildBusinessRoomName,
   buildUserRoomName,
+  buildSessionRoomName,
 } from './conversationRoomNames.js'
 import {
   MESSAGE_CREATED_EVENT,
@@ -25,6 +26,9 @@ import { logger } from '../observability/logger.js'
 //   { type: 'draft.review_completed', businessId, userId, draft }            draft is the draft view (#42)
 //   { type: 'draft.review_failed',    businessId, userId, draft }            sent to the author's user room
 //   { type: 'conversation.ai_typing', businessId, conversationId, isTyping } the autopilot is writing (#44)
+//   { type: 'session.ended',       sessionId }                              sign-out: that session's sockets close
+//   { type: 'user.sessions_ended', userId }                                 role change or removal: all the user's
+//                                                                           sockets close (#147)
 //
 // Publish only after the database transaction has committed, so clients never see rolled-back data.
 // publish never throws: the data is already saved, so a failed broadcast is logged and dropped.
@@ -81,6 +85,14 @@ function publishSocketEvent(socketServer, event) {
       socketServer.to(buildConversationVisitorRoomName(event.conversationId)).emit(CONVERSATION_AI_TYPING_EVENT, typingPayload)
       return
     }
+    // Live sockets keep their rooms until they are closed, so ending a session must close them (#147).
+    // The client reconnects, and its handshake is refused while it has no live session.
+    case 'session.ended':
+      socketServer.in(buildSessionRoomName(event.sessionId)).disconnectSockets(true)
+      return
+    case 'user.sessions_ended':
+      socketServer.in(buildUserRoomName(event.userId)).disconnectSockets(true)
+      return
     default:
       throw new Error(`Unknown realtime event type: ${event.type}`)
   }

@@ -101,6 +101,7 @@ export async function inviteStaffMember({ business, inviter, email, role }) {
 
 // Changes another staff member's role and ends all their sessions, so the new role applies at once.
 // The owner's role and your own role cannot be changed here.
+// Returns { user, hasEndedSessions }: the caller closes the user's live sockets when sessions ended (#147).
 export async function changeStaffMemberRole({ businessId, actingUserId, userId, role }) {
   if (userId === actingUserId) {
     throw new ApplicationError(403, 'You cannot change your own role.')
@@ -115,7 +116,7 @@ export async function changeStaffMemberRole({ businessId, actingUserId, userId, 
       throw new ApplicationError(403, "The owner's role cannot be changed.")
     }
     if (targetUserRow.role === role) {
-      return toPublicStaffMember(targetUserRow)
+      return { user: toPublicStaffMember(targetUserRow), hasEndedSessions: false }
     }
 
     // The WHERE clause also refuses the owner, in case the role changed since the read above.
@@ -124,7 +125,7 @@ export async function changeStaffMemberRole({ businessId, actingUserId, userId, 
       throw new ApplicationError(404, STAFF_MEMBER_NOT_FOUND_MESSAGE)
     }
     await deleteSessionsForUser(client, userId)
-    return toPublicStaffMember(updatedUserRow)
+    return { user: toPublicStaffMember(updatedUserRow), hasEndedSessions: true }
   })
 }
 

@@ -21,6 +21,10 @@ import { recordAiCall } from '../observability/metrics.js'
 // signal (optional): the caller's AbortSignal. When it aborts, the call in flight is aborted, no other model is
 // tried, and completeJson throws an AiProviderError with code `cancelled` (#176).
 //
+// checkBudget (optional, #146): ({ businessId }) -> null or { scope, message }. Asked before any provider call;
+// a refusal throws an AiProviderError with code `budget_exceeded`, writes no ai_runs row (so refusals do not
+// extend the limit) and is counted in metrics with status `refused`.
+//
 // audit ({ businessId, conversationId, promptVersion, configVersionId, retrievedArticleIds }) is written to
 // ai_runs through recordRun, one row per completeJson call, for a success and for a failure. It is required
 // when recordRun is given.
@@ -34,6 +38,7 @@ export function createAiClient({
   retry = {},
   circuitBreaker = {},
   recordRun,
+  checkBudget,
   sleep = (delay) => new Promise((resolve) => setTimeout(resolve, delay)),
   random = Math.random,
   now = Date.now,
@@ -74,6 +79,15 @@ export function createAiClient({
     if (!modelNames) throw new TypeError(`Unknown model tier: ${modelTier}`)
     if (recordRun && !audit?.businessId) throw new TypeError(`${PURPOSE_TO_ERROR_PREFIX} "${purpose}" needs audit.businessId`)
     if (recordRun && !audit?.promptVersion) throw new TypeError(`${PURPOSE_TO_ERROR_PREFIX} "${purpose}" needs audit.promptVersion`)
+
+    if (checkBudget && audit?.businessId) {
+      const refusal = await checkBudget({ businessId: audit.businessId })
+      if (refusal) {
+        recordAiCall({ purpose, modelTier, modelName: 'none', status: 'refused', errorCode: AI_ERROR_CODES.budgetExceeded, latencyMilliseconds: 0 })
+        logger.warn(`AI call refused for business ${audit.businessId}: ${refusal.scope}`)
+        throw new AiProviderError(AI_ERROR_CODES.budgetExceeded, refusal.message, { budgetScope: refusal.scope })
+      }
+    }
 
     const effectiveTimeout = timeoutInMilliseconds ?? timeoutInMillisecondsByTier[modelTier]
     const counters = { attempts: 0, inputTokens: null, outputTokens: null }

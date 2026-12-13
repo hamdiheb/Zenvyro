@@ -9,21 +9,24 @@ import {
   signIn,
   acceptInvitation,
   getCurrentUser,
-  signOut,
+  createSignOutHandler,
 } from '../controllers/authenticationController.js'
 
-// Mounted at /api/authentication in app.js.
-export const authenticationRoutes = Router()
+// Mounted at /api/authentication in app.js. realtimePublisher closes a signed-out session's sockets (#147).
+export function createAuthenticationRoutes({ realtimePublisher }) {
+  const authenticationRoutes = Router()
 
-// Rate limits run before validation and before any password hashing (#145).
-authenticationRoutes.post('/sign-up', rateLimit(RATE_LIMIT_RULES.signUp), validateSignUpMiddleware, signUp)
-authenticationRoutes.post('/sign-in', rateLimit(RATE_LIMIT_RULES.signIn), validateSignInMiddleware, signIn)
-// Public: the invitation token is the credential.
-authenticationRoutes.post(
-  '/accept-invitation',
-  rateLimit(RATE_LIMIT_RULES.acceptInvitation),
-  validateAcceptInvitationMiddleware,
-  acceptInvitation,
-)
-authenticationRoutes.get('/me', requireSessionMiddleware, getCurrentUser)
-authenticationRoutes.post('/sign-out', requireSessionMiddleware, signOut)
+  // Rate limits run before validation and before any password hashing (#145).
+  authenticationRoutes.post('/sign-up', rateLimit(RATE_LIMIT_RULES.signUp), validateSignUpMiddleware, signUp)
+  authenticationRoutes.post('/sign-in', rateLimit(RATE_LIMIT_RULES.signIn), validateSignInMiddleware, signIn)
+  // Public: the invitation token is the credential.
+  authenticationRoutes.post(
+    '/accept-invitation',
+    rateLimit(RATE_LIMIT_RULES.acceptInvitation),
+    validateAcceptInvitationMiddleware,
+    acceptInvitation,
+  )
+  authenticationRoutes.get('/me', requireSessionMiddleware, getCurrentUser)
+  authenticationRoutes.post('/sign-out', requireSessionMiddleware, createSignOutHandler({ realtimePublisher }))
+  return authenticationRoutes
+}

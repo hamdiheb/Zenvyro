@@ -17,6 +17,10 @@ import {
   closeTestDatabase,
 } from './helpers/databaseTestHelper.js'
 import { sendApprovedStaffReply } from './helpers/draftTestHelper.js'
+import { insertStaffMemberWithSession } from './helpers/staffTestHelper.js'
+
+// Short, so the test of an expired session does not wait the production 60 s (#147).
+const TEST_SESSION_CHECK_INTERVAL_MILLISECONDS = 200
 
 const SESSION_COOKIE_NAME = environmentConfig.sessionCookieName
 
@@ -65,7 +69,7 @@ beforeAll(async () => {
   await prepareTestDatabase()
   // The same wiring as server.js: the HTTP server forwards to the app, which is built once the gateway exists.
   httpServer = createServer((request, response) => app(request, response))
-  const socketServer = createSocketGateway(httpServer)
+  const socketServer = createSocketGateway(httpServer, { sessionCheckIntervalMilliseconds: TEST_SESSION_CHECK_INTERVAL_MILLISECONDS })
   app = createApp({ realtimePublisher: createSocketRealtimePublisher(socketServer) })
   await new Promise((resolve) => httpServer.listen(0, resolve))
   serverPort = httpServer.address().port
@@ -548,5 +552,100 @@ describe('business inbox events', () => {
     const reopenedEvent = await reopenedEventPromise
     expect(reopenedEvent.conversation.status).toBe('open')
     inboxSocketClient.close()
+  })
+})
+
+// Resolves with the disconnect reason, or 'still connected' after the timeout.
+function waitForDisconnect(socketClient, timeoutMilliseconds = 2_000) {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve('still connected'), timeoutMilliseconds)
+    socketClient.once('disconnect', (reason) => {
+      clearTimeout(timer)
+      resolve(reason)
+    })
+  })
+}
+
+describe('ending sessions closes live sockets (#147)', () => {
+  it('signing out closes that session\'s socket, and not the same user\'s other session', async () => {
+    const owner = await signUpBusinessOwner({ businessName: 'Two Tabs', email: 'owner@two-tabs.test' })
+    const signInResponse = await request(app)
+      .post('/api/authentication/sign-in')
+      .send({ email: 'owner@two-tabs.test', password: 'correct-horse-battery' })
+    const otherCookieHeader = extractSessionCookieHeader(signInResponse)
+    const signedOutSocket = await connectSocketClient(serverPort, owner.cookieHeader)
+    const otherSocket = await connectSocketClient(serverPort, otherCookieHeader)
+    // Listen first: the server closes the socket while the HTTP call is still answering.
+    const signedOutDisconnect = waitForDisconnect(signedOutSocket)
+
+    const signOutResponse = await request(app).post('/api/authentication/sign-out').set('Cookie', owner.cookieHeader)
+    expect(signOutResponse.status).toBe(204)
+
+    expect(await signedOutDisconnect).toBe('io server disconnect')
+    expect(await waitForDisconnect(otherSocket, 300)).toBe('still connected')
+    otherSocket.close()
+  })
+
+  it('removing a staff member closes their sockets at once', async () => {
+    const owner = await signUpBusinessOwner({ businessName: 'Removal', email: 'owner@removal.test' })
+    const agent = await insertStaffMemberWithSession(owner.businessId, { role: 'agent', email: 'agent@removal.test' })
+    const agentSocket = await connectSocketClient(serverPort, agent.cookieHeader)
+    const agentDisconnect = waitForDisconnect(agentSocket, 1_000)
+
+    const removeResponse = await request(app).delete(`/api/users/${agent.userId}`).set('Cookie', owner.cookieHeader)
+    expect(removeResponse.status).toBe(204)
+    expect(await agentDisconnect).toBe('io server disconnect')
+  })
+
+  it('changing a staff member\'s role closes their sockets', async () => {
+    const owner = await signUpBusinessOwner({ businessName: 'Promotion', email: 'owner@promotion.test' })
+    const agent = await insertStaffMemberWithSession(owner.businessId, { role: 'agent', email: 'agent@promotion.test' })
+    const agentSocket = await connectSocketClient(serverPort, agent.cookieHeader)
+    const agentDisconnect = waitForDisconnect(agentSocket, 1_000)
+
+    const roleResponse = await request(app)
+      .patch(`/api/users/${agent.userId}`)
+      .set('Cookie', owner.cookieHeader)
+      .send({ role: 'admin' })
+    expect(roleResponse.status).toBe(200)
+    expect(await agentDisconnect).toBe('io server disconnect')
+  })
+
+  it('drops the socket of a session that expired, within the check interval', async () => {
+    const owner = await signUpBusinessOwner({ businessName: 'Expiry', email: 'owner@expiry.test' })
+    const ownerSocket = await connectSocketClient(serverPort, owner.cookieHeader)
+
+    await pool.query(`UPDATE sessions SET created_at = now() - interval '1 hour', expires_at = now() - interval '1 second' WHERE user_id = $1`, [owner.userId])
+    expect(await waitForDisconnect(ownerSocket, TEST_SESSION_CHECK_INTERVAL_MILLISECONDS * 5)).toBe('io server disconnect')
+  })
+
+  it('refuses to join a conversation once the session is gone, and closes the socket', async () => {
+    const owner = await signUpBusinessOwner({ businessName: 'Late Join', email: 'owner@late-join.test' })
+    const conversationId = await insertConversationForBusiness(owner.businessId, 'Riley')
+    const ownerSocket = await connectSocketClient(serverPort, owner.cookieHeader)
+    const disconnected = waitForDisconnect(ownerSocket)
+
+    await pool.query('DELETE FROM sessions WHERE user_id = $1', [owner.userId])
+    const acknowledgement = await emitWithAcknowledgement(ownerSocket, CONVERSATION_JOIN_EVENT, { conversationId })
+    expect(acknowledgement).toEqual({ isSuccessful: false, error: 'Your session has ended. Please sign in again.' })
+    expect(await disconnected).toBe('io server disconnect')
+  })
+
+  it('drops a visitor socket whose widget session expired', async () => {
+    const owner = await signUpBusinessOwner({ businessName: 'Widget Expiry', email: 'owner@widget-expiry.test' })
+    const keyResult = await pool.query('SELECT widget_key FROM businesses WHERE id = $1', [owner.businessId])
+    const startResponse = await request(app).post('/api/widget/sessions').send({ widgetKey: keyResult.rows[0].widget_key })
+    const visitorSocket = createSocketClient(`http://localhost:${serverPort}`, {
+      transports: ['websocket'],
+      forceNew: true,
+      reconnection: false,
+      auth: { widgetSessionToken: startResponse.body.sessionToken },
+    })
+    await new Promise((resolve) => visitorSocket.once('connect', resolve))
+
+    await pool.query(`UPDATE widget_sessions SET created_at = now() - interval '1 hour', expires_at = now() - interval '1 second' WHERE conversation_id = $1`, [
+      startResponse.body.conversation.id,
+    ])
+    expect(await waitForDisconnect(visitorSocket, TEST_SESSION_CHECK_INTERVAL_MILLISECONDS * 5)).toBe('io server disconnect')
   })
 })

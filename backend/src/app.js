@@ -17,6 +17,7 @@ import { errorHandlerMiddleware } from './middleware/errorHandlerMiddleware.js'
 import { requestIdMiddleware, REQUEST_ID_HEADER_NAME } from './middleware/requestIdMiddleware.js'
 import { ApplicationError } from './utils/applicationError.js'
 import { createHealthRoutes } from './routes/healthRoutes.js'
+import { createWebTelemetryRoutes } from './routes/webTelemetryRoutes.js'
 import { pool } from './db/databasePool.js'
 
 // Builds the whole HTTP app. The realtime publisher is the only thing a caller chooses: the server passes a
@@ -58,6 +59,7 @@ export function createApp({ realtimePublisher }) {
   app.use('/api/knowledge-articles', knowledgeArticlesRoutes)
   app.use('/api/business-settings', businessSettingsRoutes)
   app.use('/api/business-config-versions', businessConfigVersionsRoutes)
+  app.use('/api/telemetry', createWebTelemetryRoutes())
 
   app.use((_request, _response, nextFunction) => {
     nextFunction(new ApplicationError(404, 'Route not found.'))

@@ -7,21 +7,23 @@ import { pool } from './db/databasePool.js'
 import { createJobWorker } from './jobs/jobWorker.js'
 import { createJobHandlers } from './jobs/jobHandlers.js'
 import { logger } from './observability/logger.js'
-import { registerJobQueueGauges } from './observability/metrics.js'
+import { registerJobQueueGauges, withEventMetrics } from './observability/metrics.js'
 
 // Express and Socket.IO share one HTTP server. The HTTP server needs a request listener before Socket.IO
 // attaches to it, so the listener forwards to the app, which is built once the gateway exists.
 // The listener only runs on a request, which is after app is initialised, so the forward reference is safe.
 const httpServer = createServer((request, response) => app(request, response))
 const socketServer = createSocketGateway(httpServer)
-const realtimePublisher = createSocketRealtimePublisher(socketServer)
+// Every committed event is also counted for Grafana (conversations started, messages by sender).
+const realtimePublisher = withEventMetrics(createSocketRealtimePublisher(socketServer))
 const app = createApp({ realtimePublisher })
 
 // Queue depth for Grafana. Only the API registers it, so a separate worker does not report it twice.
 registerJobQueueGauges(pool)
 
 const server = httpServer.listen(environmentConfig.port, () => {
-  logger.info(`API listening on port ${environmentConfig.port}`)
+  // The version line doubles as the deploy marker on the Grafana dashboards.
+  logger.info(`API started on port ${environmentConfig.port}`, { version: process.env.APP_VERSION ?? 'unknown' })
 })
 
 // Phase 1 option: run the job worker inside the API process instead of a separate `npm run worker`.

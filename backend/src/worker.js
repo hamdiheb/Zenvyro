@@ -4,6 +4,7 @@ import { createJobWorker } from './jobs/jobWorker.js'
 import { createJobHandlers } from './jobs/jobHandlers.js'
 import { noopRealtimePublisher } from './realtime/realtimePublisher.js'
 import { logger } from './observability/logger.js'
+import { withEventMetrics } from './observability/metrics.js'
 
 // The worker role: runs background jobs, with no HTTP server. Start it with `npm run worker`.
 // The API can also run the same loop in its own process (JOB_WORKER_IN_PROCESS=true, see server.js).
@@ -11,7 +12,7 @@ const worker = createJobWorker({
   pool,
   connectionString: environmentConfig.databaseUrl,
   // No sockets in this process yet (R24): draft review results reach the agent by polling the draft.
-  handlers: createJobHandlers({ realtimePublisher: noopRealtimePublisher }),
+  handlers: createJobHandlers({ realtimePublisher: withEventMetrics(noopRealtimePublisher) }),
 })
 
 await worker.start()

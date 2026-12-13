@@ -24,6 +24,7 @@ import {
   platformEscalation,
   SWITCH_TO_HUMAN_ACTION,
 } from '../autopilot/escalationPolicy.js'
+import { logger as applicationLogger } from '../observability/logger.js'
 
 // The autopilot_reply queue (#44): writes, checks and sends one AI reply to a customer message, or hands the
 // conversation to a person. The job carries ids only ({ conversationId, customerMessageId }) and reads the
@@ -34,7 +35,8 @@ import {
 //   2. Tell the room the AI is typing.
 //   3. Business keyword rules and repetition, before any AI call.
 //   4. Knowledge retrieval (this business only), then one generation call: reply + intent + signals.
-//   5. Escalation policy over the signals, then the shared Rule Enforcement review (#41) of the reply.
+//   5. Escalation policy over the signals (a factual reply must follow an enabled business rule or a retrieved
+//      article), then the shared Rule Enforcement review (#41) of the reply.
 //   6. Under the conversation's row lock, re-check step 1 (I-A2) and insert the reply (unique ai_run_id, I-A3),
 //      or escalate: mode human, status escalated, event, and a fixed holding message to the customer.
 //
@@ -63,7 +65,7 @@ export function createAutopilotReplyQueue({
   getActiveConfig,
   retrieveKnowledge,
   realtimePublisher,
-  logger = console,
+  logger = applicationLogger,
   now = Date.now,
   replyBudgetMilliseconds = AUTOPILOT_REPLY_BUDGET_MILLISECONDS,
 }) {
@@ -154,7 +156,8 @@ export function createAutopilotReplyQueue({
     }
 
     const output = generation.parsedOutput
-    const signalEscalation = decideAfterGeneration({ output, retrievedArticleIds, escalationRules })
+    const enabledRuleIds = configVersion.snapshot.rules.filter((rule) => rule.isEnabled).map((rule) => rule.id)
+    const signalEscalation = decideAfterGeneration({ output, retrievedArticleIds, enabledRuleIds, escalationRules })
     if (signalEscalation) {
       return { escalation: signalEscalation }
     }

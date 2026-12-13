@@ -1,0 +1,145 @@
+// Grafana Alloy on the production VM (service "alloy" in docker-compose.prod.yml).
+// Collects everything and forwards it to Grafana Cloud:
+//   app traces and metrics  OTLP from the API (port 4318 on the compose network)  -> Grafana Cloud OTLP (Tempo, Mimir)
+//   container logs          Docker socket, JSON lines parsed for level/trace_id   -> Grafana Cloud OTLP (Loki)
+//   host metrics            CPU, memory, disk, network of the VM                  -> Grafana Cloud OTLP (Mimir)
+//   Postgres metrics        connections, transactions, locks, database size        -> Grafana Cloud OTLP (Mimir)
+// Everything goes through the one OTLP endpoint, so only three credentials are needed. They come from the
+// environment (.env on the VM, see docs/observability.md).
+
+// ---------------------------------------------------------------- export to Grafana Cloud
+
+otelcol.auth.basic "grafana_cloud" {
+  username = sys.env("GRAFANA_CLOUD_OTLP_USER")
+  password = sys.env("GRAFANA_CLOUD_API_TOKEN")
+}
+
+otelcol.exporter.otlphttp "grafana_cloud" {
+  client {
+    endpoint = sys.env("GRAFANA_CLOUD_OTLP_ENDPOINT")
+    auth     = otelcol.auth.basic.grafana_cloud.handler
+  }
+}
+
+otelcol.processor.batch "default" {
+  output {
+    metrics = [otelcol.exporter.otlphttp.grafana_cloud.input]
+    traces  = [otelcol.exporter.otlphttp.grafana_cloud.input]
+    logs    = [otelcol.exporter.otlphttp.grafana_cloud.input]
+  }
+}
+
+// ---------------------------------------------------------------- app telemetry (OpenTelemetry SDK)
+
+otelcol.receiver.otlp "app" {
+  http {
+    endpoint = "0.0.0.0:4318"
+  }
+  output {
+    metrics = [otelcol.processor.batch.default.input]
+    traces  = [otelcol.processor.batch.default.input]
+    logs    = [otelcol.processor.batch.default.input]
+  }
+}
+
+// ---------------------------------------------------------------- container logs
+
+// Only this compose project's containers: the VM also runs other applications, whose logs do not belong here.
+discovery.docker "containers" {
+  host = "unix:///var/run/docker.sock"
+
+  filter {
+    name   = "label"
+    values = ["com.docker.compose.project=zenvyro"]
+  }
+}
+
+discovery.relabel "containers" {
+  targets = []
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service_name"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+}
+
+loki.source.docker "containers" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.docker.containers.targets
+  relabel_rules = discovery.relabel.containers.rules
+  forward_to    = [loki.process.containers.receiver]
+}
+
+// The API writes JSON lines (LOG_FORMAT=json): pick out the level and the trace id. Lines that are not JSON
+// pass through unchanged.
+loki.process "containers" {
+  stage.json {
+    expressions = { level = "level", trace_id = "trace_id" }
+  }
+  stage.labels {
+    values = { level = "", trace_id = "" }
+  }
+  forward_to = [otelcol.receiver.loki.containers.receiver]
+}
+
+// Each Loki entry becomes one OTLP log record, with its labels as record attributes.
+otelcol.receiver.loki "containers" {
+  output {
+    logs = [otelcol.processor.transform.container_logs.input]
+  }
+}
+
+// Grafana Cloud indexes resource attributes such as service.name (shown as the label service_name); record
+// attributes such as level become structured metadata. The trace id goes into the record's own trace id
+// field, so Grafana links the log line to its trace.
+otelcol.processor.transform "container_logs" {
+  error_mode = "ignore"
+
+  log_statements {
+    context    = "log"
+    statements = [
+      `set(resource.attributes["service.name"], attributes["service_name"]) where attributes["service_name"] != nil`,
+      `set(resource.attributes["container.name"], attributes["container"]) where attributes["container"] != nil`,
+      `set(resource.attributes["deployment.environment.name"], "production")`,
+      `set(severity_text, attributes["level"]) where attributes["level"] != nil`,
+      `set(trace_id.string, attributes["trace_id"]) where attributes["trace_id"] != nil`,
+      `delete_key(attributes, "service_name")`,
+      `delete_key(attributes, "container")`,
+      `delete_key(attributes, "trace_id")`,
+      `delete_key(attributes, "loki.attribute.labels")`,
+    ]
+  }
+
+  output {
+    logs = [otelcol.processor.batch.default.input]
+  }
+}
+
+// ---------------------------------------------------------------- host and Postgres metrics
+
+prometheus.exporter.unix "host" {
+  procfs_path = "/host/proc"
+  sysfs_path  = "/host/sys"
+  rootfs_path = "/rootfs"
+}
+
+prometheus.exporter.postgres "database" {
+  data_source_names = [sys.env("POSTGRES_EXPORTER_DSN")]
+}
+
+prometheus.scrape "infrastructure" {
+  targets         = array.concat(prometheus.exporter.unix.host.targets, prometheus.exporter.postgres.database.targets)
+  scrape_interval = "30s"
+  forward_to      = [otelcol.receiver.prometheus.infrastructure.receiver]
+}
+
+otelcol.receiver.prometheus "infrastructure" {
+  output {
+    metrics = [otelcol.processor.batch.default.input]
+  }
+}

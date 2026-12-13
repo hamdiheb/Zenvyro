@@ -17,6 +17,8 @@ import {
   buildBusinessRoomName,
   buildUserRoomName,
 } from './conversationRoomNames.js'
+import { logger } from '../observability/logger.js'
+import { recordSocketConnected, recordSocketDisconnected } from '../observability/metrics.js'
 
 const NOT_SIGNED_IN_MESSAGE = 'You must be signed in.'
 const SESSION_ENDED_MESSAGE = 'Your session has ended. Please sign in again.'
@@ -54,7 +56,7 @@ async function joinConversationRoom(socket, joinRequest, acknowledgeCallback) {
     await socket.join(buildConversationRoomName(conversationId))
     return acknowledgeRequest(acknowledgeCallback, { isSuccessful: true, conversationId })
   } catch (error) {
-    console.error('Joining conversation room failed:', error)
+    logger.error('Joining conversation room failed:', error)
     return acknowledgeRequest(acknowledgeCallback, { isSuccessful: false, error: JOIN_FAILED_MESSAGE })
   }
 }
@@ -97,7 +99,7 @@ async function authenticateSocketConnection(socket, nextFunction) {
     }
     return nextFunction()
   } catch (error) {
-    console.error('Socket session check failed:', error)
+    logger.error('Socket session check failed:', error)
     return nextFunction(new Error(SESSION_CHECK_FAILED_MESSAGE))
   }
 }
@@ -122,6 +124,9 @@ async function authenticateWidgetVisitor(socket, nextFunction) {
 // Attaches Socket.IO to the HTTP server. Only signed-in staff sessions can connect.
 export function createSocketGateway(httpServer) {
   const socketServer = new SocketIoServer(httpServer, {
+    // Serve /socket.io without a trailing slash. Vercel's rewrite drops that slash when it proxies
+    // the handshake, which made it 404. The match is by prefix, so /socket.io/ clients still work.
+    addTrailingSlash: false,
     cors: {
       origin: environmentConfig.corsAllowedOrigins,
       credentials: true,
@@ -133,6 +138,9 @@ export function createSocketGateway(httpServer) {
   socketServer.use(authenticateSocketConnection)
 
   socketServer.on('connection', (socket) => {
+    const connectionKind = socket.data.authenticatedUser ? 'staff' : 'visitor'
+    recordSocketConnected(connectionKind)
+    socket.on('disconnect', () => recordSocketDisconnected(connectionKind))
     if (socket.data.widgetSession) {
       // A visitor gets only the visitor view of messages, so it joins the visitor room, never the staff room.
       socket.join(buildConversationVisitorRoomName(socket.data.widgetSession.conversation_id))

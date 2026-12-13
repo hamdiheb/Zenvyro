@@ -16,6 +16,8 @@ import { businessConfigVersionsRoutes } from './routes/businessConfigVersionsRou
 import { errorHandlerMiddleware } from './middleware/errorHandlerMiddleware.js'
 import { requestIdMiddleware, REQUEST_ID_HEADER_NAME } from './middleware/requestIdMiddleware.js'
 import { ApplicationError } from './utils/applicationError.js'
+import { createHealthRoutes } from './routes/healthRoutes.js'
+import { pool } from './db/databasePool.js'
 
 // Builds the whole HTTP app. The realtime publisher is the only thing a caller chooses: the server passes a
 // Socket.IO publisher, tests pass a no-op or a recording one. Each call returns a new, independent app.
@@ -27,6 +29,9 @@ export function createApp({ realtimePublisher }) {
 
   // First, so every response (including CORS rejections and 404s) carries the id.
   app.use(requestIdMiddleware)
+
+  // Before CORS and body parsing: health checks come from the server itself, never from a browser.
+  app.use('/health', createHealthRoutes({ pool }))
 
   // The widget runs on other websites, so its routes accept any origin. They use a bearer token,
   // not the cookie, so no credentials are allowed. The staff allowlist below does not apply to them.

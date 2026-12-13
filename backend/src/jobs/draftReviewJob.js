@@ -11,6 +11,7 @@ import {
   recordRevisionReview,
   setDraftStatus,
 } from '../repositories/messageDraftsRepository.js'
+import { logger as applicationLogger } from '../observability/logger.js'
 
 // The draft_review queue (#42): runs the Rule Enforcement Service on one draft revision and stores the result.
 //
@@ -48,7 +49,7 @@ class AiReviewUnavailableError extends Error {
 
 // reviewText: the enforcement module's function (injected, so tests can script verdicts).
 // realtimePublisher: tells the author when the review is stored.
-export function createDraftReviewQueue({ reviewText, realtimePublisher, logger = console }) {
+export function createDraftReviewQueue({ reviewText, realtimePublisher, logger = applicationLogger }) {
   async function handle(job) {
     const { draftId, revisionId } = job.payload ?? {}
     const businessId = job.businessId

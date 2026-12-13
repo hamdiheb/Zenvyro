@@ -23,9 +23,11 @@ export const autopilotReplyJsonSchema = {
     needsHuman: { type: 'boolean' },
     needsHumanReason: { type: 'string', maxLength: 300 },
     citedArticleIds: { type: 'array', items: { type: 'string' } },
+    // The business rules the reply follows. A rule is a source of facts, like an article.
+    citedRuleIds: { type: 'array', items: { type: 'string' } },
     sentiment: { type: 'string', enum: REPLY_SENTIMENTS },
     confidence: { type: 'number', minimum: 0, maximum: 1 },
   },
-  required: ['reply', 'intent', 'needsHuman', 'needsHumanReason', 'citedArticleIds', 'sentiment', 'confidence'],
+  required: ['reply', 'intent', 'needsHuman', 'needsHumanReason', 'citedArticleIds', 'citedRuleIds', 'sentiment', 'confidence'],
   additionalProperties: false,
 }

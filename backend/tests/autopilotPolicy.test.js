@@ -3,6 +3,7 @@ import {
   decideAfterReview,
   decideBeforeGeneration,
   detectRepeatedMessage,
+  HOLDING_MESSAGE,
   matchKeywordRule,
 } from '../src/autopilot/escalationPolicy.js'
 import { buildKnowledgeSearchQuery } from '../src/autopilot/knowledgeRetrieval.js'
@@ -11,6 +12,7 @@ import { trimConversationHistory } from '../src/autopilot/buildReplyPrompt.js'
 // The pure parts of the autopilot (#44): escalation decisions, the knowledge query and the history budget.
 
 const ARTICLE_ID = 'a1'
+const RULE_ID = 'r1'
 
 function output(overrides = {}) {
   return {
@@ -19,6 +21,7 @@ function output(overrides = {}) {
     needsHuman: false,
     needsHumanReason: '',
     citedArticleIds: [],
+    citedRuleIds: [],
     sentiment: 'neutral',
     confidence: 0.9,
     ...overrides,
@@ -48,11 +51,36 @@ describe('decideAfterGeneration', () => {
       .toMatchObject({ code: 'sentiment_rule', action: 'switch_to_human' })
   })
 
-  it('always escalates sensitive intents, whatever the business rules say', () => {
-    for (const intent of ['account_or_order', 'refund_or_cancellation', 'complaint', 'human_request']) {
-      expect(decideAfterGeneration({ output: output({ intent }), retrievedArticleIds: [], escalationRules: [] }))
-        .toMatchObject({ code: intent, action: 'escalate_conversation' })
+  it('always escalates a customer who asks for a person, even with a rule cited', () => {
+    const humanRequest = output({ intent: 'human_request', citedRuleIds: [RULE_ID] })
+    expect(decideAfterGeneration({ output: humanRequest, retrievedArticleIds: [], enabledRuleIds: [RULE_ID], escalationRules: [] }))
+      .toMatchObject({ code: 'human_request', action: 'escalate_conversation' })
+  })
+
+  it('lets a business rule ground a factual answer, without any article', () => {
+    const factual = output({ intent: 'business_question', citedRuleIds: [RULE_ID] })
+    expect(decideAfterGeneration({ output: factual, retrievedArticleIds: [], enabledRuleIds: [RULE_ID], escalationRules: [] })).toBeNull()
+  })
+
+  it('does not count a cited rule that is not enabled', () => {
+    const factual = output({ intent: 'business_question', citedRuleIds: ['made-up-rule'] })
+    expect(decideAfterGeneration({ output: factual, retrievedArticleIds: [], enabledRuleIds: [RULE_ID], escalationRules: [] }).code)
+      .toBe('no_grounding')
+  })
+
+  it('answers refunds, orders and complaints that a rule or article covers, and hands over the others', () => {
+    for (const intent of ['account_or_order', 'refund_or_cancellation', 'complaint']) {
+      const covered = output({ intent, citedRuleIds: [RULE_ID] })
+      expect(decideAfterGeneration({ output: covered, retrievedArticleIds: [], enabledRuleIds: [RULE_ID], escalationRules: [] })).toBeNull()
+      const uncovered = decideAfterGeneration({ output: output({ intent }), retrievedArticleIds: [], enabledRuleIds: [RULE_ID], escalationRules: [] })
+      expect(uncovered).toMatchObject({ code: 'no_grounding', action: 'escalate_conversation' })
+      expect(uncovered.reason).toMatch(/no business rule or article/)
     }
+  })
+
+  it('still hands over when the model asks for a person', () => {
+    const unsure = output({ intent: 'refund_or_cancellation', citedRuleIds: [RULE_ID], needsHuman: true, needsHumanReason: 'Unclear.' })
+    expect(decideAfterGeneration({ output: unsure, retrievedArticleIds: [], enabledRuleIds: [RULE_ID], escalationRules: [] }).code).toBe('needs_human')
   })
 })
 
@@ -89,6 +117,21 @@ describe('decideAfterReview', () => {
     expect(decideAfterReview({ verdict: verdict({ suggestion: 'Other', is_meaning_preserved: false }), reply: 'Hello!' }).escalate.code).toBe('review_failed')
     expect(decideAfterReview({ verdict: verdict({ suggestion: null }), reply: 'Hello!' }).escalate.code).toBe('review_failed')
   })
+
+  it('sends the reply as written when the reviewer only has style notes and no usable suggestion', () => {
+    const styleNote = { ruleId: null, severity: 'low', code: 'ai_observation', layer: 'llm' }
+    const noted = { policy_status: 'needs_improvement', issues: [styleNote] }
+    expect(decideAfterReview({ verdict: verdict({ ...noted, suggestion: null }), reply: 'Hello!' })).toEqual({ send: 'Hello!' })
+    expect(decideAfterReview({ verdict: verdict({ ...noted, suggestion: 'Hi.', is_meaning_preserved: false }), reply: 'Hello!' }))
+      .toEqual({ send: 'Hello!' })
+  })
+
+  it('still escalates a broken business rule that has no usable suggestion', () => {
+    const ruleIssue = { ruleId: 'r1', severity: 'medium', code: 'rule_violation', layer: 'llm' }
+    const styleNote = { ruleId: null, severity: 'low', code: 'ai_observation', layer: 'llm' }
+    const broken = verdict({ policy_status: 'needs_improvement', issues: [styleNote, ruleIssue], suggestion: null })
+    expect(decideAfterReview({ verdict: broken, reply: 'Hello!' }).escalate.code).toBe('review_failed')
+  })
 })
 
 describe('buildKnowledgeSearchQuery', () => {
@@ -114,6 +157,20 @@ describe('trimConversationHistory', () => {
       { role: 'customer', content: 'Hi' },
       { role: 'assistant', content: 'Hello' },
       { role: 'agent', content: 'I am here too' },
+    ])
+  })
+
+  it('leaves the AI holding message out, but keeps the same words from a person', () => {
+    const rows = [
+      { sender_type: 'customer', body: 'When will I get my refund?' },
+      { sender_type: 'ai', body: HOLDING_MESSAGE },
+      { sender_type: 'agent', body: HOLDING_MESSAGE },
+      { sender_type: 'customer', body: 'Any news?' },
+    ]
+    expect(trimConversationHistory(rows)).toEqual([
+      { role: 'customer', content: 'When will I get my refund?' },
+      { role: 'agent', content: HOLDING_MESSAGE },
+      { role: 'customer', content: 'Any news?' },
     ])
   })
 

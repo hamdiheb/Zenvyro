@@ -23,8 +23,40 @@ function parseModelList(value, fallbackModel) {
 // fallback chain: the first model is tried first. Free ':free' models are for development and CI only.
 const defaultModel = process.env.OPENROUTER_MODEL?.trim()
 
+function readPositiveInteger(name, fallback) {
+  const rawValue = process.env[name]
+  if (rawValue === undefined || rawValue.trim() === '') {
+    return fallback
+  }
+  const value = Number(rawValue)
+  if (!Number.isInteger(value) || value <= 0) {
+    throw new Error(`${name} must be a positive whole number, got "${rawValue}".`)
+  }
+  return value
+}
+
+// DATABASE_SSL: unset or 'false' for the database on the same Docker network; 'true' for a managed database
+// (certificate checked); 'no-verify' only for a managed database whose certificate cannot be checked.
+function readDatabaseSsl() {
+  const value = (process.env.DATABASE_SSL ?? 'false').trim()
+  if (value === 'true') return { rejectUnauthorized: true }
+  if (value === 'no-verify') return { rejectUnauthorized: false }
+  if (value === 'false') return false
+  throw new Error(`DATABASE_SSL must be true, no-verify or false, got "${value}".`)
+}
+
 export const environmentConfig = Object.freeze({
   databaseUrl,
+  // The connection pool (#178). See src/db/databasePool.js.
+  databasePool: Object.freeze({
+    maximumConnectionCount: readPositiveInteger('DATABASE_POOL_MAX', 20),
+    connectionTimeoutMilliseconds: readPositiveInteger('DATABASE_CONNECTION_TIMEOUT_MS', 5_000),
+    idleTimeoutMilliseconds: 30_000,
+    statementTimeoutMilliseconds: readPositiveInteger('DATABASE_STATEMENT_TIMEOUT_MS', 30_000),
+    idleInTransactionTimeoutMilliseconds: readPositiveInteger('DATABASE_IDLE_IN_TRANSACTION_TIMEOUT_MS', 60_000),
+    ssl: readDatabaseSsl(),
+    applicationName: 'zenvyro-backend',
+  }),
   nodeEnvironment,
   port: Number(process.env.PORT ?? 4000),
   corsAllowedOrigins,

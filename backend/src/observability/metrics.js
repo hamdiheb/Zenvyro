@@ -101,6 +101,22 @@ export function recordSocketDisconnected(kind) {
   socketConnections.add(-1, { kind })
 }
 
+// The connection pool of this process (#178): open, idle, and queries waiting for a connection.
+// A steady waiting count above 0 means DATABASE_POOL_MAX is too low or queries are too slow.
+export function registerDatabasePoolGauges(databasePool) {
+  const connections = meter.createObservableGauge('zenvyro.db.pool.connections', {
+    description: 'Database connections of this process, by state (idle or in use)',
+  })
+  const waitingRequests = meter.createObservableGauge('zenvyro.db.pool.waiting', {
+    description: 'Queries waiting for a free database connection',
+  })
+  meter.addBatchObservableCallback((observer) => {
+    observer.observe(connections, databasePool.idleCount, { state: 'idle' })
+    observer.observe(connections, databasePool.totalCount - databasePool.idleCount, { state: 'used' })
+    observer.observe(waitingRequests, databasePool.waitingCount)
+  }, [connections, waitingRequests])
+}
+
 // Queue depth and the age of the oldest ready job, read from the jobs table at each metric export.
 // Register it in one process only (the API), or the values are reported twice.
 export function registerJobQueueGauges(pool) {

@@ -72,10 +72,15 @@ export function SessionProvider({ children }) {
     }
   }, [])
 
+  // After a rename (#199), so the sidebar and page titles show the new name without a reload.
+  const setBusinessName = useCallback((name) => {
+    setCurrentBusiness((business) => (business ? { ...business, name } : business))
+  }, [])
+
   const businessName = currentBusiness?.name || ''
   const sessionValue = useMemo(
-    () => ({ currentUser, isSessionLoading, businessName, signIn, signUp, acceptInvitation, signOut }),
-    [currentUser, isSessionLoading, businessName, signIn, signUp, acceptInvitation, signOut],
+    () => ({ currentUser, isSessionLoading, businessName, setBusinessName, signIn, signUp, acceptInvitation, signOut }),
+    [currentUser, isSessionLoading, businessName, setBusinessName, signIn, signUp, acceptInvitation, signOut],
   )
 
   return <SessionContext.Provider value={sessionValue}>{children}</SessionContext.Provider>

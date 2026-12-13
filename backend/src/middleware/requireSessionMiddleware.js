@@ -5,8 +5,8 @@ import { findLiveSessionByTokenHash } from '../repositories/sessionsRepository.j
 import { hashSessionToken } from '../services/sessionTokenService.js'
 
 // Checks the session cookie against a live row in the sessions table (not expired).
-// On success it sets request.authenticatedUser, request.authenticatedBusiness and request.sessionTokenHash
-// for the controller.
+// On success it sets request.authenticatedUser, request.authenticatedBusiness, request.sessionTokenHash and
+// request.sessionId for the controller.
 export async function requireSessionMiddleware(request, response, nextFunction) {
   const sessionToken = request.cookies?.[environmentConfig.sessionCookieName]
 
@@ -36,5 +36,6 @@ export async function requireSessionMiddleware(request, response, nextFunction) 
     slug: sessionRow.business_slug,
   }
   request.sessionTokenHash = sessionTokenHash
+  request.sessionId = sessionRow.session_id
   return nextFunction()
 }

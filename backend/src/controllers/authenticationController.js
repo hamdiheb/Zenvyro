@@ -43,8 +43,12 @@ export function getCurrentUser(request, response) {
   response.status(200).json({ user: request.authenticatedUser, business: request.authenticatedBusiness })
 }
 
-export async function signOut(request, response) {
-  await signOutSession(request.sessionTokenHash)
-  response.clearCookie(environmentConfig.sessionCookieName, { path: '/' })
-  response.status(204).end()
+// Ends this session and closes its live sockets (#147). Other sessions of the same user stay signed in.
+export function createSignOutHandler({ realtimePublisher }) {
+  return async function signOut(request, response) {
+    await signOutSession(request.sessionTokenHash)
+    realtimePublisher.publish([{ type: 'session.ended', businessId: request.authenticatedUser.businessId, sessionId: request.sessionId }])
+    response.clearCookie(environmentConfig.sessionCookieName, { path: '/' })
+    response.status(204).end()
+  }
 }

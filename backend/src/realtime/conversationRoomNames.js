@@ -20,3 +20,8 @@ export function buildBusinessRoomName(businessId) {
 export function buildUserRoomName(userId) {
   return `user:${userId}`
 }
+
+// One room per staff login session. Signing out disconnects the sockets of that session only (#147).
+export function buildSessionRoomName(sessionId) {
+  return `session:${sessionId}`
+}

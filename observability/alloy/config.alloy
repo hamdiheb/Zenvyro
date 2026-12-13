@@ -44,8 +44,14 @@ otelcol.receiver.otlp "app" {
 
 // ---------------------------------------------------------------- container logs
 
+// Only this compose project's containers: the VM also runs other applications, whose logs do not belong here.
 discovery.docker "containers" {
   host = "unix:///var/run/docker.sock"
+
+  filter {
+    name   = "label"
+    values = ["com.docker.compose.project=zenvyro"]
+  }
 }
 
 discovery.relabel "containers" {

@@ -74,9 +74,21 @@ exists gc iam workload-identity-pools providers describe "$PROVIDER" --location 
     --issuer-uri "https://token.actions.githubusercontent.com" \
     --attribute-mapping "google.subject=assertion.sub,attribute.repository=assertion.repository" \
     --attribute-condition "assertion.repository == '$GITHUB_REPOSITORY'"
-# Only jobs running in this repository's `production` environment can act as the deployer.
+# Only jobs running in this repository's `production` environment can act as the deployer. The subject GitHub
+# sends is `repo:OWNER/REPO:environment:production`, or with immutable subjects (the default for newer
+# repositories) `repo:OWNER@OWNER_ID/REPO@REPO_ID:environment:production`: ask GitHub which prefix it uses.
+SUBJECT_PREFIX="repo:$GITHUB_REPOSITORY"
+if command -v gh > /dev/null && gh auth status > /dev/null 2>&1; then
+  SUBJECT_PREFIX=$(gh api "repos/$GITHUB_REPOSITORY/actions/oidc/customization/sub" --jq '.sub_claim_prefix // empty' 2>/dev/null ||
+    true)
+  SUBJECT_PREFIX="${SUBJECT_PREFIX:-repo:$GITHUB_REPOSITORY}"
+else
+  echo "gh is not logged in: assuming the subject prefix $SUBJECT_PREFIX. If the deploy fails with"
+  echo "iam.serviceAccounts.getAccessToken denied, run: gh api repos/$GITHUB_REPOSITORY/actions/oidc/customization/sub"
+  echo "and bind its sub_claim_prefix the same way."
+fi
 gc iam service-accounts add-iam-policy-binding "$SERVICE_ACCOUNT" --role roles/iam.workloadIdentityUser \
-  --member "principal://iam.googleapis.com/projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/$POOL/subject/repo:$GITHUB_REPOSITORY:environment:production" > /dev/null
+  --member "principal://iam.googleapis.com/projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/$POOL/subject/$SUBJECT_PREFIX:environment:production" > /dev/null
 WORKLOAD_IDENTITY_PROVIDER="projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/$POOL/providers/$PROVIDER"
 
 step "VM access and firewall"

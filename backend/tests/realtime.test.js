@@ -575,11 +575,13 @@ describe('ending sessions closes live sockets (#147)', () => {
     const otherCookieHeader = extractSessionCookieHeader(signInResponse)
     const signedOutSocket = await connectSocketClient(serverPort, owner.cookieHeader)
     const otherSocket = await connectSocketClient(serverPort, otherCookieHeader)
+    // Listen first: the server closes the socket while the HTTP call is still answering.
+    const signedOutDisconnect = waitForDisconnect(signedOutSocket)
 
     const signOutResponse = await request(app).post('/api/authentication/sign-out').set('Cookie', owner.cookieHeader)
     expect(signOutResponse.status).toBe(204)
 
-    expect(await waitForDisconnect(signedOutSocket)).toBe('io server disconnect')
+    expect(await signedOutDisconnect).toBe('io server disconnect')
     expect(await waitForDisconnect(otherSocket, 300)).toBe('still connected')
     otherSocket.close()
   })
@@ -588,23 +590,25 @@ describe('ending sessions closes live sockets (#147)', () => {
     const owner = await signUpBusinessOwner({ businessName: 'Removal', email: 'owner@removal.test' })
     const agent = await insertStaffMemberWithSession(owner.businessId, { role: 'agent', email: 'agent@removal.test' })
     const agentSocket = await connectSocketClient(serverPort, agent.cookieHeader)
+    const agentDisconnect = waitForDisconnect(agentSocket, 1_000)
 
     const removeResponse = await request(app).delete(`/api/users/${agent.userId}`).set('Cookie', owner.cookieHeader)
     expect(removeResponse.status).toBe(204)
-    expect(await waitForDisconnect(agentSocket, 150)).toBe('io server disconnect')
+    expect(await agentDisconnect).toBe('io server disconnect')
   })
 
   it('changing a staff member\'s role closes their sockets', async () => {
     const owner = await signUpBusinessOwner({ businessName: 'Promotion', email: 'owner@promotion.test' })
     const agent = await insertStaffMemberWithSession(owner.businessId, { role: 'agent', email: 'agent@promotion.test' })
     const agentSocket = await connectSocketClient(serverPort, agent.cookieHeader)
+    const agentDisconnect = waitForDisconnect(agentSocket, 1_000)
 
     const roleResponse = await request(app)
       .patch(`/api/users/${agent.userId}`)
       .set('Cookie', owner.cookieHeader)
       .send({ role: 'admin' })
     expect(roleResponse.status).toBe(200)
-    expect(await waitForDisconnect(agentSocket, 150)).toBe('io server disconnect')
+    expect(await agentDisconnect).toBe('io server disconnect')
   })
 
   it('drops the socket of a session that expired, within the check interval', async () => {

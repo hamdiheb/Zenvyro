@@ -18,6 +18,8 @@ const worker = createJobWorker({
   connectionString: environmentConfig.databaseUrl,
   workerId: 'doomed-child-worker',
   pollIntervalMilliseconds: 50,
+  // This worker is killed before its timeout, so the lease may end with the timeout and keep the test short.
+  leaseGraceMilliseconds: 0,
   handlers: {
     [queueName]: {
       timeoutMilliseconds: Number(timeoutMilliseconds),

@@ -43,6 +43,7 @@ export const ESCALATION_REASONS = Object.freeze({
   reviewFailed: 'The AI reply broke a business rule, so it was not sent.',
   reviewUnavailable: 'The AI reply could not be checked against the business rules, so it was not sent.',
   repeatedMessage: 'The customer sent the same message again, so the AI replies were not helping.',
+  unanswered: 'The customer waited too long without an AI reply.',
 })
 
 function decision(code, reason, action = ESCALATE_ACTION) {

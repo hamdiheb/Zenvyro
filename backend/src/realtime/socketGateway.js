@@ -16,6 +16,7 @@ import {
   buildConversationVisitorRoomName,
   buildBusinessRoomName,
   buildUserRoomName,
+  buildSessionRoomName,
 } from './conversationRoomNames.js'
 import { logger } from '../observability/logger.js'
 import { recordSocketConnected, recordSocketDisconnected } from '../observability/metrics.js'
@@ -26,6 +27,9 @@ const SESSION_CHECK_FAILED_MESSAGE = 'Could not verify your session.'
 const WIDGET_SESSION_ENDED_MESSAGE = 'Your chat session has ended. Start a new chat.'
 const CONVERSATION_NOT_FOUND_MESSAGE = 'Conversation not found.'
 const JOIN_FAILED_MESSAGE = 'Could not join the conversation.'
+// How often every live socket's session is checked again (#147): an expired or revoked session that no event
+// closed (expiry, a change made in another process) loses its socket within this time.
+export const SOCKET_SESSION_CHECK_INTERVAL_MILLISECONDS = 60_000
 
 // Acknowledgements are optional: a client may send an event without a callback.
 function acknowledgeRequest(acknowledgeCallback, result) {
@@ -43,6 +47,12 @@ async function joinConversationRoom(socket, joinRequest, acknowledgeCallback) {
     const conversationId = joinRequest?.conversationId
     if (!socket.data.authenticatedUser || !isValidUuid(conversationId)) {
       return acknowledgeRequest(acknowledgeCallback, { isSuccessful: false, error: CONVERSATION_NOT_FOUND_MESSAGE })
+    }
+    // The session may have ended since the handshake (#147).
+    if (!(await isSocketSessionLive(socket))) {
+      acknowledgeRequest(acknowledgeCallback, { isSuccessful: false, error: SESSION_ENDED_MESSAGE })
+      socket.disconnect(true)
+      return undefined
     }
 
     const conversationRow = await findConversationForBusiness(pool, {
@@ -97,6 +107,9 @@ async function authenticateSocketConnection(socket, nextFunction) {
       email: sessionRow.email,
       role: sessionRow.role,
     }
+    // Kept so the session can be checked again later (#147). The hash, never the token.
+    socket.data.sessionTokenHash = hashSessionToken(sessionToken)
+    socket.data.sessionId = sessionRow.session_id
     return nextFunction()
   } catch (error) {
     logger.error('Socket session check failed:', error)
@@ -118,11 +131,42 @@ async function authenticateWidgetVisitor(socket, nextFunction) {
   }
 
   socket.data.widgetSession = widgetSession
+  socket.data.widgetSessionToken = widgetSessionToken
   return nextFunction()
 }
 
+// True while the socket's session is still live: the same staff session with the same role, or a live widget
+// session. Role changes and removals delete sessions, so a different role here also means "ended".
+export async function isSocketSessionLive(socket) {
+  if (socket.data.authenticatedUser) {
+    const sessionRow = await findLiveSessionByTokenHash(pool, socket.data.sessionTokenHash)
+    return Boolean(
+      sessionRow && sessionRow.session_id === socket.data.sessionId && sessionRow.role === socket.data.authenticatedUser.role,
+    )
+  }
+  if (socket.data.widgetSession) {
+    return Boolean(await findLiveWidgetSessionForToken(socket.data.widgetSessionToken))
+  }
+  return false
+}
+
+// Checks every socket of this process once. A database error keeps the socket: the next check tries again.
+async function recheckSocketSessions(socketServer) {
+  for (const socket of socketServer.of('/').sockets.values()) {
+    try {
+      if (!(await isSocketSessionLive(socket))) {
+        socket.disconnect(true)
+      }
+    } catch (error) {
+      logger.warn('Socket session recheck failed:', error.message)
+      return
+    }
+  }
+}
+
 // Attaches Socket.IO to the HTTP server. Only signed-in staff sessions can connect.
-export function createSocketGateway(httpServer) {
+// sessionCheckIntervalMilliseconds: how often live sockets are checked against their session (#147).
+export function createSocketGateway(httpServer, { sessionCheckIntervalMilliseconds = SOCKET_SESSION_CHECK_INTERVAL_MILLISECONDS } = {}) {
   const socketServer = new SocketIoServer(httpServer, {
     // Serve /socket.io without a trailing slash. Vercel's rewrite drops that slash when it proxies
     // the handshake, which made it 404. The match is by prefix, so /socket.io/ clients still work.
@@ -148,6 +192,7 @@ export function createSocketGateway(httpServer) {
     if (socket.data.authenticatedUser) {
       socket.join(buildBusinessRoomName(socket.data.authenticatedUser.businessId))
       socket.join(buildUserRoomName(socket.data.authenticatedUser.id))
+      socket.join(buildSessionRoomName(socket.data.sessionId))
     }
     socket.on(CONVERSATION_JOIN_EVENT, (joinRequest, acknowledgeCallback) =>
       joinConversationRoom(socket, joinRequest, acknowledgeCallback),
@@ -156,6 +201,23 @@ export function createSocketGateway(httpServer) {
       leaveConversationRoom(socket, leaveRequest, acknowledgeCallback),
     )
   })
+
+  let isRechecking = false
+  const sessionCheckTimer = setInterval(async () => {
+    if (isRechecking) return
+    isRechecking = true
+    try {
+      await recheckSocketSessions(socketServer)
+    } finally {
+      isRechecking = false
+    }
+  }, sessionCheckIntervalMilliseconds)
+  sessionCheckTimer.unref?.()
+  const closeSocketServer = socketServer.close.bind(socketServer)
+  socketServer.close = (callback) => {
+    clearInterval(sessionCheckTimer)
+    return closeSocketServer(callback)
+  }
 
   return socketServer
 }

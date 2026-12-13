@@ -1,8 +1,11 @@
 import { ApplicationError } from '../utils/applicationError.js'
 import { describeError, logger } from '../observability/logger.js'
+import { isDatabaseUnavailableError } from '../db/databaseErrors.js'
 
 const INTERNAL_ERROR_MESSAGE = 'Something went wrong. Please try again.'
 const FIRST_SERVER_ERROR_STATUS = 500
+const DATABASE_UNAVAILABLE_MESSAGE = 'The service is busy. Please try again in a moment.'
+const DATABASE_UNAVAILABLE_RETRY_AFTER_SECONDS = '5'
 
 // Turns expected errors into JSON with their status code. Anything else becomes a generic 500,
 // so internal details (SQL text, stack traces) never reach the client.
@@ -20,6 +23,14 @@ export function errorHandlerMiddleware(error, request, response, _nextFunction) 
   // Malformed JSON bodies come from express.json() with a 4xx status and a safe message.
   if (error.type === 'entity.parse.failed') {
     return response.status(400).json({ error: 'Request body must be valid JSON.' })
+  }
+
+  // No free database connection in time, a statement timeout, or the database restarting (#178): fail fast
+  // with 503 so the client retries, instead of hanging or reporting a bug.
+  if (isDatabaseUnavailableError(error)) {
+    logServerError(request, error)
+    response.set('Retry-After', DATABASE_UNAVAILABLE_RETRY_AFTER_SECONDS)
+    return response.status(503).json({ error: DATABASE_UNAVAILABLE_MESSAGE, requestId: request.requestId })
   }
 
   logServerError(request, error)

@@ -86,6 +86,8 @@ export function computeRetryDelayMilliseconds(
 export function createJobWorker({
   pool,
   connectionString,
+  // TLS options for the LISTEN connection, the same as the pool's (environmentConfig.databasePool.ssl).
+  ssl = false,
   handlers,
   workerId = `${hostname()}:${process.pid}:${randomUUID().slice(0, 8)}`,
   pollIntervalMilliseconds = 5_000,
@@ -267,7 +269,7 @@ export function createJobWorker({
 
   // A dedicated connection, not one from the pool: LISTEN needs a session that stays open.
   async function connectListener() {
-    const client = new Client({ connectionString })
+    const client = new Client({ connectionString, ssl })
     client.on('notification', (notification) => {
       const queue = queues.get(notification.payload)
       if (queue && isRunning) {

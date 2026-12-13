@@ -81,7 +81,7 @@ export function Sidebar({ businessName, currentUser, isCollapsed, onToggleCollap
 
         {sectionTitle('Workspace')}
         <SidebarNavItem to="/dashboard/team" icon={Users} label="Team" isCollapsed={isCollapsed} />
-        <SidebarNavItem icon={Code2} label="Install widget" tag="Soon" isDisabled isCollapsed={isCollapsed} />
+        <SidebarNavItem to="/dashboard/install" icon={Code2} label="Install widget" isCollapsed={isCollapsed} />
         <SidebarNavItem to="/dashboard/settings/versions" icon={History} label="Configuration history" isCollapsed={isCollapsed} />
 
         {sectionTitle('Channels')}

@@ -513,6 +513,24 @@ describe('review failure and send-unreviewed (Q3)', () => {
     expect(realtimePublisher.publishedEvents.at(-1)).toMatchObject({ type: 'draft.review_failed', userId: agent.userId })
   })
 
+  test('a review job that timed out for good is recorded failed, so the author is not left waiting (#176)', async () => {
+    const { agent } = await createBusinessWithStaff('timedout')
+    const conversation = await createConversation(agent)
+    const { body } = await createDraft(agent, conversation.id)
+    const jobResult = await pool.query(`SELECT * FROM jobs WHERE queue_name = $1 AND dedupe_key = $2`, [
+      DRAFT_REVIEW_QUEUE_NAME,
+      body.draft.currentRevisionId,
+    ])
+    const queue = createDraftReviewQueue({ reviewText: async () => buildVerdict(), realtimePublisher, logger: { error() {}, warn() {}, log() {} } })
+
+    await queue.onPermanentFailure(toJob(jobResult.rows[0]))
+
+    expect((await getDraft(agent, body.draft.id)).body.draft).toMatchObject({
+      status: 'review_failed',
+      currentRevision: { reviewStatus: 'failed', reviewError: REVIEW_ERROR_CODES.reviewError },
+    })
+  })
+
   test('send-unreviewed is refused unless the review is recorded failed', async () => {
     const { businessId, agent, draftId, revisionId } = await setUpReviewedDraft()
     await setBypassPolicy(businessId, 'all_staff')

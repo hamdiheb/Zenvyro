@@ -200,3 +200,38 @@ export async function touchConversationLastMessageAt(databaseExecutor, { busines
     [conversationId, businessId],
   )
 }
+
+// AI-mode conversations whose customer is still waiting with nothing on the way (#176): not resolved, the
+// newest message is the customer's and older than waitedMilliseconds, and no queued or running job of
+// jobQueueName is about this conversation. Across all businesses: the Autopilot sweeper hands each one to a
+// person. Oldest first, at most rowLimit rows.
+export async function findUnansweredAiConversations(databaseExecutor, { waitedMilliseconds, jobQueueName, rowLimit }) {
+  const result = await databaseExecutor.query(
+    `SELECT conversations.business_id, conversations.id AS conversation_id, newest_message.id AS customer_message_id
+     FROM conversations
+     CROSS JOIN LATERAL (
+       SELECT id, sender_type, created_at
+       FROM messages
+       WHERE messages.business_id = conversations.business_id AND messages.conversation_id = conversations.id
+       ORDER BY created_at DESC, id DESC
+       LIMIT 1
+     ) AS newest_message
+     WHERE conversations.mode = 'ai'
+       AND conversations.status <> 'resolved'
+       -- Cheap first cut: last_message_at moves with every message.
+       AND conversations.last_message_at < now() - $1::double precision * interval '1 millisecond'
+       AND newest_message.sender_type = 'customer'
+       AND newest_message.created_at < now() - $1::double precision * interval '1 millisecond'
+       AND NOT EXISTS (
+         SELECT 1 FROM jobs
+         WHERE jobs.queue_name = $2
+           AND jobs.business_id = conversations.business_id
+           AND jobs.status IN ('queued', 'running')
+           AND jobs.payload ->> 'conversationId' = conversations.id::text
+       )
+     ORDER BY newest_message.created_at
+     LIMIT $3`,
+    [waitedMilliseconds, jobQueueName, rowLimit],
+  )
+  return result.rows
+}

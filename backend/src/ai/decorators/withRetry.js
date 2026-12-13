@@ -13,10 +13,11 @@ export function withRetry(
         try {
           return await adapter.complete(request)
         } catch (error) {
-          if (!error.isRetryable || attemptNumber >= maximumAttemptCount) throw error
+          if (!error.isRetryable || attemptNumber >= maximumAttemptCount || request.signal?.aborted) throw error
           const backoff = random() * Math.min(maximumDelayInMilliseconds, baseDelayInMilliseconds * 2 ** (attemptNumber - 1))
           const retryAfter = Math.min(error.retryAfterInMilliseconds ?? 0, maximumDelayInMilliseconds)
           await sleep(Math.max(backoff, retryAfter))
+          if (request.signal?.aborted) throw error
         }
       }
     },

@@ -200,3 +200,15 @@ export async function touchConversationLastMessageAt(databaseExecutor, { busines
     [conversationId, businessId],
   )
 }
+
+// A removed staff member's conversations go back to the unassigned queue (#175). Returns their ids.
+export async function unassignConversationsFromUser(databaseExecutor, { businessId, userId }) {
+  const result = await databaseExecutor.query(
+    `UPDATE conversations
+     SET assigned_agent_id = NULL, updated_at = now()
+     WHERE business_id = $1 AND assigned_agent_id = $2
+     RETURNING id`,
+    [businessId, userId],
+  )
+  return result.rows.map((row) => row.id)
+}

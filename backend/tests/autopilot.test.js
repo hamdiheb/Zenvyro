@@ -460,6 +460,21 @@ describe('autopilot_reply job', () => {
     expect(await readConversation(waiting.conversationId)).toMatchObject({ mode: 'ai' })
   })
 
+  it('hands over to a person when the business is over its AI budget (#146)', async () => {
+    const { conversationId, sessionToken } = await startAiModeChat()
+    const message = await sendVisitorMessage(sessionToken, 'Do you ship to Spain?')
+    const { queue } = buildQueue({
+      generate: () => {
+        throw new AiProviderError(AI_ERROR_CODES.budgetExceeded, 'Used up.', { budgetScope: 'business_day' })
+      },
+    })
+
+    await runJobFor(queue, message.id)
+    expect(await readConversation(conversationId)).toMatchObject({ mode: 'human', status: 'escalated' })
+    expect((await readConversation(conversationId)).escalation_reason).toMatch(/usage limit/)
+    expect((await readMessages(conversationId)).at(-1).body).toBe(HOLDING_MESSAGE)
+  })
+
   it('refuses an AI message once the conversation is in human mode', async () => {
     const { conversationId, businessId } = await startAiModeChat()
     await pool.query(`UPDATE conversations SET mode = 'human' WHERE id = $1`, [conversationId])

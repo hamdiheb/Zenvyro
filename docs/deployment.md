@@ -10,7 +10,7 @@ push / pull request (any branch)
        backend: npm ci, lint, jest on a Postgres 16 service
        frontend: npm ci, lint, vite build
        backend Docker image builds
-       npm audit (report only for now)
+       npm audit of production dependencies (blocking: high and critical)
         │
         ├─ failed ──> notify.yml: Slack message + GitHub issue labelled ci-failure (+ GitHub's email)
         │

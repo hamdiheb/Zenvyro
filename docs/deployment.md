@@ -80,6 +80,18 @@ gcloud compute ssh <instance> --zone <zone> --tunnel-through-iap -- -L 3333:loca
 
 They are not under `/api`, so the Vercel proxy does not expose them.
 
+## Shutdown
+
+On SIGTERM (every deploy, or `docker compose stop`) the API shuts down gracefully (`backend/src/lifecycle/gracefulShutdown.js`):
+
+1. `/health/ready` turns 503 (`"status": "stopping"`).
+2. New connections are refused and in-flight requests get up to 15 s to finish.
+3. Sockets are disconnected, so widgets and the staff app reconnect to the new container.
+4. Running jobs get 8 s to finish, and the rest go back to the queue at once.
+5. Telemetry is flushed and the database pool closed.
+
+If a step hangs, the process exits after 25 s, before Docker's `stop_grace_period` of 30 s.
+
 ## Monitoring
 
 Traces, metrics, logs, the Grafana dashboard and alert rules: see [observability.md](observability.md).

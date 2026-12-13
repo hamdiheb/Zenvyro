@@ -10,6 +10,7 @@ import {
 } from '../repositories/conversationsRepository.js'
 import { findRecentMessagesForConversation, insertMessage } from '../repositories/messagesRepository.js'
 import { appendMessageInTransaction } from '../services/conversationMessagesService.js'
+import { recordAutopilotOutcome } from '../observability/metrics.js'
 import { applyConversationTransition } from '../services/conversationStateService.js'
 import { toPublicConversation } from '../services/conversationViews.js'
 import { AI_MODE, ESCALATED_STATUS, HUMAN_MODE, RESOLVED_STATUS } from '../services/conversationStateMachine.js'
@@ -209,6 +210,9 @@ export function createAutopilotReplyQueue({
       })
       return result.events
     })
+    if (events.length > 0) {
+      recordAutopilotOutcome({ outcome: 'answered' })
+    }
     realtimePublisher.publish(events)
   }
 
@@ -248,6 +252,7 @@ export function createAutopilotReplyQueue({
     })
     if (events.length > 0) {
       logger.log?.(`Autopilot escalated conversation ${conversationId}: ${escalation.code}`)
+      recordAutopilotOutcome({ outcome: 'escalated', code: escalation.code })
     }
     realtimePublisher.publish(events)
   }

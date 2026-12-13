@@ -19,7 +19,7 @@ const CHECKLIST_STEPS = [
   { key: 'brandVoice', title: 'Set your brand voice', description: 'Tell the AI how your business sounds.', to: '/dashboard/settings/ai' },
   { key: 'rule', title: 'Add your first business rule', description: 'A rule the AI and your replies must follow.', to: '/dashboard/rules' },
   { key: 'article', title: 'Add a knowledge article', description: 'What the AI may use to answer customers.', to: '/dashboard/knowledge' },
-  { key: 'widget', title: 'Install the chat widget', description: 'Done when your first customer conversation arrives. The install page is coming soon.', to: null },
+  { key: 'widget', title: 'Install the chat widget', description: 'Add the chat to your website. Done when your first customer conversation arrives.', to: '/dashboard/install' },
   { key: 'teammate', title: 'Invite a teammate', description: 'Share the inbox with your team.', to: '/dashboard/team' },
 ]
 

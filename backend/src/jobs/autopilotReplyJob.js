@@ -22,6 +22,7 @@ import {
   RESOLVED_STATUS,
 } from '../services/conversationStateMachine.js'
 import { autopilotReplyJsonSchema } from '../autopilot/replySchema.js'
+import { AI_ERROR_CODES } from '../ai/aiProviderError.js'
 import { AUTOPILOT_REPLY_PROMPT_VERSION, buildReplyPromptMessages } from '../autopilot/buildReplyPrompt.js'
 import {
   decideAfterGeneration,
@@ -63,7 +64,8 @@ const REVIEW_CUSTOMER_CONTEXT_MAXIMUM_LENGTH = 500
 export const AUTOPILOT_REPLY_BUDGET_MILLISECONDS = 25_000
 export const AUTOPILOT_REPLY_QUEUE_DEFINITION = Object.freeze({
   concurrency: 5,
-  perBusinessConcurrency: 3,
+  // At most 2 of the 5 slots for one business, so a flood from one tenant cannot hold every reply slot (#146).
+  perBusinessConcurrency: 2,
   timeoutMilliseconds: 60_000,
   retryBaseDelayMilliseconds: 1_000,
   retryMaximumDelayMilliseconds: 4_000,
@@ -211,6 +213,10 @@ export function createAutopilotReplyQueue({
       const outcome = abortedOutcome()
       if (outcome) {
         return outcome
+      }
+      // Over the AI budget (#146): no model was called, and none will be until the budget resets.
+      if (error?.code === AI_ERROR_CODES.budgetExceeded) {
+        return { escalation: platformEscalation('quota_exceeded', ESCALATION_REASONS.quotaExceeded) }
       }
       // The client already tried every model of the chain with retries. Waiting longer leaves the customer alone.
       if (error?.name === 'AiProviderError') {

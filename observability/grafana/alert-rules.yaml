@@ -53,7 +53,7 @@ groups:
 
       - alert: ZenvyroAiFailureRateHigh
         expr: |
-          sum(rate(zenvyro_ai_calls_total{status="failed"}[10m])) / sum(rate(zenvyro_ai_calls_total[10m])) > 0.2
+          sum(rate(zenvyro_ai_calls_total{status="failed"}[10m])) / sum(rate(zenvyro_ai_calls_total{status!="refused"}[10m])) > 0.2
         for: 10m
         labels: { severity: critical }
         annotations:
@@ -72,6 +72,12 @@ groups:
         labels: { severity: warning }
         annotations:
           summary: AI token use this hour is over 3x the same hour yesterday (possible abuse or a loop).
+
+      - alert: ZenvyroAiBudgetRefusals
+        expr: sum(increase(zenvyro_ai_calls_total{status="refused"}[15m])) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: AI calls were refused because a business or the platform reached its AI budget (#146). The logs say which business.
 
   - name: zenvyro-server
     rules:

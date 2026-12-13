@@ -13,6 +13,8 @@ export const AI_ERROR_CODES = Object.freeze({
   // The caller stopped waiting (its job timed out or the process is shutting down, #176). Says nothing about
   // the model's health and is never retried.
   cancelled: 'cancelled',
+  // The business or the platform used its AI budget (#146). No provider call was made.
+  budgetExceeded: 'budget_exceeded',
 })
 
 const RETRYABLE_CODES = new Set([
@@ -22,8 +24,10 @@ const RETRYABLE_CODES = new Set([
 ])
 
 export class AiProviderError extends Error {
-  constructor(code, message, { statusCode = null, retryAfterInMilliseconds = null, cause } = {}) {
+  constructor(code, message, { statusCode = null, retryAfterInMilliseconds = null, budgetScope = null, cause } = {}) {
     super(message, { cause })
+    // For budgetExceeded: which limit was reached (see src/ai/aiBudget.js).
+    this.budgetScope = budgetScope
     this.name = 'AiProviderError'
     this.code = code
     this.isRetryable = RETRYABLE_CODES.has(code)

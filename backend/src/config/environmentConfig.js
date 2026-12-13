@@ -35,6 +35,14 @@ function readPositiveInteger(name, fallback) {
   return value
 }
 
+function readPasswordHashCost() {
+  const cost = readPositiveInteger('PASSWORD_HASH_COST', 12)
+  if (cost < 4 || cost > 15) {
+    throw new Error(`PASSWORD_HASH_COST must be between 4 and 15, got ${cost}.`)
+  }
+  return cost
+}
+
 // DATABASE_SSL: unset or 'false' for the database on the same Docker network; 'true' for a managed database
 // (certificate checked); 'no-verify' only for a managed database whose certificate cannot be checked.
 function readDatabaseSsl() {
@@ -65,6 +73,8 @@ export const environmentConfig = Object.freeze({
     .replace(/\/+$/, ''),
   invitationDurationSeconds: SEVEN_DAYS_IN_SECONDS,
   sessionCookieName: 'zenvyro_session',
+  // bcrypt cost for new password hashes (#145). 12 in production; tests use 4 to stay fast.
+  passwordHashCost: readPasswordHashCost(),
   sessionDurationSeconds: THREE_DAYS_IN_SECONDS,
   sessionDurationMilliseconds: THREE_DAYS_IN_SECONDS * 1000,
   // Widget visitors keep their chat for longer than staff sessions, so they can come back to it.

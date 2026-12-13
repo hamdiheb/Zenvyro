@@ -16,3 +16,5 @@ process.env.REST_COUNTRIES_BASE_URL = 'https://rest-countries.test/v3.1'
 process.env.TRUST_PROXY_HOP_COUNT = '1'
 // The AI provider is always the deterministic mock in tests, whatever the root .env says.
 process.env.AI_PROVIDER = 'mock'
+// Fast password hashing in tests; production uses 12.
+process.env.PASSWORD_HASH_COST = '4'

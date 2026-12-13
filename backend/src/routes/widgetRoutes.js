@@ -3,6 +3,7 @@ import { validateStartWidgetSessionMiddleware } from '../middleware/validateStar
 import { requireWidgetSessionMiddleware } from '../middleware/requireWidgetSessionMiddleware.js'
 import { validatePostMessageMiddleware } from '../middleware/validatePostMessageMiddleware.js'
 import { createWidgetController } from '../controllers/widgetController.js'
+import { rateLimit, RATE_LIMIT_RULES } from '../rateLimiting/rateLimitMiddleware.js'
 
 // Mounted at /api/widget in app.js. Visitors authenticate with a widget session token
 // (Authorization: Bearer), never with the staff cookie.
@@ -10,9 +11,15 @@ export function createWidgetRoutes({ realtimePublisher }) {
   const widgetRoutes = Router()
   const controller = createWidgetController({ realtimePublisher })
 
-  widgetRoutes.post('/sessions', validateStartWidgetSessionMiddleware, controller.startWidgetSession)
+  widgetRoutes.post('/sessions', rateLimit(RATE_LIMIT_RULES.startWidgetSession), validateStartWidgetSessionMiddleware, controller.startWidgetSession)
   widgetRoutes.get('/session', requireWidgetSessionMiddleware, controller.getWidgetSession)
-  widgetRoutes.post('/messages', requireWidgetSessionMiddleware, validatePostMessageMiddleware, controller.postWidgetMessage)
+  widgetRoutes.post(
+    '/messages',
+    requireWidgetSessionMiddleware,
+    rateLimit(RATE_LIMIT_RULES.postWidgetMessage),
+    validatePostMessageMiddleware,
+    controller.postWidgetMessage,
+  )
 
   return widgetRoutes
 }

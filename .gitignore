@@ -15,3 +15,7 @@ coverage/
 # Deploy state and pre-migration database backups on the server (scripts/deploy/remote-deploy.sh)
 .deploy/
 backups/
+
+# Cloudflare Origin Certificate and key, kept on the server only (proxy/Caddyfile)
+proxy/certs/*
+!proxy/certs/.gitkeep

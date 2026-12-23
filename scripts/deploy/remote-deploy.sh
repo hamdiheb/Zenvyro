@@ -115,6 +115,14 @@ main() {
     else
       echo "GRAFANA_CLOUD_API_TOKEN is not set in .env; skipping Grafana Alloy (docs/observability.md)."
     fi
+    # HTTPS is optional until the Cloudflare Origin Certificate is on the VM (docs/deployment.md, "HTTPS").
+    if [ -s proxy/certs/origin.pem ] && [ -s proxy/certs/origin.key ]; then
+      # Recreated every time so a changed Caddyfile or certificate is picked up.
+      log "Starting the HTTPS proxy"
+      "${COMPOSE[@]}" --profile https up -d --no-deps --force-recreate proxy
+    else
+      echo "No certificate in proxy/certs/; skipping the HTTPS proxy (docs/deployment.md, \"HTTPS\")."
+    fi
     docker image prune -f > /dev/null
     log "Deployed $DEPLOY_SHA"
     exit 0

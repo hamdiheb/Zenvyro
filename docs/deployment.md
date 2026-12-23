@@ -83,6 +83,7 @@ Request path: browser -> Vercel (rewrites in `frontend/vercel.json`) -> Cloudfla
 - GCP firewall: 8443 is open to the Cloudflare ranges only (https://www.cloudflare.com/ips/, the same list as `trusted_proxies` in `proxy/Caddyfile`). If Cloudflare publishes new ranges, update both.
 - Client IP: Vercel sends the visitor in `X-Forwarded-For`, Cloudflare appends Vercel, Caddy appends Cloudflare. So `TRUST_PROXY_HOP_COUNT=3` in `.env`. Caddy drops `X-Forwarded-For` from anyone that is not Cloudflare.
 - Check from anywhere: `curl https://api.zenvyro.site:8443/health/ready`.
+- Ports 4000 (API) and 4100 (MCP) listen on localhost only and have no firewall rule (removed 23/12/2026). Only the proxy reaches them, over the compose network.
 
 ## Health endpoints
 

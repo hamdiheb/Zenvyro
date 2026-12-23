@@ -57,8 +57,9 @@ services:
       # Inside the compose network the database is the "db" service on 5432, not localhost.
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       PORT: 4000
+    # Localhost only: public traffic arrives through the HTTPS proxy (proxy/Caddyfile, docs/deployment.md "HTTPS").
     ports:
-      - "4000:4000"
+      - "127.0.0.1:4000:4000"
     depends_on:
       db:
         condition: service_healthy
@@ -79,8 +80,9 @@ services:
       MCP_PUBLIC_KEY: ${MCP_PUBLIC_KEY:-}
       MCP_IP_HASH_SECRET: ${MCP_IP_HASH_SECRET:-}
       MCP_PORT: 4100
+    # Localhost only: public traffic arrives through the HTTPS proxy (proxy/Caddyfile, docs/deployment.md "HTTPS").
     ports:
-      - "4100:4100"
+      - "127.0.0.1:4100:4100"
     depends_on:
       db:
         condition: service_healthy

@@ -98,7 +98,7 @@ Claude Code
   '-- zenvyro (HTTP) --> https://<vercel-domain>/mcp/<key>
                              | Vercel rewrite
                              v
-                         VM 35.184.116.158:4100 (MCP container) --> Postgres on VM
+                         Cloudflare -> VM proxy :8443 -> MCP container :4100 --> Postgres on VM
 ```
 
 - **Code:** new folder `backend/src/mcp/`, with one shared query layer and two entry points, stdio and HTTP. Both register the same tools. New dependency: `@modelcontextprotocol/sdk`.
@@ -108,7 +108,7 @@ Claude Code
   1. checks the key in the URL
   2. applies the per-IP rate limit, reading the caller's IP from `x-forwarded-for`
   3. logs the request
-- **Public URL:** a new rewrite in `frontend/vercel.json` sends `/mcp/:path*` to `http://35.184.116.158:4100`. Vercel provides the HTTPS that Claude needs.
+- **Public URL:** a new rewrite in `frontend/vercel.json` sends `/mcp/:path*` to `https://api.zenvyro.site:8443` (Cloudflare, then the HTTPS proxy on the VM, see docs/deployment.md "HTTPS"), which forwards to the MCP container.
 - **stdio:** runs on a developer machine and connects to the VM's Postgres on port 3333 as the read-only user.
 - **Claude Code setup:** a committed `.mcp.json` at the repo root with:
   - `zenvyro`: the remote URL, including the public key

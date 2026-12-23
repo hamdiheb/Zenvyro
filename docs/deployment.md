@@ -73,6 +73,17 @@ Reach Postgres from your laptop (it only listens on the VM's localhost now):
 gcloud compute ssh <instance> --zone <zone> --tunnel-through-iap -- -L 3333:localhost:3333
 ```
 
+## HTTPS
+
+Request path: browser -> Vercel (rewrites in `frontend/vercel.json`) -> Cloudflare -> `proxy` container on the VM (port 8443) -> `application` or `mcp`.
+
+- DNS for `zenvyro.site` is on Cloudflare. `api.zenvyro.site` is an A record to the VM, proxied (orange cloud). SSL/TLS mode: **Full (strict)**.
+- Ports 80 and 443 on the VM belong to another project, so the proxy listens on 8443, one of the HTTPS ports Cloudflare proxies.
+- The certificate is a Cloudflare Origin Certificate (valid 15 years, trusted only by Cloudflare). It lives on the VM only, in `proxy/certs/origin.pem` and `proxy/certs/origin.key` (mode 600, git ignores them). The deploy starts the proxy only when both files exist.
+- GCP firewall: 8443 is open to the Cloudflare ranges only (https://www.cloudflare.com/ips/, the same list as `trusted_proxies` in `proxy/Caddyfile`). If Cloudflare publishes new ranges, update both.
+- Client IP: Vercel sends the visitor in `X-Forwarded-For`, Cloudflare appends Vercel, Caddy appends Cloudflare. So `TRUST_PROXY_HOP_COUNT=3` in `.env`. Caddy drops `X-Forwarded-For` from anyone that is not Cloudflare.
+- Check from anywhere: `curl https://api.zenvyro.site:8443/health/ready`.
+
 ## Health endpoints
 
 - `GET /health/live`: the process answers. Used by the Docker healthcheck.

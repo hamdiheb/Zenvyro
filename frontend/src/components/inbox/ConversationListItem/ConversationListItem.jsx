@@ -6,7 +6,8 @@ import { RelativeTime } from '../../ui/RelativeTime'
 import { StatusPill } from '../../ui/StatusPill'
 import styles from './ConversationListItem.module.css'
 
-const CHANNEL_LABELS = { web_widget: 'Website chat' }
+const DEFAULT_CHANNEL = 'web_widget'
+const CHANNEL_LABELS = { email: 'Email', whatsapp: 'WhatsApp' }
 
 // The preview line starts with an icon when the newest message came from the business side,
 // so agents can see at a glance which conversations are waiting on the customer.
@@ -25,9 +26,12 @@ function LastMessagePreview({ lastMessage }) {
   )
 }
 
-// One inbox row: avatar, channel, time, name, flag, last-message preview, status and mode.
+// One inbox row: name, flag and time, then the last message. A third line appears only when there is something to
+// notice: a channel other than the website chat, a status other than open, or a conversation the AI is handling.
 export function ConversationListItem({ conversation, isSelected, onSelect }) {
-  const channelLabel = CHANNEL_LABELS[conversation.channel] || 'Website chat'
+  const isOtherChannel = Boolean(conversation.channel) && conversation.channel !== DEFAULT_CHANNEL
+  const hasStatusToNotice = conversation.status !== 'open'
+  const isAiMode = conversation.mode === 'ai'
 
   return (
     <li>
@@ -40,25 +44,29 @@ export function ConversationListItem({ conversation, isSelected, onSelect }) {
         <Avatar name={conversation.customerName} />
         <span className={styles.content}>
           <span className={styles.topRow}>
-            <span className={styles.channelTag}>
-              <MessageSquare size={11} aria-hidden="true" />
-              {channelLabel}
+            <span className={styles.nameRow}>
+              <span className={styles.customerName}>{conversation.customerName || 'Website visitor'}</span>
+              <CountryFlag
+                flagImageUrl={conversation.origin?.flagImageUrl}
+                countryCode={conversation.origin?.countryCode}
+                countryName={conversation.origin?.countryName}
+              />
             </span>
             <RelativeTime className={styles.time} timestamp={conversation.lastMessageAt || conversation.createdAt} />
           </span>
-          <span className={styles.nameRow}>
-            <span className={styles.customerName}>{conversation.customerName || 'Website visitor'}</span>
-            <CountryFlag
-              flagImageUrl={conversation.origin?.flagImageUrl}
-              countryCode={conversation.origin?.countryCode}
-              countryName={conversation.origin?.countryName}
-            />
-          </span>
           <LastMessagePreview lastMessage={conversation.lastMessage} />
-          <span className={styles.badges}>
-            <StatusPill status={conversation.status} />
-            <ModeBadge mode={conversation.mode} />
-          </span>
+          {(isOtherChannel || hasStatusToNotice || isAiMode) && (
+            <span className={styles.badges}>
+              {hasStatusToNotice && <StatusPill status={conversation.status} />}
+              {isAiMode && <ModeBadge mode={conversation.mode} />}
+              {isOtherChannel && (
+                <span className={styles.channelTag}>
+                  <MessageSquare size={12} aria-hidden="true" />
+                  {CHANNEL_LABELS[conversation.channel] || conversation.channel}
+                </span>
+              )}
+            </span>
+          )}
         </span>
       </button>
     </li>

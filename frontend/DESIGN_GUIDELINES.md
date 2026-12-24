@@ -65,10 +65,10 @@ Use the existing tokens in `src/styles/designTokens.css`. Never hard-code a colo
 
 **Rules**
 
-1. **The AI gradient marks AI output and nothing else**: AI messages, the review panel, the AI mode badge, the "AI Activity" card, the rule-enforcement demo on the home page. A user must always be able to tell AI text from human text at a glance.
+1. **The AI gradient marks AI output and nothing else**: AI messages, the review panel, the AI mode badge, the "AI Activity" card. A user must always be able to tell AI text from human text at a glance.
 2. **Status colours keep one meaning everywhere** (list, thread header, charts, home page illustrations).
-3. **Typography:** Inter for the staff app, the widget and all body text. Schibsted Grotesk, semibold, for headlines on the public website and the auth pages (`--font-family-headline`). Both are self-hosted. Sizes 12 / 13 / 14 / 16 / 20 / 28 in the app, plus 11 for counts and tags inside a small badge. The public website adds two display sizes: 40px (section titles) and 56px (hero, 36px on mobile). Add them as `--font-size-section-title` and `--font-size-hero` in `designTokens.css`.
-4. **Spacing** on the 4px scale. Marketing sections use `--space-16` (64px) top and bottom on desktop, `--space-10` (40px) on mobile.
+3. **Typography:** Inter for the staff app, the widget and all body text. Schibsted Grotesk, semibold, for headlines on the public website and the auth pages (`--font-family-headline`). Both are self-hosted. Sizes 12 / 13 / 14 / 16 / 20 / 28 in the app, plus 11 for counts and tags inside a small badge. The public website adds its own headline sizes, from 24px to 72px (see `designTokens.css`).
+4. **Spacing** on the 4px scale. Marketing sections use `--space-20` (80px) top and bottom on desktop, `--space-12` (48px) on mobile.
 5. **Radius:** controls 8px, panels 12px, message bubbles, dialogs and the chat window 16px, pills for badges and chips. Shadows only on things that float; panels on the page use a border.
 6. **Icons:** `lucide-react` only, 16px in forms, 18 to 20px in navigation, 24px in feature cards.
 7. **Imagery:** real product screenshots or illustrations built from our own components. Never copy the art, names or layouts of the inspiration products (Relay, Crisp, Chatwoot).
@@ -110,141 +110,61 @@ After sign-up and sign-in, go to `/dashboard` (Overview with the onboarding chec
 
 ## 4. Home page (`/`)
 
-One long page, sections in this order. Build each one as a component in `src/components/sections/` and compose them in `src/home/HomePage.jsx`. All copy below is a starting draft.
+Seven sections, in this order. The idea that carries the page is **the correction**: a risky sentence struck out and rewritten before the customer sees it. Everything else stays quiet. Each section is a component in `src/components/sections/`, composed in `src/home/HomePage.jsx`.
+
+**Rules for every section**
+
+- Text is left-aligned. No small label above a heading, no word of a heading in another colour.
+- Red and green mean "removed" and "approved". They are never decoration.
+- One animation on the page, in the hero. Nothing fades in on scroll.
+- No customer logos, ratings, user counts or prices until they are real and confirmed `[TO CONFIRM]`.
 
 ### 4.1 Top navigation bar
 
-- Sticky, white with a 1px bottom border once the page scrolls; transparent over the hero before that.
-- Left: `BrandLogo` (wordmark).
-- Centre links (anchor scroll): **Product**, **How it works**, **Rule enforcement**, **Features**, **Pricing**, **FAQ**.
-- Right: **Sign in** (text button, `/sign-in`) and **Start free** (primary button, `/sign-up`).
-- If a session exists (`GET /me` succeeds), replace both with **Open dashboard**.
-- Mobile (below 768px): logo, **Start free**, and a menu icon that opens a full-height sheet with the links.
+- Sticky; transparent over the hero, white with a bottom border once the page scrolls.
+- Links: Product, How it works, Features, Pricing, FAQ. Right: **Sign in** and **Start free**, or **Open dashboard** when a session exists.
+- Below 768px: logo, **Start free**, and a menu icon that opens a full-height sheet.
 
-### 4.2 Hero
+### 4.2 Hero (`CorrectionHeroSection`, `CorrectionDemo`)
 
-- Eyebrow pill: "AI customer support with business rule enforcement".
-- Headline (56px, Schibsted Grotesk semibold): **"Every reply on brand. Every promise on policy."**
-- Sub-headline (18px, muted, max 600px): "Zenvyro answers your customers with AI, and checks every message your team writes before it is sent. Grammar, tone and your business rules, in one review."
-- Primary CTA: **Start free now** (`/sign-up`). Secondary CTA: **See the live demo** (`/demo-store`, opens the Acme Shoes store with the widget).
-- Under the CTAs, a small muted line: "Free during early access. No credit card." (true today: there is no billing).
-- Right side (stacks under the copy on mobile): a product preview card with radius 12px and `--shadow-popover`. It shows an inbox thread with a customer message, the agent's risky draft and the review panel opening with the three verdict badges. Build it from the real `MessageBubble` and review components with static data, not a screenshot, so it stays in sync with the product.
-- Background: `--color-app-background` with a soft radial wash of `--color-primary-soft` behind the preview.
+- Headline: "Every reply on brand. Every promise on policy.", one sentence per line. 72px from 1024px, 56px from 768px, 36px on phones.
+- One sentence of explanation, **Start free now**, **See the live demo**, and "Free during early access. No credit card."
+- Below, at full width: the customer's message, the agent's draft with each broken promise struck out and numbered, the rules it breaks, and the reply the customer receives. The example is the one from §1.
+- It plays once with CSS only. All the text is in the page from the start. With reduced motion the finished state shows at once.
 
-### 4.3 Trust strip
+### 4.3 How it works (`TwoModesSection`)
 
-- One line: "Built for support teams who cannot afford a wrong promise."
-- **Do not show customer logos, ratings or user counts** until they are real. Reserve the slot (a row of 5 logos, greyscale) and keep it hidden behind a flag until `[TO CONFIRM]`.
+AI Autopilot and Human Copilot side by side, each as the steps a message goes through. Both are always visible.
 
-### 4.4 The problem
+### 4.4 Features (`FeaturesSection`)
 
-Three short cards, icon + title + one sentence:
+One wide panel (business rules) and four smaller ones (customer origin, shared inbox, knowledge base, activity). Each shows the real app component with the sample data in `home/featureSamples.js`, never a drawing or an icon. The previews are `inert`.
 
-1. **Agents make promises under pressure.** "Refund tomorrow", "arrives Monday": one sentence can cost money or trust.
-2. **Chatbots go off script.** A generic AI does not know your refund policy.
-3. **Brand voice drifts.** Ten agents write in ten styles.
+### 4.5 Security (`SecuritySection`)
 
-### 4.5 How it works: two modes
+Four facts that are true in the code. No certifications (GDPR compliant, SOC 2, ISO) unless legally confirmed `[TO CONFIRM]`.
 
-Two side-by-side panels (stacked on mobile) with a toggle above them: **AI Autopilot** | **Human Copilot**.
+### 4.6 Pricing (`PricingSection`)
 
-- **AI Autopilot** panel (AI gradient border): steps as a vertical timeline: Customer asks, AI understands the request, AI searches your knowledge base, AI checks your business rules, AI replies, **Escalates to a person when it is not sure**.
-- **Human Copilot** panel (primary border): Customer asks, Agent writes a draft, Zenvyro reviews grammar, policy and tone, Agent approves, edits or discards, **Only the approved reply is sent**.
-- Below both: "Switch any conversation between modes in one click: **Take over** or **Hand back to AI**. Every switch is recorded."
+"Free during early access", what is included, one button. There is no billing in the product, so no prices. The usage limits are `[TO CONFIRM]`.
 
-### 4.6 Rule enforcement showcase (the signature section)
+### 4.7 Questions (`FaqSection`)
 
-The most important section. Interactive, using the headline example from §1.
+Six questions separated by lines, one open at a time.
 
-- Left column: "Your rules" card listing the five example rules as `LabelChip`-style rows (Never promise refunds without checking eligibility, Never guarantee delivery dates, Always stay professional and friendly, Never disclose internal information, Follow the official refund policy).
-- Centre: the agent's draft in a human bubble, with the risky phrases underlined in `--color-danger` ("definitely refund you tomorrow", "should arrive soon").
-- A **Review** button. On click (or automatically when scrolled into view, once), show the three verdicts with the right colours: Grammar Passed (success), Business policy Failed (danger), Brand tone Needs improvement (warning). Then the suggested version appears in an AI bubble with a word-level diff (removed words struck through in red, added words highlighted in green).
-- Buttons under the suggestion, non-functional on the home page but styled as in the app: **Approve and send**, **Edit**, **Discard**.
-- Caption: "The AI keeps the agent's intent and removes the promise you cannot keep."
-- Respect `prefers-reduced-motion`: show the final state without animation.
+### 4.8 Closing (`CallToActionBand`)
 
-### 4.7 Features grid
+On the same dark ink as the footer below it: "Give your support team a safety net.", **Start free now**, **See the live demo**.
 
-Six to nine cards (3 columns desktop, 2 tablet, 1 mobile). Each one maps to something the backend already does:
+### 4.9 Footer (public website)
 
-| Card | Copy (draft) | Backed by |
-|---|---|---|
-| Business rules | Write your policies in plain language. Every reply is checked against them. | Business rules, rule enforcement |
-| Approval before send | Agents approve every AI-reviewed reply. Nothing slips through. | Copilot drafts (#42) |
-| AI Autopilot with escalation | The AI answers routine questions and hands hard ones to your team. | Modes, escalation rules, Autopilot replies (#44) |
-| Knowledge base | Give the AI your FAQs, return policy and shipping info. | Knowledge articles with search |
-| Shared inbox | Mine, Unassigned and All views, labels, assignment, live updates. | Conversations, labels, realtime |
-| Know your customer | See the visitor's country, languages and currency at a glance. | Customer origin |
-| Full audit trail | Who took over, who handed back, who approved what, and when. | Conversation events (#43) |
-| Versioned AI settings | Every change to rules and tone is saved as a version you can review. | Config versions (#40) |
-| Team roles | Owners, admins and agents, invited by link. | Roles, invitations |
-
-### 4.8 Built for your whole team
-
-Three columns, one per role, each with three bullets:
-
-- **Owners and admins:** set the brand voice and rules, decide who may hand conversations back to AI, review the configuration history.
-- **Agents:** a fast inbox, a review that catches mistakes, one-click takeover.
-- **Your customers:** a clean chat widget on your site, quick and correct answers.
-
-### 4.9 Security and trust
-
-Short, factual list. Only state what is true in the code:
-
-- Each business's data is isolated (every query is scoped to the business, enforced by the database).
-- Staff sessions use secure, HttpOnly cookies.
-- Every mode, status and assignment change is recorded in an append-only audit trail.
-- Nothing a human agent writes reaches a customer without approval in Human Copilot mode.
-
-Do not add certifications (GDPR compliant, SOC 2, ISO) unless legally confirmed `[TO CONFIRM]`.
-
-### 4.10 Pricing: "Free use now"
-
-There is no billing in the product. Do not invent prices.
-
-- Section title: **"Start free today"**. Sub: "Zenvyro is free while we are in early access. Create your workspace in a minute."
-- One highlighted plan card (primary border, "Early access" pill):
-  - Name: **Free**. Price line: "Free during early access".
-  - Included (only what exists): Website chat widget, Shared inbox with assignment and labels, Human Copilot review and approval, Business rules and knowledge base, Team members with roles, Audit trail.
-  - Button: **Start free now** (`/sign-up`).
-  - Footnote: "Usage limits may apply during early access." Limits themselves are `[TO CONFIRM]`.
-- Optional second card, greyed: **Team / Business**, "Paid plans coming later", button **Join the waitlist** (mailto or form, `[TO CONFIRM]`). Show it only if the founders want it.
-
-### 4.11 FAQ
-
-Accordion, one open at a time, keyboard accessible (`button` with `aria-expanded`). Draft questions:
-
-1. Does the AI send messages without my team seeing them? (In Human Copilot mode, never. In AI Autopilot mode the AI replies within your rules and escalates when unsure.)
-2. Can an agent skip the review? (Only if the business allows it, and only when the review could not run. Every skipped review is recorded.)
-3. How do I add the chat to my website? (One script tag, from the Install widget page.)
-4. Can I switch a conversation between AI and a person? (Yes: Take over and Hand back to AI.)
-5. What does the AI know about my business? (Only your knowledge base, rules and settings.)
-6. Is it really free? (Yes, during early access.)
-
-### 4.12 Final call to action band
-
-Full-width band with the AI gradient background and white text: "Give your support team a safety net." Button (white, primary text): **Start free now**. Secondary link: **See the live demo**.
-
-### 4.13 Footer (public website)
-
-Four columns plus a bottom bar. Use the existing `Footer` component, extended so links take `{ label, href }` (today they all point to `#top`).
-
-| Column | Links |
-|---|---|
-| Brand | Wordmark, one-line tagline "AI support that follows your rules.", **Start free** button |
-| Product | Features, Rule enforcement, How it works, Pricing, Live demo |
-| Account | Sign in, Sign up, Accept an invitation |
-| Company | About `[TO CONFIRM]`, Contact (mailto `[TO CONFIRM]`), Privacy policy, Terms of use |
-
-- Bottom bar: "© {current year} Zenvyro. All rights reserved." left; social icons right only if accounts exist `[TO CONFIRM]`.
-- Background `--color-text` (near black) with white and muted-white text, or white with a top border. Pick one and use it on all public pages.
-- The app (dashboard, inbox) has no marketing footer; it ends with the sidebar user menu.
+Brand and tagline, then Product, Account and Company links. About, Contact and social links stay out until they exist `[TO CONFIRM]`. The app has no marketing footer.
 
 ---
 
 ## 5. Sign up, sign in and invitations
 
-All three use `AuthCardSection`: a split layout on desktop (form card left, a calm brand panel right with the AI gradient, one quote-style line "Every reply checked before it is sent." and a small preview of the verdict badges). Mobile shows only the form card.
+All three use `AuthCardSection`: a split layout on desktop (form card left, the correction on dark ink on the right: the agent's draft with its risky promises struck out). Mobile shows only the form card.
 
 ### 5.1 Sign up (`/sign-up`)
 
@@ -291,7 +211,11 @@ All three use `AuthCardSection`: a split layout on desktop (form card left, a ca
 
 ### 6.1 App shell
 
-Keep the existing `AppShell` (sidebar 240px, collapsible to 72px, top bar 72px). Below 1024px the sidebar is hidden and a menu button in the top bar opens it as a drawer (`NavigationDrawer`). Tables become stacked rows below 640px. Update the sidebar sections:
+Keep the existing `AppShell` (sidebar 240px, collapsible to 72px, top bar 72px). Below 1024px the sidebar is hidden and a menu button in the top bar opens it as a drawer (`NavigationDrawer`). Tables become stacked rows below 640px. Sidebar rows are 36px high, 44px on touch screens.
+
+**One title per page.** The top bar holds the page title, one line of description and the page's main button (`navbarActions`). Do not repeat the title inside the page. On phones the button moves under the title.
+
+Sidebar sections:
 
 - **Main:** Overview, Inbox, Assigned to me, Escalated (new, `/agent?status=escalated`, with a red count badge).
 - **AI and knowledge:** Business rules, Knowledge base, AI settings (remove the "Soon" tags as each page ships).
@@ -306,7 +230,11 @@ Hide or disable write actions by role (see §7), but always rely on the server a
 
 Header: "Good morning, {first name}" and "Here's what's happening with your support team today."
 
-**A. Onboarding checklist** (shown until all steps are done, dismissible by owners/admins). Each step links to its page and shows a check when done:
+The order is: who is waiting, the counts, then setup.
+
+**First, escalated conversations** (`EscalatedConversations`): up to five, each opening its conversation, with a link to the rest. It reloads on every conversation event. When there are none, one calm line says so. When the request failed, it says that instead.
+
+**A. Onboarding checklist** (last on the page, shown until all steps are done, dismissible by owners/admins). Each step links to its page and shows a check when done:
 
 1. Set your brand voice (AI settings saved at least once).
 2. Add your first business rule (rules list not empty).
@@ -318,12 +246,13 @@ Every step can be checked with existing endpoints.
 
 **B. KPI cards** (4 across desktop, 2 tablet, 1 mobile): Open conversations, Escalated now, Waiting for approval (drafts awaiting the agent), Resolved today. Each with the change since yesterday. These need an analytics endpoint (gap §11). Until it exists, show counts built from the conversation list filters and hide the "change since yesterday" line. **Never show sample numbers in production.**
 
-**C. Conversation volume** line chart (last 7 / 30 days), **AI activity** card (AI gradient: replies by AI, escalations, reviews run, suggestions accepted), **Rule hits** bar chart (which rules the review flags most), **Recent conversations** table (customer, status pill, mode badge, assignee, last activity). B and C wait for the analytics endpoint; show an `EmptyState` with a short explanation meanwhile.
+**C. Conversation volume** line chart (last 7 / 30 days), **AI activity** card (AI gradient: replies by AI, escalations, reviews run, suggestions accepted), **Rule hits** bar chart (which rules the review flags most), **Recent conversations** table (customer, status pill, mode badge, assignee, last activity). The rest of B, and C, wait for the analytics endpoint (#215). Until then show nothing in their place: no "coming soon" card.
 
 ### 6.3 Inbox (`/agent`)
 
 Keep the three-pane layout in `Design.md` §3.3, with these additions from the newer backend:
 
+- **Conversation list:** line 1 name, country and time; line 2 the preview. A third line appears only when it says something: a status other than open, AI mode, or a channel other than the website chat.
 - **Thread header:** status pill, mode badge, and the mode controls:
   - In AI mode: **Take over** button (primary). Calls `POST /takeover`.
   - In Human mode: **Hand back to AI** button (secondary, AI gradient outline). Calls `POST /hand-to-ai`. Hidden for agents when the business sets `handBackPolicy: managers_only`.
@@ -333,8 +262,8 @@ Keep the three-pane layout in `Design.md` §3.3, with these additions from the n
 - **Reply composer in Human mode** becomes the Copilot flow:
   1. Agent writes, clicks **Review** (not Send). The draft goes `in_review`; show a skeleton review panel.
   2. The panel slides up above the composer when `draft:review_completed` arrives (or by polling `GET /api/drafts/:id` every 2 to 3 seconds while `in_review`).
-  3. Panel content: three verdict badges (Grammar, Policy, Tone), issue list with severity, original and suggestion side by side with a word diff, a warning if the customer wrote again since the review.
-  4. Actions: **Approve and send** (sends the stored suggestion), **Edit** (puts the suggestion back in the composer as a new revision), **Discard**. Blocking issues disable Approve and explain why.
+  3. Panel content: three verdict badges (Grammar, Policy, Tone), issue list with severity, the suggestion with its edits marked (word diff), and the agent's original behind **Show my draft**. A warning if the customer wrote again since the review. The panel scrolls inside itself with its buttons always visible, so the customer's last message stays in view above it.
+  4. Actions: **Approve and send** (sends the stored suggestion), **Edit** (puts the suggestion back in the composer as a new revision), **Discard**. When sending is blocked, Approve is disabled and the reason is directly above the buttons.
   5. If the review failed: show "The AI review could not run." and **Send without review** only if the business policy allows it for this role.
 - **Reply composer in AI mode:** the AI owns the reply. Show a calm notice "The AI is handling this conversation" with the **Take over** button.
 - **Details pane:** add an **Activity** card that lists `GET /api/conversations/:id/events` as a timeline ("Ada took over · 14:05", "Status: escalated to open", "Draft approved"). Translate event types into plain sentences.
@@ -420,7 +349,7 @@ Newest first: version number, saved by, date and time, an "Active" pill on the c
 - Contrast at least 4.5:1 for text. This includes white text on the AI gradient.
 - Every interactive element is reachable by keyboard and has the `--focus-ring`.
 - Badges never rely on colour alone: always a text label (Passed, Failed, Needs improvement, Escalated).
-- `prefers-reduced-motion` disables the hero and showcase animations.
+- `prefers-reduced-motion` shows the hero correction in its finished state.
 - Images and icons that carry meaning have text alternatives; decorative icons get `aria-hidden`.
 - Each page has one `h1`; home sections use `h2`.
 - Page titles: "Zenvyro: AI support that follows your rules" on the home page, "{Page} · Zenvyro" elsewhere.
@@ -432,7 +361,8 @@ Newest first: version number, saved by, date and time, an "Active" pill on the c
 | Folder | Components |
 |---|---|
 | `components/layout/` | `PublicNavbar`, `PublicFooter` (extended `Footer`), `MobileMenuSheet` |
-| `components/sections/` | `HeroSection` (extend with a preview slot), `TrustStripSection`, `ProblemSection`, `TwoModesSection`, `RuleEnforcementShowcaseSection`, `FeatureGridSection`, `RolesSection`, `SecuritySection`, `PricingSection`, `FaqSection`, `CallToActionBand`, `KpiCardsSection`, `OnboardingChecklistSection` |
+| `components/sections/` | `CorrectionHeroSection`, `CorrectionDemo`, `TwoModesSection`, `FeaturesSection`, `SecuritySection`, `PricingSection`, `FaqSection`, `CallToActionBand` |
+| `components/overview/` | `EscalatedConversations`, `ConversationCountCards`, `OnboardingChecklist` |
 | `components/inbox/` | `ModeControls`, `EscalatedBanner`, `EscalateDialog`, `SuggestedReplyReviewPanel`, `VerdictBadge`, `WordDiff`, `ConversationActivityCard` |
 | `components/ui/` | `Drawer`, `Dialog`, `Switch`, `Accordion`, `CodeBlock`, `CharacterCounter`, `Skeleton`, `SelectableCard` |
 | Pages | `src/home/HomePage.jsx`, `src/auth/AcceptInvitationPage.jsx`, `src/dashboard/RulesPage.jsx`, `KnowledgePage.jsx`, `AiSettingsPage.jsx`, `ConfigVersionsPage.jsx`, `TeamPage.jsx`, `InstallWidgetPage.jsx`, `src/legal/PrivacyPage.jsx`, `TermsPage.jsx` |

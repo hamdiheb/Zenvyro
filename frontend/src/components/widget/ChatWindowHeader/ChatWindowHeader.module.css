@@ -1,8 +1,6 @@
 .header {
   padding: var(--space-3) var(--space-4) var(--space-4);
-  background:
-    radial-gradient(circle at 100% 0%, rgba(167, 139, 250, 0.55), transparent 55%),
-    var(--color-primary);
+  background: var(--color-primary);
   color: var(--color-on-primary);
 }
 
@@ -19,7 +17,7 @@
   height: 30px;
   padding: 0 var(--space-3);
   border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, 0.18);
+  background: rgba(20, 22, 43, 0.24);
   font-size: var(--font-size-small);
   font-weight: var(--font-weight-semibold);
 }
@@ -34,7 +32,7 @@
 }
 
 .minimizeButton:hover {
-  background: rgba(255, 255, 255, 0.18);
+  background: rgba(20, 22, 43, 0.24);
 }
 
 .identity {
@@ -56,5 +54,4 @@
 
 .status {
   font-size: var(--font-size-caption);
-  opacity: 0.85;
 }

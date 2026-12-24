@@ -40,6 +40,7 @@
   --color-warning-text: #b45309;
   --color-danger: #c62828;
   --color-danger-soft: #fdecec;
+  --color-danger-on-dark: #ff9d9d;
   --color-info: #1d5fd1;
   --color-info-soft: #eaf1fe;
 
@@ -79,6 +80,7 @@
   --space-10: 40px;
   --space-12: 48px;
   --space-16: 64px;
+  --space-20: 80px;
 
   /* Typography */
   --font-family: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -93,10 +95,13 @@
   --font-size-large: 16px;
   --font-size-title: 20px;
   --font-size-display: 28px;
+  --font-size-subheading: 24px;
   /* Public website only */
   --font-size-lead: 18px;
   --font-size-section-title: 40px;
+  --font-size-section-title-split: 32px;
   --font-size-hero: 56px;
+  --font-size-hero-wide: 72px;
   --font-size-hero-mobile: 36px;
   --font-weight-regular: 400;
   --font-weight-medium: 500;

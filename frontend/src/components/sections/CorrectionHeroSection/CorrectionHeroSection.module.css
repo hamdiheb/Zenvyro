@@ -1,0 +1,75 @@
+/* The hero sits under the transparent public navbar, so it pulls up behind it. */
+.hero {
+  margin-top: calc(-1 * var(--public-navbar-height));
+  padding: calc(var(--public-navbar-height) + var(--space-6)) var(--space-4) var(--space-10);
+}
+
+.inner {
+  max-width: var(--content-max-width);
+  margin: 0 auto;
+}
+
+.title {
+  font-family: var(--font-family-headline);
+  font-size: var(--font-size-hero-mobile);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.035em;
+  line-height: 1.04;
+  text-wrap: balance;
+}
+
+.titleLine {
+  display: block;
+}
+
+.introduction {
+  display: grid;
+  gap: var(--space-6);
+  margin: var(--space-5) 0 var(--space-8);
+}
+
+.description {
+  max-width: 540px;
+  font-size: var(--font-size-lead);
+  color: var(--color-text-muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.note {
+  margin-top: var(--space-3);
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+@media (max-width: 639px) {
+  .actions > * {
+    flex: 1 1 100%;
+  }
+}
+
+@media (min-width: 768px) {
+  .hero {
+    padding: calc(var(--public-navbar-height) + var(--space-10)) var(--space-8) var(--space-16);
+  }
+
+  .title {
+    font-size: var(--font-size-hero);
+  }
+}
+
+@media (min-width: 1024px) {
+  .title {
+    font-size: var(--font-size-hero-wide);
+  }
+
+  .introduction {
+    grid-template-columns: 1fr auto;
+    align-items: end;
+    margin: var(--space-6) 0 var(--space-10);
+  }
+}

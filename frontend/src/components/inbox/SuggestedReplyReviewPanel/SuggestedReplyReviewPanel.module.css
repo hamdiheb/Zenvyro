@@ -2,7 +2,6 @@
 .panel {
   position: relative;
   max-height: 45vh;
-  container-type: inline-size;
   margin: var(--space-3) var(--space-5) var(--space-4);
   padding: var(--space-4);
   overflow-y: auto;
@@ -94,15 +93,9 @@
   font-weight: var(--font-weight-medium);
 }
 
-.comparison {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--space-3);
-  margin-top: var(--space-4);
-}
-
 .column {
   min-width: 0;
+  margin-top: var(--space-3);
   padding: var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-small);
@@ -113,11 +106,31 @@
   border-color: color-mix(in srgb, var(--color-ai-start) 35%, transparent);
 }
 
+.columnHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.draftToggle {
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-primary-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .columnLabel {
   display: flex;
   align-items: center;
   gap: var(--space-1);
-  margin-bottom: var(--space-2);
+  margin-bottom: var(--space-1);
   font-size: var(--font-size-caption);
   font-weight: var(--font-weight-semibold);
   color: var(--color-text-muted);
@@ -130,7 +143,7 @@
 .originalText,
 .original {
   font-size: var(--font-size-body);
-  line-height: 1.7;
+  line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -147,7 +160,7 @@
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
-  margin-top: var(--space-3);
+  flex-basis: 100%;
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-small);
   background: var(--color-danger-soft);
@@ -167,17 +180,19 @@
   margin-top: var(--space-4);
 }
 
+/* The buttons stay in reach while a long review scrolls behind them. */
+.stickyActions {
+  position: sticky;
+  bottom: calc(-1 * var(--space-4));
+  margin: var(--space-1) calc(-1 * var(--space-4)) calc(-1 * var(--space-4));
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  background: var(--color-ai-soft);
+}
+
 @keyframes slideUp {
   from {
     opacity: 0;
     transform: translateY(12px);
-  }
-}
-
-/* The columns go side by side when the panel itself is wide enough, whatever the screen width. */
-@container (min-width: 560px) {
-  .comparison {
-    grid-template-columns: 1fr 1fr;
   }
 }
 

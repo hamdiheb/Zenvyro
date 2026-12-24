@@ -2,8 +2,8 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 28px;
-  padding: 0 var(--space-3);
+  height: 26px;
+  padding: 0 10px;
   border-radius: var(--radius-pill);
   font-size: var(--font-size-caption);
   white-space: nowrap;

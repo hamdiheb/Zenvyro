@@ -3,7 +3,6 @@
 export const PUBLIC_SECTION_LINKS = [
   { label: 'Product', href: '/#product' },
   { label: 'How it works', href: '/#how-it-works' },
-  { label: 'Rule enforcement', href: '/#rule-enforcement' },
   { label: 'Features', href: '/#features' },
   { label: 'Pricing', href: '/#pricing' },
   { label: 'FAQ', href: '/#faq' },

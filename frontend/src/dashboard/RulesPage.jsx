@@ -7,7 +7,6 @@ import { useToast } from '../hooks/useToast.jsx'
 import { isStaffManager } from '../utils/staffRoles.js'
 import { formatEuropeanDate } from '../utils/dateFormatting.js'
 import { AppShell } from '../components/layout/AppShell'
-import { PageHeader } from '../components/layout/PageHeader'
 import { RuleFormDrawer } from '../components/rules/RuleFormDrawer'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
@@ -124,12 +123,11 @@ export function RulesPage() {
   ) : null
 
   return (
-    <AppShell title="Business rules" subtitle="Plain-language policies that every reply is checked against.">
-      <PageHeader
-        title="Your rules"
-        description={canManage ? 'Select a rule to edit it. Agents can read the rules but not change them.' : 'Only owners and admins can change the rules.'}
-        actions={addRuleButton}
-      />
+    <AppShell
+      title="Business rules"
+      subtitle={`Plain-language policies that every reply is checked against.${canManage ? '' : ' Only owners and admins can change them.'}`}
+      navbarActions={addRuleButton}
+    >
       <Card padding="none">
         {isLoading && <SkeletonRows rowCount={4} columnCount={4} label="Loading rules" />}
         {!isLoading && errorMessage && (

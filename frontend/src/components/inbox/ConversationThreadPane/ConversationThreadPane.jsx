@@ -54,6 +54,22 @@ export function ConversationThreadPane({
     isNearBottomReference.current = true
   }, [conversation.id])
 
+  // The review panel and a growing reply make this area shorter: keep the newest message in view, because the agent
+  // needs it to judge the reply.
+  useEffect(() => {
+    const scrollArea = scrollAreaReference.current
+    if (!scrollArea || !('ResizeObserver' in window)) {
+      return undefined
+    }
+    const sizeObserver = new ResizeObserver(() => {
+      if (isNearBottomReference.current) {
+        scrollArea.scrollTop = scrollArea.scrollHeight
+      }
+    })
+    sizeObserver.observe(scrollArea)
+    return () => sizeObserver.disconnect()
+  }, [])
+
   const trackScrollPosition = () => {
     const scrollArea = scrollAreaReference.current
     isNearBottomReference.current =
@@ -129,6 +145,7 @@ export function ConversationThreadPane({
       {showReviewPanel ? (
         <div className={styles.reviewArea}>
           <SuggestedReplyReviewPanel
+            key={copilot.draft.currentRevisionId}
             draft={copilot.draft}
             isBusy={copilot.isWorking}
             canSendWithoutReview={canSendWithoutReview}

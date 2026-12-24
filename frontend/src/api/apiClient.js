@@ -26,7 +26,9 @@ async function readResponseJson(response) {
   }
 }
 
-export async function requestJson(path, { method = 'GET', body, headers = {}, credentials = 'include' } = {}) {
+// signal: an optional AbortSignal. An aborted request rejects with the browser's AbortError (not an
+// ApiRequestError), so callers can tell "cancelled on purpose" from a failure; see isAbortError.
+export async function requestJson(path, { method = 'GET', body, headers = {}, credentials = 'include', signal } = {}) {
   const requestHeaders = { Accept: 'application/json', ...headers }
   if (body !== undefined) {
     requestHeaders['Content-Type'] = 'application/json'
@@ -39,8 +41,12 @@ export async function requestJson(path, { method = 'GET', body, headers = {}, cr
       credentials,
       headers: requestHeaders,
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal,
     })
-  } catch {
+  } catch (error) {
+    if (isAbortError(error)) {
+      throw error
+    }
     throw new ApiRequestError(0, NETWORK_ERROR_MESSAGE)
   }
 
@@ -62,4 +68,8 @@ export function buildQueryString(queryValues) {
   })
   const queryText = searchParameters.toString()
   return queryText ? `?${queryText}` : ''
+}
+
+export function isAbortError(error) {
+  return error?.name === 'AbortError'
 }

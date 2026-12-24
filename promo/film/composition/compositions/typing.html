@@ -1,0 +1,38 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; overflow: hidden; font-family: "Inter", sans-serif; }
+    #typing-card { position: absolute; left: 260px; right: 260px; top: 560px; padding: 30px 40px 34px; border-radius: 26px; background: rgba(255, 255, 255, 0.96); box-shadow: 0 40px 120px rgba(0, 0, 0, 0.6); }
+    #typing-label { font-size: 28px; font-weight: 700; color: #5b5bf6; margin-bottom: 14px; }
+    #typing-field { font-size: 58px; line-height: 1.25; font-weight: 700; color: #1b1d29; letter-spacing: -0.01em; }
+    .typing-ch { display: none; }
+    #typing-caret { display: inline-block; width: 4px; height: 58px; margin-left: 4px; vertical-align: -6px; background: #5b5bf6; }
+  </style>
+  <div id="root" data-composition-id="typing" data-width="1920" data-height="1080">
+    <div id="typing-card">
+      <div id="typing-label">Reply to customer</div>
+      <div id="typing-field"><span id="typing-text">Don't worry, we'll definitely refund you tomorrow.</span><span id="typing-caret"></span></div>
+    </div>
+  </div>
+  <script>
+    // One span per character, shown on its own frame (seek-safe sets).
+    const typingText = document.getElementById("typing-text");
+    const typingSource = typingText.textContent;
+    typingText.textContent = "";
+    const typingChars = Array.from(typingSource).map((character) => {
+      const span = document.createElement("span");
+      span.className = "typing-ch";
+      span.textContent = character;
+      typingText.appendChild(span);
+      return span;
+    });
+
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#typing-card", { opacity: 0, y: 50 }, { opacity: 1, y: 0, duration: 0.5, ease: "expo.out" }, 0.1);
+    // 50 characters from 0.45 s to 2.45 s.
+    typingChars.forEach((span, index) => tl.set(span, { display: "inline" }, 0.45 + index * 0.04));
+    tl.to("#typing-caret", { opacity: 0, duration: 0.01 }, 2.6);
+    tl.to("#typing-caret", { opacity: 1, duration: 0.01 }, 2.85);
+    tl.to("#typing-card", { opacity: 0, y: -30, filter: "blur(6px)", duration: 0.2, ease: "power3.in" }, 3.0);
+    window.__timelines["typing"] = tl;
+  </script>
+</template>

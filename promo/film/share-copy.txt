@@ -1,0 +1,4 @@
+23:48. One tired reply promises a refund the policy doesn't allow. I built Zenvyro so every reply, from AI or from your team, is checked against your business rules before it's sent. A personal project, built from scratch with React, Node.js, PostgreSQL and Socket.IO.
+
+Music: Sascha Ende, ende.app (CC BY 4.0)
+Footage: Mixkit

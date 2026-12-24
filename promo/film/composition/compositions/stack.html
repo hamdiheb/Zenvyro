@@ -1,0 +1,26 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; overflow: hidden; font-family: "Inter", sans-serif; }
+    #stack-box { position: absolute; left: 0; right: 0; top: 330px; text-align: center; }
+    #stack-eyebrow { font-size: 30px; font-weight: 700; letter-spacing: 0.3em; color: #a78bfa; text-shadow: 0 4px 20px rgba(0, 0, 0, 0.8); }
+    #stack-list { margin-top: 30px; display: flex; flex-wrap: wrap; justify-content: center; gap: 18px 22px; padding: 0 240px; }
+    .stack-chip { padding: 18px 34px; border-radius: 999px; background: rgba(11, 12, 20, 0.78); border: 1.5px solid rgba(167, 139, 250, 0.45); color: #ffffff; font-size: 44px; font-weight: 700; letter-spacing: -0.01em; }
+  </style>
+  <div id="root" data-composition-id="stack" data-width="1920" data-height="1080">
+    <div id="stack-box">
+      <div id="stack-eyebrow">BUILT FROM SCRATCH WITH</div>
+      <div id="stack-list">
+        <span class="stack-chip">React</span><span class="stack-chip">Node.js</span><span class="stack-chip">Express</span><span class="stack-chip">PostgreSQL</span><span class="stack-chip">Socket.IO</span><span class="stack-chip">MCP</span>
+      </div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#stack-eyebrow", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.2, ease: "power2.out" }, 0.3);
+    gsap.utils.toArray("#stack-list .stack-chip").forEach((chip, index) => {
+      tl.fromTo(chip, { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.45, ease: "expo.out" }, 0.6 + index * 0.12);
+    });
+    tl.to("#stack-box", { opacity: 0, filter: "blur(8px)", duration: 0.25, ease: "power3.in" }, 5.2);
+    window.__timelines["stack"] = tl;
+  </script>
+</template>

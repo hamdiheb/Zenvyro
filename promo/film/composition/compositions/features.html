@@ -1,0 +1,33 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; overflow: hidden; font-family: "Inter", sans-serif; background: transparent; }
+    #features-glow { display: none; }
+    #features-grid { position: absolute; left: 200px; right: 200px; top: 250px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 30px; }
+    .features-card { height: 500px; padding: 40px 34px; border-radius: 28px; background: rgba(23, 25, 48, 0.92); border: 1.5px solid rgba(167, 139, 250, 0.28); }
+    .features-icon { width: 76px; height: 76px; border-radius: 22px; display: grid; place-items: center; background: linear-gradient(135deg, #5b5bf6, #a78bfa); color: #ffffff; font-size: 36px; font-weight: 700; }
+    .features-card h3 { margin-top: 34px; font-size: 38px; line-height: 1.12; font-weight: 700; letter-spacing: -0.02em; color: #ffffff; }
+    .features-card p { margin-top: 18px; font-size: 29px; line-height: 1.4; color: #c9cbe0; }
+    #features-stack { display: none; }
+    #features-stack b { color: #e7e8f0; font-weight: 700; }
+  </style>
+  <div id="root" data-composition-id="features" data-width="1920" data-height="1080">
+    <div id="features-glow"></div>
+    <div id="features-grid" data-hold="true">
+      <div class="features-card" id="features-card-1"><div class="features-icon">§</div><h3>Business rules</h3><p>Write your policies in plain language.</p></div>
+      <div class="features-card" id="features-card-2"><div class="features-icon">✓</div><h3>Full audit trail</h3><p>Who took over, who handed back, who approved what, and when.</p></div>
+      <div class="features-card" id="features-card-3"><div class="features-icon">⇄</div><h3>Shared inbox</h3><p>Mine, Unassigned and All views, labels, assignment, live updates.</p></div>
+      <div class="features-card" id="features-card-4"><div class="features-icon">↺</div><h3>Versioned AI settings</h3><p>Every change to rules and tone is saved as a version you can review.</p></div>
+    </div>
+    <div id="features-stack">Built with <b>React</b> · <b>Node.js</b> · <b>Express</b> · <b>PostgreSQL</b> · <b>Socket.IO</b> · <b>MCP</b></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    // Four cards, quick in (0.5 s apart), then all held together for reading.
+    [["#features-card-1", 0.2], ["#features-card-2", 0.7], ["#features-card-3", 1.2], ["#features-card-4", 1.7]].forEach(([selector, time]) => {
+      tl.fromTo(selector, { opacity: 0, y: 70, filter: "blur(8px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.6, ease: "expo.out" }, time);
+    });
+    
+    tl.to("#features-grid", { opacity: 0, scale: 0.94, filter: "blur(10px)", duration: 0.3, ease: "power3.in" }, 6.15);
+    window.__timelines["features"] = tl;
+  </script>
+</template>

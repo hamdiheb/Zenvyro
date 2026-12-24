@@ -1,0 +1,70 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; overflow: hidden; font-family: "Inter", sans-serif; background: transparent; }
+    #auto-glow { display: none; }
+    #auto-clock { position: absolute; left: 200px; top: 96px; display: flex; align-items: center; gap: 14px; padding: 12px 24px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); color: #e7e8f0; font-size: 28px; }
+    #auto-clock b { font-weight: 700; color: #ffffff; }
+    #auto-widget { position: absolute; left: 200px; top: 180px; width: 760px; height: 800px; border-radius: 30px; background: #ffffff; overflow: hidden; box-shadow: 0 50px 140px rgba(0, 0, 0, 0.6); }
+    #auto-head { height: 110px; padding: 0 34px; display: flex; align-items: center; gap: 18px; background: linear-gradient(135deg, #5b5bf6, #6366f1); color: #ffffff; }
+    .auto-avatar { width: 56px; height: 56px; border-radius: 50%; background: rgba(255, 255, 255, 0.22); display: grid; place-items: center; font-weight: 700; font-size: 26px; }
+    #auto-head b { font-size: 30px; }
+    #auto-head small { display: block; font-size: 28px; opacity: 0.85; font-weight: 400; }
+    #auto-thread { padding: 34px 32px; display: flex; flex-direction: column; gap: 22px; }
+    .auto-bubble { max-width: 560px; padding: 20px 26px; border-radius: 26px; font-size: 29px; line-height: 1.4; }
+    .auto-visitor { align-self: flex-end; background: #5b5bf6; color: #ffffff; border-bottom-right-radius: 8px; }
+    .auto-ai { align-self: flex-start; background: #f1f2f7; color: #1b1d29; border-bottom-left-radius: 8px; }
+    .auto-who { display: block; font-size: 28px; font-weight: 700; color: #6366f1; margin-bottom: 6px; }
+    #auto-typing { align-self: flex-start; display: flex; align-items: center; gap: 14px; font-size: 28px; color: #6b6f85; }
+    .auto-dots { display: flex; gap: 6px; }
+    .auto-dot { width: 10px; height: 10px; border-radius: 50%; background: #a78bfa; }
+    #auto-inbox { position: absolute; left: 1040px; top: 300px; width: 680px; padding: 36px 40px; border-radius: 28px; background: #ffffff; color: #1b1d29; box-shadow: 0 50px 140px rgba(0, 0, 0, 0.6); }
+    #auto-inbox-top { display: flex; align-items: center; justify-content: space-between; }
+    #auto-inbox-top b { font-size: 32px; }
+    .auto-status { padding: 8px 18px; border-radius: 999px; background: #fdecec; color: #c62828; font-size: 28px; font-weight: 700; }
+    #auto-banner { margin-top: 26px; padding: 20px 24px; border-radius: 16px; background: #fff4e0; color: #7a4300; font-size: 28px; line-height: 1.4; }
+    #auto-event { margin-top: 22px; display: flex; align-items: center; gap: 14px; font-size: 28px; color: #3a3d4f; }
+    .auto-bell { width: 40px; height: 40px; border-radius: 50%; background: #f1efff; color: #5b5bf6; display: grid; place-items: center; font-size: 22px; }
+    #auto-takeover { margin-top: 26px; display: inline-flex; align-items: center; height: 56px; padding: 0 26px; border-radius: 14px; background: #5b5bf6; color: #ffffff; font-size: 28px; font-weight: 700; }
+  </style>
+  <div id="root" data-composition-id="auto" data-width="1920" data-height="1080">
+    <div id="auto-glow"></div>
+    <div id="auto-clock">☾ <b>03:12</b> · No agents online</div>
+    <div id="auto-widget">
+      <div id="auto-head"><div class="auto-avatar" data-layout-ignore>A</div><div><b>Acme Shoes</b><small>Support</small></div></div>
+      <div id="auto-thread">
+        <div class="auto-bubble auto-visitor" id="auto-q1">Can I return shoes I've worn once?</div>
+        <div id="auto-typing"><div class="auto-dots"><span class="auto-dot"></span><span class="auto-dot"></span><span class="auto-dot"></span></div>Zenvyro AI is writing a reply</div>
+        <div class="auto-bubble auto-ai" id="auto-a1"><span class="auto-who">Zenvyro AI</span>Our return policy covers unworn shoes within 30 days. For worn shoes, our team can look at your case.</div>
+        <div class="auto-bubble auto-visitor" id="auto-q2">Can I talk to a real person?</div>
+      </div>
+    </div>
+    <div id="auto-inbox">
+      <div id="auto-inbox-top"><b>Website visitor</b><span class="auto-status">Escalated</span></div>
+      <div id="auto-banner">Escalated 15/03/2027 03:12: Asked for a person</div>
+      <div id="auto-event"><span class="auto-bell">!</span>Conversation escalated.</div>
+      <div id="auto-takeover">Take over</div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#auto-widget", { opacity: 0, x: 120, filter: "blur(10px)" }, { opacity: 1, x: 0, filter: "blur(0px)", duration: 0.6, ease: "expo.out" }, 0.0);
+    tl.fromTo("#auto-clock", { opacity: 0 }, { opacity: 1, duration: 0.4 }, 0.3);
+    tl.fromTo("#auto-q1", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.45, ease: "expo.out" }, 0.6);
+    // "Zenvyro AI is writing a reply" with dots that bounce a fixed number of times.
+    tl.fromTo("#auto-typing", { opacity: 0 }, { opacity: 1, duration: 0.25 }, 1.3);
+    gsap.utils.toArray("#auto-typing .auto-dot").forEach((dot, index) => {
+      tl.fromTo(dot, { y: 0 }, { y: -8, duration: 0.25, yoyo: true, repeat: 7, ease: "sine.inOut" }, 1.4 + index * 0.12);
+    });
+    tl.to("#auto-typing", { opacity: 0, duration: 0.15 }, 3.6);
+    tl.set("#auto-typing", { display: "none" }, 3.75);
+    tl.fromTo("#auto-a1", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.5, ease: "expo.out" }, 3.75);
+    tl.fromTo("#auto-q2", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.45, ease: "expo.out" }, 5.7);
+    // The hand-over lands in the agent inbox.
+    tl.fromTo("#auto-inbox", { opacity: 0, x: 140, filter: "blur(10px)" }, { opacity: 1, x: 0, filter: "blur(0px)", duration: 0.65, ease: "expo.out" }, 6.4);
+    tl.fromTo("#auto-banner", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 6.9);
+    tl.fromTo("#auto-event", { opacity: 0, x: -20 }, { opacity: 1, x: 0, duration: 0.4, ease: "expo.out" }, 7.2);
+    tl.fromTo("#auto-takeover", { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 7.6);
+    tl.to(["#auto-widget", "#auto-inbox", "#auto-clock"], { opacity: 0, x: -120, filter: "blur(8px)", duration: 0.3, ease: "power3.in" }, 9.65);
+    window.__timelines["auto"] = tl;
+  </script>
+</template>

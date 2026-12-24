@@ -1,0 +1,44 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; overflow: hidden; font-family: "Inter", sans-serif; background: #0b0c14; }
+    #logo-glow { position: absolute; inset: 0; background: radial-gradient(ellipse 50% 45% at 50% 45%, rgba(91, 91, 246, 0.30) 0%, rgba(11, 12, 20, 0) 70%); }
+    #logo-lockup { position: absolute; left: 0; right: 0; top: 330px; display: flex; align-items: center; justify-content: center; gap: 48px; }
+    #logo-mark { width: 220px; height: 220px; filter: drop-shadow(0 30px 70px rgba(91, 91, 246, 0.55)); }
+    #logo-z { stroke-dasharray: 100 120; stroke-dashoffset: 110; }
+    #logo-wordmark { font-size: 184px; font-weight: 900; letter-spacing: -0.05em; color: #ffffff; display: flex; }
+    #logo-line { position: absolute; left: 0; right: 0; top: 660px; text-align: center; font-size: 60px; font-weight: 700; letter-spacing: -0.02em; color: #ffffff; }
+    .logo-word { display: inline-block; margin: 0 0.12em; }
+    .logo-word.is-accent { color: #a78bfa; }
+  </style>
+  <div id="root" data-composition-id="logo" data-width="1920" data-height="1080">
+    <div id="logo-glow"></div>
+    <div id="logo-lockup">
+      <svg id="logo-mark" viewBox="0 0 32 32">
+        <defs><linearGradient id="logo-gradient" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5B5BF6" /><stop offset="1" stop-color="#A78BFA" /></linearGradient></defs>
+        <rect width="32" height="32" rx="9" fill="url(#logo-gradient)" />
+        <path id="logo-z" d="M10 10.5h12L10.5 21.5H22" pathLength="100" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+      <div id="logo-wordmark"><span class="logo-letter">Z</span><span class="logo-letter">e</span><span class="logo-letter">n</span><span class="logo-letter">v</span><span class="logo-letter">y</span><span class="logo-letter">r</span><span class="logo-letter">o</span></div>
+    </div>
+    <div id="logo-line">
+      <span class="logo-word">Every</span><span class="logo-word">reply</span><span class="logo-word">on</span><span class="logo-word">brand.</span><span class="logo-word">Every</span><span class="logo-word">promise</span><span class="logo-word">on</span><span class="logo-word is-accent">policy.</span>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    // beat-locked: 13.11s (scene time 0.11)
+    tl.fromTo("#logo-mark", { scale: 0.4, opacity: 0, rotation: -14 }, { scale: 1, opacity: 1, rotation: 0, duration: 0.7, ease: "back.out(1.4)" }, 0.08);
+    tl.to("#logo-z", { strokeDashoffset: 0, duration: 0.45, ease: "power2.inOut", autoRound: false }, 0.25);
+    // The name, per letter, slight blur.
+    gsap.utils.toArray("#logo-wordmark .logo-letter").forEach((letter, index) => {
+      tl.fromTo(letter, { opacity: 0.0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.2, ease: "power2.out" }, 0.4 + index * 0.07);
+    });
+    // Hero line: per word from grey to white, no movement.
+    gsap.utils.toArray("#logo-line .logo-word").forEach((word, index) => {
+      const target = word.classList.contains("is-accent") ? "#a78bfa" : "#ffffff";
+      tl.fromTo(word, { opacity: 0, color: "#4a4d63" }, { opacity: 1, color: target, duration: 0.18, ease: "power1.out" }, 1.25 + index * 0.085);
+    });
+    tl.to(["#logo-lockup", "#logo-line"], { opacity: 0, filter: "blur(8px)", duration: 0.2, ease: "power3.in" }, 4.28);
+    window.__timelines["logo"] = tl;
+  </script>
+</template>

@@ -4,3 +4,11 @@ brag-output/brag.jpg
 
 # Hyperframes local artifacts (snapshots, check reports, history)
 brag-output/composition/.hyperframes/
+
+# Film: stock footage (download with film/fetch-footage.sh), renders and Hyperframes artifacts
+film/composition/assets/footage/*.mp4
+film/film.mp4
+film/film-raw.mp4
+film/film.jpg
+film/work-*/
+film/composition/.hyperframes/

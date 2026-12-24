@@ -45,9 +45,37 @@ npx -y hyperframes@0.10.68 tts --voice am_michael --output assets/voice/s3.wav -
 
 If a line's length changes, update its `data-duration` in `index.html` and the scene timings.
 
+## The film: "23:48"
+
+A 59 second short film with real people (Mixkit stock footage) and the Zenvyro screens laid over it: a tired agent at 23:48 promises a refund the policy doesn't allow, then Zenvyro catches it. It lives in `film/`, built the same way as the video above.
+
+| File | What |
+|---|---|
+| `film/composition/` | `index.html` (shots, captions, music, voice, sound) and one file per overlay in `compositions/` |
+| `film/fetch-footage.sh` | Downloads the 10 Mixkit clips (not stored in git) |
+| `film/share-copy.txt` | The caption to post with the film, with the credits |
+
+```bash
+cd promo/film
+./fetch-footage.sh
+cd composition
+export HYPERFRAMES_NO_TELEMETRY=1 DO_NOT_TRACK=1
+npx -y hyperframes@0.10.68 check
+npx -y hyperframes@0.10.68 render --quality delivery -o ../film-raw.mp4
+cd ..
+ffmpeg -y -ss 26.0 -i film-raw.mp4 -frames:v 1 -q:v 2 film.jpg
+ffmpeg -y -i film-raw.mp4 -i film.jpg \
+  -filter_complex "[0:v][1:v]overlay=0:0:enable='eq(n,0)'[v];[0:a]loudnorm=I=-16:TP=-1.5:LRA=11[a]" \
+  -map "[v]" -map "[a]" -c:v libx264 -crf 18 -preset slow -pix_fmt yuv420p \
+  -c:a aac -b:a 192k -ar 48000 -movflags +faststart film.mp4
+```
+
+Footage is used under the free Mixkit licence, for a personal project post, not an ad: no prices and no call to action. The voice lines `v1`, `v2` and `v7` are new Kokoro lines, the others are reused from the video above.
+
 ## Credits and rules
 
 - Music: "Happy Beats / Business Moves Vol. 12" by Sascha Ende, ende.app, CC BY 4.0. The credit must go with the post (it is in `share-copy.txt`).
 - Sound effects: Kenney.nl and unicae_games, CC0.
+- Film footage: Mixkit (free Mixkit licence). People on screen are stock actors, not customers or staff.
 - All conversations on screen are fictional sample data (Acme Shoes is the demo store). No real customer, visitor or staff data.
 - Every product claim on screen is quoted from the app's own copy.

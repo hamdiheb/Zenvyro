@@ -1,0 +1,48 @@
+/* The edit mark is a line drawn from left to right through the words, across line breaks. */
+.struck {
+  padding: 1px 0;
+  background-image: linear-gradient(var(--strike-color), var(--strike-color));
+  background-repeat: no-repeat;
+  background-position: 0 58%;
+  background-size: 100% 2px;
+  color: var(--strike-color);
+  text-decoration: none;
+  animation: strike 600ms ease-in-out calc(700ms + var(--step) * 700ms) both;
+}
+
+.light {
+  --strike-color: var(--color-danger);
+}
+
+.dark {
+  --strike-color: var(--color-danger-on-dark);
+}
+
+.mark {
+  margin-left: 2px;
+  font-size: 0.6em;
+  font-weight: var(--font-weight-semibold);
+  line-height: 0;
+  color: var(--strike-color);
+  animation: appear 200ms ease calc(1200ms + var(--step) * 700ms) both;
+}
+
+@keyframes strike {
+  from {
+    background-size: 0 2px;
+    color: inherit;
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .struck,
+  .mark {
+    animation: none;
+  }
+}

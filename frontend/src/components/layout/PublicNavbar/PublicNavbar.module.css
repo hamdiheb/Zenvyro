@@ -59,6 +59,8 @@
 
 @media (min-width: 768px) {
   .inner {
+    /* The side padding sits outside the content width, so the logo lines up with the sections below. */
+    max-width: calc(var(--content-max-width) + 2 * var(--space-8));
     padding: 0 var(--space-8);
   }
 
@@ -74,7 +76,7 @@
   }
 }
 
-/* The six section links need room, so they appear from 1024px. */
+/* The section links need room, so they appear from 1024px. */
 @media (min-width: 1024px) {
   .links {
     display: flex;

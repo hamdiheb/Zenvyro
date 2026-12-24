@@ -56,6 +56,10 @@
   color: var(--color-text-muted);
 }
 
+.footer a {
+  text-decoration: underline;
+}
+
 .brandPanel {
   display: none;
 }
@@ -78,34 +82,27 @@
     align-items: center;
     justify-content: center;
     padding: var(--space-12);
-    background:
-      radial-gradient(circle at 80% 15%, rgba(255, 255, 255, 0.22), transparent 45%),
-      var(--gradient-ai);
+    background: var(--color-text);
     color: var(--color-on-primary);
   }
 
   .brandContent {
-    max-width: 420px;
-  }
-
-  .brandIcon {
-    margin-bottom: var(--space-5);
+    max-width: 520px;
   }
 
   .quote {
     font-family: var(--font-family-headline);
     font-size: var(--font-size-display);
     font-weight: var(--font-weight-semibold);
-    letter-spacing: -0.02em;
-    line-height: var(--line-height-tight);
+    letter-spacing: -0.015em;
+    line-height: 1.4;
   }
 
-  .verdicts {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--space-2);
-    margin-top: var(--space-8);
+  .quoteNote {
+    max-width: 400px;
+    margin-top: var(--space-6);
+    font-size: var(--font-size-large);
+    color: var(--color-footer-text);
   }
 }
 

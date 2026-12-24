@@ -1,0 +1,46 @@
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+}
+
+.sectionTitle {
+  font-size: var(--font-size-large);
+  font-weight: var(--font-weight-semibold);
+}
+
+.primaryText {
+  font-weight: var(--font-weight-medium);
+}
+
+.secondaryText {
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+.expiredTag {
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-warning-soft);
+  font-size: var(--font-size-caption);
+  color: var(--color-warning-text);
+}
+
+.actions {
+  display: inline-flex;
+  gap: var(--space-1);
+}
+
+.errorText {
+  padding: var(--space-4);
+  font-size: var(--font-size-small);
+  color: var(--color-danger);
+}
+
+.linkStep {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding-bottom: var(--space-2);
+}

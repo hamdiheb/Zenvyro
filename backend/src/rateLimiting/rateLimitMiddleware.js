@@ -73,6 +73,8 @@ export const RATE_LIMIT_RULES = Object.freeze({
   ],
   signUp: [{ name: 'sign-up:ip', limit: 10, windowMilliseconds: 60 * MINUTE, key: (request) => request.ip }],
   acceptInvitation: [{ name: 'accept-invitation:ip', limit: 20, windowMilliseconds: 15 * MINUTE, key: (request) => request.ip }],
+  // The invitation page loads its preview once per visit (#207).
+  previewInvitation: [{ name: 'invitation-preview:ip', limit: 60, windowMilliseconds: 15 * MINUTE, key: (request) => request.ip }],
   // Per IP, and per email so nobody can flood one person's inbox with reset emails (#201).
   forgotPassword: [
     { name: 'forgot-password:ip', limit: 10, windowMilliseconds: 15 * MINUTE, key: (request) => request.ip },
@@ -101,6 +103,16 @@ export const RATE_LIMIT_RULES = Object.freeze({
   scheduleWorkspaceDeletion: [
     {
       name: 'workspace-deletion:user-failures',
+      limit: 5,
+      windowMilliseconds: 15 * MINUTE,
+      key: (request) => request.authenticatedUser?.id,
+      countOnStatus: [403],
+    },
+  ],
+  // The owner confirms an ownership transfer with their password (#207): same limit on wrong guesses.
+  transferOwnership: [
+    {
+      name: 'ownership-transfer:user-failures',
       limit: 5,
       windowMilliseconds: 15 * MINUTE,
       key: (request) => request.authenticatedUser?.id,

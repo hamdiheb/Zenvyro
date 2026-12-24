@@ -60,8 +60,8 @@ describe('GET /api/users', () => {
 
     expect(response.status).toBe(200)
     expect(response.body.users).toEqual([
-      { id: expect.any(String), name: 'Adam Agent', email: 'agent@staff-list.test', role: 'agent' },
-      { id: expect.any(String), name: 'Zoe Owner', email: 'owner@staff-list.test', role: 'owner' },
+      { id: expect.any(String), name: 'Adam Agent', email: 'agent@staff-list.test', role: 'agent', isEmailVerified: false },
+      { id: expect.any(String), name: 'Zoe Owner', email: 'owner@staff-list.test', role: 'owner', isEmailVerified: true },
     ])
     expect(JSON.stringify(response.body)).not.toContain('password')
   })

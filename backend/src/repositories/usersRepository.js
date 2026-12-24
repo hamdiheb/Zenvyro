@@ -76,7 +76,7 @@ export async function findUserInBusiness(databaseExecutor, { businessId, userId 
 // Lists every staff member of a business, by name. Never selects password_hash.
 export async function findUsersForBusiness(databaseExecutor, { businessId }) {
   const result = await databaseExecutor.query(
-    `SELECT id, name, email, role
+    `SELECT id, name, email, role, email_verified_at
      FROM users
      WHERE business_id = $1 AND deactivated_at IS NULL
      ORDER BY name, id`,
@@ -153,4 +153,28 @@ export async function findBusinessIdsWithStaleUnverifiedOwner(databaseExecutor, 
     [olderThanSeconds, maximumCount],
   )
   return result.rows.map((row) => row.business_id)
+}
+
+// ---- Ownership transfer (#207) ----
+
+// The owner becomes an admin. Returns false when this user is no longer the active owner (a transfer already ran).
+export async function demoteOwnerToAdmin(databaseExecutor, { businessId, userId }) {
+  const result = await databaseExecutor.query(
+    `UPDATE users SET role = 'admin'
+     WHERE id = $1 AND business_id = $2 AND role = 'owner' AND deactivated_at IS NULL`,
+    [userId, businessId],
+  )
+  return result.rowCount === 1
+}
+
+// An active admin with a confirmed email becomes the owner. Returns the row, or null when they no longer qualify.
+// Run it after demoteOwnerToAdmin: the database allows one owner per business.
+export async function promoteAdminToOwner(databaseExecutor, { businessId, userId }) {
+  const result = await databaseExecutor.query(
+    `UPDATE users SET role = 'owner'
+     WHERE id = $1 AND business_id = $2 AND role = 'admin' AND deactivated_at IS NULL AND email_verified_at IS NOT NULL
+     RETURNING id, name, email, role, email_verified_at`,
+    [userId, businessId],
+  )
+  return result.rows[0] ?? null
 }

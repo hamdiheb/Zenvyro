@@ -3,7 +3,11 @@ import {
   inviteStaffMember,
   changeStaffMemberRole,
   removeStaffMember,
+  listOpenInvitations,
+  cancelInvitation,
+  resendInvitation,
 } from '../services/usersService.js'
+import { transferOwnership } from '../services/ownershipTransferService.js'
 
 // realtimePublisher: closes the live sockets of a staff member whose sessions ended (#147).
 export function createUsersController({ realtimePublisher }) {
@@ -48,5 +52,52 @@ export function createUsersController({ realtimePublisher }) {
     response.status(204).end()
   }
 
-  return { listUsers, createInvitation, updateUserRole, removeUser }
+  // Pending invitations (#207).
+  async function listInvitations(request, response) {
+    const invitations = await listOpenInvitations({ businessId: request.authenticatedUser.businessId })
+    response.status(200).json({ invitations })
+  }
+
+  async function deleteInvitation(request, response) {
+    await cancelInvitation({
+      businessId: request.authenticatedUser.businessId,
+      invitationId: request.params.invitationId,
+    })
+    response.status(204).end()
+  }
+
+  // A new link and expiry for the same email and role; answers like createInvitation.
+  async function resendInvitationHandler(request, response) {
+    const { invitation, invitationLink } = await resendInvitation({
+      business: request.authenticatedBusiness,
+      inviter: request.authenticatedUser,
+      invitationId: request.params.invitationId,
+    })
+    response.status(201).json({ invitation, invitationLink })
+  }
+
+  // The owner hands the workspace to an admin (#207). The new owner's sessions ended, so their sockets close too.
+  async function transferOwnershipHandler(request, response) {
+    const { newOwner, formerOwner } = await transferOwnership({
+      businessId: request.authenticatedUser.businessId,
+      ownerUserId: request.authenticatedUser.id,
+      newOwnerUserId: request.validatedBody.userId,
+      password: request.validatedBody.password,
+    })
+    realtimePublisher.publish([
+      { type: 'user.sessions_ended', businessId: request.authenticatedUser.businessId, userId: newOwner.id },
+    ])
+    response.status(200).json({ newOwner, formerOwner })
+  }
+
+  return {
+    transferOwnership: transferOwnershipHandler,
+    listUsers,
+    createInvitation,
+    updateUserRole,
+    removeUser,
+    listInvitations,
+    deleteInvitation,
+    resendInvitation: resendInvitationHandler,
+  }
 }

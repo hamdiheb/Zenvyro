@@ -36,3 +36,12 @@
   gap: var(--space-3);
   max-width: 420px;
 }
+
+.verificationWarning {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-small);
+  background: var(--color-warning-soft);
+  color: var(--color-warning-text);
+  font-size: var(--font-size-small);
+}

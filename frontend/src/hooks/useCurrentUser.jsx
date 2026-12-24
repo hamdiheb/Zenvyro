@@ -77,6 +77,11 @@ export function SessionProvider({ children }) {
     setCurrentBusiness((business) => (business ? { ...business, name } : business))
   }, [])
 
+  // After the verify link is used in this browser (#205), so the "confirm your email" banner goes at once.
+  const setEmailVerifiedAt = useCallback((emailVerifiedAt) => {
+    setCurrentUser((user) => (user ? { ...user, emailVerifiedAt } : user))
+  }, [])
+
   // After the owner schedules or cancels the workspace deletion (#203), so the notice appears or goes at once.
   const setWorkspaceDeletionDueAt = useCallback((deletionDueAt) => {
     setCurrentBusiness((business) => (business ? { ...business, deletionDueAt } : business))
@@ -93,6 +98,7 @@ export function SessionProvider({ children }) {
       setBusinessName,
       workspaceDeletionDueAt,
       setWorkspaceDeletionDueAt,
+      setEmailVerifiedAt,
       signIn,
       signUp,
       acceptInvitation,
@@ -105,6 +111,7 @@ export function SessionProvider({ children }) {
       setBusinessName,
       workspaceDeletionDueAt,
       setWorkspaceDeletionDueAt,
+      setEmailVerifiedAt,
       signIn,
       signUp,
       acceptInvitation,

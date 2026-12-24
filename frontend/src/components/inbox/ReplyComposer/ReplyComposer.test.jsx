@@ -42,6 +42,41 @@ describe('ReplyComposer', () => {
     expect(onAddNote).not.toHaveBeenCalled()
   })
 
+  it('inserts a canned response without sending it, and then sends it for review like any reply (#222)', async () => {
+    const cannedResponses = [
+      { id: '1', shortcutText: 'hello', body: 'Hi there!' },
+      { id: '2', shortcutText: 'refund', body: 'Return it within 30 days.' },
+      { id: '3', shortcutText: 'refund-late', body: 'The 30 days are over.' },
+    ]
+    const { onSend } = renderComposer({ cannedResponses })
+    const textBox = screen.getByLabelText('Reply to customer')
+    fireEvent.change(textBox, { target: { value: 'Hi. /ref' } })
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      '/refundReturn it within 30 days.',
+      '/refund-lateThe 30 days are over.',
+    ])
+    fireEvent.keyDown(textBox, { key: 'ArrowDown' })
+    fireEvent.keyDown(textBox, { key: 'Enter' })
+    expect(textBox.value).toBe('Hi. The 30 days are over.')
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(onSend).not.toHaveBeenCalled()
+
+    fireEvent.keyDown(textBox, { key: 'Enter' })
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith('Hi. The 30 days are over.'))
+  })
+
+  it('closes the menu with Escape, and never opens it for a private note', () => {
+    renderComposer({ cannedResponses: [{ id: '1', shortcutText: 'hello', body: 'Hi there!' }] })
+    fireEvent.change(screen.getByLabelText('Reply to customer'), { target: { value: '/' } })
+    expect(screen.getByRole('listbox')).toBeTruthy()
+    fireEvent.keyDown(screen.getByLabelText('Reply to customer'), { key: 'Escape' })
+    expect(screen.queryByRole('listbox')).toBeNull()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Private note' }))
+    fireEvent.change(screen.getByLabelText('Private note'), { target: { value: '/' } })
+    expect(screen.queryByRole('listbox')).toBeNull()
+  })
+
   it.each([
     ['a resolved conversation', { isResolved: true }, /This conversation is resolved/],
     ['AI mode', { isAiMode: true }, /The AI is handling this conversation/],

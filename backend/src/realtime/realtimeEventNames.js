@@ -4,6 +4,8 @@
 export const CONVERSATION_JOIN_EVENT = 'conversation:join'
 export const CONVERSATION_LEAVE_EVENT = 'conversation:leave'
 export const MESSAGE_CREATED_EVENT = 'message:created'
+// An internal note (#221). Sent to the conversation's staff room only, never to the visitor.
+export const NOTE_CREATED_EVENT = 'note:created'
 export const CONVERSATION_CREATED_EVENT = 'conversation:created'
 export const CONVERSATION_UPDATED_EVENT = 'conversation:updated'
 // Sent to one staff member's user room when the review of their draft revision is stored (#42).

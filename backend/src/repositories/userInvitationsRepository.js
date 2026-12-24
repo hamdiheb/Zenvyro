@@ -45,3 +45,56 @@ export async function claimOpenInvitation(databaseExecutor, tokenHash) {
   )
   return result.rows[0] ?? null
 }
+
+// ---- Pending invitations on the Team page (#207) ----
+
+const INVITATION_COLUMNS = `id, email, role, invited_by_user_id, created_at, expires_at`
+
+// Every invitation not accepted yet, newest first. Expired ones are listed too, so they can be sent again.
+export async function findOpenInvitationsForBusiness(databaseExecutor, { businessId }) {
+  const result = await databaseExecutor.query(
+    `SELECT ${INVITATION_COLUMNS}
+     FROM user_invitations
+     WHERE business_id = $1 AND accepted_at IS NULL
+     ORDER BY created_at DESC, id`,
+    [businessId],
+  )
+  return result.rows
+}
+
+export async function findOpenInvitationInBusiness(databaseExecutor, { businessId, invitationId }) {
+  const result = await databaseExecutor.query(
+    `SELECT ${INVITATION_COLUMNS}
+     FROM user_invitations
+     WHERE id = $1 AND business_id = $2 AND accepted_at IS NULL`,
+    [invitationId, businessId],
+  )
+  return result.rows[0] ?? null
+}
+
+// Cancels an invitation: its link stops working at once. Returns false when there is no open invitation with this id.
+export async function deleteOpenInvitationInBusiness(databaseExecutor, { businessId, invitationId }) {
+  const result = await databaseExecutor.query(
+    `DELETE FROM user_invitations WHERE id = $1 AND business_id = $2 AND accepted_at IS NULL`,
+    [invitationId, businessId],
+  )
+  return result.rowCount === 1
+}
+
+// What the invitation page shows before the person accepts: who invites them, to which workspace, as what.
+export async function findInvitationPreviewByTokenHash(databaseExecutor, tokenHash) {
+  const result = await databaseExecutor.query(
+    `SELECT user_invitations.email,
+            user_invitations.role,
+            businesses.name AS business_name,
+            inviters.name AS inviter_name
+     FROM user_invitations
+     JOIN businesses ON businesses.id = user_invitations.business_id
+     LEFT JOIN users AS inviters ON inviters.id = user_invitations.invited_by_user_id
+     WHERE user_invitations.token_hash = $1
+       AND user_invitations.accepted_at IS NULL
+       AND user_invitations.expires_at > now()`,
+    [tokenHash],
+  )
+  return result.rows[0] ?? null
+}

@@ -79,6 +79,34 @@ const TEMPLATES = Object.freeze({
       footer: 'If you did not create an account, you can ignore this email.',
     }),
   }),
+  // data: { confirmationLink, newEmail, expiresInHours }. Sent to the new address (#206).
+  emailChange: ({ confirmationLink, newEmail, expiresInHours = 24 }) => ({
+    subject: `Confirm your new email for ${PRODUCT_NAME}`,
+    ...renderLayout({
+      heading: 'Confirm your new email address',
+      paragraphs: [
+        `You asked to sign in to ${PRODUCT_NAME} with ${newEmail} from now on. Your account keeps using the old address until you confirm this one.`,
+        `The link works once, for ${expiresInHours} hours.`,
+      ],
+      buttonLabel: 'Confirm new email',
+      buttonLink: confirmationLink,
+      footer: 'If you did not ask for this, ignore this email: nothing changes.',
+    }),
+  }),
+  // data: { newEmail, resetLink }. Sent to the old address once the change is done (#206).
+  emailChanged: ({ newEmail, resetLink }) => ({
+    subject: `Your ${PRODUCT_NAME} email address was changed`,
+    ...renderLayout({
+      heading: 'Your email address was changed',
+      paragraphs: [
+        `Your ${PRODUCT_NAME} account now signs in with ${newEmail}. This address will not get account emails any more.`,
+        'If you did not make this change, reset your password straight away and tell your workspace owner.',
+      ],
+      buttonLabel: 'Reset password',
+      buttonLink: resetLink,
+      footer: 'If you made this change, you do not need to do anything.',
+    }),
+  }),
   // data: { businessName, conversationLink, reason }
   escalationAlert: ({ businessName, conversationLink, reason }) => ({
     subject: `A customer needs a person at ${businessName}`,

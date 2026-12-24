@@ -104,6 +104,37 @@ export async function findUserPasswordHashInBusiness(databaseExecutor, { busines
   return result.rows[0]?.password_hash ?? null
 }
 
+// ---- Account settings (#206) ----
+
+// Returns the updated row, or null for an unknown or removed user.
+export async function updateUserNameInBusiness(databaseExecutor, { businessId, userId, name }) {
+  const result = await databaseExecutor.query(
+    `UPDATE users SET name = $3
+     WHERE id = $1 AND business_id = $2 AND deactivated_at IS NULL
+     RETURNING id, name, email, role, email_verified_at`,
+    [userId, businessId, name],
+  )
+  return result.rows[0] ?? null
+}
+
+// True when any account holds this email, removed ones included: the unique index covers them too.
+export async function isEmailTaken(databaseExecutor, email) {
+  const result = await databaseExecutor.query(`SELECT 1 FROM users WHERE email = $1`, [email])
+  return result.rowCount > 0
+}
+
+// Moves the account to a confirmed new address: the link proved it, so it counts as verified.
+// Throws the unique violation (23505) when the address was taken meanwhile. Returns the row, or null.
+export async function updateUserEmailInBusiness(databaseExecutor, { businessId, userId, email }) {
+  const result = await databaseExecutor.query(
+    `UPDATE users SET email = $3, email_verified_at = now()
+     WHERE id = $1 AND business_id = $2 AND deactivated_at IS NULL
+     RETURNING id, name, email, role, email_verified_at`,
+    [userId, businessId, email],
+  )
+  return result.rows[0] ?? null
+}
+
 // ---- Email verification (#205) ----
 
 // Marks the address verified (keeps the first date). Returns the row, or null for an unknown or removed user.

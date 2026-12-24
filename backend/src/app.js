@@ -9,6 +9,7 @@ import { createMessageDraftsController } from './controllers/messageDraftsContro
 import { createWidgetRoutes } from './routes/widgetRoutes.js'
 import { labelsRoutes } from './routes/labelsRoutes.js'
 import { createUsersRoutes } from './routes/usersRoutes.js'
+import { createAccountRoutes } from './routes/accountRoutes.js'
 import { businessRoutes } from './routes/businessRoutes.js'
 import { customersRoutes, dataRequestsRoutes } from './routes/dataRequestsRoutes.js'
 import { businessRulesRoutes } from './routes/businessRulesRoutes.js'
@@ -58,6 +59,7 @@ export function createApp({ realtimePublisher, readiness }) {
   app.use('/api/widget', createWidgetRoutes({ realtimePublisher }))
   app.use('/api/labels', labelsRoutes)
   app.use('/api/users', createUsersRoutes({ realtimePublisher }))
+  app.use('/api/account', createAccountRoutes({ realtimePublisher }))
   app.use('/api/business', businessRoutes)
   app.use('/api/customers', customersRoutes)
   app.use('/api/data-requests', dataRequestsRoutes)

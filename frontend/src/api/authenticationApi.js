@@ -25,3 +25,13 @@ export function fetchCurrentUser() {
 export function signOutStaffUser() {
   return requestJson(`${AUTHENTICATION_BASE_PATH}/sign-out`, { method: 'POST' })
 }
+
+// Always answers 202 with the same message, whether or not the email has an account (#201).
+export function requestPasswordReset({ email }) {
+  return requestJson(`${AUTHENTICATION_BASE_PATH}/forgot-password`, { method: 'POST', body: { email } })
+}
+
+// The token comes from the reset link's URL fragment. Ends every session of the user; it does not sign in.
+export function resetPassword({ token, password }) {
+  return requestJson(`${AUTHENTICATION_BASE_PATH}/reset-password`, { method: 'POST', body: { token, password } })
+}

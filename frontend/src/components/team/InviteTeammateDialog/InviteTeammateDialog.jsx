@@ -57,7 +57,7 @@ export function InviteTeammateDialog({ isOpen, onClose }) {
       <Dialog
         isOpen={isOpen}
         onClose={onClose}
-        title="Invitation created"
+        title={createdInvitation.link ? 'Invitation created' : 'Invitation sent'}
         description={`For ${createdInvitation.email}.`}
         footer={
           <Button onClick={onClose} data-autofocus>
@@ -71,7 +71,10 @@ export function InviteTeammateDialog({ isOpen, onClose }) {
             <p className={styles.note}>Send this link to your teammate. It is valid for 7 days.</p>
           </div>
         ) : (
-          <p className={styles.note}>The invitation was created. It is valid for 7 days.</p>
+          <p className={styles.note}>
+            We emailed the invitation to {createdInvitation.email}. The link in it is valid for 7 days. If it does not
+            arrive, ask them to check their spam folder, or invite them again to send a new one.
+          </p>
         )}
       </Dialog>
     )

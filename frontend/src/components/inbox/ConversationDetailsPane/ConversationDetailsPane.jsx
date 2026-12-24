@@ -4,10 +4,20 @@ import { IconButton } from '../../ui/IconButton'
 import { ConversationActionsCard } from '../ConversationActionsCard'
 import { ConversationActivityCard } from '../ConversationActivityCard'
 import { CustomerOriginCard } from '../CustomerOriginCard'
+import { CustomerDataCard } from '../CustomerDataCard'
 import styles from './ConversationDetailsPane.module.css'
 
 // The right inbox pane. Order history is a Week 3 slot (roadmap item 16).
-export function ConversationDetailsPane({ conversation, onClose, activity, nameFor, ...actionsCardProperties }) {
+// canManageCustomerData: owners and admins also get the customer's data export and deletion (#203).
+export function ConversationDetailsPane({
+  conversation,
+  onClose,
+  activity,
+  nameFor,
+  canManageCustomerData = false,
+  onCustomerDeleted,
+  ...actionsCardProperties
+}) {
   return (
     <aside className={styles.detailsPane} aria-label="Conversation details">
       <div className={styles.header}>
@@ -25,6 +35,14 @@ export function ConversationDetailsPane({ conversation, onClose, activity, nameF
           errorMessage={activity.errorMessage}
           nameFor={nameFor}
         />
+        {canManageCustomerData && (
+          <CustomerDataCard
+            key={conversation.customerId}
+            customerId={conversation.customerId}
+            customerName={conversation.customerName}
+            onCustomerDeleted={onCustomerDeleted}
+          />
+        )}
         <Card title="Order history" padding="small">
           <div className={styles.placeholder}>
             <PackageSearch size={18} aria-hidden="true" />

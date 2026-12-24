@@ -99,6 +99,7 @@ Use the existing tokens in `src/styles/designTokens.css`. Never hard-code a colo
 | Configuration history | `/dashboard/settings/versions` | Staff | **New** (backend ready) |
 | Team | `/dashboard/team` | Staff read, owner/admin manage | **New** (backend ready) |
 | Install widget | `/dashboard/settings/widget` | Owner/admin | **New** (needs the widget key, see §11) |
+| Data and privacy | `/dashboard/data-privacy` | Owner/admin; workspace deletion owner only | Exists (#203). Customer export and deletion live in the inbox details pane (Customer data card) |
 | Widget iframe | `/widget?key=...` | Customers | Exists |
 
 After sign-up and sign-in, go to `/dashboard` (Overview with the onboarding checklist) instead of `/agent`, so a new owner sees what to set up first.
@@ -266,7 +267,7 @@ All three use `AuthCardSection`: a split layout on desktop (form card left, a ca
 
 - Title "Welcome back". Fields: email, password (show/hide).
 - `401`: one message above the button, never saying which field was wrong.
-- "Forgot password?" link is **hidden** until password reset exists (gap, §11).
+- "Forgot password?" link under the password field goes to `/forgot-password`; the emailed link opens `/reset-password#token=...` (#201). After a reset, sign-in shows a notice that the password changed.
 - Footer: "New to Zenvyro? **Create a workspace**".
 - After sign-in, return to the page the user came from (`ProtectedRoute` passes it in the location state), else `/dashboard`.
 
@@ -294,7 +295,8 @@ Keep the existing `AppShell` (sidebar 240px, collapsible to 72px, top bar 72px).
 
 - **Main:** Overview, Inbox, Assigned to me, Escalated (new, `/agent?status=escalated`, with a red count badge).
 - **AI and knowledge:** Business rules, Knowledge base, AI settings (remove the "Soon" tags as each page ships).
-- **Workspace:** Team, Install widget, Configuration history.
+- **Workspace:** Team, Install widget, Configuration history, Data and privacy.
+- While a workspace waits to be deleted (#203), every staff page shows a red banner under the top bar with the date; the owner's banner links to Data and privacy to cancel.
 - **Channels:** Website Chat.
 - Bottom: user card (name, role, sign out).
 

@@ -8,7 +8,7 @@ export function listStaffUsers() {
 }
 
 // Owners and admins only. Returns { invitation, invitationLink }. The link is valid for 7 days and is
-// present only while no mail provider delivers invitations, so the UI must cope with it being absent.
+// present only while email is off (#200); with email on, the invitation is emailed and the link is absent.
 export function createInvitation({ email, role }) {
   return requestJson(`${USERS_BASE_PATH}/invitations`, { method: 'POST', body: { email, role } })
 }

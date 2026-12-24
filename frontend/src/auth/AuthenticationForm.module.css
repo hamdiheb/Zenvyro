@@ -22,3 +22,17 @@
   text-align: center;
   color: var(--color-text-muted);
 }
+
+.formNotice {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-small);
+  background: var(--color-success-soft);
+  font-size: var(--font-size-small);
+  color: var(--color-text);
+}
+
+.fieldLink {
+  align-self: flex-end;
+  margin-top: calc(var(--space-2) * -1);
+  font-size: var(--font-size-small);
+}

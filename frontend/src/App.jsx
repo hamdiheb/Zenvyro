@@ -4,12 +4,16 @@ import { ProtectedRoute } from './auth/ProtectedRoute.jsx'
 import { SignInPage } from './auth/SignInPage.jsx'
 import { SignUpPage } from './auth/SignUpPage.jsx'
 import { AcceptInvitationPage } from './auth/AcceptInvitationPage.jsx'
+import { ForgotPasswordPage } from './auth/ForgotPasswordPage.jsx'
+import { ResetPasswordPage } from './auth/ResetPasswordPage.jsx'
 import { OverviewPage } from './dashboard/OverviewPage.jsx'
 import { RulesPage } from './dashboard/RulesPage.jsx'
 import { KnowledgePage } from './dashboard/KnowledgePage.jsx'
 import { AiSettingsPage } from './dashboard/AiSettingsPage.jsx'
 import { ConfigVersionsPage } from './dashboard/ConfigVersionsPage.jsx'
 import { TeamPage } from './dashboard/TeamPage.jsx'
+import { InstallWidgetPage } from './dashboard/InstallWidgetPage.jsx'
+import { DataPrivacyPage } from './dashboard/DataPrivacyPage.jsx'
 import { AgentInboxPage } from './agent/AgentInboxPage.jsx'
 import { WidgetPage } from './widget/WidgetPage.jsx'
 import { DemoStorePage } from './demoStore/DemoStorePage.jsx'
@@ -36,6 +40,8 @@ export function App() {
         <Route path="/sign-in" element={<SignInPage />} />
         <Route path="/sign-up" element={<SignUpPage />} />
         <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route
           path="/agent"
           element={
@@ -97,6 +103,22 @@ export function App() {
           element={
             <ProtectedRoute>
               <TeamPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/dashboard/install"
+          element={
+            <ProtectedRoute>
+              <InstallWidgetPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/dashboard/data-privacy"
+          element={
+            <ProtectedRoute>
+              <DataPrivacyPage />
             </ProtectedRoute>
           }
         />

@@ -46,7 +46,9 @@ export async function requestJson(path, { method = 'GET', body, headers = {}, cr
 
   const responseBody = await readResponseJson(response)
   if (!response.ok) {
-    throw new ApiRequestError(response.status, responseBody?.error || FALLBACK_ERROR_MESSAGE)
+    // Only show a plain-text error. Proxies (Vercel, Cloudflare) can answer with an object, which would read "[object Object]".
+    const serverMessage = typeof responseBody?.error === 'string' ? responseBody.error : ''
+    throw new ApiRequestError(response.status, serverMessage || FALLBACK_ERROR_MESSAGE)
   }
   return responseBody
 }

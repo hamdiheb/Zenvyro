@@ -112,7 +112,7 @@ sequenceDiagram
 
     Dev->>CC: "What are Acme's rules?"
     CC->>V: POST https://<vercel-domain>/mcp/<key>
-    V->>M: forward to http://35.184.116.158:4100/mcp/<key>
+    V->>M: forward to https://api.zenvyro.site:8443/mcp/<key> (via Cloudflare and the VM proxy)
     M->>M: 1. check key in URL against env variable
     alt key wrong
         M-->>CC: rejected

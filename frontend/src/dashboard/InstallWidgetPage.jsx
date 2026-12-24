@@ -115,6 +115,12 @@ function InstallWidgetContent({ onRenamed }) {
 
   return (
     <div className={styles.layout}>
+      {business.isOwnerEmailVerified === false && (
+        <p className={styles.verificationWarning} role="status">
+          The chat will not start on your website until the owner confirms their email address. Look for the link
+          we emailed at sign-up, or use &quot;Send the link again&quot; in the yellow banner above.
+        </p>
+      )}
       <Card title="1. Add the code to your website" subtitle="Paste it just before the closing </body> tag of every page where the chat should appear.">
         <CodeBlock code={buildWidgetSnippet(snippetOptions)} label="HTML" />
         <p className={styles.note}>

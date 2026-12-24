@@ -8,11 +8,29 @@ function buildWidgetAuthorizationHeaders(widgetSessionToken) {
   return { Authorization: `Bearer ${widgetSessionToken}` }
 }
 
+// The website this widget page is embedded in (#202): null when the page is opened directly, '' when embedded
+// but the website cannot be read. location.ancestorOrigins cannot be changed by the host page; Firefox lacks it,
+// so the referrer is the fallback there.
+function readEmbedOrigin() {
+  if (window.parent === window) {
+    return null
+  }
+  const ancestorOrigin = window.location.ancestorOrigins?.[0]
+  if (ancestorOrigin) {
+    return ancestorOrigin
+  }
+  try {
+    return document.referrer ? new URL(document.referrer).origin : ''
+  } catch {
+    return ''
+  }
+}
+
 export function startWidgetSession({ widgetKey, name, email }) {
   return requestJson(`${WIDGET_BASE_PATH}/sessions`, {
     method: 'POST',
     credentials: 'omit',
-    body: { widgetKey, name, email },
+    body: { widgetKey, name, email, embedOrigin: readEmbedOrigin() },
   })
 }
 

@@ -167,3 +167,12 @@ export async function reapExpiredJobs(databaseExecutor) {
   )
   return result.rows
 }
+
+// Replaces a job's payload with a small marker, for jobs whose payload holds secrets or personal data
+// (an email's link and recipient). Called once the job no longer needs it: after success or final failure.
+export async function redactJobPayload(databaseExecutor, { jobId, keptPayload }) {
+  await databaseExecutor.query(
+    `UPDATE jobs SET payload = $2::jsonb WHERE id = $1`,
+    [jobId, JSON.stringify({ ...keptPayload, isRedacted: true })],
+  )
+}

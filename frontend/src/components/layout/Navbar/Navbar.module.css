@@ -53,7 +53,7 @@
   gap: var(--space-3);
 }
 
-@media (max-width: 720px) {
+@media (max-width: 767px) {
   .app,
   .storefront {
     padding: var(--space-3) var(--space-4);

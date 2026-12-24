@@ -17,7 +17,7 @@
 
 .bubble {
   padding: 10px 14px;
-  border-radius: 16px;
+  border-radius: var(--radius-large);
   font-size: var(--font-size-body);
   line-height: var(--line-height-body);
 }
@@ -38,7 +38,6 @@
   background: var(--gradient-ai);
   color: var(--color-on-primary);
   border-bottom-right-radius: 4px;
-  box-shadow: 0 4px 14px rgba(99, 102, 241, 0.25);
 }
 
 .aiTag {
@@ -46,9 +45,8 @@
   align-items: center;
   gap: var(--space-1);
   margin-bottom: 2px;
-  font-size: 11px;
+  font-size: var(--font-size-caption);
   font-weight: var(--font-weight-semibold);
-  opacity: 0.9;
 }
 
 .body {
@@ -58,7 +56,7 @@
 
 .meta {
   margin-top: var(--space-1);
-  font-size: 11px;
+  font-size: var(--font-size-caption);
   color: var(--color-text-subtle);
 }
 

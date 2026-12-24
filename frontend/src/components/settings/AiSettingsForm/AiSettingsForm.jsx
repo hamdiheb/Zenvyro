@@ -28,7 +28,7 @@ const MODE_CARDS = [
     value: 'ai',
     title: 'AI Autopilot',
     icon: Sparkles,
-    description: 'The AI answers and hands hard questions to your team. AI replies are coming soon.',
+    description: 'The AI answers and hands hard questions to your team.',
   },
 ]
 

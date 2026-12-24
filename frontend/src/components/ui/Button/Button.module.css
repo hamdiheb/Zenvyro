@@ -72,7 +72,8 @@
 }
 
 .danger:hover:not(:disabled) {
-  background: #fbdada;
+  background: var(--color-danger);
+  color: var(--color-on-primary);
 }
 
 .loadingDot {

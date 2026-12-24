@@ -33,8 +33,8 @@
 /* Borders: AI Autopilot gets the AI gradient (drawn by 2px of padding over it), Human Copilot the primary. */
 .panel {
   padding: 2px;
-  border-radius: var(--radius-large);
-  transition: opacity var(--transition-medium), transform var(--transition-medium);
+  border-radius: var(--radius-medium);
+  transition: transform var(--transition-medium);
 }
 
 .aiPanel {
@@ -52,7 +52,7 @@
 .panelInner {
   height: 100%;
   padding: var(--space-6);
-  border-radius: calc(var(--radius-large) - 2px);
+  border-radius: calc(var(--radius-medium) - 2px);
   background: var(--color-surface);
 }
 
@@ -99,7 +99,7 @@
   background: var(--color-ai-soft);
   font-size: var(--font-size-caption);
   font-weight: var(--font-weight-medium);
-  color: var(--color-ai-start);
+  color: var(--color-ai-text);
 }
 
 .modeSummary {
@@ -171,14 +171,9 @@
 
   .unselected {
     display: block;
-    opacity: 0.55;
   }
 
   .selected {
     transform: translateY(-4px);
-  }
-
-  .unselected:hover {
-    opacity: 0.8;
   }
 }

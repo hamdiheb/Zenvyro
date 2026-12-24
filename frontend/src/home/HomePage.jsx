@@ -60,12 +60,10 @@ const PROBLEMS = [
   },
 ]
 
-// AI Autopilot replies land with issue #44, so the panel says so instead of claiming it works today.
 const MODES = [
   {
     value: 'ai',
     name: 'AI Autopilot',
-    tag: 'Coming soon',
     summary: 'The AI answers routine questions within your rules.',
     steps: [
       'Customer asks',
@@ -90,7 +88,7 @@ const MODES = [
   },
 ]
 
-// Every card maps to something the backend does today. Autopilot is marked until #44 ships.
+// Every card maps to something the backend does today.
 const FEATURES = [
   { title: 'Business rules', description: 'Write your policies in plain language. Every reply is checked against them.', icon: Workflow },
   { title: 'Approval before send', description: 'Agents approve every AI-reviewed reply. Nothing slips through.', icon: CheckCheck },
@@ -98,7 +96,6 @@ const FEATURES = [
     title: 'AI Autopilot with escalation',
     description: 'The AI answers routine questions and hands hard ones to your team.',
     icon: Sparkles,
-    tag: 'Coming soon',
   },
   { title: 'Knowledge base', description: 'Give the AI your FAQs, return policy and shipping info.', icon: BookOpen },
   { title: 'Shared inbox', description: 'Mine, Unassigned and All views, labels, assignment, live updates.', icon: Inbox },

@@ -18,7 +18,7 @@
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 600px) {
+@media (max-width: 639px) {
   .banner {
     padding: var(--space-3);
   }

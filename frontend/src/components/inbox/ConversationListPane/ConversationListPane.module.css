@@ -58,7 +58,7 @@
   padding: var(--space-3);
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1023px) {
   .pane {
     width: 100%;
     border-right: 0;

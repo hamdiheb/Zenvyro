@@ -1,8 +1,18 @@
 .appShell {
   display: flex;
   height: 100vh;
+  height: 100dvh;
   overflow: hidden;
   background: var(--color-app-background);
+}
+
+.sidebarColumn {
+  flex-shrink: 0;
+  height: 100%;
+}
+
+.mainColumn .menuButton {
+  display: none;
 }
 
 .mainColumn {
@@ -25,8 +35,22 @@
   overflow: hidden;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 1023px) {
+  .sidebarColumn {
+    display: none;
+  }
+
+  .mainColumn .menuButton {
+    display: inline-flex;
+  }
+}
+
+@media (max-width: 767px) {
   .body {
     padding: 0 var(--space-4) var(--space-4);
+  }
+
+  .flush {
+    padding: 0;
   }
 }

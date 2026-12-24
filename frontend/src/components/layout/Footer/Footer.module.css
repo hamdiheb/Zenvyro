@@ -57,7 +57,7 @@
   font-size: var(--font-size-caption);
 }
 
-@media (max-width: 720px) {
+@media (max-width: 767px) {
   .footer {
     padding: var(--space-8) var(--space-4) var(--space-5);
   }

@@ -29,7 +29,7 @@
   background: transparent;
   font-size: var(--font-size-caption);
   font-weight: var(--font-weight-medium);
-  color: var(--color-primary);
+  color: var(--color-primary-text);
 }
 
 .textAction:hover:not(:disabled) {
@@ -92,5 +92,5 @@
 
 .addLabelButton:hover:not(:disabled) {
   border-color: var(--color-primary);
-  color: var(--color-primary);
+  color: var(--color-primary-text);
 }

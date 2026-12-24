@@ -1,7 +1,10 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { Lock, RotateCcw, ShieldCheck, Sparkles, UserRound } from 'lucide-react'
 import { Button } from '../../ui/Button'
 import { Tabs } from '../../ui/Tabs'
+import { findShortcutAtCaret, insertCannedResponse, matchCannedResponses } from '../../../utils/cannedResponseShortcuts.js'
+import { CannedResponseMenu } from '../CannedResponseMenu'
+import { buildCannedResponseOptionId } from '../CannedResponseMenu/CannedResponseMenu.jsx'
 import styles from './ReplyComposer.module.css'
 
 const REPLY_TAB = 'reply'
@@ -12,9 +15,12 @@ const COMPOSER_TABS = [
 ]
 const MAXIMUM_TEXTAREA_HEIGHT = 200
 const BODY_MAXIMUM_LENGTH = 5000
+const NO_CANNED_RESPONSES = []
 
 // The text box of both tabs: grows with its text. Enter submits, Shift+Enter adds a new line.
 // onSubmit(text) resolves to true when the text was accepted.
+// With cannedResponses, "/" opens a menu of them (#222). Choosing one only fills the text box, so the reply still goes
+// through review. While the menu is open, Enter chooses instead of submitting.
 function ComposerEditor({
   text,
   onTextChange,
@@ -28,14 +34,29 @@ function ComposerEditor({
   onCancel = null,
   autoFocus = false,
   className = '',
+  cannedResponses = NO_CANNED_RESPONSES,
 }) {
   const [isSending, setIsSending] = useState(false)
+  const [caretPosition, setCaretPosition] = useState(0)
+  const [activeOptionIndex, setActiveOptionIndex] = useState(0)
+  const [isMenuDismissed, setIsMenuDismissed] = useState(false)
   const textAreaReference = useRef(null)
+  const caretAfterInsertReference = useRef(null)
+  const menuId = useId()
+
+  const typedShortcut = isMenuDismissed ? null : findShortcutAtCaret(text, caretPosition)
+  const menuOptions = typedShortcut ? matchCannedResponses(cannedResponses, typedShortcut.query) : NO_CANNED_RESPONSES
+  const isMenuOpen = menuOptions.length > 0
+  const activeOption = menuOptions[Math.min(activeOptionIndex, menuOptions.length - 1)]
 
   useLayoutEffect(() => {
     const textArea = textAreaReference.current
     textArea.style.height = 'auto'
     textArea.style.height = `${Math.min(textArea.scrollHeight, MAXIMUM_TEXTAREA_HEIGHT)}px`
+    if (caretAfterInsertReference.current !== null) {
+      textArea.setSelectionRange(caretAfterInsertReference.current, caretAfterInsertReference.current)
+      caretAfterInsertReference.current = null
+    }
   }, [text])
 
   const trimmedText = text.trim()
@@ -53,7 +74,44 @@ function ComposerEditor({
     }
   }
 
+  const handleChange = (event) => {
+    onTextChange(event.target.value)
+    setCaretPosition(event.target.selectionStart)
+    setActiveOptionIndex(0)
+    setIsMenuDismissed(false)
+  }
+
+  const chooseCannedResponse = (cannedResponse) => {
+    const inserted = insertCannedResponse(text, { start: typedShortcut.start, caretPosition, body: cannedResponse.body })
+    caretAfterInsertReference.current = inserted.caretPosition
+    onTextChange(inserted.text)
+    setCaretPosition(inserted.caretPosition)
+    // The inserted text may itself end in something like "/help".
+    setIsMenuDismissed(true)
+  }
+
+  // Returns true when the key was for the menu.
+  const handleMenuKey = (event) => {
+    const activeIndex = menuOptions.indexOf(activeOption)
+    if (event.key === 'ArrowDown') {
+      setActiveOptionIndex((activeIndex + 1) % menuOptions.length)
+    } else if (event.key === 'ArrowUp') {
+      setActiveOptionIndex((activeIndex - 1 + menuOptions.length) % menuOptions.length)
+    } else if ((event.key === 'Enter' || event.key === 'Tab') && !event.shiftKey) {
+      chooseCannedResponse(activeOption)
+    } else if (event.key === 'Escape') {
+      setIsMenuDismissed(true)
+    } else {
+      return false
+    }
+    event.preventDefault()
+    return true
+  }
+
   const handleKeyDown = (event) => {
+    if (isMenuOpen && !event.nativeEvent.isComposing && handleMenuKey(event)) {
+      return
+    }
     if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault()
       submit()
@@ -62,6 +120,15 @@ function ComposerEditor({
 
   return (
     <div className={`${styles.inputArea} ${className}`}>
+      {isMenuOpen && (
+        <CannedResponseMenu
+          menuId={menuId}
+          options={menuOptions}
+          activeIndex={menuOptions.indexOf(activeOption)}
+          onSelect={chooseCannedResponse}
+          onActiveIndexChange={setActiveOptionIndex}
+        />
+      )}
       <textarea
         ref={textAreaReference}
         className={styles.textArea}
@@ -69,9 +136,14 @@ function ComposerEditor({
         placeholder={placeholder}
         value={text}
         maxLength={BODY_MAXIMUM_LENGTH}
-        onChange={(event) => onTextChange(event.target.value)}
+        onChange={handleChange}
+        onSelect={(event) => setCaretPosition(event.target.selectionStart)}
+        onBlur={() => setIsMenuDismissed(true)}
         onKeyDown={handleKeyDown}
         aria-label={label}
+        aria-autocomplete={cannedResponses.length > 0 ? 'list' : undefined}
+        aria-controls={isMenuOpen ? menuId : undefined}
+        aria-activedescendant={isMenuOpen ? buildCannedResponseOptionId(menuId, activeOption.id) : undefined}
         autoFocus={autoFocus}
       />
       <div className={styles.footer}>
@@ -118,6 +190,7 @@ export function ReplyComposer({
   noteText,
   onNoteTextChange,
   onAddNote,
+  cannedResponses,
 }) {
   const [activeTab, setActiveTab] = useState(REPLY_TAB)
   const [replyText, setReplyText] = useState(initialText)
@@ -174,12 +247,13 @@ export function ReplyComposer({
           onTextChange={setReplyText}
           onSubmit={sendReply}
           label="Reply to customer"
-          placeholder="Write a reply to the customer…"
+          placeholder={cannedResponses?.length > 0 ? 'Write a reply, or / for a canned response…' : 'Write a reply to the customer…'}
           keyboardHint="Enter to review · Shift + Enter for a new line"
           submitLabel="Review"
           submitIcon={<ShieldCheck size={14} aria-hidden="true" />}
           onCancel={onCancel}
           autoFocus={Boolean(initialText)}
+          cannedResponses={cannedResponses}
         />
       </>
     )

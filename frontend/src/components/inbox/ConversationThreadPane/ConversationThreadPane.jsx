@@ -30,6 +30,7 @@ export function ConversationThreadPane({
   currentUserId,
   internalNotes,
   onAddNote,
+  cannedResponses,
   copilot,
   canSendWithoutReview,
   onStatusChange,
@@ -187,6 +188,7 @@ export function ConversationThreadPane({
           noteText={internalNotes.draftText}
           onNoteTextChange={internalNotes.setDraftText}
           onAddNote={onAddNote}
+          cannedResponses={cannedResponses}
         />
       )}
     </section>

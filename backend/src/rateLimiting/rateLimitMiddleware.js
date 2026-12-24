@@ -73,6 +73,17 @@ export const RATE_LIMIT_RULES = Object.freeze({
   ],
   signUp: [{ name: 'sign-up:ip', limit: 10, windowMilliseconds: 60 * MINUTE, key: (request) => request.ip }],
   acceptInvitation: [{ name: 'accept-invitation:ip', limit: 20, windowMilliseconds: 15 * MINUTE, key: (request) => request.ip }],
+  // Per IP, and per email so nobody can flood one person's inbox with reset emails (#201).
+  forgotPassword: [
+    { name: 'forgot-password:ip', limit: 10, windowMilliseconds: 15 * MINUTE, key: (request) => request.ip },
+    {
+      name: 'forgot-password:email',
+      limit: 3,
+      windowMilliseconds: 60 * MINUTE,
+      key: (request) => String(request.body?.email ?? '').trim().toLowerCase(),
+    },
+  ],
+  resetPassword: [{ name: 'reset-password:ip', limit: 20, windowMilliseconds: 15 * MINUTE, key: (request) => request.ip }],
   startWidgetSession: [
     { name: 'widget-session:ip', limit: 30, windowMilliseconds: 10 * MINUTE, key: (request) => request.ip },
     { name: 'widget-session:widget-key', limit: 600, windowMilliseconds: 10 * MINUTE, key: (request) => request.body?.widgetKey },

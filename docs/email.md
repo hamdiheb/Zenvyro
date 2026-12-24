@@ -16,7 +16,7 @@ Zenvyro sends transactional email through [Resend](https://resend.com) (#200). C
 | Email | Status |
 | --- | --- |
 | Staff invitation | Sent when email is on. The API no longer returns the link to the inviter. |
-| Password reset | Template ready; the flow is #201. |
+| Password reset | Sent by `POST /api/authentication/forgot-password` (#201). The link works once, for one hour. |
 | Email verification | Template ready; flow to come. |
 | Escalation alert | Template ready; who receives it is still to be decided. |
 

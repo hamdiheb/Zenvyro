@@ -82,3 +82,13 @@ export async function findUsersForBusiness(databaseExecutor, { businessId }) {
   )
   return result.rows
 }
+
+// Sets a new password for an active user (#201). Returns false when the user is gone or deactivated.
+export async function updateUserPasswordInBusiness(databaseExecutor, { businessId, userId, passwordHash }) {
+  const result = await databaseExecutor.query(
+    `UPDATE users SET password_hash = $3
+     WHERE id = $1 AND business_id = $2 AND deactivated_at IS NULL`,
+    [userId, businessId, passwordHash],
+  )
+  return result.rowCount === 1
+}

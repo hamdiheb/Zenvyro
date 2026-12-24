@@ -291,7 +291,7 @@ All three use `AuthCardSection`: a split layout on desktop (form card left, a ca
 
 ### 6.1 App shell
 
-Keep the existing `AppShell` (sidebar 240px, collapsible to 72px, top bar 72px). Update the sidebar sections:
+Keep the existing `AppShell` (sidebar 240px, collapsible to 72px, top bar 72px). Below 1024px the sidebar is hidden and a menu button in the top bar opens it as a drawer (`NavigationDrawer`). Tables become stacked rows below 640px. Update the sidebar sections:
 
 - **Main:** Overview, Inbox, Assigned to me, Escalated (new, `/agent?status=escalated`, with a red count badge).
 - **AI and knowledge:** Business rules, Knowledge base, AI settings (remove the "Soon" tags as each page ships).

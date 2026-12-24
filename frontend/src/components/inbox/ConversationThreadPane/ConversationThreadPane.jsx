@@ -85,7 +85,7 @@ export function ConversationThreadPane({
         <EscalatedBanner escalatedAt={conversation.escalatedAt} escalationReason={conversation.escalationReason} />
       )}
 
-      <div className={styles.messageArea} ref={scrollAreaReference} onScroll={trackScrollPosition}>
+      <div className={styles.messageArea} ref={scrollAreaReference} tabIndex={0} role="region" aria-label="Messages" onScroll={trackScrollPosition}>
         {isLoadingMessages && (
           <div className={styles.centered}>
             <Spinner />

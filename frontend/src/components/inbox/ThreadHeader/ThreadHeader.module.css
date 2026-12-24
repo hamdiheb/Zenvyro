@@ -110,3 +110,20 @@
     padding: var(--space-3);
   }
 }
+
+/* On a phone the actions get their own row, so nothing is cut off. */
+@media (max-width: 639px) {
+  .identity {
+    flex-basis: 0;
+  }
+
+  .actions {
+    flex-wrap: wrap;
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .actions > :last-child {
+    margin-left: auto;
+  }
+}

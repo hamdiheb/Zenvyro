@@ -9,6 +9,7 @@ import { createMessageDraftsRoutes } from './routes/messageDraftsRoutes.js'
 import { createMessageDraftsController } from './controllers/messageDraftsController.js'
 import { createWidgetRoutes } from './routes/widgetRoutes.js'
 import { labelsRoutes } from './routes/labelsRoutes.js'
+import { cannedResponsesRoutes } from './routes/cannedResponsesRoutes.js'
 import { createUsersRoutes } from './routes/usersRoutes.js'
 import { createAccountRoutes } from './routes/accountRoutes.js'
 import { businessRoutes } from './routes/businessRoutes.js'
@@ -76,6 +77,7 @@ export function createApp({ realtimePublisher, readiness }) {
   app.use('/api/drafts', createMessageDraftsRoutes({ controller: draftsController }))
   app.use('/api/widget', createWidgetRoutes({ realtimePublisher }))
   app.use('/api/labels', labelsRoutes)
+  app.use('/api/canned-responses', cannedResponsesRoutes)
   app.use('/api/users', createUsersRoutes({ realtimePublisher }))
   app.use('/api/account', createAccountRoutes({ realtimePublisher }))
   app.use('/api/business', businessRoutes)

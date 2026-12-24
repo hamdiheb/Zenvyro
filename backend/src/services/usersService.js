@@ -15,6 +15,9 @@ import { unassignConversationsFromUser } from '../repositories/conversationsRepo
 import {
   deleteOpenInvitationForEmail,
   insertInvitation,
+  findOpenInvitationsForBusiness,
+  findOpenInvitationInBusiness,
+  deleteOpenInvitationInBusiness,
 } from '../repositories/userInvitationsRepository.js'
 import { generateSessionToken, hashSessionToken } from './sessionTokenService.js'
 import { enqueueEmail } from '../email/emailDeliveryJob.js'
@@ -22,9 +25,16 @@ import { isEmailDeliveryEnabled } from '../email/emailTransport.js'
 
 const UNIQUE_VIOLATION_CODE = '23505'
 const STAFF_MEMBER_NOT_FOUND_MESSAGE = 'Staff member not found.'
+export const INVITATION_NOT_FOUND_MESSAGE = 'Invitation not found. It may have been accepted or cancelled.'
 
+// isEmailVerified is present only where the row carries it (the staff list): an owner can hand the workspace
+// only to an admin with a confirmed email (#207).
 function toPublicStaffMember(userRow) {
-  return { id: userRow.id, name: userRow.name, email: userRow.email, role: userRow.role }
+  const staffMember = { id: userRow.id, name: userRow.name, email: userRow.email, role: userRow.role }
+  if (userRow.email_verified_at !== undefined) {
+    staffMember.isEmailVerified = userRow.email_verified_at !== null
+  }
+  return staffMember
 }
 
 function toPublicInvitation(invitationRow) {
@@ -35,6 +45,7 @@ function toPublicInvitation(invitationRow) {
     invitedByUserId: invitationRow.invited_by_user_id,
     createdAt: invitationRow.created_at,
     expiresAt: invitationRow.expires_at,
+    isExpired: new Date(invitationRow.expires_at) <= new Date(),
   }
 }
 
@@ -159,4 +170,28 @@ export async function removeStaffMember({ businessId, actingUserId, userId }) {
     await deleteSessionsForUser(client, userId)
     await unassignConversationsFromUser(client, { businessId, userId })
   })
+}
+
+// ---- Pending invitations (#207) ----
+
+export async function listOpenInvitations({ businessId }) {
+  const invitationRows = await findOpenInvitationsForBusiness(pool, { businessId })
+  return invitationRows.map(toPublicInvitation)
+}
+
+// The link stops working at once. Someone who already accepted is a staff member: remove them on the Team page instead.
+export async function cancelInvitation({ businessId, invitationId }) {
+  const isDeleted = await deleteOpenInvitationInBusiness(pool, { businessId, invitationId })
+  if (!isDeleted) {
+    throw new ApplicationError(404, INVITATION_NOT_FOUND_MESSAGE)
+  }
+}
+
+// Sends the invitation again with a new link and a new expiry: the old link stops working. Works for expired ones too.
+export async function resendInvitation({ business, inviter, invitationId }) {
+  const invitationRow = await findOpenInvitationInBusiness(pool, { businessId: business.id, invitationId })
+  if (!invitationRow) {
+    throw new ApplicationError(404, INVITATION_NOT_FOUND_MESSAGE)
+  }
+  return inviteStaffMember({ business, inviter, email: invitationRow.email, role: invitationRow.role })
 }

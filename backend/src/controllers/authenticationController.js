@@ -4,6 +4,7 @@ import {
   signInUser,
   signOutSession,
   acceptStaffInvitation,
+  previewStaffInvitation,
 } from '../services/authenticationService.js'
 import { requestPasswordReset, resetPassword } from '../services/passwordResetService.js'
 import { resendVerificationEmail, verifyEmail } from '../services/emailVerificationService.js'
@@ -34,6 +35,12 @@ export async function signIn(request, response) {
   const { user, business, sessionToken } = await signInUser(request.validatedBody)
   setSessionCookie(response, sessionToken)
   response.status(200).json({ user, business })
+}
+
+// Public (#207): the workspace, email and role of an invitation, before the person accepts it.
+export async function previewInvitation(request, response) {
+  const invitation = await previewStaffInvitation(request.validatedBody)
+  response.status(200).json({ invitation })
 }
 
 // Creates the invited staff member and signs them in, like sign-up does for an owner.

@@ -25,6 +25,7 @@ Base path: `/api/authentication`. Sessions are opaque random tokens. No JWT is u
 | GET | `/me` | yes | 200 `{ user, business }` | Returns the signed-in user and their business (`id`, `name`, `slug`). |
 | POST | `/sign-out` | yes | 204 | Deletes the session row and clears the cookie. |
 | POST | `/accept-invitation` | no | 201 `{ user, business }` | Body `{ token, name, password }`. Creates the invited staff member with the invited role in the inviting business, starts a session, sets the cookie. See [Staff management](#staff-management-roles-and-invitations). |
+| POST | `/invitation-preview` | no | 200 `{ invitation }` | Body `{ token }`. `{ businessName, email, role, inviterName }`, so the invitation page shows which workspace invites the person (#207). Unknown, used and expired tokens get the same 400 as accepting. |
 
 Errors are JSON: `{ "error": "message" }`. Expected failures return 400 (validation), 401 (not signed in or wrong credentials), 403 (signed in, but the role does not allow it), 404 (not found, or belongs to another business) or 409 (conflict, for example email already registered).
 
@@ -327,12 +328,16 @@ Every conversation object also includes `lastMessage: { preview, senderType, cre
 
 ## Staff management: roles and invitations
 
-Roles are `owner` (one per business, created at sign-up), `admin` and `agent`. Owners and admins manage staff and anything that changes what the AI tells customers; agents work the inbox. Each staff member belongs to exactly one business, and `users.email` is globally unique.
+Roles are `owner` (one per business, created at sign-up, can be handed to an admin; a unique index enforces one), `admin` and `agent`. Owners and admins manage staff and anything that changes what the AI tells customers; agents work the inbox. Each staff member belongs to exactly one business, and `users.email` is globally unique.
 
 | Method | Path | Roles | Success | Notes |
 |---|---|---|---|---|
 | GET | `/api/users` | any | 200 `{ users }` | Agent picker (see above). |
 | POST | `/api/users/invitations` | owner, admin | 201 `{ invitation, invitationLink? }` | Body `{ email, role }`, role `admin` or `agent`. 409 when the email is already staff here, or belongs to another business. Re-inviting an email replaces its open invitation. |
+| GET | `/api/users/invitations` | owner, admin | 200 `{ invitations }` | Invitations not accepted yet, newest first, expired ones too (`isExpired`). Never the token (#207). |
+| DELETE | `/api/users/invitations/:invitationId` | owner, admin | 204 | Cancels the invitation; its link stops working. 404 when it was already accepted or cancelled. |
+| POST | `/api/users/invitations/:invitationId/resend` | owner, admin | 201 `{ invitation, invitationLink? }` | Same email and role, new link and expiry; the old link stops working. Answers like creating one. |
+| POST | `/api/users/ownership-transfer` | owner | 200 `{ newOwner, formerOwner }` | Body `{ userId, password }`. The admin becomes the owner and the owner becomes an admin, in one transaction. The new owner must be an active admin with a confirmed email (409 otherwise), and not while the workspace is scheduled for deletion (409). Wrong password: 403, 5 per 15 minutes. The new owner's sessions end; the former owner stays signed in. |
 | PATCH | `/api/users/:userId` | owner, admin | 200 `{ user }` | Body `{ role }`, `admin` or `agent`. Ends all the user's sessions when the role changes. 403 for the owner or yourself. |
 | DELETE | `/api/users/:userId` | owner, admin | 204 | Deletes the user and their sessions; their conversations become unassigned. 403 for the owner or yourself. |
 | POST | `/api/conversations/:conversationId/hand-to-ai` | any, or owner and admin when `handBackPolicy` is `managers_only` | 200 `{ conversation }` | Q8. Any staff member may always take over (`/takeover`). See "Conversation state machine". |
@@ -352,7 +357,9 @@ Live Socket.IO connections of a removed or re-roled user are not cut yet (#50). 
 
 - `middleware/requireRoleMiddleware.js`: `requireRoleMiddleware(allowedRoles)`, placed after `requireSessionMiddleware`. Use it with `STAFF_MANAGER_ROLES` from `utils/userRoles.js` on every new configuration, rules, knowledge or widget-settings write route.
 - `middleware/requireRoleToHandBackToAiMiddleware.js`, `validateCreateInvitationMiddleware.js`, `validateAcceptInvitationMiddleware.js`, `validateUserIdMiddleware.js`, `validateUpdateUserRoleMiddleware.js`
-- `services/usersService.js`, `services/invitationMailService.js`, `repositories/userInvitationsRepository.js`
+- `services/usersService.js`, `services/ownershipTransferService.js`, `repositories/userInvitationsRepository.js`
+- `middleware/validateInvitationIdMiddleware.js`, `validateTransferOwnershipMiddleware.js`
+- `db/migrations/021_single_owner.sql`: one owner per business
 - `db/migrations/002_user_invitations.sql` (also in `db/schema.sql`)
 
 ## Visitor origin (geo detection)

@@ -9,10 +9,30 @@ if (!databaseUrl) {
 const THREE_DAYS_IN_SECONDS = 3 * 24 * 60 * 60
 const SEVEN_DAYS_IN_SECONDS = 7 * 24 * 60 * 60
 const nodeEnvironment = process.env.NODE_ENV ?? 'development'
+// Only for local HTTP on an address the browser does not treat as secure. See isCookieSecure below.
+const isCookieInsecure = process.env.COOKIE_INSECURE === 'true'
 const corsAllowedOrigins = (process.env.CORS_ALLOWED_ORIGINS ?? '')
   .split(',')
   .map((origin) => origin.trim())
   .filter(Boolean)
+
+// NODE_ENV=production means the API is on the public internet (#151). Refuse to start with a setting that is only
+// safe on a developer's machine, instead of running with it silently.
+function assertSafeProductionSettings() {
+  if (nodeEnvironment !== 'production') {
+    return
+  }
+  const insecureOrigins = corsAllowedOrigins.filter((origin) => !origin.startsWith('https://'))
+  if (insecureOrigins.length > 0) {
+    throw new Error(
+      `CORS_ALLOWED_ORIGINS must only list https:// origins when NODE_ENV=production, got ${insecureOrigins.join(', ')}. ` +
+        'On your own machine, set NODE_ENV=development.',
+    )
+  }
+  if (isCookieInsecure) {
+    throw new Error('COOKIE_INSECURE=true is for local HTTP only and cannot be used when NODE_ENV=production.')
+  }
+}
 
 function parseModelList(value, fallbackModel) {
   const models = (value ?? '').split(',').map((model) => model.trim()).filter(Boolean)
@@ -68,6 +88,8 @@ function readDatabaseSsl() {
   throw new Error(`DATABASE_SSL must be true, no-verify or false, got "${value}".`)
 }
 
+assertSafeProductionSettings()
+
 export const environmentConfig = Object.freeze({
   databaseUrl,
   // The connection pool (#178). See src/db/databasePool.js.
@@ -100,17 +122,19 @@ export const environmentConfig = Object.freeze({
   sessionDurationMilliseconds: THREE_DAYS_IN_SECONDS * 1000,
   // Widget visitors keep their chat for longer than staff sessions, so they can come back to it.
   widgetSessionDurationSeconds: 30 * 24 * 60 * 60,
-  isCookieSecure: nodeEnvironment === 'production',
+  // Secure unless COOKIE_INSECURE=true (#151), so a forgotten variable never sends the session over plain HTTP.
+  // Chrome and Firefox accept Secure cookies on http://localhost, so local development needs no setting.
+  isCookieSecure: !isCookieInsecure,
   // Number of reverse proxies in front of the API. Decides which address counts as the client IP.
   trustProxyHopCount: Number(process.env.TRUST_PROXY_HOP_COUNT ?? 0),
   geoIpLookupBaseUrl: (process.env.GEO_IP_LOOKUP_BASE_URL ?? '').replace(/\/+$/, ''),
   restCountriesBaseUrl: (process.env.REST_COUNTRIES_BASE_URL ?? '').replace(/\/+$/, ''),
   // When true, the API process also runs the background job worker (Copilot reviews, autopilot replies), and
-  // their results reach sockets live. Otherwise run `npm run worker`. Unset: true outside production, so a
-  // fresh development setup works with only `npm run dev`.
+  // their results reach sockets live. Otherwise run `npm run worker`. Unset: true, whatever NODE_ENV is, so a
+  // missing variable never leaves customers without replies. Production sets it in docker-compose.prod.yml.
   isJobWorkerInProcess: process.env.JOB_WORKER_IN_PROCESS
     ? process.env.JOB_WORKER_IN_PROCESS === 'true'
-    : nodeEnvironment !== 'production',
+    : true,
   // Transactional email (#200, docs/email.md). Off unless EMAIL_PROVIDER=resend and RESEND_API_KEY are set.
   emailConfig: readEmailConfig(),
   aiConfig: Object.freeze({

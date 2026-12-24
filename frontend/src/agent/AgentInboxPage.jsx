@@ -18,7 +18,7 @@ import { EscalateDialog } from '../components/inbox/EscalateDialog'
 import { useConversationEvents } from '../hooks/useConversationEvents.js'
 import { useStaffMembers } from '../hooks/useStaffMembers.js'
 import { useAiSettings } from '../hooks/useAiSettings.js'
-import { canHandBackToAi, canSendUnreviewed } from '../utils/staffRoles.js'
+import { canHandBackToAi, canSendUnreviewed, isStaffManager } from '../utils/staffRoles.js'
 import { CONVERSATION_UPDATED_EVENT } from '../hooks/realtimeEventNames.js'
 import { useConversation } from '../hooks/useConversation.js'
 import { useConversationList } from '../hooks/useConversationList.js'
@@ -339,6 +339,11 @@ export function AgentInboxPage() {
             onUnassign={unassign}
             onSetLabels={setLabels}
             onCreateLabel={createLabelForPicker}
+            canManageCustomerData={isStaffManager(currentUser)}
+            onCustomerDeleted={() => {
+              navigate({ pathname: '/agent', search: searchParameters.toString() })
+              refreshConversationList()
+            }}
             onClose={() => setIsDetailsOpen(false)}
           />
         )}

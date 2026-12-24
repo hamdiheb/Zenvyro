@@ -13,6 +13,7 @@ import { AiSettingsPage } from './dashboard/AiSettingsPage.jsx'
 import { ConfigVersionsPage } from './dashboard/ConfigVersionsPage.jsx'
 import { TeamPage } from './dashboard/TeamPage.jsx'
 import { InstallWidgetPage } from './dashboard/InstallWidgetPage.jsx'
+import { DataPrivacyPage } from './dashboard/DataPrivacyPage.jsx'
 import { AgentInboxPage } from './agent/AgentInboxPage.jsx'
 import { WidgetPage } from './widget/WidgetPage.jsx'
 import { DemoStorePage } from './demoStore/DemoStorePage.jsx'
@@ -110,6 +111,14 @@ export function App() {
           element={
             <ProtectedRoute>
               <InstallWidgetPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/dashboard/data-privacy"
+          element={
+            <ProtectedRoute>
+              <DataPrivacyPage />
             </ProtectedRoute>
           }
         />

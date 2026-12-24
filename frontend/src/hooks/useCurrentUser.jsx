@@ -77,10 +77,39 @@ export function SessionProvider({ children }) {
     setCurrentBusiness((business) => (business ? { ...business, name } : business))
   }, [])
 
+  // After the owner schedules or cancels the workspace deletion (#203), so the notice appears or goes at once.
+  const setWorkspaceDeletionDueAt = useCallback((deletionDueAt) => {
+    setCurrentBusiness((business) => (business ? { ...business, deletionDueAt } : business))
+  }, [])
+
   const businessName = currentBusiness?.name || ''
+  // Set while the workspace waits to be deleted (#203): an ISO date, else null.
+  const workspaceDeletionDueAt = currentBusiness?.deletionDueAt || null
   const sessionValue = useMemo(
-    () => ({ currentUser, isSessionLoading, businessName, setBusinessName, signIn, signUp, acceptInvitation, signOut }),
-    [currentUser, isSessionLoading, businessName, setBusinessName, signIn, signUp, acceptInvitation, signOut],
+    () => ({
+      currentUser,
+      isSessionLoading,
+      businessName,
+      setBusinessName,
+      workspaceDeletionDueAt,
+      setWorkspaceDeletionDueAt,
+      signIn,
+      signUp,
+      acceptInvitation,
+      signOut,
+    }),
+    [
+      currentUser,
+      isSessionLoading,
+      businessName,
+      setBusinessName,
+      workspaceDeletionDueAt,
+      setWorkspaceDeletionDueAt,
+      signIn,
+      signUp,
+      acceptInvitation,
+      signOut,
+    ],
   )
 
   return <SessionContext.Provider value={sessionValue}>{children}</SessionContext.Provider>

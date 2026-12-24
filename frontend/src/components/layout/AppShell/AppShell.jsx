@@ -4,6 +4,7 @@ import { useCurrentUser } from '../../../hooks/useCurrentUser.jsx'
 import { Avatar } from '../../ui/Avatar'
 import { Navbar } from '../Navbar'
 import { Sidebar } from '../Sidebar'
+import { WorkspaceDeletionBanner } from '../WorkspaceDeletionBanner'
 import styles from './AppShell.module.css'
 
 const SIDEBAR_COLLAPSED_STORAGE_KEY = 'zenvyro.isSidebarCollapsed'
@@ -19,7 +20,7 @@ function readStoredCollapsedState() {
 // The staff page frame: sidebar on the left, top bar and page body on the right.
 // isBodyFlush removes the body padding for full-height layouts such as the three-pane inbox.
 export function AppShell({ title, subtitle = '', navbarActions = null, isBodyFlush = false, children }) {
-  const { currentUser, businessName, signOut } = useCurrentUser()
+  const { currentUser, businessName, workspaceDeletionDueAt, signOut } = useCurrentUser()
   const navigate = useNavigate()
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(readStoredCollapsedState)
 
@@ -59,6 +60,9 @@ export function AppShell({ title, subtitle = '', navbarActions = null, isBodyFlu
             </>
           }
         />
+        {workspaceDeletionDueAt && (
+          <WorkspaceDeletionBanner deletionDueAt={workspaceDeletionDueAt} isOwner={currentUser?.role === 'owner'} />
+        )}
         <main className={`${styles.body} ${isBodyFlush ? styles.flush : ''}`}>{children}</main>
       </div>
     </div>

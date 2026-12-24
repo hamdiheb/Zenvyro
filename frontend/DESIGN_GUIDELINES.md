@@ -244,6 +244,7 @@ Every step can be checked with existing endpoints.
 
 Keep the three-pane layout in `Design.md` §3.3, with these additions from the newer backend:
 
+- **Conversation list:** line 1 name, country and time; line 2 the preview. A third line appears only when it says something: a status other than open, AI mode, or a channel other than the website chat.
 - **Thread header:** status pill, mode badge, and the mode controls:
   - In AI mode: **Take over** button (primary). Calls `POST /takeover`.
   - In Human mode: **Hand back to AI** button (secondary, AI gradient outline). Calls `POST /hand-to-ai`. Hidden for agents when the business sets `handBackPolicy: managers_only`.
@@ -253,8 +254,8 @@ Keep the three-pane layout in `Design.md` §3.3, with these additions from the n
 - **Reply composer in Human mode** becomes the Copilot flow:
   1. Agent writes, clicks **Review** (not Send). The draft goes `in_review`; show a skeleton review panel.
   2. The panel slides up above the composer when `draft:review_completed` arrives (or by polling `GET /api/drafts/:id` every 2 to 3 seconds while `in_review`).
-  3. Panel content: three verdict badges (Grammar, Policy, Tone), issue list with severity, original and suggestion side by side with a word diff, a warning if the customer wrote again since the review.
-  4. Actions: **Approve and send** (sends the stored suggestion), **Edit** (puts the suggestion back in the composer as a new revision), **Discard**. Blocking issues disable Approve and explain why.
+  3. Panel content: three verdict badges (Grammar, Policy, Tone), issue list with severity, the suggestion with its edits marked (word diff), and the agent's original behind **Show my draft**. A warning if the customer wrote again since the review. The panel scrolls inside itself with its buttons always visible, so the customer's last message stays in view above it.
+  4. Actions: **Approve and send** (sends the stored suggestion), **Edit** (puts the suggestion back in the composer as a new revision), **Discard**. When sending is blocked, Approve is disabled and the reason is directly above the buttons.
   5. If the review failed: show "The AI review could not run." and **Send without review** only if the business policy allows it for this role.
 - **Reply composer in AI mode:** the AI owns the reply. Show a calm notice "The AI is handling this conversation" with the **Take over** button.
 - **Details pane:** add an **Activity** card that lists `GET /api/conversations/:id/events` as a timeline ("Ada took over · 14:05", "Status: escalated to open", "Draft approved"). Translate event types into plain sentences.

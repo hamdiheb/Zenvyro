@@ -5,13 +5,13 @@ import { formatFullDateTime } from '../../../utils/dateFormatting.js'
 import styles from './CustomerOriginCard.module.css'
 
 function joinList(listValues) {
-  return Array.isArray(listValues) && listValues.length > 0 ? listValues.join(', ') : '—'
+  return Array.isArray(listValues) && listValues.length > 0 ? listValues.join(', ') : '-'
 }
 
 // The API sends currencies as [{ code, name, symbol }], shown as "EUR (€)".
 function formatCurrencies(currencies) {
   if (!Array.isArray(currencies)) {
-    return '—'
+    return '-'
   }
   return joinList(
     currencies.map((currency) => (currency.symbol ? `${currency.code} (${currency.symbol})` : currency.code)),
@@ -45,7 +45,7 @@ export function CustomerOriginCard({ origin }) {
             <dt>Currencies</dt>
             <dd>{formatCurrencies(origin.currencies)}</dd>
             <dt>Detected</dt>
-            <dd>{origin.detectedAt ? formatFullDateTime(origin.detectedAt) : '—'}</dd>
+            <dd>{origin.detectedAt ? formatFullDateTime(origin.detectedAt) : '-'}</dd>
           </dl>
         </>
       ) : (

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useCurrentUser } from '../../../hooks/useCurrentUser.jsx'
+import { useToast } from '../../../hooks/useToast.jsx'
 import { Avatar } from '../../ui/Avatar'
 import { Navbar } from '../Navbar'
 import { Sidebar } from '../Sidebar'
@@ -9,6 +10,8 @@ import { EmailVerificationBanner } from '../EmailVerificationBanner'
 import styles from './AppShell.module.css'
 
 const SIDEBAR_COLLAPSED_STORAGE_KEY = 'zenvyro.isSidebarCollapsed'
+
+const SIGN_OUT_FAILED_MESSAGE = 'You are still signed in: signing out did not work. Please try again.'
 
 function readStoredCollapsedState() {
   try {
@@ -23,6 +26,7 @@ function readStoredCollapsedState() {
 export function AppShell({ title, subtitle = '', navbarActions = null, isBodyFlush = false, children }) {
   const { currentUser, businessName, workspaceDeletionDueAt, signOut } = useCurrentUser()
   const navigate = useNavigate()
+  const { showToast } = useToast()
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(readStoredCollapsedState)
 
   const toggleSidebar = () => {
@@ -37,7 +41,12 @@ export function AppShell({ title, subtitle = '', navbarActions = null, isBodyFlu
   }
 
   const handleSignOut = async () => {
-    await signOut()
+    try {
+      await signOut()
+    } catch {
+      showToast({ tone: 'error', message: SIGN_OUT_FAILED_MESSAGE })
+      return
+    }
     navigate('/sign-in', { replace: true })
   }
 

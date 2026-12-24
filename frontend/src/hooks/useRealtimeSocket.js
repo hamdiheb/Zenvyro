@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { io } from 'socket.io-client'
+import { fetchCurrentUser } from '../api/authenticationApi.js'
 import {
   CONVERSATION_JOIN_EVENT,
   CONVERSATION_LEAVE_EVENT,
@@ -12,9 +13,44 @@ import {
 // addTrailingSlash: false because Vercel drops that slash when proxying, and the server matches /socket.io.
 let sharedStaffSocket = null
 
+const UNAUTHORIZED_STATUS_CODE = 401
+export const SOCKET_RETRY_DELAY_MILLISECONDS = 5_000
+
+// Socket.IO reconnects by itself after a network problem, but not after the server refused or closed the socket.
+// Refused: usually because the session ended (#161), but also when the server could not check it. Asking the API
+// settles it: a 401 there ends the session for the whole app (api/staffSession.js), anything else means try again.
+async function handleConnectError(staffSocket) {
+  if (staffSocket.active) {
+    return
+  }
+  try {
+    await fetchCurrentUser()
+  } catch (error) {
+    if (error.statusCode === UNAUTHORIZED_STATUS_CODE) {
+      return
+    }
+  }
+  setTimeout(() => {
+    if (staffSocket === sharedStaffSocket) {
+      staffSocket.connect()
+    }
+  }, SOCKET_RETRY_DELAY_MILLISECONDS)
+}
+
+// The server closes a socket when its session ends. Connecting once more either works (the session is fine) or is
+// refused, which handleConnectError deals with.
+function handleDisconnect(staffSocket, reason) {
+  if (reason === 'io server disconnect' && staffSocket === sharedStaffSocket) {
+    staffSocket.connect()
+  }
+}
+
 function getStaffSocket() {
   if (!sharedStaffSocket) {
-    sharedStaffSocket = io({ withCredentials: true, addTrailingSlash: false })
+    const staffSocket = io({ withCredentials: true, addTrailingSlash: false })
+    staffSocket.on('connect_error', () => handleConnectError(staffSocket))
+    staffSocket.on('disconnect', (reason) => handleDisconnect(staffSocket, reason))
+    sharedStaffSocket = staffSocket
   }
   return sharedStaffSocket
 }

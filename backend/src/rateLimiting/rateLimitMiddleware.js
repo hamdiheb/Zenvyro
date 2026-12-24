@@ -109,6 +109,30 @@ export const RATE_LIMIT_RULES = Object.freeze({
       countOnStatus: [403],
     },
   ],
+  // Account settings (#206): wrong current passwords per account, and change-of-email requests per account so
+  // nobody floods an inbox. Confirming a link is limited per IP, like the other emailed links.
+  changePassword: [
+    {
+      name: 'change-password:user-failures',
+      limit: 5,
+      windowMilliseconds: 15 * MINUTE,
+      key: (request) => request.authenticatedUser?.id,
+      countOnStatus: [403],
+    },
+  ],
+  requestEmailChange: [
+    {
+      name: 'email-change:user-failures',
+      limit: 5,
+      windowMilliseconds: 15 * MINUTE,
+      key: (request) => request.authenticatedUser?.id,
+      countOnStatus: [403],
+    },
+    { name: 'email-change:user', limit: 5, windowMilliseconds: 60 * MINUTE, key: (request) => request.authenticatedUser?.id },
+  ],
+  confirmEmailChange: [
+    { name: 'confirm-email-change:ip', limit: 20, windowMilliseconds: 15 * MINUTE, key: (request) => request.ip },
+  ],
   // The owner confirms an ownership transfer with their password (#207): same limit on wrong guesses.
   transferOwnership: [
     {

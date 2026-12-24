@@ -1,8 +1,15 @@
 import { environmentConfig } from '../config/environmentConfig.js'
 import { pool } from '../db/databasePool.js'
 import { ApplicationError } from '../utils/applicationError.js'
-import { findLiveSessionByTokenHash } from '../repositories/sessionsRepository.js'
+import { findLiveSessionByTokenHash, touchSessionLastSeen } from '../repositories/sessionsRepository.js'
 import { hashSessionToken } from '../services/sessionTokenService.js'
+
+// "Last active" on the sessions list (#206) is refreshed at most this often, so most requests write nothing.
+const LAST_SEEN_REFRESH_SECONDS = 5 * 60
+
+function isLastSeenStale(lastSeenAt) {
+  return Date.now() - new Date(lastSeenAt).getTime() > LAST_SEEN_REFRESH_SECONDS * 1000
+}
 
 // Checks the session cookie against a live row in the sessions table (not expired).
 // On success it sets request.authenticatedUser, request.authenticatedBusiness, request.sessionTokenHash and
@@ -21,6 +28,10 @@ export async function requireSessionMiddleware(request, response, nextFunction) 
     // The cookie points at a session that is gone or expired, so remove it from the browser too.
     response.clearCookie(environmentConfig.sessionCookieName, { path: '/' })
     return nextFunction(new ApplicationError(401, 'Your session has ended. Please sign in again.'))
+  }
+
+  if (isLastSeenStale(sessionRow.session_last_seen_at)) {
+    await touchSessionLastSeen(pool, { sessionId: sessionRow.session_id, minimumAgeSeconds: LAST_SEEN_REFRESH_SECONDS })
   }
 
   request.authenticatedUser = {

@@ -6,7 +6,6 @@ import { useTeamMembers } from '../hooks/useTeamMembers.js'
 import { useToast } from '../hooks/useToast.jsx'
 import { ROLE_LABELS, isStaffManager } from '../utils/staffRoles.js'
 import { AppShell } from '../components/layout/AppShell'
-import { PageHeader } from '../components/layout/PageHeader'
 import { InviteTeammateDialog } from '../components/team/InviteTeammateDialog'
 import { PendingInvitations } from '../components/team/PendingInvitations'
 import { TransferOwnershipDialog } from '../components/team/TransferOwnershipDialog'
@@ -157,18 +156,17 @@ export function TeamPage() {
   }
 
   return (
-    <AppShell title="Team" subtitle="The people who answer your customers.">
-      <PageHeader
-        title="Team members"
-        description={canManage ? 'Invite people and choose what they can do.' : 'Only owners and admins can change the team.'}
-        actions={
-          canManage ? (
-            <Button leadingIcon={<UserPlus size={16} aria-hidden="true" />} onClick={openInvite}>
-              Invite teammate
-            </Button>
-          ) : null
-        }
-      />
+    <AppShell
+      title="Team"
+      subtitle={`The people who answer your customers.${canManage ? '' : ' Only owners and admins can change the team.'}`}
+      navbarActions={
+        canManage ? (
+          <Button leadingIcon={<UserPlus size={16} aria-hidden="true" />} onClick={openInvite}>
+            Invite teammate
+          </Button>
+        ) : null
+      }
+    >
       <Card padding="none">
         {isLoading && <SkeletonRows rowCount={3} columnCount={3} label="Loading team" />}
         {!isLoading && errorMessage && (

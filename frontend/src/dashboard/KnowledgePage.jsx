@@ -8,7 +8,6 @@ import { useToast } from '../hooks/useToast.jsx'
 import { isStaffManager } from '../utils/staffRoles.js'
 import { formatEuropeanDate } from '../utils/dateFormatting.js'
 import { AppShell } from '../components/layout/AppShell'
-import { PageHeader } from '../components/layout/PageHeader'
 import { ArticleFormDrawer } from '../components/knowledge/ArticleFormDrawer'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
@@ -118,12 +117,15 @@ export function KnowledgePage() {
   ) : null
 
   return (
-    <AppShell title="Knowledge base" subtitle="What the AI knows about your business. Only these articles, your rules and your settings.">
-      <PageHeader
-        title="Articles"
-        description={canManage ? 'Select an article to edit it.' : 'Only owners and admins can change the articles.'}
-        actions={writeButton}
-      />
+    <AppShell
+      title="Knowledge base"
+      subtitle={
+        canManage
+          ? 'The AI answers only from these articles, your rules and your settings.'
+          : 'What the AI may use to answer. Only owners and admins can change the articles.'
+      }
+      navbarActions={writeButton}
+    >
       <div className={styles.toolbar}>
         <TextInput
           label="Search articles"

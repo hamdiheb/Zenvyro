@@ -1,0 +1,38 @@
+.card {
+  overflow: hidden;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-5);
+  background: var(--color-danger-soft);
+}
+
+.title {
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-danger);
+}
+
+.link {
+  color: var(--color-text);
+  text-decoration: underline;
+}
+
+.list > li:last-child > button {
+  border-bottom: 0;
+}
+
+.allClear {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.allClearIcon {
+  flex-shrink: 0;
+  color: var(--color-success);
+}

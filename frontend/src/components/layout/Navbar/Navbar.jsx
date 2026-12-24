@@ -15,7 +15,7 @@ export function Navbar({ title = '', subtitle = '', leading = null, center = nul
         )}
       </div>
       {center && <div className={styles.center}>{center}</div>}
-      <div className={styles.trailing}>{trailing}</div>
+      {trailing && <div className={styles.trailing}>{trailing}</div>}
     </header>
   )
 }

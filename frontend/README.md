@@ -94,7 +94,7 @@ Each component has its own folder with `ComponentName.jsx`, `ComponentName.modul
 | Folder | Components |
 |---|---|
 | `components/ui` | Accordion, Avatar, BrandLogo, Button (and ButtonLink), Card, CharacterCounter, CodeBlock, ConfirmDialog, CountryFlag, DataTable, Dialog, Drawer, EmptyState, IconButton, LabelChip, ModeBadge, PasswordInput, PasswordStrengthHint, RelativeTime, Select, SelectableCard, SeverityPill, Skeleton, Spinner, StatusPill, Switch, Tabs, TagInput, TextArea, TextInput, Toast |
-| `components/layout` | AppShell, Sidebar, SidebarNavItem, Navbar, UserMenu, Footer, PageHeader, PublicNavbar, MobileMenuSheet, PublicFooter |
+| `components/layout` | AppShell, Sidebar, SidebarNavItem, Navbar, UserMenu, Footer, PublicNavbar, MobileMenuSheet, PublicFooter |
 | `components/sections` | Marketing sections for the home page (CorrectionHeroSection, CorrectionDemo, TwoModesSection, FeaturesSection, SecuritySection, PricingSection, FaqSection, CallToActionBand, MarketingSection) and AuthCardSection, HeroSection, ProductGridSection, FeatureHighlightsSection |
 | `components/inbox` | ConversationListPane, ConversationListItem, ConversationThreadPane, ThreadHeader, ModeControls, EscalatedBanner, EscalateDialog, MessageBubble, DaySeparator, ReplyComposer, SuggestedReplyReviewPanel, VerdictBadge, WordDiff, ConversationDetailsPane, ConversationActionsCard, ConversationActivityCard, LabelPickerPopover, CustomerOriginCard |
 | `components/rules`, `knowledge`, `settings`, `team`, `overview` | RuleFormDrawer, ArticleFormDrawer, AiSettingsForm, EscalationRulesEditor, StickySaveBar, ConfigVersionDrawer, InviteTeammateDialog, OnboardingChecklist, ConversationCountCards |

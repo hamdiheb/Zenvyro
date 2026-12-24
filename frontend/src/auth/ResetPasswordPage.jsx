@@ -38,7 +38,7 @@ function InvalidLinkCard() {
 // again with the new password.
 export function ResetPasswordPage() {
   useDocumentTitle('Choose a new password')
-  const { signOut } = useCurrentUser()
+  const { signOut, clearSession } = useCurrentUser()
   const navigate = useNavigate()
   const formReference = useRef(null)
   const [resetToken] = useState(readResetToken)
@@ -69,7 +69,7 @@ export function ResetPasswordPage() {
     try {
       await resetPassword({ token: resetToken, password })
       // Every session just ended, this browser's included. Forget the signed-in user if there was one.
-      await signOut().catch(() => {})
+      await signOut().catch(clearSession)
       navigate('/sign-in', { replace: true, state: { notice: PASSWORD_CHANGED_NOTICE } })
     } catch (error) {
       setIsSubmitting(false)

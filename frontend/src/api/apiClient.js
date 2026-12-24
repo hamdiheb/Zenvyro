@@ -1,5 +1,8 @@
+import { expireStaffSession, getStaffSession } from './staffSession.js'
+
 // Thin fetch wrapper. Staff requests send the HttpOnly session cookie (credentials: 'include').
 // Every failed response becomes one ApiRequestError carrying the HTTP status and the server's message.
+const UNAUTHORIZED_STATUS_CODE = 401
 const FALLBACK_ERROR_MESSAGE = 'Something went wrong. Please try again.'
 const NETWORK_ERROR_MESSAGE = 'Cannot reach the server. Check your connection and try again.'
 
@@ -34,6 +37,9 @@ export async function requestJson(path, { method = 'GET', body, headers = {}, cr
     requestHeaders['Content-Type'] = 'application/json'
   }
 
+  // Widget requests omit the cookie, so their 401s never concern the staff session.
+  const staffSession = credentials === 'omit' ? null : getStaffSession()
+
   let response
   try {
     response = await fetch(path, {
@@ -51,6 +57,12 @@ export async function requestJson(path, { method = 'GET', body, headers = {}, cr
   }
 
   const responseBody = await readResponseJson(response)
+  if (response.status === UNAUTHORIZED_STATUS_CODE && staffSession) {
+    // The session ended (#161): the person goes to the sign-in page, which says so. The promise never settles, so
+    // the page being left does not also show its own error for each request that failed.
+    expireStaffSession(staffSession)
+    return new Promise(() => {})
+  }
   if (!response.ok) {
     // Only show a plain-text error. Proxies (Vercel, Cloudflare) can answer with an object, which would read "[object Object]".
     const serverMessage = typeof responseBody?.error === 'string' ? responseBody.error : ''

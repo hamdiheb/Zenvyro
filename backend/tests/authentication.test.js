@@ -68,6 +68,7 @@ describe('POST /api/authentication/sign-up', () => {
     const setCookieHeader = response.headers['set-cookie'].find((header) => header.startsWith(SESSION_COOKIE_NAME))
     expect(setCookieHeader).toMatch(/HttpOnly/i)
     expect(setCookieHeader).toMatch(/SameSite=Lax/i)
+    expect(setCookieHeader).toMatch(/; Secure/i)
     expect(setCookieHeader).toMatch(/Max-Age=259200/)
 
     expect(await countSessionRows()).toBe(1)

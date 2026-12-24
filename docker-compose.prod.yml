@@ -11,6 +11,12 @@ services:
     # Give in-flight requests time to finish when a deploy replaces the container.
     stop_grace_period: 30s
     environment:
+      # Security settings (#151) are fixed here, so they never depend on what the VM's .env says.
+      NODE_ENV: production
+      COOKIE_INSECURE: "false"
+      # https:// only: the API refuses to start in production with any other origin.
+      CORS_ALLOWED_ORIGINS: https://www.zenvyro.site,https://zenvyro.site,https://zenvyromigracode.vercel.app
+      JOB_WORKER_IN_PROCESS: "true"
       # Observability (docs/observability.md): JSON logs for Loki, traces and metrics to Alloy over OTLP.
       LOG_FORMAT: json
       OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4318

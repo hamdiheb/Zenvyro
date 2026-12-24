@@ -43,3 +43,13 @@ export function validateAcceptInvitationMiddleware(request, _response, nextFunct
   request.validatedBody = acceptFields
   return nextFunction()
 }
+
+// Body: { token }, to show an invitation before accepting it (#207).
+export function validateInvitationTokenMiddleware(request, _response, nextFunction) {
+  const token = readBodyText(request.body, 'token').trim()
+  if (token.length === 0 || token.length > TOKEN_MAXIMUM_LENGTH) {
+    return nextFunction(new ApplicationError(400, 'A valid invitation token is required.'))
+  }
+  request.validatedBody = { token }
+  return nextFunction()
+}

@@ -1,7 +1,10 @@
 import { Router } from 'express'
 import { validateSignUpMiddleware } from '../middleware/validateSignUpMiddleware.js'
 import { validateSignInMiddleware } from '../middleware/validateSignInMiddleware.js'
-import { validateAcceptInvitationMiddleware } from '../middleware/validateAcceptInvitationMiddleware.js'
+import {
+  validateAcceptInvitationMiddleware,
+  validateInvitationTokenMiddleware,
+} from '../middleware/validateAcceptInvitationMiddleware.js'
 import {
   validateForgotPasswordMiddleware,
   validateResetPasswordMiddleware,
@@ -13,6 +16,7 @@ import {
   signUp,
   signIn,
   acceptInvitation,
+  previewInvitation,
   getCurrentUser,
   createSignOutHandler,
   forgotPassword,
@@ -34,6 +38,12 @@ export function createAuthenticationRoutes({ realtimePublisher }) {
     rateLimit(RATE_LIMIT_RULES.acceptInvitation),
     validateAcceptInvitationMiddleware,
     acceptInvitation,
+  )
+  authenticationRoutes.post(
+    '/invitation-preview',
+    rateLimit(RATE_LIMIT_RULES.previewInvitation),
+    validateInvitationTokenMiddleware,
+    previewInvitation,
   )
   // Public (#201). Forgot always answers 202; the reset token is the credential for reset.
   authenticationRoutes.post(

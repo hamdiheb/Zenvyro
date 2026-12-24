@@ -15,6 +15,7 @@ import {
 import {
   findOpenInvitationByTokenHash,
   claimOpenInvitation,
+  findInvitationPreviewByTokenHash,
 } from '../repositories/userInvitationsRepository.js'
 import { OWNER_ROLE } from '../utils/userRoles.js'
 import { createWidgetKey } from '../utils/widgetKeys.js'
@@ -121,6 +122,21 @@ export async function signInUser({ email, password }) {
       deletionDueAt: userRow.business_deletion_due_at,
     },
     sessionToken,
+  }
+}
+
+// What the invitation page shows before accepting (#207), so the person knows which workspace invites them.
+// Every unusable token gets the same answer as accepting it would.
+export async function previewStaffInvitation({ token }) {
+  const previewRow = await findInvitationPreviewByTokenHash(pool, hashSessionToken(token))
+  if (!previewRow) {
+    throw new ApplicationError(400, INVALID_INVITATION_MESSAGE)
+  }
+  return {
+    businessName: previewRow.business_name,
+    email: previewRow.email,
+    role: previewRow.role,
+    inviterName: previewRow.inviter_name ?? null,
   }
 }
 

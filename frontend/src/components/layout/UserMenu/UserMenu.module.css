@@ -15,7 +15,7 @@
 }
 
 .userCard:hover {
-  background: #e4e7ff;
+  background: var(--color-primary-soft-hover);
 }
 
 .collapsed {

@@ -31,7 +31,7 @@
   color: var(--color-text-muted);
 }
 
-@media (min-width: 900px) {
+@media (min-width: 1024px) {
   .row {
     grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.2fr) auto;
     align-items: start;

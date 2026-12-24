@@ -2,7 +2,7 @@
   flex-shrink: 0;
   object-fit: cover;
   border-radius: 3px;
-  box-shadow: 0 0 0 1px rgba(27, 29, 41, 0.08);
+  box-shadow: 0 0 0 1px rgba(20, 22, 43, 0.08);
 }
 
 .small {
@@ -25,7 +25,7 @@
   border-radius: 3px;
   background: var(--color-surface-muted);
   color: var(--color-text-muted);
-  font-size: 9px;
+  font-size: var(--font-size-micro);
   font-weight: var(--font-weight-semibold);
 }
 

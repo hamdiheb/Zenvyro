@@ -29,7 +29,7 @@
   margin-bottom: var(--space-3);
   font-size: var(--font-size-small);
   font-weight: var(--font-weight-semibold);
-  color: var(--color-ai-start);
+  color: var(--color-ai-text);
 }
 
 .failedTitle {
@@ -124,7 +124,7 @@
 }
 
 .suggestionLabel {
-  color: var(--color-ai-start);
+  color: var(--color-ai-text);
 }
 
 .originalText,
@@ -181,7 +181,7 @@
   }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 639px) {
   .panel {
     margin: var(--space-3);
   }

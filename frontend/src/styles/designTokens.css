@@ -1,4 +1,8 @@
 /*
+ * Breakpoints (custom properties do not work inside @media, so the numbers are repeated there):
+ *   640 large phone, 768 tablet, 1024 desktop, written as min-width: N or max-width: N - 1.
+ *   The inbox has one extra: below 1200 its details pane opens over the thread.
+ *
  * Zenvyro design tokens. Tokens are named by role, not by colour, so a dark theme only needs
  * to override this block later (dark mode is deferred).
  */
@@ -6,7 +10,10 @@
   /* Brand */
   --color-primary: #5b5bf6;
   --color-primary-hover: #4a4ae0;
+  /* Indigo as text: readable on white and on --color-primary-soft, where --color-primary itself is not. */
+  --color-primary-text: #4a4ae0;
   --color-primary-soft: #eef0ff;
+  --color-primary-soft-hover: #e4e7ff;
   --color-on-primary: #ffffff;
 
   /* Surfaces */
@@ -17,32 +24,34 @@
   --color-surface-muted: #f1f2f7;
   --color-border: #e7e8f0;
   --color-border-strong: #d6d8e4;
-  --color-overlay: rgba(27, 29, 41, 0.42);
+  --color-overlay: rgba(20, 22, 43, 0.42);
 
   /* Text */
-  --color-text: #1b1d29;
-  --color-text-muted: #6b6f80;
-  --color-text-subtle: #9a9db0;
+  --color-text: #14162b;
+  --color-text-muted: #565a6d;
+  --color-text-subtle: #686c80;
 
-  /* Status */
-  --color-success: #16a34a;
+  /* Status: each one is readable as text on white and on its own soft background (4.5:1), except the amber
+     fill, which has --color-warning-text. */
+  --color-success: #0f7a37;
   --color-success-soft: #e8f7ee;
   --color-warning: #f59e0b;
   --color-warning-soft: #fef5e4;
   --color-warning-text: #b45309;
-  --color-danger: #ef4444;
+  --color-danger: #c62828;
   --color-danger-soft: #fdecec;
-  --color-info: #3b82f6;
+  --color-info: #1d5fd1;
   --color-info-soft: #eaf1fe;
 
   /* AI accent: only AI surfaces use it, so AI output always looks different from human output. */
-  --color-ai-start: #6366f1;
-  --color-ai-end: #a78bfa;
+  --color-ai-start: #5b5bf6;
+  --color-ai-end: #7c5cf0;
   --gradient-ai: linear-gradient(135deg, var(--color-ai-start) 0%, var(--color-ai-end) 100%);
+  --color-ai-text: #4a4ae0;
   --color-ai-soft: #f1efff;
 
   /* Code boxes (embed snippet, invitation links) */
-  --color-code-background: #1b1d29;
+  --color-code-background: #14162b;
   --color-code-text: #e7e8f0;
   --color-code-muted: #9a9db0;
 
@@ -53,10 +62,10 @@
   --color-bubble-customer: #f1f2f7;
   --color-bubble-agent: var(--color-primary);
 
-  /* Radius */
+  /* Radius: controls 8, panels 12, bubbles and floating windows 16 */
   --radius-small: 8px;
   --radius-medium: 12px;
-  --radius-large: 20px;
+  --radius-large: 16px;
   --radius-pill: 999px;
 
   /* Spacing: 4px scale */
@@ -73,7 +82,11 @@
 
   /* Typography */
   --font-family: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* Headlines of the public website and the auth pages only. The staff app and the widget use Inter. */
+  --font-family-headline: 'Schibsted Grotesk Variable', 'Inter Variable', 'Inter', system-ui, sans-serif;
   --font-family-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  /* Counts and tags inside a small badge only; everything else starts at the caption size. */
+  --font-size-micro: 11px;
   --font-size-caption: 12px;
   --font-size-small: 13px;
   --font-size-body: 14px;
@@ -92,9 +105,8 @@
   --line-height-tight: 1.25;
   --line-height-body: 1.5;
 
-  /* Elevation */
-  --shadow-card: 0 1px 2px rgba(27, 29, 41, 0.04), 0 4px 16px rgba(27, 29, 41, 0.04);
-  --shadow-popover: 0 8px 28px rgba(27, 29, 41, 0.12), 0 2px 6px rgba(27, 29, 41, 0.06);
+  /* Elevation: only for things that float. Panels on the page use a border. */
+  --shadow-popover: 0 8px 28px rgba(20, 22, 43, 0.12), 0 2px 6px rgba(20, 22, 43, 0.06);
   --shadow-launcher: 0 10px 28px rgba(91, 91, 246, 0.38);
   --focus-ring: 0 0 0 3px rgba(91, 91, 246, 0.28);
 

@@ -128,7 +128,6 @@ These need backend work, so the UI either hides them or says they are coming:
 1. **Analytics endpoint.** The overview shows live conversation counts (one page of 50, so "50+" when capped) and an empty state where volume, AI activity and rule-hit charts will go. There is no "change since yesterday" line.
 2. **Widget key endpoint (`GET /api/business`).** The Install widget page needs it, so that sidebar item stays disabled with a "Soon" tag. The overview checklist counts the widget as installed once a first conversation exists.
 3. **Invitation preview, password reset and an email adapter.** An invitation link is shown to the inviter to send by hand. The accept page asks for name and password without showing the business name first.
-4. **AI Autopilot.** AI settings say "AI replies are coming soon".
-5. **Legal and company pages.** `/privacy` and `/terms` are placeholders. About, Contact, customer logos, certifications and the second pricing card are marked `[TO CONFIRM]` in DESIGN_GUIDELINES.md.
+4. **Legal and company pages.** `/privacy` and `/terms` are placeholders. About, Contact, customer logos, certifications and the second pricing card are marked `[TO CONFIRM]` in DESIGN_GUIDELINES.md.
 
 Everything above was checked in the browser against a mock API that follows the backend contract. It has not been run against the real backend and database yet.

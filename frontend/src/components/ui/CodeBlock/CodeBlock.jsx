@@ -34,7 +34,7 @@ export function CodeBlock({ code, label = 'Code', isWrapped = false }) {
           <span aria-live="polite">{isCopied ? 'Copied' : 'Copy'}</span>
         </button>
       </figcaption>
-      <pre className={`${styles.pre} ${isWrapped ? styles.wrapped : ''}`}>
+      <pre tabIndex={0} className={`${styles.pre} ${isWrapped ? styles.wrapped : ''}`}>
         <code>{code}</code>
       </pre>
     </figure>

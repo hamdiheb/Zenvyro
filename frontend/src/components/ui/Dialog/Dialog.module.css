@@ -72,7 +72,7 @@
   }
 }
 
-@media (max-width: 480px) {
+@media (max-width: 639px) {
   .footer {
     flex-direction: column-reverse;
   }

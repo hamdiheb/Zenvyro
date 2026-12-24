@@ -6,7 +6,7 @@
   overflow: hidden;
   background: var(--color-surface);
   border-radius: var(--radius-large);
-  box-shadow: 0 16px 48px rgba(27, 29, 41, 0.18), 0 2px 8px rgba(27, 29, 41, 0.08);
+  box-shadow: 0 16px 48px rgba(20, 22, 43, 0.18), 0 2px 8px rgba(20, 22, 43, 0.08);
   animation: rise 200ms ease;
 }
 
@@ -33,7 +33,7 @@
 .poweredBy {
   padding: 6px 0;
   border-top: 1px solid var(--color-border);
-  font-size: 11px;
+  font-size: var(--font-size-caption);
   text-align: center;
   color: var(--color-text-subtle);
 }

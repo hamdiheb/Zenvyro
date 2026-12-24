@@ -622,13 +622,22 @@ describe('ending sessions closes live sockets (#147)', () => {
   it('refuses to join a conversation once the session is gone, and closes the socket', async () => {
     const owner = await signUpBusinessOwner({ businessName: 'Late Join', email: 'owner@late-join.test' })
     const conversationId = await insertConversationForBusiness(owner.businessId, 'Riley')
-    const ownerSocket = await connectSocketClient(serverPort, owner.cookieHeader)
-    const disconnected = waitForDisconnect(ownerSocket)
+    // Its own gateway with the normal check interval (60 s). With the short interval of the shared one, the periodic
+    // check could close the socket before the join request was answered, and the test then waited forever.
+    const slowCheckHttpServer = createServer()
+    const slowCheckSocketServer = createSocketGateway(slowCheckHttpServer)
+    await new Promise((resolve) => slowCheckHttpServer.listen(0, resolve))
+    try {
+      const ownerSocket = await connectSocketClient(slowCheckHttpServer.address().port, owner.cookieHeader)
+      const disconnected = waitForDisconnect(ownerSocket)
 
-    await pool.query('DELETE FROM sessions WHERE user_id = $1', [owner.userId])
-    const acknowledgement = await emitWithAcknowledgement(ownerSocket, CONVERSATION_JOIN_EVENT, { conversationId })
-    expect(acknowledgement).toEqual({ isSuccessful: false, error: 'Your session has ended. Please sign in again.' })
-    expect(await disconnected).toBe('io server disconnect')
+      await pool.query('DELETE FROM sessions WHERE user_id = $1', [owner.userId])
+      const acknowledgement = await emitWithAcknowledgement(ownerSocket, CONVERSATION_JOIN_EVENT, { conversationId })
+      expect(acknowledgement).toEqual({ isSuccessful: false, error: 'Your session has ended. Please sign in again.' })
+      expect(await disconnected).toBe('io server disconnect')
+    } finally {
+      await slowCheckSocketServer.close()
+    }
   })
 
   it('drops a visitor socket whose widget session expired', async () => {

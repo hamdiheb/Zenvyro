@@ -1,7 +1,7 @@
 import { ButtonLink } from '../../ui/Button'
 import styles from './CallToActionBand.module.css'
 
-// The closing full-width band on the AI gradient. White text is only used at 16px bold or larger here.
+// The closing call to action, on the same dark ink as the footer below it.
 export function CallToActionBand({ title, primaryLabel, primaryTo, secondaryLabel, secondaryTo }) {
   return (
     <section className={styles.band} aria-labelledby="final-call-to-action-title">

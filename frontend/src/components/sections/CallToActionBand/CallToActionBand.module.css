@@ -1,12 +1,11 @@
 .band {
   padding: var(--space-12) var(--space-4);
-  background: var(--gradient-ai);
+  background: var(--color-text);
   color: var(--color-on-primary);
-  text-align: center;
 }
 
 .inner {
-  max-width: 720px;
+  max-width: var(--content-max-width);
   margin: 0 auto;
 }
 
@@ -14,7 +13,8 @@
   font-family: var(--font-family-headline);
   font-size: var(--font-size-display);
   font-weight: var(--font-weight-semibold);
-  letter-spacing: -0.02em;
+  max-width: 640px;
+  letter-spacing: -0.025em;
   line-height: var(--line-height-tight);
 }
 
@@ -22,16 +22,13 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
   gap: var(--space-3);
   margin-top: var(--space-8);
 }
 
-/* White button with primary text, as the guidelines ask. */
 .primaryButton {
   background: var(--color-surface);
   color: var(--color-primary-text);
-  font-weight: var(--font-weight-bold);
 }
 
 .primaryButton:hover {
@@ -41,7 +38,6 @@
 
 .secondaryLink {
   color: var(--color-on-primary);
-  font-weight: var(--font-weight-bold);
   text-decoration: underline;
   text-underline-offset: 4px;
 }
@@ -53,10 +49,10 @@
 
 @media (min-width: 768px) {
   .band {
-    padding: var(--space-16) var(--space-8);
+    padding: var(--space-20) var(--space-8) var(--space-16);
   }
 
   .title {
-    font-size: var(--font-size-section-title);
+    font-size: var(--font-size-hero);
   }
 }

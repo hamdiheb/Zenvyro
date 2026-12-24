@@ -1,12 +1,10 @@
 import { Link } from 'react-router-dom'
-import { ShieldCheck } from 'lucide-react'
-import { EXAMPLE_VERDICTS } from '../../../home/ruleEnforcementExample.js'
 import { BrandLogo } from '../../ui/BrandLogo'
-import { VerdictBadge } from '../../inbox/VerdictBadge'
+import { StruckDraft } from '../CorrectionDemo'
 import styles from './AuthCardSection.module.css'
 
-// The sign-in, sign-up and invitation frame. Desktop: the form card on the left and a calm brand panel on
-// the right (AI gradient, one line, a small preview of the verdict badges). Mobile shows only the form card.
+// The sign-in, sign-up and invitation frame. Desktop: the form card on the left and the correction
+// on dark ink on the right: an agent's draft with the risky promises struck out. Mobile shows only the form card.
 export function AuthCardSection({ title, description, footer = null, children }) {
   return (
     <div className={styles.page}>
@@ -24,13 +22,8 @@ export function AuthCardSection({ title, description, footer = null, children })
 
       <aside className={styles.brandPanel} aria-hidden="true">
         <div className={styles.brandContent}>
-          <ShieldCheck size={32} className={styles.brandIcon} />
-          <p className={styles.quote}>Every reply checked before it is sent.</p>
-          <div className={styles.verdicts}>
-            <VerdictBadge category="Grammar" verdict={EXAMPLE_VERDICTS.grammar} />
-            <VerdictBadge category="Business policy" verdict={EXAMPLE_VERDICTS.policy} />
-            <VerdictBadge category="Brand tone" verdict={EXAMPLE_VERDICTS.tone} />
-          </div>
+          <StruckDraft tone="dark" hasRuleNumbers={false} className={styles.quote} />
+          <p className={styles.quoteNote}>Zenvyro catches promises like these before your customer reads them.</p>
         </div>
       </aside>
     </div>

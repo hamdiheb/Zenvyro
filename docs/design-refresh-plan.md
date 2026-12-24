@@ -1,6 +1,6 @@
 # Zenvyro design refresh plan
 
-Date: 24/12/2026. Approved on 24/12/2026 (direction, headline typeface, shorter home page). Steps 1 and 2 are done; steps 3 to 5 follow.
+Date: 24/12/2026. Approved on 24/12/2026 (direction, headline typeface, shorter home page). Steps 1 to 3 are done; steps 4 and 5 follow.
 
 Method: every main screen was captured at 1440 px, and the home page, sign-up, Overview, Rules and Inbox also at 390 px, with mocked sample data. They were compared with the live Stripe, Cloudflare, Intercom, Linear, Vercel and Resend home pages, using the `frontend-design` skill. The widget window, account page, drawers and dialogs were not captured.
 

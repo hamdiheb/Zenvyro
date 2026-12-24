@@ -53,6 +53,14 @@
   gap: var(--space-3);
 }
 
+/* On phones the page's main button moves under the title when both do not fit on one line. */
+@media (max-width: 639px) {
+  .app {
+    flex-wrap: wrap;
+    row-gap: var(--space-3);
+  }
+}
+
 @media (max-width: 767px) {
   .app,
   .storefront {

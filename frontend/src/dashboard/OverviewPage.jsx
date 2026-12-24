@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { BarChart3 } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import { useCurrentUser } from '../hooks/useCurrentUser.jsx'
 import { useConversationCounts } from '../hooks/useConversationCounts.js'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
@@ -8,9 +8,8 @@ import { readGreeting } from '../utils/dateFormatting.js'
 import { isStaffManager } from '../utils/staffRoles.js'
 import { AppShell } from '../components/layout/AppShell'
 import { ConversationCountCards } from '../components/overview/ConversationCountCards'
+import { EscalatedConversations } from '../components/overview/EscalatedConversations'
 import { OnboardingChecklist } from '../components/overview/OnboardingChecklist'
-import { Card } from '../components/ui/Card'
-import { EmptyState } from '../components/ui/EmptyState'
 import styles from './OverviewPage.module.css'
 
 const DISMISSED_STORAGE_KEY = 'zenvyro.onboardingChecklistDismissed'
@@ -31,7 +30,7 @@ function readDismissed() {
   }
 }
 
-// Overview: the setup checklist and live conversation counts. The KPI change lines, volume chart, AI activity and
+// Overview: who is waiting for a person, then the conversation counts, then the setup checklist. The KPI change lines, volume chart, AI activity and
 // rule hits wait for the analytics endpoint (DESIGN_GUIDELINES.md §11), so they are not shown with made-up numbers.
 export function OverviewPage() {
   useDocumentTitle('Overview')
@@ -40,7 +39,8 @@ export function OverviewPage() {
   const canDismiss = isStaffManager(currentUser)
   const [isDismissed, setIsDismissed] = useState(readDismissed)
   const onboardingProgress = useOnboardingProgress()
-  const { counts } = useConversationCounts()
+  const { counts, isLoading: isLoadingCounts } = useConversationCounts()
+  const navigate = useNavigate()
 
   const steps = CHECKLIST_STEPS.map((step) => ({ ...step, isDone: onboardingProgress.steps[step.key] ?? null }))
   const isEverythingDone = steps.every((step) => step.isDone === true)
@@ -64,15 +64,14 @@ export function OverviewPage() {
   return (
     <AppShell title={`${readGreeting()}, ${firstName}`} subtitle="Here's what's happening with your support team today.">
       <div className={styles.page}>
-        {showChecklist && <OnboardingChecklist steps={steps} onDismiss={canDismiss ? dismissChecklist : null} />}
+        <EscalatedConversations
+          conversations={counts.escalated?.conversations ?? null}
+          isCapped={counts.escalated?.isCapped}
+          isLoading={isLoadingCounts}
+          onSelect={(conversationId) => navigate(`/agent/conversations/${conversationId}`)}
+        />
         <ConversationCountCards cards={countCards} />
-        <Card>
-          <EmptyState
-            icon={<BarChart3 size={24} />}
-            title="Charts are coming"
-            description="Conversation volume, AI activity and rule hits need a data source the backend does not offer yet. Until then, the inbox has everything."
-          />
-        </Card>
+        {showChecklist && <OnboardingChecklist steps={steps} onDismiss={canDismiss ? dismissChecklist : null} />}
       </div>
     </AppShell>
   )

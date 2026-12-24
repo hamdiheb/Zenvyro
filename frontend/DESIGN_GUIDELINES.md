@@ -211,7 +211,11 @@ All three use `AuthCardSection`: a split layout on desktop (form card left, the 
 
 ### 6.1 App shell
 
-Keep the existing `AppShell` (sidebar 240px, collapsible to 72px, top bar 72px). Below 1024px the sidebar is hidden and a menu button in the top bar opens it as a drawer (`NavigationDrawer`). Tables become stacked rows below 640px. Update the sidebar sections:
+Keep the existing `AppShell` (sidebar 240px, collapsible to 72px, top bar 72px). Below 1024px the sidebar is hidden and a menu button in the top bar opens it as a drawer (`NavigationDrawer`). Tables become stacked rows below 640px. Sidebar rows are 36px high, 44px on touch screens.
+
+**One title per page.** The top bar holds the page title, one line of description and the page's main button (`navbarActions`). Do not repeat the title inside the page. On phones the button moves under the title.
+
+Sidebar sections:
 
 - **Main:** Overview, Inbox, Assigned to me, Escalated (new, `/agent?status=escalated`, with a red count badge).
 - **AI and knowledge:** Business rules, Knowledge base, AI settings (remove the "Soon" tags as each page ships).
@@ -226,7 +230,11 @@ Hide or disable write actions by role (see §7), but always rely on the server a
 
 Header: "Good morning, {first name}" and "Here's what's happening with your support team today."
 
-**A. Onboarding checklist** (shown until all steps are done, dismissible by owners/admins). Each step links to its page and shows a check when done:
+The order is: who is waiting, the counts, then setup.
+
+**First, escalated conversations** (`EscalatedConversations`): up to five, each opening its conversation, with a link to the rest. It reloads on every conversation event. When there are none, one calm line says so. When the request failed, it says that instead.
+
+**A. Onboarding checklist** (last on the page, shown until all steps are done, dismissible by owners/admins). Each step links to its page and shows a check when done:
 
 1. Set your brand voice (AI settings saved at least once).
 2. Add your first business rule (rules list not empty).
@@ -238,7 +246,7 @@ Every step can be checked with existing endpoints.
 
 **B. KPI cards** (4 across desktop, 2 tablet, 1 mobile): Open conversations, Escalated now, Waiting for approval (drafts awaiting the agent), Resolved today. Each with the change since yesterday. These need an analytics endpoint (gap §11). Until it exists, show counts built from the conversation list filters and hide the "change since yesterday" line. **Never show sample numbers in production.**
 
-**C. Conversation volume** line chart (last 7 / 30 days), **AI activity** card (AI gradient: replies by AI, escalations, reviews run, suggestions accepted), **Rule hits** bar chart (which rules the review flags most), **Recent conversations** table (customer, status pill, mode badge, assignee, last activity). B and C wait for the analytics endpoint; show an `EmptyState` with a short explanation meanwhile.
+**C. Conversation volume** line chart (last 7 / 30 days), **AI activity** card (AI gradient: replies by AI, escalations, reviews run, suggestions accepted), **Rule hits** bar chart (which rules the review flags most), **Recent conversations** table (customer, status pill, mode badge, assignee, last activity). The rest of B, and C, wait for the analytics endpoint (#215). Until then show nothing in their place: no "coming soon" card.
 
 ### 6.3 Inbox (`/agent`)
 
@@ -353,7 +361,8 @@ Newest first: version number, saved by, date and time, an "Active" pill on the c
 | Folder | Components |
 |---|---|
 | `components/layout/` | `PublicNavbar`, `PublicFooter` (extended `Footer`), `MobileMenuSheet` |
-| `components/sections/` | `HeroSection` (extend with a preview slot), `TrustStripSection`, `ProblemSection`, `TwoModesSection`, `RuleEnforcementShowcaseSection`, `FeatureGridSection`, `RolesSection`, `SecuritySection`, `PricingSection`, `FaqSection`, `CallToActionBand`, `KpiCardsSection`, `OnboardingChecklistSection` |
+| `components/sections/` | `CorrectionHeroSection`, `CorrectionDemo`, `TwoModesSection`, `FeaturesSection`, `SecuritySection`, `PricingSection`, `FaqSection`, `CallToActionBand` |
+| `components/overview/` | `EscalatedConversations`, `ConversationCountCards`, `OnboardingChecklist` |
 | `components/inbox/` | `ModeControls`, `EscalatedBanner`, `EscalateDialog`, `SuggestedReplyReviewPanel`, `VerdictBadge`, `WordDiff`, `ConversationActivityCard` |
 | `components/ui/` | `Drawer`, `Dialog`, `Switch`, `Accordion`, `CodeBlock`, `CharacterCounter`, `Skeleton`, `SelectableCard` |
 | Pages | `src/home/HomePage.jsx`, `src/auth/AcceptInvitationPage.jsx`, `src/dashboard/RulesPage.jsx`, `KnowledgePage.jsx`, `AiSettingsPage.jsx`, `ConfigVersionsPage.jsx`, `TeamPage.jsx`, `InstallWidgetPage.jsx`, `src/legal/PrivacyPage.jsx`, `TermsPage.jsx` |

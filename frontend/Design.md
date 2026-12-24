@@ -36,7 +36,7 @@ src/components/
 │   Spinner, Toast, CountryFlag (flagImageUrl → country code fallback), RelativeTime
 ├── layout/      page frame pieces
 │   AppShell, Sidebar, SidebarNavItem, Navbar (top bar: title, greeting, search, avatar),
-│   UserMenu, Footer, PageHeader
+│   UserMenu, Footer
 ├── sections/    full-width page sections
 │   HeroSection, ProductGridSection, FeatureHighlightsSection (demo store),
 │   AuthCardSection (sign-in / sign-up frame), KpiCardsSection (Week 3)

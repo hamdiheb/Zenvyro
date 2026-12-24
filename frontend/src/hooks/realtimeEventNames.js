@@ -2,6 +2,7 @@
 export const CONVERSATION_JOIN_EVENT = 'conversation:join'
 export const CONVERSATION_LEAVE_EVENT = 'conversation:leave'
 export const MESSAGE_CREATED_EVENT = 'message:created'
+export const NOTE_CREATED_EVENT = 'note:created'
 export const CONVERSATION_CREATED_EVENT = 'conversation:created'
 export const CONVERSATION_UPDATED_EVENT = 'conversation:updated'
 export const DRAFT_REVIEW_COMPLETED_EVENT = 'draft:review_completed'

@@ -21,6 +21,11 @@
   box-shadow: var(--focus-ring);
 }
 
+.noteInputArea {
+  border-color: color-mix(in srgb, var(--color-warning) 45%, transparent);
+  background: var(--color-warning-soft);
+}
+
 .textArea {
   display: block;
   width: 100%;
@@ -57,7 +62,6 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  margin: var(--space-4) var(--space-5);
   padding: var(--space-3) var(--space-4);
   border: 1px dashed var(--color-border-strong);
   border-radius: var(--radius-medium);
@@ -86,7 +90,6 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  margin: var(--space-4) var(--space-5);
   padding: var(--space-3) var(--space-4);
   border: 1px solid color-mix(in srgb, var(--color-ai-start) 25%, transparent);
   border-radius: var(--radius-medium);
@@ -106,8 +109,9 @@
   color: var(--color-on-primary);
 }
 
+/* No physical keyboard on a phone. Who can read the text stays visible. */
 @media (max-width: 639px) {
-  .hint {
+  .keyboardHint {
     display: none;
   }
 

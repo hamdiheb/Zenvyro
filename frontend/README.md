@@ -95,7 +95,7 @@ Each component has its own folder with `ComponentName.jsx`, `ComponentName.modul
 |---|---|
 | `components/ui` | Accordion, Avatar, BrandLogo, Button (and ButtonLink), Card, CharacterCounter, CodeBlock, ConfirmDialog, CountryFlag, DataTable, Dialog, Drawer, EmptyState, IconButton, LabelChip, ModeBadge, PasswordInput, PasswordStrengthHint, RelativeTime, Select, SelectableCard, SeverityPill, Skeleton, Spinner, StatusPill, Switch, Tabs, TagInput, TextArea, TextInput, Toast |
 | `components/layout` | AppShell, Sidebar, SidebarNavItem, Navbar, UserMenu, Footer, PageHeader, PublicNavbar, MobileMenuSheet, PublicFooter |
-| `components/sections` | Marketing sections for the home page (HeroSection, HeroProductPreview, TrustStripSection, ProblemSection, TwoModesSection, RuleEnforcementShowcaseSection, FeatureGridSection, RolesSection, SecuritySection, PricingSection, FaqSection, CallToActionBand, MarketingSection) and AuthCardSection, ProductGridSection, FeatureHighlightsSection |
+| `components/sections` | Marketing sections for the home page (CorrectionHeroSection, CorrectionDemo, TwoModesSection, FeaturesSection, SecuritySection, PricingSection, FaqSection, CallToActionBand, MarketingSection) and AuthCardSection, HeroSection, ProductGridSection, FeatureHighlightsSection |
 | `components/inbox` | ConversationListPane, ConversationListItem, ConversationThreadPane, ThreadHeader, ModeControls, EscalatedBanner, EscalateDialog, MessageBubble, DaySeparator, ReplyComposer, SuggestedReplyReviewPanel, VerdictBadge, WordDiff, ConversationDetailsPane, ConversationActionsCard, ConversationActivityCard, LabelPickerPopover, CustomerOriginCard |
 | `components/rules`, `knowledge`, `settings`, `team`, `overview` | RuleFormDrawer, ArticleFormDrawer, AiSettingsForm, EscalationRulesEditor, StickySaveBar, ConfigVersionDrawer, InviteTeammateDialog, OnboardingChecklist, ConversationCountCards |
 | `components/widget` | ChatLauncherButton, ChatWindow, ChatWindowHeader, ChatMessageList, ChatMessageBubble, ChatComposer, PreChatForm |
@@ -112,7 +112,7 @@ Notes:
 
 - [src/api/apiClient.js](src/api/apiClient.js): a `fetch` wrapper with `credentials: 'include'`. Every error becomes one `ApiRequestError` with `statusCode` and the server's message. There is one module per domain: `authenticationApi`, `conversationsApi`, `draftsApi`, `labelsApi`, `usersApi`, `businessRulesApi`, `knowledgeArticlesApi`, `businessSettingsApi`, `businessConfigVersionsApi`, `widgetApi`.
 - Hooks in `src/hooks`:
-  - Session and feedback: `useCurrentUser` (`SessionProvider`), `useToast`, `useDocumentTitle`, `usePrefersReducedMotion`
+  - Session and feedback: `useCurrentUser` (`SessionProvider`), `useToast`, `useDocumentTitle`
   - Inbox: `useConversationList` (cursor pages; refetches every 20s and on realtime events), `useConversation`, `useConversationMessages`, `useConversationEvents`, `useEscalatedCount`, `useCopilotDraft`, `useStaffMembers`, `useLabels`
   - Dashboard: `useBusinessRules`, `useKnowledgeArticles`, `useAiSettings`, `useConfigVersions`, `useTeamMembers`, `useOnboardingProgress`, `useConversationCounts`
   - Realtime: `useRealtimeSocket`, `useRealtimeEventListener`, `useConversationRoom`, `useMessageCreatedListener`

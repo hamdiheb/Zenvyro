@@ -1,18 +1,14 @@
 .accordion {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
 }
 
 .item {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-medium);
-  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+  border-bottom: 1px solid var(--color-border);
 }
 
-.open {
-  border-color: var(--color-border-strong);
+.item:first-child {
+  border-top: 1px solid var(--color-border);
 }
 
 .heading {
@@ -26,9 +22,9 @@
   justify-content: space-between;
   gap: var(--space-4);
   width: 100%;
-  padding: var(--space-5);
+  padding: var(--space-5) 0;
   border: 0;
-  border-radius: var(--radius-medium);
+  border-radius: var(--radius-small);
   background: transparent;
   font-weight: inherit;
   text-align: left;
@@ -45,7 +41,8 @@
 }
 
 .panel {
-  padding: 0 var(--space-5) var(--space-5);
-  font-size: var(--font-size-body);
+  max-width: 620px;
+  padding: 0 0 var(--space-5);
+  font-size: var(--font-size-large);
   color: var(--color-text-muted);
 }

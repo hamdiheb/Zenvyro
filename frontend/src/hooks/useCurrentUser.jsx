@@ -87,6 +87,11 @@ export function SessionProvider({ children }) {
     setCurrentUser((user) => (user ? { ...user, role } : user))
   }, [])
 
+  // After the person changes their own name or email on the account page (#206), so the sidebar updates at once.
+  const updateCurrentUser = useCallback((changes) => {
+    setCurrentUser((user) => (user ? { ...user, ...changes } : user))
+  }, [])
+
   // After the owner schedules or cancels the workspace deletion (#203), so the notice appears or goes at once.
   const setWorkspaceDeletionDueAt = useCallback((deletionDueAt) => {
     setCurrentBusiness((business) => (business ? { ...business, deletionDueAt } : business))
@@ -105,6 +110,7 @@ export function SessionProvider({ children }) {
       setWorkspaceDeletionDueAt,
       setEmailVerifiedAt,
       setCurrentUserRole,
+      updateCurrentUser,
       signIn,
       signUp,
       acceptInvitation,
@@ -119,6 +125,7 @@ export function SessionProvider({ children }) {
       setWorkspaceDeletionDueAt,
       setEmailVerifiedAt,
       setCurrentUserRole,
+      updateCurrentUser,
       signIn,
       signUp,
       acceptInvitation,

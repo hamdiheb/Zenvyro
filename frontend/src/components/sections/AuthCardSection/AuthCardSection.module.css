@@ -20,7 +20,7 @@
   max-width: 440px;
   padding: var(--space-10) var(--space-8) var(--space-8);
   background: var(--color-surface);
-  border-radius: var(--radius-large);
+  border-radius: var(--radius-medium);
   box-shadow: 0 24px 64px rgba(55, 48, 163, 0.14);
 }
 
@@ -32,6 +32,7 @@
 }
 
 .title {
+  font-family: var(--font-family-headline);
   font-size: var(--font-size-title);
   font-weight: var(--font-weight-semibold);
   text-align: center;
@@ -92,8 +93,9 @@
   }
 
   .quote {
+    font-family: var(--font-family-headline);
     font-size: var(--font-size-display);
-    font-weight: var(--font-weight-bold);
+    font-weight: var(--font-weight-semibold);
     letter-spacing: -0.02em;
     line-height: var(--line-height-tight);
   }
@@ -107,7 +109,7 @@
   }
 }
 
-@media (max-width: 480px) {
+@media (max-width: 639px) {
   .card {
     padding: var(--space-8) var(--space-5) var(--space-6);
   }

@@ -21,7 +21,7 @@
   padding: 0 var(--space-3);
   border-radius: calc(var(--radius-small) - 1px);
   background: var(--color-surface);
-  color: var(--color-ai-start);
+  color: var(--color-ai-text);
   font-size: var(--font-size-small);
   font-weight: var(--font-weight-medium);
   transition: background var(--transition-fast);

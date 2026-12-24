@@ -54,17 +54,19 @@
   font-weight: var(--font-weight-medium);
   letter-spacing: 0;
   text-transform: none;
-  color: var(--color-primary);
+  color: var(--color-primary-text);
 }
 
 .title {
-  font-size: 52px;
+  font-size: var(--font-size-hero);
   font-weight: var(--font-weight-bold);
   letter-spacing: -0.03em;
   line-height: 1.05;
 }
 
 .product .title {
+  font-family: var(--font-family-headline);
+  font-weight: var(--font-weight-semibold);
   font-size: var(--font-size-hero);
 }
 
@@ -105,7 +107,7 @@
   }
 }
 
-@media (max-width: 820px) {
+@media (max-width: 767px) {
   .hero {
     padding: var(--space-10) var(--space-4);
   }
@@ -124,7 +126,7 @@
   }
 }
 
-@media (max-width: 480px) {
+@media (max-width: 639px) {
   .action > * {
     flex: 1 1 100%;
   }

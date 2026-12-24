@@ -7,7 +7,6 @@
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-medium);
-  box-shadow: var(--shadow-card);
 }
 
 .threadArea {
@@ -25,7 +24,7 @@
 }
 
 /* On narrow screens the inbox shows one pane at a time: the list, or the open conversation. */
-@media (max-width: 900px) {
+@media (max-width: 1023px) {
   .threadArea {
     display: none;
   }

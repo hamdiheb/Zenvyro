@@ -93,10 +93,10 @@
   background: var(--color-primary-soft);
   font-size: var(--font-size-small);
   font-weight: var(--font-weight-medium);
-  color: var(--color-primary);
+  color: var(--color-primary-text);
   text-align: left;
 }
 
 .createOption:hover:not(:disabled) {
-  background: #e4e7ff;
+  background: var(--color-primary-soft-hover);
 }

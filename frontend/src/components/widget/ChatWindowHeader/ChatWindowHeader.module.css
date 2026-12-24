@@ -46,7 +46,7 @@
 
 .businessAvatar {
   background: var(--color-surface);
-  color: var(--color-primary);
+  color: var(--color-primary-text);
 }
 
 .businessName {

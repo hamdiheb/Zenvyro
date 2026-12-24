@@ -25,7 +25,7 @@
   overflow: hidden;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 767px) {
   .body {
     padding: 0 var(--space-4) var(--space-4);
   }

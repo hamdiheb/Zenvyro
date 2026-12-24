@@ -11,8 +11,9 @@
 }
 
 .title {
+  font-family: var(--font-family-headline);
   font-size: var(--font-size-display);
-  font-weight: var(--font-weight-bold);
+  font-weight: var(--font-weight-semibold);
   letter-spacing: -0.02em;
   line-height: var(--line-height-tight);
 }
@@ -29,7 +30,7 @@
 /* White button with primary text, as the guidelines ask. */
 .primaryButton {
   background: var(--color-surface);
-  color: var(--color-primary);
+  color: var(--color-primary-text);
   font-weight: var(--font-weight-bold);
 }
 

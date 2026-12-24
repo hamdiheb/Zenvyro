@@ -42,7 +42,7 @@
 }
 
 /* Below 1200px the details pane floats over the thread instead of squeezing it. */
-@media (max-width: 1200px) {
+@media (max-width: 1199px) {
   .detailsPane {
     position: absolute;
     top: 0;
@@ -53,7 +53,7 @@
   }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 639px) {
   .detailsPane {
     width: 100%;
   }

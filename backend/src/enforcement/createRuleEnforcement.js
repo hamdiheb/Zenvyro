@@ -38,7 +38,8 @@ export function createRuleEnforcement({
 }) {
   const systemPrompt = loadPromptTemplate(promptVersion)
 
-  async function reviewText({ businessId, configVersionId = null, text, purpose, conversationContext = {} }) {
+  // signal (optional): aborts the AI review call (#176); the verdict then falls back to deterministic_only.
+  async function reviewText({ businessId, configVersionId = null, text, purpose, conversationContext = {}, signal }) {
     guardInput({ businessId, text, purpose })
 
     const configVersion = configVersionId
@@ -67,7 +68,7 @@ export function createRuleEnforcement({
 
     const isReviewable = text.trim().length > 0 && text.length <= TEXT_MAXIMUM_LENGTH
     const aiReview = isReviewable
-      ? await tryAiReview({ businessId, configVersion, settings, enabledRules, text, purpose, conversationContext })
+      ? await tryAiReview({ businessId, configVersion, settings, enabledRules, text, purpose, conversationContext, signal })
       : null
 
     return buildVerdict({
@@ -82,7 +83,7 @@ export function createRuleEnforcement({
     })
   }
 
-  async function tryAiReview({ businessId, configVersion, settings, enabledRules, text, purpose, conversationContext }) {
+  async function tryAiReview({ businessId, configVersion, settings, enabledRules, text, purpose, conversationContext, signal }) {
     const userContent = JSON.stringify({
       purpose,
       brandVoiceGuidelines: settings.brandVoiceGuidelines,
@@ -102,6 +103,7 @@ export function createRuleEnforcement({
         ],
         jsonSchema: ruleReviewJsonSchema,
         modelTier: 'review',
+        signal,
         audit: {
           businessId,
           conversationId: conversationContext.conversationId ?? null,

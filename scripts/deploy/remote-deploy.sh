@@ -83,8 +83,10 @@ main() {
   "${COMPOSE[@]}" exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom' > "$BACKUP_FILE"
   chmod 600 "$BACKUP_FILE"
   echo "backup: $APP_DIR/$BACKUP_FILE ($(du -h "$BACKUP_FILE" | cut -f1))"
-  # Keep the newest backups only.
+  # Keep the newest backups only, and none older than 30 days (#203: deleted data leaves the backups within
+  # 30 days). The backup-pruner service applies the 30 days between deploys too.
   ls -1t backups/pre-deploy-*.dump | tail -n +$((BACKUPS_TO_KEEP + 1)) | xargs -r rm -f
+  find backups -name 'pre-deploy-*.dump' -type f -mtime +29 -delete
 
   log "Running database migrations"
   "${COMPOSE[@]}" run --rm --no-deps migrate
@@ -108,11 +110,23 @@ main() {
     printf '%s\n' "$DEPLOY_SHA" > .deploy/current-sha
     # Observability is optional: start or update Grafana Alloy only when Grafana Cloud is configured.
     if grep -Eq '^GRAFANA_CLOUD_API_TOKEN=.+' .env 2>/dev/null; then
+      # Recreated every time: its config (observability/alloy/config.alloy) is a mounted file, and compose
+      # does not notice when only that file changes. Telemetry pauses for a few seconds.
       log "Starting Grafana Alloy"
-      "${COMPOSE[@]}" --profile observability up -d --no-deps alloy
+      "${COMPOSE[@]}" --profile observability up -d --no-deps --force-recreate alloy
     else
       echo "GRAFANA_CLOUD_API_TOKEN is not set in .env; skipping Grafana Alloy (docs/observability.md)."
     fi
+    # HTTPS is optional until the Cloudflare Origin Certificate is on the VM (docs/deployment.md, "HTTPS").
+    if [ -s proxy/certs/origin.pem ] && [ -s proxy/certs/origin.key ]; then
+      # Recreated every time so a changed Caddyfile or certificate is picked up.
+      log "Starting the HTTPS proxy"
+      "${COMPOSE[@]}" --profile https up -d --no-deps --force-recreate proxy
+    else
+      echo "No certificate in proxy/certs/; skipping the HTTPS proxy (docs/deployment.md, \"HTTPS\")."
+    fi
+    log "Starting the backup pruner"
+    "${COMPOSE[@]}" --profile maintenance up -d --no-deps backup-pruner
     docker image prune -f > /dev/null
     log "Deployed $DEPLOY_SHA"
     exit 0

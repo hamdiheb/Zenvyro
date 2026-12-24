@@ -26,6 +26,66 @@ const aiTokenCounter = meter.createCounter('zenvyro.ai.tokens', {
 const socketConnections = meter.createUpDownCounter('zenvyro.realtime.connections', {
   description: 'Open Socket.IO connections, by kind (staff, visitor)',
 })
+const conversationsStarted = meter.createCounter('zenvyro.chat.conversations.started', {
+  description: 'Conversations created, by channel and the visitor\'s country (two-letter code, or unknown)',
+})
+const chatMessages = meter.createCounter('zenvyro.chat.messages', {
+  description: 'Messages saved, by sender (customer, ai, agent)',
+})
+const autopilotOutcomes = meter.createCounter('zenvyro.autopilot.outcomes', {
+  description: 'Autopilot decisions, by outcome (answered, escalated) and escalation code (none when answered)',
+})
+const rateLimitedRequests = meter.createCounter('zenvyro.http.rate_limited', {
+  description: 'Requests refused with 429 by a rate limit, by rule',
+})
+
+// A request refused by the rate limit `rule` (#145), for example 'sign-in:ip'.
+export function recordRateLimited(rule) {
+  rateLimitedRequests.add(1, { rule })
+}
+
+const COUNTRY_CODE_PATTERN = /^[A-Z]{2}$/
+const KNOWN_SENDER_TYPES = new Set(['customer', 'ai', 'agent'])
+
+function toCountryAttribute(countryCode) {
+  return COUNTRY_CODE_PATTERN.test(countryCode ?? '') ? countryCode : 'unknown'
+}
+
+// Counts what a committed write changed, from the events it hands to the realtime publisher. Only fixed,
+// low-cardinality values are read: a country code, a channel, a sender type.
+export function recordCommittedEvents(events) {
+  for (const event of events ?? []) {
+    if (event?.type === 'conversation.created') {
+      conversationsStarted.add(1, {
+        channel: event.conversation?.channel ?? 'unknown',
+        country: toCountryAttribute(event.conversation?.origin?.countryCode),
+      })
+    } else if (event?.type === 'message.created') {
+      const senderType = event.message?.sender_type
+      chatMessages.add(1, { sender: KNOWN_SENDER_TYPES.has(senderType) ? senderType : 'other' })
+    }
+  }
+}
+
+// Wraps a realtime publisher so every committed event is also counted. Used by the API and the worker.
+export function withEventMetrics(realtimePublisher) {
+  return {
+    ...realtimePublisher,
+    publish(events) {
+      try {
+        recordCommittedEvents(events)
+      } catch (error) {
+        logger.warn('Recording event metrics failed:', error.message)
+      }
+      return realtimePublisher.publish(events)
+    },
+  }
+}
+
+// outcome: 'answered' or 'escalated'. code: the escalation policy's stable code (a fixed list).
+export function recordAutopilotOutcome({ outcome, code }) {
+  autopilotOutcomes.add(1, { outcome, code: code ?? 'none' })
+}
 
 export function recordJobAttempt({ queueName, outcome, durationMilliseconds }) {
   const attributes = { queue: queueName, outcome }
@@ -47,6 +107,22 @@ export function recordSocketConnected(kind) {
 
 export function recordSocketDisconnected(kind) {
   socketConnections.add(-1, { kind })
+}
+
+// The connection pool of this process (#178): open, idle, and queries waiting for a connection.
+// A steady waiting count above 0 means DATABASE_POOL_MAX is too low or queries are too slow.
+export function registerDatabasePoolGauges(databasePool) {
+  const connections = meter.createObservableGauge('zenvyro.db.pool.connections', {
+    description: 'Database connections of this process, by state (idle or in use)',
+  })
+  const waitingRequests = meter.createObservableGauge('zenvyro.db.pool.waiting', {
+    description: 'Queries waiting for a free database connection',
+  })
+  meter.addBatchObservableCallback((observer) => {
+    observer.observe(connections, databasePool.idleCount, { state: 'idle' })
+    observer.observe(connections, databasePool.totalCount - databasePool.idleCount, { state: 'used' })
+    observer.observe(waitingRequests, databasePool.waitingCount)
+  }, [connections, waitingRequests])
 }
 
 // Queue depth and the age of the oldest ready job, read from the jobs table at each metric export.

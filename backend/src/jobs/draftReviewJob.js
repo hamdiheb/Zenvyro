@@ -50,7 +50,7 @@ class AiReviewUnavailableError extends Error {
 // reviewText: the enforcement module's function (injected, so tests can script verdicts).
 // realtimePublisher: tells the author when the review is stored.
 export function createDraftReviewQueue({ reviewText, realtimePublisher, logger = applicationLogger }) {
-  async function handle(job) {
+  async function handle(job, { signal } = {}) {
     const { draftId, revisionId } = job.payload ?? {}
     const businessId = job.businessId
     if (!isValidUuid(businessId) || !isValidUuid(draftId) || !isValidUuid(revisionId)) {
@@ -77,13 +77,14 @@ export function createDraftReviewQueue({ reviewText, realtimePublisher, logger =
         businessId,
         text: revisionRow.input_body,
         purpose: 'agent_draft',
+        signal,
         conversationContext: {
           conversationId: draftRow.conversation_id,
           messages: recentMessageRows.map((messageRow) => ({ role: messageRow.sender_type, content: messageRow.body })),
         },
       })
     } catch (error) {
-      if (!isFinalAttempt) {
+      if (!isFinalAttempt || signal?.aborted) {
         throw error
       }
       logger.error(`Draft review of revision ${revisionId} failed for good:`, error)
@@ -95,6 +96,9 @@ export function createDraftReviewQueue({ reviewText, realtimePublisher, logger =
       })
       return
     }
+
+    // The job timed out during the review: the worker records it, and onPermanentFailure stores the result.
+    signal?.throwIfAborted()
 
     if (verdict.review_coverage !== 'full') {
       // A blocking result from the deterministic checks will not change with a retry: store it now.
@@ -122,6 +126,31 @@ export function createDraftReviewQueue({ reviewText, realtimePublisher, logger =
       draftId,
       revisionId,
       review: { ...reviewFieldsFromVerdict(verdict), reviewStatus: 'completed', reviewedAgainstMessageId },
+    })
+  }
+
+  // The last attempt timed out or lost its worker (#176): store the review as failed, so the agent is told and
+  // can edit or send, instead of waiting on a review that never comes.
+  async function onPermanentFailure(job) {
+    const { draftId, revisionId } = job.payload ?? {}
+    const businessId = job.businessId
+    if (!isValidUuid(businessId) || !isValidUuid(draftId) || !isValidUuid(revisionId)) {
+      return
+    }
+    const draftRow = await findDraftForBusiness(pool, { businessId, draftId })
+    if (!draftRow) {
+      return
+    }
+    const [newestMessageRow] = await findRecentMessagesForConversation(pool, {
+      businessId,
+      conversationId: draftRow.conversation_id,
+      messageCount: 1,
+    })
+    await storeReviewAndNotify({
+      businessId,
+      draftId,
+      revisionId,
+      review: { reviewStatus: 'failed', reviewError: REVIEW_ERROR_CODES.reviewError, reviewedAgainstMessageId: newestMessageRow?.id ?? null },
     })
   }
 
@@ -158,7 +187,7 @@ export function createDraftReviewQueue({ reviewText, realtimePublisher, logger =
     }
   }
 
-  return { ...DRAFT_REVIEW_QUEUE_DEFINITION, handle }
+  return { ...DRAFT_REVIEW_QUEUE_DEFINITION, handle, onPermanentFailure }
 }
 
 function isStillWaitingForReview(draftRow, revisionRow) {

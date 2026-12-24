@@ -17,16 +17,16 @@ import { enqueueAutopilotReply } from './autopilotTrigger.js'
 const SENDER_POLICIES = {
   // A visitor who writes to a resolved conversation reopens it, so agents see the new message. In AI Mode the
   // message also queues an autopilot reply (#44).
-  customer: { whenResolved: 'reopen', isDraftRequiredInHumanMode: false, isAiModeRequired: false },
-  // Staff must reopen a resolved conversation before they can reply. In Human Mode a staff reply reaches the
-  // customer only from an approved draft revision (#42, I-H1): the draft commands pass sourceDraftRevisionId.
-  agent: { whenResolved: 'reject', isDraftRequiredInHumanMode: true, isAiModeRequired: false },
+  customer: { whenResolved: 'reopen', isDraftRequired: false, isAiModeRequired: false },
+  // Staff must reopen a resolved conversation before they can reply. A staff reply reaches the customer only
+  // from an approved draft revision (#42, I-H1), in every mode (#149): the draft commands pass
+  // sourceDraftRevisionId, and they check the assignee (I-H5) and write a draft_sent event.
+  agent: { whenResolved: 'reject', isDraftRequired: true, isAiModeRequired: false },
   // The autopilot writes only while the conversation is in AI Mode (I-A2). The job checks the rest of I-A2
   // (no newer customer message) under the same lock before it calls this.
-  'ai': { whenResolved: 'reject', isDraftRequiredInHumanMode: false, isAiModeRequired: true },
+  'ai': { whenResolved: 'reject', isDraftRequired: false, isAiModeRequired: true },
 }
 
-const HUMAN_MODE = 'human'
 const CONVERSATION_NOT_FOUND_MESSAGE = 'Conversation not found.'
 const CONVERSATION_RESOLVED_MESSAGE = 'This conversation is resolved. Reopen it before sending a message.'
 // One answer for every reuse of a clientMessageId that is not a true retry, so it reveals nothing
@@ -104,7 +104,7 @@ export async function appendMessageInTransaction(
     }
   }
 
-  if (senderPolicy.isDraftRequiredInHumanMode && lockedConversationRow.mode === HUMAN_MODE && !sourceDraftRevisionId) {
+  if (senderPolicy.isDraftRequired && !sourceDraftRevisionId) {
     throw new ApplicationError(409, DRAFT_REQUIRED_MESSAGE)
   }
 

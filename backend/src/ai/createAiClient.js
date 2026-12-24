@@ -8,7 +8,7 @@ import { recordAiCall } from '../observability/metrics.js'
 
 // Builds completeJson, the AI provider port:
 //
-//   completeJson({ purpose, messages, jsonSchema, modelTier, timeoutInMilliseconds, audit })
+//   completeJson({ purpose, messages, jsonSchema, modelTier, timeoutInMilliseconds, audit, signal })
 //     -> { parsedOutput, usage: { inputTokens, outputTokens }, modelName, latency, aiRunId }
 //
 // aiRunId is the id of the ai_runs row written for the call (null when no recordRun is given, or when writing
@@ -18,6 +18,12 @@ import { recordAiCall } from '../observability/metrics.js'
 // retries (429, 5xx, network only). If the reply is not valid JSON for the schema, ask the same model once
 // to repair it, then fail that model. A failed model hands over to the next one in the chain.
 // When every model failed, throws an AiProviderError.
+// signal (optional): the caller's AbortSignal. When it aborts, the call in flight is aborted, no other model is
+// tried, and completeJson throws an AiProviderError with code `cancelled` (#176).
+//
+// checkBudget (optional, #146): ({ businessId }) -> null or { scope, message }. Asked before any provider call;
+// a refusal throws an AiProviderError with code `budget_exceeded`, writes no ai_runs row (so refusals do not
+// extend the limit) and is counted in metrics with status `refused`.
 //
 // audit ({ businessId, conversationId, promptVersion, configVersionId, retrievedArticleIds }) is written to
 // ai_runs through recordRun, one row per completeJson call, for a success and for a failure. It is required
@@ -32,17 +38,18 @@ export function createAiClient({
   retry = {},
   circuitBreaker = {},
   recordRun,
+  checkBudget,
   sleep = (delay) => new Promise((resolve) => setTimeout(resolve, delay)),
   random = Math.random,
   now = Date.now,
 }) {
   const breaker = createCircuitBreaker({ ...circuitBreaker, now })
 
-  async function callModelWithRepair({ modelName, messages, jsonSchema, timeoutInMilliseconds, counters }) {
+  async function callModelWithRepair({ modelName, messages, jsonSchema, timeoutInMilliseconds, counters, signal }) {
     const resilientAdapter = withTimeout(
       withRetry(adapter, { ...retry, sleep, random, onAttempt: () => { counters.attempts += 1 } }),
     )
-    const request = { model: modelName, jsonSchema, timeoutInMilliseconds }
+    const request = { model: modelName, jsonSchema, timeoutInMilliseconds, signal }
 
     const firstReply = await resilientAdapter.complete({ ...request, messages })
     addUsage(counters, firstReply.usage)
@@ -67,11 +74,20 @@ export function createAiClient({
     return secondResult.parsedOutput
   }
 
-  async function completeJson({ purpose, messages, jsonSchema, modelTier, timeoutInMilliseconds, audit }) {
+  async function completeJson({ purpose, messages, jsonSchema, modelTier, timeoutInMilliseconds, audit, signal }) {
     const modelNames = modelsByTier[modelTier]
     if (!modelNames) throw new TypeError(`Unknown model tier: ${modelTier}`)
     if (recordRun && !audit?.businessId) throw new TypeError(`${PURPOSE_TO_ERROR_PREFIX} "${purpose}" needs audit.businessId`)
     if (recordRun && !audit?.promptVersion) throw new TypeError(`${PURPOSE_TO_ERROR_PREFIX} "${purpose}" needs audit.promptVersion`)
+
+    if (checkBudget && audit?.businessId) {
+      const refusal = await checkBudget({ businessId: audit.businessId })
+      if (refusal) {
+        recordAiCall({ purpose, modelTier, modelName: 'none', status: 'refused', errorCode: AI_ERROR_CODES.budgetExceeded, latencyMilliseconds: 0 })
+        logger.warn(`AI call refused for business ${audit.businessId}: ${refusal.scope}`)
+        throw new AiProviderError(AI_ERROR_CODES.budgetExceeded, refusal.message, { budgetScope: refusal.scope })
+      }
+    }
 
     const effectiveTimeout = timeoutInMilliseconds ?? timeoutInMillisecondsByTier[modelTier]
     const counters = { attempts: 0, inputTokens: null, outputTokens: null }
@@ -80,13 +96,17 @@ export function createAiClient({
     let lastModelName = modelNames[0] ?? 'none'
 
     for (const modelName of modelNames) {
+      if (signal?.aborted) {
+        lastError = new AiProviderError(AI_ERROR_CODES.cancelled, 'The AI call was cancelled by its caller')
+        break
+      }
       if (!breaker.allowsCall(modelName)) {
         lastError = new AiProviderError(AI_ERROR_CODES.circuitOpen, `The circuit for ${modelName} is open`)
         continue
       }
       lastModelName = modelName
       try {
-        const parsedOutput = await callModelWithRepair({ modelName, messages, jsonSchema, timeoutInMilliseconds: effectiveTimeout, counters })
+        const parsedOutput = await callModelWithRepair({ modelName, messages, jsonSchema, timeoutInMilliseconds: effectiveTimeout, counters, signal })
         breaker.recordSuccess(modelName)
         const latency = now() - startedAt
         const usage = { inputTokens: counters.inputTokens, outputTokens: counters.outputTokens }
@@ -94,11 +114,19 @@ export function createAiClient({
         return { parsedOutput, usage, modelName, latency, aiRunId }
       } catch (error) {
         lastError = error instanceof AiProviderError ? error : new AiProviderError(AI_ERROR_CODES.providerError, error.message, { cause: error })
-        // Bad output or a bad request says nothing about the model's health; availability failures do.
-        if (lastError.code === AI_ERROR_CODES.invalidOutput || lastError.code === AI_ERROR_CODES.badRequest) {
+        // Bad output, a bad request or a cancellation says nothing about the model's health; availability
+        // failures do.
+        if (
+          lastError.code === AI_ERROR_CODES.invalidOutput ||
+          lastError.code === AI_ERROR_CODES.badRequest ||
+          lastError.code === AI_ERROR_CODES.cancelled
+        ) {
           breaker.releaseTrial(modelName)
         } else {
           breaker.recordFailure(modelName)
+        }
+        if (lastError.code === AI_ERROR_CODES.cancelled) {
+          break
         }
       }
     }

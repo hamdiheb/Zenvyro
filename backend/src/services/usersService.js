@@ -8,15 +8,17 @@ import {
   findUserByEmail,
   findUserInBusiness,
   updateUserRoleInBusiness,
-  deleteUserInBusiness,
+  deactivateUserInBusiness,
 } from '../repositories/usersRepository.js'
 import { deleteSessionsForUser } from '../repositories/sessionsRepository.js'
+import { unassignConversationsFromUser } from '../repositories/conversationsRepository.js'
 import {
   deleteOpenInvitationForEmail,
   insertInvitation,
 } from '../repositories/userInvitationsRepository.js'
 import { generateSessionToken, hashSessionToken } from './sessionTokenService.js'
-import { getInvitationMailer } from './invitationMailService.js'
+import { enqueueEmail } from '../email/emailDeliveryJob.js'
+import { isEmailDeliveryEnabled } from '../email/emailTransport.js'
 
 const UNIQUE_VIOLATION_CODE = '23505'
 const STAFF_MEMBER_NOT_FOUND_MESSAGE = 'Staff member not found.'
@@ -62,11 +64,15 @@ export async function inviteStaffMember({ business, inviter, email, role }) {
   }
 
   const invitationToken = generateSessionToken()
+  const invitationLink = buildInvitationLink(invitationToken)
+  // With email on, the invitation is emailed (queued in the same transaction) and the link stays out of the
+  // response. With email off, the inviter gets the link and shares it themselves.
+  const isEmailed = isEmailDeliveryEnabled()
   let invitationRow
   try {
     invitationRow = await runInTransaction(async (client) => {
       await deleteOpenInvitationForEmail(client, { businessId: business.id, email })
-      return insertInvitation(client, {
+      const insertedRow = await insertInvitation(client, {
         businessId: business.id,
         email,
         role,
@@ -74,6 +80,15 @@ export async function inviteStaffMember({ business, inviter, email, role }) {
         invitedByUserId: inviter.id,
         durationSeconds: environmentConfig.invitationDurationSeconds,
       })
+      if (isEmailed) {
+        await enqueueEmail(client, {
+          businessId: business.id,
+          template: 'invitation',
+          recipient: email,
+          data: { invitationLink, businessName: business.name, inviterName: inviter.name, role },
+        })
+      }
+      return insertedRow
     })
   } catch (error) {
     // Two invitations for the same email at the same moment: the unique index lets only one through.
@@ -83,23 +98,15 @@ export async function inviteStaffMember({ business, inviter, email, role }) {
     throw error
   }
 
-  const invitationLink = buildInvitationLink(invitationToken)
-  const delivery = await getInvitationMailer().deliverInvitation({
-    email,
-    role,
-    invitationLink,
-    businessName: business.name,
-    inviterName: inviter.name,
-  })
-
   return {
     invitation: toPublicInvitation(invitationRow),
-    invitationLink: delivery.isLinkReturnedToInviter ? invitationLink : undefined,
+    invitationLink: isEmailed ? undefined : invitationLink,
   }
 }
 
 // Changes another staff member's role and ends all their sessions, so the new role applies at once.
 // The owner's role and your own role cannot be changed here.
+// Returns { user, hasEndedSessions }: the caller closes the user's live sockets when sessions ended (#147).
 export async function changeStaffMemberRole({ businessId, actingUserId, userId, role }) {
   if (userId === actingUserId) {
     throw new ApplicationError(403, 'You cannot change your own role.')
@@ -114,7 +121,7 @@ export async function changeStaffMemberRole({ businessId, actingUserId, userId, 
       throw new ApplicationError(403, "The owner's role cannot be changed.")
     }
     if (targetUserRow.role === role) {
-      return toPublicStaffMember(targetUserRow)
+      return { user: toPublicStaffMember(targetUserRow), hasEndedSessions: false }
     }
 
     // The WHERE clause also refuses the owner, in case the role changed since the read above.
@@ -123,12 +130,13 @@ export async function changeStaffMemberRole({ businessId, actingUserId, userId, 
       throw new ApplicationError(404, STAFF_MEMBER_NOT_FOUND_MESSAGE)
     }
     await deleteSessionsForUser(client, userId)
-    return toPublicStaffMember(updatedUserRow)
+    return { user: toPublicStaffMember(updatedUserRow), hasEndedSessions: true }
   })
 }
 
-// Removes another staff member. Their sessions are deleted with them (ON DELETE CASCADE).
-// The owner and yourself cannot be removed.
+// Removes another staff member (#175): they are deactivated, not deleted, so the replies, approvals and
+// versions they made keep their author. In one transaction: no more sign-in, every session ends, and their
+// conversations go back to the unassigned queue. The owner and yourself cannot be removed.
 export async function removeStaffMember({ businessId, actingUserId, userId }) {
   if (userId === actingUserId) {
     throw new ApplicationError(403, 'You cannot remove yourself.')
@@ -142,8 +150,12 @@ export async function removeStaffMember({ businessId, actingUserId, userId }) {
     throw new ApplicationError(403, 'The owner cannot be removed.')
   }
 
-  const deletedCount = await deleteUserInBusiness(pool, { businessId, userId })
-  if (deletedCount === 0) {
-    throw new ApplicationError(404, STAFF_MEMBER_NOT_FOUND_MESSAGE)
-  }
+  await runInTransaction(async (client) => {
+    const deactivatedCount = await deactivateUserInBusiness(client, { businessId, userId })
+    if (deactivatedCount === 0) {
+      throw new ApplicationError(404, STAFF_MEMBER_NOT_FOUND_MESSAGE)
+    }
+    await deleteSessionsForUser(client, userId)
+    await unassignConversationsFromUser(client, { businessId, userId })
+  })
 }

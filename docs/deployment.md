@@ -10,7 +10,7 @@ push / pull request (any branch)
        backend: npm ci, lint, jest on a Postgres 16 service
        frontend: npm ci, lint, vite build
        backend Docker image builds
-       npm audit (report only for now)
+       npm audit of production dependencies (blocking: high and critical)
         │
         ├─ failed ──> notify.yml: Slack message + GitHub issue labelled ci-failure (+ GitHub's email)
         │
@@ -21,7 +21,7 @@ push / pull request (any branch)
                   3. gcloud compute ssh --tunnel-through-iap, then on the VM (scripts/deploy/remote-deploy.sh):
                        fetch the commit, fast-forward the VM's main
                        pull the image
-                       pg_dump backup to backups/ (newest 10 kept)
+                       pg_dump backup to backups/ (newest 10 kept, none older than 30 days)
                        run migrations (compose "migrate" service)
                        switch the API container to the new image
                        wait for /health/ready; if it never gets ready, put the previous image back
@@ -73,12 +73,36 @@ Reach Postgres from your laptop (it only listens on the VM's localhost now):
 gcloud compute ssh <instance> --zone <zone> --tunnel-through-iap -- -L 3333:localhost:3333
 ```
 
+## HTTPS
+
+Request path: browser -> Vercel (rewrites in `frontend/vercel.json`) -> Cloudflare -> `proxy` container on the VM (port 8443) -> `application` or `mcp`.
+
+- DNS for `zenvyro.site` is on Cloudflare. `api.zenvyro.site` is an A record to the VM, proxied (orange cloud). SSL/TLS mode: **Full (strict)**.
+- Ports 80 and 443 on the VM belong to another project, so the proxy listens on 8443, one of the HTTPS ports Cloudflare proxies.
+- The certificate is a Cloudflare Origin Certificate (valid 15 years, trusted only by Cloudflare). It lives on the VM only, in `proxy/certs/origin.pem` and `proxy/certs/origin.key` (mode 600, git ignores them). The deploy starts the proxy only when both files exist.
+- GCP firewall: 8443 is open to the Cloudflare ranges only (https://www.cloudflare.com/ips/, the same list as `trusted_proxies` in `proxy/Caddyfile`). If Cloudflare publishes new ranges, update both.
+- Client IP: Vercel sends the visitor in `X-Forwarded-For`, Cloudflare appends Vercel, Caddy appends Cloudflare. So `TRUST_PROXY_HOP_COUNT=3` in `.env`. Caddy drops `X-Forwarded-For` from anyone that is not Cloudflare.
+- Check from anywhere: `curl https://api.zenvyro.site:8443/health/ready`.
+- Ports 4000 (API) and 4100 (MCP) listen on localhost only and have no firewall rule (removed 23/12/2026). Only the proxy reaches them, over the compose network.
+
 ## Health endpoints
 
 - `GET /health/live`: the process answers. Used by the Docker healthcheck.
 - `GET /health/ready`: the API can reach the database (503 otherwise). Used by the deploy.
 
 They are not under `/api`, so the Vercel proxy does not expose them.
+
+## Shutdown
+
+On SIGTERM (every deploy, or `docker compose stop`) the API shuts down gracefully (`backend/src/lifecycle/gracefulShutdown.js`):
+
+1. `/health/ready` turns 503 (`"status": "stopping"`).
+2. New connections are refused and in-flight requests get up to 15 s to finish.
+3. Sockets are disconnected, so widgets and the staff app reconnect to the new container.
+4. Running jobs get 8 s to finish, and the rest go back to the queue at once.
+5. Telemetry is flushed and the database pool closed.
+
+If a step hangs, the process exits after 25 s, before Docker's `stop_grace_period` of 30 s.
 
 ## Monitoring
 

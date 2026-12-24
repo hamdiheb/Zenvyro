@@ -4,6 +4,7 @@ import { insertAiRun } from '../repositories/aiRunsRepository.js'
 import { createOpenRouterAdapter } from './adapters/openRouterAdapter.js'
 import { createMockAdapter } from './adapters/mockAdapter.js'
 import { createAiClient } from './createAiClient.js'
+import { createAiBudget } from './aiBudget.js'
 
 // The one entry point for business code: `import { completeJson } from '../ai/aiClient.js'`.
 // Nothing outside src/ai may import an adapter (tests/aiBoundary.test.js checks it).
@@ -22,6 +23,7 @@ export const aiClient = createAiClient({
   retry: aiConfig.retry,
   circuitBreaker: aiConfig.circuitBreaker,
   recordRun: (run) => insertAiRun(pool, run),
+  checkBudget: createAiBudget({ pool, limits: aiConfig.budget }).checkBudget,
 })
 
 export const { completeJson } = aiClient

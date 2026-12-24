@@ -5,6 +5,9 @@ import {
   signOutSession,
   acceptStaffInvitation,
 } from '../services/authenticationService.js'
+import { requestPasswordReset, resetPassword } from '../services/passwordResetService.js'
+
+const FORGOT_PASSWORD_MESSAGE = 'If this email has a Zenvyro account, a reset link is on its way.'
 
 function buildSessionCookieOptions() {
   return {
@@ -43,8 +46,29 @@ export function getCurrentUser(request, response) {
   response.status(200).json({ user: request.authenticatedUser, business: request.authenticatedBusiness })
 }
 
-export async function signOut(request, response) {
-  await signOutSession(request.sessionTokenHash)
-  response.clearCookie(environmentConfig.sessionCookieName, { path: '/' })
-  response.status(204).end()
+// Ends this session and closes its live sockets (#147). Other sessions of the same user stay signed in.
+export function createSignOutHandler({ realtimePublisher }) {
+  return async function signOut(request, response) {
+    await signOutSession(request.sessionTokenHash)
+    realtimePublisher.publish([{ type: 'session.ended', businessId: request.authenticatedUser.businessId, sessionId: request.sessionId }])
+    response.clearCookie(environmentConfig.sessionCookieName, { path: '/' })
+    response.status(204).end()
+  }
+}
+
+// Always 202 with the same message, whether or not the email has an account (#201).
+export async function forgotPassword(request, response) {
+  await requestPasswordReset(request.validatedBody)
+  response.status(202).json({ message: FORGOT_PASSWORD_MESSAGE })
+}
+
+// Sets the new password, ends every session of the user and closes their live sockets (#147). The user then
+// signs in with the new password; the reset link itself never signs anyone in.
+export function createResetPasswordHandler({ realtimePublisher }) {
+  return async function resetPasswordHandler(request, response) {
+    const { businessId, userId } = await resetPassword(request.validatedBody)
+    realtimePublisher.publish([{ type: 'user.sessions_ended', businessId, userId }])
+    response.clearCookie(environmentConfig.sessionCookieName, { path: '/' })
+    response.status(204).end()
+  }
 }

@@ -2,13 +2,15 @@ import express from 'express'
 import cors from 'cors'
 import cookieParser from 'cookie-parser'
 import { environmentConfig } from './config/environmentConfig.js'
-import { authenticationRoutes } from './routes/authenticationRoutes.js'
+import { createAuthenticationRoutes } from './routes/authenticationRoutes.js'
 import { createConversationsRoutes } from './routes/conversationsRoutes.js'
 import { createMessageDraftsRoutes } from './routes/messageDraftsRoutes.js'
 import { createMessageDraftsController } from './controllers/messageDraftsController.js'
 import { createWidgetRoutes } from './routes/widgetRoutes.js'
 import { labelsRoutes } from './routes/labelsRoutes.js'
-import { usersRoutes } from './routes/usersRoutes.js'
+import { createUsersRoutes } from './routes/usersRoutes.js'
+import { businessRoutes } from './routes/businessRoutes.js'
+import { customersRoutes, dataRequestsRoutes } from './routes/dataRequestsRoutes.js'
 import { businessRulesRoutes } from './routes/businessRulesRoutes.js'
 import { knowledgeArticlesRoutes } from './routes/knowledgeArticlesRoutes.js'
 import { businessSettingsRoutes } from './routes/businessSettingsRoutes.js'
@@ -17,11 +19,13 @@ import { errorHandlerMiddleware } from './middleware/errorHandlerMiddleware.js'
 import { requestIdMiddleware, REQUEST_ID_HEADER_NAME } from './middleware/requestIdMiddleware.js'
 import { ApplicationError } from './utils/applicationError.js'
 import { createHealthRoutes } from './routes/healthRoutes.js'
+import { createWebTelemetryRoutes } from './routes/webTelemetryRoutes.js'
 import { pool } from './db/databasePool.js'
 
-// Builds the whole HTTP app. The realtime publisher is the only thing a caller chooses: the server passes a
-// Socket.IO publisher, tests pass a no-op or a recording one. Each call returns a new, independent app.
-export function createApp({ realtimePublisher }) {
+// Builds the whole HTTP app. The server passes a Socket.IO publisher, tests pass a no-op or a recording one.
+// readiness (optional): turns /health/ready to 503 when a graceful shutdown starts (src/lifecycle/gracefulShutdown.js).
+// Each call returns a new, independent app.
+export function createApp({ realtimePublisher, readiness }) {
   const app = express()
 
   // Behind a load balancer, req.ip must be the visitor's address, not the proxy's (see TRUST_PROXY_HOP_COUNT).
@@ -31,7 +35,7 @@ export function createApp({ realtimePublisher }) {
   app.use(requestIdMiddleware)
 
   // Before CORS and body parsing: health checks come from the server itself, never from a browser.
-  app.use('/health', createHealthRoutes({ pool }))
+  app.use('/health', createHealthRoutes({ pool, readiness }))
 
   // The widget runs on other websites, so its routes accept any origin. They use a bearer token,
   // not the cookie, so no credentials are allowed. The staff allowlist below does not apply to them.
@@ -47,17 +51,21 @@ export function createApp({ realtimePublisher }) {
   app.use(express.json())
   app.use(cookieParser())
 
-  app.use('/api/authentication', authenticationRoutes)
+  app.use('/api/authentication', createAuthenticationRoutes({ realtimePublisher }))
   const draftsController = createMessageDraftsController({ realtimePublisher })
   app.use('/api/conversations', createConversationsRoutes({ realtimePublisher, draftsController }))
   app.use('/api/drafts', createMessageDraftsRoutes({ controller: draftsController }))
   app.use('/api/widget', createWidgetRoutes({ realtimePublisher }))
   app.use('/api/labels', labelsRoutes)
-  app.use('/api/users', usersRoutes)
+  app.use('/api/users', createUsersRoutes({ realtimePublisher }))
+  app.use('/api/business', businessRoutes)
+  app.use('/api/customers', customersRoutes)
+  app.use('/api/data-requests', dataRequestsRoutes)
   app.use('/api/business-rules', businessRulesRoutes)
   app.use('/api/knowledge-articles', knowledgeArticlesRoutes)
   app.use('/api/business-settings', businessSettingsRoutes)
   app.use('/api/business-config-versions', businessConfigVersionsRoutes)
+  app.use('/api/telemetry', createWebTelemetryRoutes())
 
   app.use((_request, _response, nextFunction) => {
     nextFunction(new ApplicationError(404, 'Route not found.'))

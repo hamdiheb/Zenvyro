@@ -53,9 +53,10 @@ export async function prepareTestDatabase() {
 }
 
 // Empties the tables the tests write to. Cascades to users, sessions, invitations and conversations.
-// jobs is listed too: platform jobs (business_id NULL) are not reached by the cascade.
+// jobs is listed too: platform jobs (business_id NULL) are not reached by the cascade. data_request_audit_log has
+// no foreign keys on purpose (#203), so it is listed as well.
 export async function clearTestDatabase() {
-  await pool.query('TRUNCATE TABLE businesses, jobs CASCADE')
+  await pool.query('TRUNCATE TABLE businesses, jobs, rate_limit_counters, data_request_audit_log CASCADE')
 }
 
 export async function closeTestDatabase() {

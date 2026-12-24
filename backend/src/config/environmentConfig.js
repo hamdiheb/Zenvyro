@@ -23,8 +23,63 @@ function parseModelList(value, fallbackModel) {
 // fallback chain: the first model is tried first. Free ':free' models are for development and CI only.
 const defaultModel = process.env.OPENROUTER_MODEL?.trim()
 
+function readPositiveInteger(name, fallback) {
+  const rawValue = process.env[name]
+  if (rawValue === undefined || rawValue.trim() === '') {
+    return fallback
+  }
+  const value = Number(rawValue)
+  if (!Number.isInteger(value) || value <= 0) {
+    throw new Error(`${name} must be a positive whole number, got "${rawValue}".`)
+  }
+  return value
+}
+
+function readEmailConfig() {
+  const resendApiKey = process.env.RESEND_API_KEY?.trim() ?? ''
+  const isResend = process.env.EMAIL_PROVIDER === 'resend'
+  if (isResend && !resendApiKey) {
+    throw new Error('EMAIL_PROVIDER is resend but RESEND_API_KEY is empty. Set the key or remove EMAIL_PROVIDER.')
+  }
+  return Object.freeze({
+    provider: isResend ? 'resend' : 'none',
+    resendApiKey,
+    resendBaseUrl: (process.env.RESEND_BASE_URL ?? 'https://api.resend.com').replace(/\/+$/, ''),
+    fromAddress: process.env.EMAIL_FROM?.trim() || 'Zenvyro <no-reply@zenvyro.site>',
+    replyToAddress: process.env.EMAIL_REPLY_TO?.trim() ?? '',
+  })
+}
+
+function readPasswordHashCost() {
+  const cost = readPositiveInteger('PASSWORD_HASH_COST', 12)
+  if (cost < 4 || cost > 15) {
+    throw new Error(`PASSWORD_HASH_COST must be between 4 and 15, got ${cost}.`)
+  }
+  return cost
+}
+
+// DATABASE_SSL: unset or 'false' for the database on the same Docker network; 'true' for a managed database
+// (certificate checked); 'no-verify' only for a managed database whose certificate cannot be checked.
+function readDatabaseSsl() {
+  const value = (process.env.DATABASE_SSL ?? 'false').trim()
+  if (value === 'true') return { rejectUnauthorized: true }
+  if (value === 'no-verify') return { rejectUnauthorized: false }
+  if (value === 'false') return false
+  throw new Error(`DATABASE_SSL must be true, no-verify or false, got "${value}".`)
+}
+
 export const environmentConfig = Object.freeze({
   databaseUrl,
+  // The connection pool (#178). See src/db/databasePool.js.
+  databasePool: Object.freeze({
+    maximumConnectionCount: readPositiveInteger('DATABASE_POOL_MAX', 20),
+    connectionTimeoutMilliseconds: readPositiveInteger('DATABASE_CONNECTION_TIMEOUT_MS', 5_000),
+    idleTimeoutMilliseconds: 30_000,
+    statementTimeoutMilliseconds: readPositiveInteger('DATABASE_STATEMENT_TIMEOUT_MS', 30_000),
+    idleInTransactionTimeoutMilliseconds: readPositiveInteger('DATABASE_IDLE_IN_TRANSACTION_TIMEOUT_MS', 60_000),
+    ssl: readDatabaseSsl(),
+    applicationName: 'zenvyro-backend',
+  }),
   nodeEnvironment,
   port: Number(process.env.PORT ?? 4000),
   corsAllowedOrigins,
@@ -32,7 +87,11 @@ export const environmentConfig = Object.freeze({
   staffAppBaseUrl: (process.env.STAFF_APP_BASE_URL ?? corsAllowedOrigins[0] ?? 'http://localhost:5173')
     .replace(/\/+$/, ''),
   invitationDurationSeconds: SEVEN_DAYS_IN_SECONDS,
+  // A password reset link works for one hour (#201).
+  passwordResetDurationSeconds: 60 * 60,
   sessionCookieName: 'zenvyro_session',
+  // bcrypt cost for new password hashes (#145). 12 in production; tests use 4 to stay fast.
+  passwordHashCost: readPasswordHashCost(),
   sessionDurationSeconds: THREE_DAYS_IN_SECONDS,
   sessionDurationMilliseconds: THREE_DAYS_IN_SECONDS * 1000,
   // Widget visitors keep their chat for longer than staff sessions, so they can come back to it.
@@ -48,6 +107,8 @@ export const environmentConfig = Object.freeze({
   isJobWorkerInProcess: process.env.JOB_WORKER_IN_PROCESS
     ? process.env.JOB_WORKER_IN_PROCESS === 'true'
     : nodeEnvironment !== 'production',
+  // Transactional email (#200, docs/email.md). Off unless EMAIL_PROVIDER=resend and RESEND_API_KEY are set.
+  emailConfig: readEmailConfig(),
   aiConfig: Object.freeze({
     // 'openrouter' calls the real provider. Anything else (default 'mock') uses the deterministic mock.
     provider: process.env.AI_PROVIDER === 'openrouter' ? 'openrouter' : 'mock',
@@ -61,5 +122,13 @@ export const environmentConfig = Object.freeze({
     timeoutInMillisecondsByTier: Object.freeze({ review: 12000, reply: 15000, summary: 15000 }),
     retry: Object.freeze({ maximumAttemptCount: 3, baseDelayInMilliseconds: 500, maximumDelayInMilliseconds: 10000 }),
     circuitBreaker: Object.freeze({ failureThreshold: 5, cooldownInMilliseconds: 30000 }),
+    // Spend limits (#146), in tokens (input + output) and calls. Starting values to tune against real usage;
+    // one business can be given its own token limits in business_ai_settings.
+    budget: Object.freeze({
+      businessDailyTokenLimit: readPositiveInteger('AI_BUSINESS_DAILY_TOKEN_LIMIT', 500_000),
+      businessMonthlyTokenLimit: readPositiveInteger('AI_BUSINESS_MONTHLY_TOKEN_LIMIT', 5_000_000),
+      businessCallsPerMinute: readPositiveInteger('AI_BUSINESS_CALLS_PER_MINUTE', 60),
+      platformDailyTokenLimit: readPositiveInteger('AI_PLATFORM_DAILY_TOKEN_LIMIT', 10_000_000),
+    }),
   }),
 })

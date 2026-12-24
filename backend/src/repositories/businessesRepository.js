@@ -1,4 +1,11 @@
 // SQL for the businesses table. The executor is either the pool or a transaction client.
+
+// The business as its owners and admins see it in the workspace settings (#199, #202). The previous widget key
+// itself is never returned, only until when it still works.
+const BUSINESS_PROFILE_COLUMNS_SQL = `id, name, slug, widget_key, allowed_widget_origins,
+  CASE WHEN previous_widget_key_expires_at > now() THEN previous_widget_key_expires_at END
+    AS previous_widget_key_expires_at`
+
 export async function insertBusiness(databaseExecutor, { name, slug, widgetKey }) {
   const result = await databaseExecutor.query(
     `INSERT INTO businesses (name, slug, widget_key)
@@ -11,19 +18,60 @@ export async function insertBusiness(databaseExecutor, { name, slug, widgetKey }
 
 export async function findBusinessById(databaseExecutor, businessId) {
   const result = await databaseExecutor.query(
-    `SELECT id, name, slug FROM businesses WHERE id = $1`,
+    `SELECT id, name, slug, deletion_due_at FROM businesses WHERE id = $1`,
     [businessId],
   )
   return result.rows[0] ?? null
 }
 
 // Looks up the business that owns a widget key. The widget key is public (it is in the embed code).
+// The key before the last rotation still matches until its grace period ends (#202).
 export async function findBusinessByWidgetKey(databaseExecutor, { widgetKey }) {
   const result = await databaseExecutor.query(
-    `SELECT id, name, slug, widget_key
+    `SELECT id, name, slug, widget_key, allowed_widget_origins, deletion_due_at
      FROM businesses
-     WHERE widget_key = $1`,
+     WHERE widget_key = $1
+        OR (previous_widget_key = $1 AND previous_widget_key_expires_at > now())`,
     [widgetKey],
+  )
+  return result.rows[0] ?? null
+}
+
+// The business as its owners and admins see it in the workspace settings (#199), widget key included.
+export async function findBusinessProfile(databaseExecutor, businessId) {
+  const result = await databaseExecutor.query(
+    `SELECT ${BUSINESS_PROFILE_COLUMNS_SQL} FROM businesses WHERE id = $1`,
+    [businessId],
+  )
+  return result.rows[0] ?? null
+}
+
+// Changes the name and/or the allowed widget origins; a null value leaves that field as it is.
+// The slug and the widget key stay, so installed widgets keep working.
+export async function updateBusinessSettings(databaseExecutor, { businessId, name = null, allowedWidgetOrigins = null }) {
+  const result = await databaseExecutor.query(
+    `UPDATE businesses
+     SET name = COALESCE($2, name),
+         allowed_widget_origins = COALESCE($3::text[], allowed_widget_origins),
+         updated_at = now()
+     WHERE id = $1
+     RETURNING ${BUSINESS_PROFILE_COLUMNS_SQL}`,
+    [businessId, name, allowedWidgetOrigins],
+  )
+  return result.rows[0] ?? null
+}
+
+// Replaces the widget key (#202). The old key keeps working for graceSeconds; an older previous key is dropped.
+export async function rotateBusinessWidgetKey(databaseExecutor, { businessId, newWidgetKey, graceSeconds }) {
+  const result = await databaseExecutor.query(
+    `UPDATE businesses
+     SET previous_widget_key = widget_key,
+         previous_widget_key_expires_at = now() + make_interval(secs => $3),
+         widget_key = $2,
+         updated_at = now()
+     WHERE id = $1
+     RETURNING ${BUSINESS_PROFILE_COLUMNS_SQL}`,
+    [businessId, newWidgetKey, graceSeconds],
   )
   return result.rows[0] ?? null
 }

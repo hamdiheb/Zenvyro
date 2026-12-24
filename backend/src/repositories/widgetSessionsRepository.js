@@ -25,7 +25,8 @@ export async function findLiveWidgetSessionByTokenHash(databaseExecutor, tokenHa
      FROM widget_sessions
      JOIN businesses ON businesses.id = widget_sessions.business_id
      WHERE widget_sessions.token_hash = $1
-       AND widget_sessions.expires_at > now()`,
+       AND widget_sessions.expires_at > now()
+       AND businesses.deletion_due_at IS NULL`,
     [tokenHash],
   )
   return result.rows[0] ?? null

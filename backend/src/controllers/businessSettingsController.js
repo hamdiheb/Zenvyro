@@ -3,6 +3,13 @@ import {
   replaceAiSettingsForBusiness,
   listConfigVersionsForBusiness,
 } from '../services/businessConfigService.js'
+import { getAiUsageForBusiness } from '../services/aiUsageService.js'
+
+// GET /api/business-settings/ai-usage (owners and admins): tokens and calls against the AI limits (#146).
+export async function getAiUsage(request, response) {
+  const usage = await getAiUsageForBusiness({ businessId: request.authenticatedUser.businessId })
+  response.status(200).json({ usage })
+}
 
 export async function getAiSettings(request, response) {
   const settings = await getAiSettingsForBusiness({ businessId: request.authenticatedUser.businessId })

@@ -16,6 +16,38 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4318
       OTEL_SERVICE_NAME: zenvyro-api
       OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=production,service.version=${DEPLOY_SHA:-unknown}
+      # Logged at start-up ("API started"): the deploy markers on the Grafana dashboards.
+      APP_VERSION: ${DEPLOY_SHA:-unknown}
+      # Website telemetry (Grafana Faro) is passed on to Alloy's Faro receiver, on the Docker network only.
+      FARO_RECEIVER_URL: http://alloy:12347/collect
+
+  # HTTPS proxy for api.zenvyro.site (proxy/Caddyfile, docs/deployment.md "HTTPS").
+  # Started by the deploy only when the Cloudflare Origin Certificate is in proxy/certs/ (profile "https").
+  proxy:
+    image: caddy:2.11.9-alpine
+    profiles: [https]
+    restart: always
+    ports:
+      - "8443:8443"
+    volumes:
+      - ./proxy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./proxy/certs:/certs:ro
+    depends_on:
+      - application
+
+  # Deletes pre-deploy database backups older than 30 days, every 6 hours (#203). A deleted customer or workspace
+  # is then gone from every backup within 30 days, even when there is no deploy for a long time.
+  # Started by every deploy (profile "maintenance").
+  backup-pruner:
+    image: alpine:3.22
+    profiles: [maintenance]
+    restart: always
+    command:
+      - sh
+      - -c
+      - while true; do find /backups -name 'pre-deploy-*.dump' -type f -mtime +29 -print -delete; sleep 21600; done
+    volumes:
+      - ./backups:/backups
 
   # Grafana Alloy: ships app telemetry, container logs, host and Postgres metrics to Grafana Cloud.
   # Started by the deploy only when GRAFANA_CLOUD_API_TOKEN is set in .env (profile "observability").

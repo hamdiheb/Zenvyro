@@ -6,6 +6,8 @@ import { DRAFT_REVIEW_QUEUE_NAME } from '../services/messageDraftsService.js'
 import { AUTOPILOT_REPLY_QUEUE_NAME } from '../services/conversationStateMachine.js'
 import { createDraftReviewQueue } from './draftReviewJob.js'
 import { createAutopilotReplyQueue } from './autopilotReplyJob.js'
+import { EMAIL_DELIVERY_QUEUE_NAME, createEmailDeliveryQueue } from '../email/emailDeliveryJob.js'
+import { WORKSPACE_DELETION_QUEUE_NAME, createWorkspaceDeletionQueue } from './workspaceDeletionJob.js'
 
 // The queues this application runs, by queue name. Each entry is a queue definition (see jobWorker.js):
 // { handle, concurrency, perBusinessConcurrency, timeoutMilliseconds, retryBaseDelayMilliseconds,
@@ -28,5 +30,7 @@ export function createJobHandlers({ realtimePublisher }) {
       retrieveKnowledge: retrieveKnowledgeArticles,
       realtimePublisher,
     }),
+    [EMAIL_DELIVERY_QUEUE_NAME]: createEmailDeliveryQueue(),
+    [WORKSPACE_DELETION_QUEUE_NAME]: createWorkspaceDeletionQueue(),
   }
 }

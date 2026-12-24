@@ -1,3 +1,4 @@
+import bcrypt from 'bcrypt'
 import request from 'supertest'
 import { app } from './helpers/testApp.js'
 import { pool } from '../src/db/databasePool.js'
@@ -10,7 +11,9 @@ import {
   createBusinessWithStaff,
   insertStaffMemberWithSession,
   countSessionsForUser,
+  TEST_PASSWORD,
 } from './helpers/staffTestHelper.js'
+import { sendApprovedStaffReply } from './helpers/draftTestHelper.js'
 
 const FORBIDDEN_MESSAGE = 'You do not have permission to do this.'
 
@@ -305,7 +308,7 @@ describe('PATCH /api/users/:userId', () => {
 })
 
 describe('DELETE /api/users/:userId', () => {
-  it('removes the staff member, ends their sessions and unassigns their conversations', async () => {
+  it('deactivates the staff member, ends their sessions and unassigns their conversations', async () => {
     const business = await createBusinessWithStaff('home')
     const targets = await createTargets(business.businessId, 'home')
     await pool.query('UPDATE conversations SET assigned_agent_id = $1 WHERE id = $2', [
@@ -316,8 +319,8 @@ describe('DELETE /api/users/:userId', () => {
     const response = await sendAs(business.admin, { method: 'delete', path: `/api/users/${business.agent.userId}` })
 
     expect(response.status).toBe(204)
-    const userResult = await pool.query('SELECT id FROM users WHERE id = $1', [business.agent.userId])
-    expect(userResult.rows).toHaveLength(0)
+    const userResult = await pool.query('SELECT deactivated_at FROM users WHERE id = $1', [business.agent.userId])
+    expect(userResult.rows[0].deactivated_at).not.toBeNull()
     expect(await countSessionsForUser(business.agent.userId)).toBe(0)
     const conversationResult = await pool.query('SELECT assigned_agent_id FROM conversations WHERE id = $1', [
       targets.conversationId,
@@ -325,6 +328,67 @@ describe('DELETE /api/users/:userId', () => {
     expect(conversationResult.rows[0].assigned_agent_id).toBeNull()
     const revokedResponse = await sendAs(business.agent, { method: 'get', path: '/api/users' })
     expect(revokedResponse.status).toBe(401)
+  })
+
+  // Regression for #175: removing anyone who had sent a reply failed with a 500 (foreign keys from messages).
+  it('removes an agent who sent an approved reply, and keeps the reply and its author', async () => {
+    const business = await createBusinessWithStaff('home')
+    const targets = await createTargets(business.businessId, 'home')
+    await pool.query('UPDATE conversations SET assigned_agent_id = $1 WHERE id = $2', [
+      business.agent.userId,
+      targets.conversationId,
+    ])
+    const approveResponse = await sendApprovedStaffReply(app, {
+      cookieHeader: business.agent.cookieHeader,
+      conversationId: targets.conversationId,
+      body: 'Your order ships tomorrow.',
+    })
+    expect(approveResponse.status).toBe(201)
+
+    const response = await sendAs(business.admin, { method: 'delete', path: `/api/users/${business.agent.userId}` })
+
+    expect(response.status).toBe(204)
+    const messageResult = await pool.query(
+      'SELECT body FROM messages WHERE conversation_id = $1 AND sender_user_id = $2',
+      [targets.conversationId, business.agent.userId],
+    )
+    expect(messageResult.rows).toEqual([{ body: 'Your order ships tomorrow.' }])
+  })
+
+  it('leaves the removed member out of the staff list and refuses their sign-in', async () => {
+    const business = await createBusinessWithStaff('home')
+    const passwordHash = await bcrypt.hash(TEST_PASSWORD, 4)
+    await pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [passwordHash, business.agent.userId])
+    const signInBody = { email: 'agent@home.test', password: TEST_PASSWORD }
+    expect((await request(app).post('/api/authentication/sign-in').send(signInBody)).status).toBe(200)
+
+    await sendAs(business.admin, { method: 'delete', path: `/api/users/${business.agent.userId}` })
+
+    const listResponse = await sendAs(business.admin, { method: 'get', path: '/api/users' })
+    expect(listResponse.body.users.map((user) => user.id)).not.toContain(business.agent.userId)
+    expect((await request(app).post('/api/authentication/sign-in').send(signInBody)).status).toBe(401)
+  })
+
+  it('lets the same email be invited again after removal', async () => {
+    const business = await createBusinessWithStaff('home')
+    await sendAs(business.admin, { method: 'delete', path: `/api/users/${business.agent.userId}` })
+
+    const response = await sendAs(business.admin, {
+      method: 'post',
+      path: '/api/users/invitations',
+      body: { email: 'agent@home.test', role: 'agent' },
+    })
+
+    expect(response.status).toBe(201)
+  })
+
+  it('answers 404 when the member was already removed', async () => {
+    const business = await createBusinessWithStaff('home')
+    await sendAs(business.admin, { method: 'delete', path: `/api/users/${business.agent.userId}` })
+
+    const response = await sendAs(business.admin, { method: 'delete', path: `/api/users/${business.agent.userId}` })
+
+    expect(response.status).toBe(404)
   })
 
   it('refuses to remove the owner', async () => {

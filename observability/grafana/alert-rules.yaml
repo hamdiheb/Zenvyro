@@ -53,7 +53,7 @@ groups:
 
       - alert: ZenvyroAiFailureRateHigh
         expr: |
-          sum(rate(zenvyro_ai_calls_total{status="failed"}[10m])) / sum(rate(zenvyro_ai_calls_total[10m])) > 0.2
+          sum(rate(zenvyro_ai_calls_total{status="failed"}[10m])) / sum(rate(zenvyro_ai_calls_total{status!="refused"}[10m])) > 0.2
         for: 10m
         labels: { severity: critical }
         annotations:
@@ -72,6 +72,12 @@ groups:
         labels: { severity: warning }
         annotations:
           summary: AI token use this hour is over 3x the same hour yesterday (possible abuse or a loop).
+
+      - alert: ZenvyroAiBudgetRefusals
+        expr: sum(increase(zenvyro_ai_calls_total{status="refused"}[15m])) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: AI calls were refused because a business or the platform reached its AI budget (#146). The logs say which business.
 
   - name: zenvyro-server
     rules:
@@ -95,3 +101,51 @@ groups:
         labels: { severity: critical }
         annotations:
           summary: Alloy cannot reach Postgres.
+
+  # Error-budget burn (multi-window, multi-burn-rate). Objectives match the SLO dashboard (build_dashboards.py):
+  # availability 99.5% and latency 95% under 1 s over 30 days. A burn rate of 1 spends the budget in exactly
+  # 30 days; 14.4 spends 2% of it in an hour, 6 spends 5% in six hours. The short window stops the alert
+  # soon after the problem ends.
+  - name: zenvyro-slo
+    rules:
+      - alert: ZenvyroAvailabilityBudgetFastBurn
+        expr: |
+          (
+            sum(rate(http_server_request_duration_seconds_count{job=~".*zenvyro-api", http_response_status_code=~"5.."}[1h]))
+              / sum(rate(http_server_request_duration_seconds_count{job=~".*zenvyro-api"}[1h])) > 14.4 * 0.005
+          ) and (
+            sum(rate(http_server_request_duration_seconds_count{job=~".*zenvyro-api", http_response_status_code=~"5.."}[5m]))
+              / sum(rate(http_server_request_duration_seconds_count{job=~".*zenvyro-api"}[5m])) > 14.4 * 0.005
+          )
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: The API is spending its 30-day availability error budget over 14 times too fast.
+
+      - alert: ZenvyroAvailabilityBudgetSlowBurn
+        expr: |
+          (
+            sum(rate(http_server_request_duration_seconds_count{job=~".*zenvyro-api", http_response_status_code=~"5.."}[6h]))
+              / sum(rate(http_server_request_duration_seconds_count{job=~".*zenvyro-api"}[6h])) > 6 * 0.005
+          ) and (
+            sum(rate(http_server_request_duration_seconds_count{job=~".*zenvyro-api", http_response_status_code=~"5.."}[30m]))
+              / sum(rate(http_server_request_duration_seconds_count{job=~".*zenvyro-api"}[30m])) > 6 * 0.005
+          )
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: The API is spending its availability error budget 6 times too fast (5% in six hours).
+
+      - alert: ZenvyroLatencyBudgetFastBurn
+        expr: |
+          (
+            1 - sum(rate(http_server_request_duration_seconds_bucket{job=~".*zenvyro-api", le=~"1|1.0"}[1h]))
+              / sum(rate(http_server_request_duration_seconds_count{job=~".*zenvyro-api"}[1h])) > 14.4 * 0.05
+          ) and (
+            1 - sum(rate(http_server_request_duration_seconds_bucket{job=~".*zenvyro-api", le=~"1|1.0"}[5m]))
+              / sum(rate(http_server_request_duration_seconds_count{job=~".*zenvyro-api"}[5m])) > 14.4 * 0.05
+          )
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: Too many API requests take over 1 s; the latency error budget is burning over 14 times too fast.

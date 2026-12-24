@@ -5,8 +5,8 @@ import { findLiveSessionByTokenHash } from '../repositories/sessionsRepository.j
 import { hashSessionToken } from '../services/sessionTokenService.js'
 
 // Checks the session cookie against a live row in the sessions table (not expired).
-// On success it sets request.authenticatedUser, request.authenticatedBusiness and request.sessionTokenHash
-// for the controller.
+// On success it sets request.authenticatedUser, request.authenticatedBusiness, request.sessionTokenHash and
+// request.sessionId for the controller.
 export async function requireSessionMiddleware(request, response, nextFunction) {
   const sessionToken = request.cookies?.[environmentConfig.sessionCookieName]
 
@@ -34,7 +34,10 @@ export async function requireSessionMiddleware(request, response, nextFunction) 
     id: sessionRow.business_id,
     name: sessionRow.business_name,
     slug: sessionRow.business_slug,
+    // Set while the workspace waits to be deleted (#203), so every staff member sees the notice.
+    deletionDueAt: sessionRow.business_deletion_due_at,
   }
   request.sessionTokenHash = sessionTokenHash
+  request.sessionId = sessionRow.session_id
   return nextFunction()
 }

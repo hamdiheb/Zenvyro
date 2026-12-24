@@ -1,4 +1,4 @@
-import bcrypt from 'bcryptjs'
+import bcrypt from 'bcrypt'
 import { randomBytes } from 'node:crypto'
 import { pool } from '../db/databasePool.js'
 import { runInTransaction } from '../db/runInTransaction.js'
@@ -16,10 +16,14 @@ import {
   claimOpenInvitation,
 } from '../repositories/userInvitationsRepository.js'
 import { OWNER_ROLE } from '../utils/userRoles.js'
+import { createWidgetKey } from '../utils/widgetKeys.js'
 import { generateSessionToken, hashSessionToken } from './sessionTokenService.js'
 
-const PASSWORD_HASH_COST = 12
-const EMAIL_UNIQUE_CONSTRAINT_NAME = 'users_email_key'
+// Native bcrypt hashes on the libuv thread pool, so a sign-in does not block the event loop (#145).
+// Hashes made earlier by bcryptjs ($2a$/$2b$) verify unchanged.
+const PASSWORD_HASH_COST = environmentConfig.passwordHashCost
+// Unique among active users only (migration 014, #175).
+const EMAIL_UNIQUE_CONSTRAINT_NAME = 'users_active_email_key'
 const UNIQUE_VIOLATION_CODE = '23505'
 const INVALID_CREDENTIALS_MESSAGE = 'Email or password is incorrect.'
 const INVALID_INVITATION_MESSAGE = 'This invitation link is invalid, already used or expired.'
@@ -34,10 +38,6 @@ function createBusinessSlug(businessName) {
     .replace(/^-+|-+$/g, '')
   // A random suffix keeps two businesses with the same name from colliding on the unique slug.
   return `${readableSlug || 'business'}-${randomBytes(3).toString('hex')}`
-}
-
-function createWidgetKey() {
-  return `wk_${randomBytes(16).toString('hex')}`
 }
 
 function toPublicUser(userRow) {
@@ -83,7 +83,7 @@ export async function signUpBusinessOwner({ businessName, name, email, password 
 
       return {
         user: toPublicUser(userRow),
-        business: { id: businessRow.id, name: businessRow.name, slug: businessRow.slug },
+        business: { id: businessRow.id, name: businessRow.name, slug: businessRow.slug, deletionDueAt: null },
         sessionToken,
       }
     })
@@ -108,7 +108,12 @@ export async function signInUser({ email, password }) {
   const sessionToken = await createSessionForUser(pool, userRow.id)
   return {
     user: toPublicUser(userRow),
-    business: { id: userRow.business_id, name: userRow.business_name, slug: userRow.business_slug },
+    business: {
+      id: userRow.business_id,
+      name: userRow.business_name,
+      slug: userRow.business_slug,
+      deletionDueAt: userRow.business_deletion_due_at,
+    },
     sessionToken,
   }
 }
@@ -143,7 +148,12 @@ export async function acceptStaffInvitation({ token, name, password }) {
 
       return {
         user: toPublicUser(userRow),
-        business: { id: businessRow.id, name: businessRow.name, slug: businessRow.slug },
+        business: {
+          id: businessRow.id,
+          name: businessRow.name,
+          slug: businessRow.slug,
+          deletionDueAt: businessRow.deletion_due_at,
+        },
         sessionToken,
       }
     })

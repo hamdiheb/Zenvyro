@@ -162,8 +162,17 @@ export async function reapExpiredJobs(databaseExecutor) {
          last_error = $1,
          locked_by = NULL, locked_until = NULL, lease_token = NULL
      WHERE status = 'running' AND locked_until < now()
-     RETURNING id, queue_name, status`,
+     RETURNING ${JOB_COLUMNS_SQL}`,
     [LEASE_EXPIRED_ERROR_MESSAGE],
   )
   return result.rows
+}
+
+// Replaces a job's payload with a small marker, for jobs whose payload holds secrets or personal data
+// (an email's link and recipient). Called once the job no longer needs it: after success or final failure.
+export async function redactJobPayload(databaseExecutor, { jobId, keptPayload }) {
+  await databaseExecutor.query(
+    `UPDATE jobs SET payload = $2::jsonb WHERE id = $1`,
+    [jobId, JSON.stringify({ ...keptPayload, isRedacted: true })],
+  )
 }

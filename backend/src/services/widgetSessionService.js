@@ -2,6 +2,7 @@ import { pool } from '../db/databasePool.js'
 import { environmentConfig } from '../config/environmentConfig.js'
 import { ApplicationError } from '../utils/applicationError.js'
 import { findBusinessByWidgetKey } from '../repositories/businessesRepository.js'
+import { isEmbedOriginAllowed } from '../utils/widgetOrigins.js'
 import { insertCustomer } from '../repositories/customersRepository.js'
 import {
   insertConversation,
@@ -20,6 +21,8 @@ import {
 import { generateSessionToken, hashSessionToken } from './sessionTokenService.js'
 
 const INVALID_WIDGET_KEY_MESSAGE = 'The widget key is not valid.'
+const ORIGIN_NOT_ALLOWED_MESSAGE = 'This chat is not available on this website.'
+const BUSINESS_CLOSING_MESSAGE = 'This chat is not available right now.'
 const DEFAULT_VISITOR_NAME = 'Website visitor'
 const SESSION_NOT_STARTED_MESSAGE = 'The chat could not be started. Please try again.'
 const MESSAGE_NOT_SENT_MESSAGE = 'Your message could not be sent. Please try again.'
@@ -30,10 +33,25 @@ const VISITOR_SENDER_TYPE = 'customer'
 // The widget key identifies the business. It is public, so it grants only this one-visitor session.
 // The visitor's origin is looked up before the transaction opens, so no database lock waits on the network.
 // The new conversation is announced to the business's inbox. The visitor is not in that room yet.
-export async function startWidgetSessionForWidgetKey({ widgetKey, visitorName, visitorEmail, ipAddress, realtimePublisher }) {
+// embedOrigin: the website the widget runs on, checked against the business's allowed list (#202).
+export async function startWidgetSessionForWidgetKey({
+  widgetKey,
+  embedOrigin = null,
+  visitorName,
+  visitorEmail,
+  ipAddress,
+  realtimePublisher,
+}) {
   const businessRow = await findBusinessByWidgetKey(pool, { widgetKey })
   if (!businessRow) {
     throw new ApplicationError(401, INVALID_WIDGET_KEY_MESSAGE)
+  }
+  // A workspace waiting to be deleted (#203) takes no new chats.
+  if (businessRow.deletion_due_at) {
+    throw new ApplicationError(403, BUSINESS_CLOSING_MESSAGE)
+  }
+  if (!isEmbedOriginAllowed({ allowedOrigins: businessRow.allowed_widget_origins, embedOrigin })) {
+    throw new ApplicationError(403, ORIGIN_NOT_ALLOWED_MESSAGE)
   }
   const visitorOrigin = await detectOriginForIpAddress(ipAddress)
 

@@ -1,3 +1,6 @@
+/* Inter is served from our own origin (#160): a font host would see the IP of every visitor, including those of the
+   websites that embed the widget. Do not add fonts or styles from another host. */
+@import '@fontsource-variable/inter';
 @import './designTokens.css';
 
 *,

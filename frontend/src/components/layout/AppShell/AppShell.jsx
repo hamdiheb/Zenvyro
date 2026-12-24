@@ -5,6 +5,7 @@ import { Avatar } from '../../ui/Avatar'
 import { Navbar } from '../Navbar'
 import { Sidebar } from '../Sidebar'
 import { WorkspaceDeletionBanner } from '../WorkspaceDeletionBanner'
+import { EmailVerificationBanner } from '../EmailVerificationBanner'
 import styles from './AppShell.module.css'
 
 const SIDEBAR_COLLAPSED_STORAGE_KEY = 'zenvyro.isSidebarCollapsed'
@@ -60,6 +61,10 @@ export function AppShell({ title, subtitle = '', navbarActions = null, isBodyFlu
             </>
           }
         />
+        {/* null means not confirmed; undefined means an older API that does not report it (#205). */}
+        {currentUser && currentUser.emailVerifiedAt === null && (
+          <EmailVerificationBanner email={currentUser.email} isOwner={currentUser.role === 'owner'} />
+        )}
         {workspaceDeletionDueAt && (
           <WorkspaceDeletionBanner deletionDueAt={workspaceDeletionDueAt} isOwner={currentUser?.role === 'owner'} />
         )}

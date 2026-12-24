@@ -35,3 +35,13 @@ export function requestPasswordReset({ email }) {
 export function resetPassword({ token, password }) {
   return requestJson(`${AUTHENTICATION_BASE_PATH}/reset-password`, { method: 'POST', body: { token, password } })
 }
+
+// Confirms an email address with the token from a verify link (#205). No session needed. Returns { emailVerifiedAt }.
+export function verifyEmail({ token }) {
+  return requestJson(`${AUTHENTICATION_BASE_PATH}/verify-email`, { method: 'POST', body: { token } })
+}
+
+// Sends the signed-in user a new verify link (#205). 409 once confirmed, 429 after 3 in an hour.
+export function resendVerificationEmail() {
+  return requestJson(`${AUTHENTICATION_BASE_PATH}/verification-email`, { method: 'POST' })
+}

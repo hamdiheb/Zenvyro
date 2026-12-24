@@ -29,6 +29,7 @@ export async function requireSessionMiddleware(request, response, nextFunction) 
     name: sessionRow.name,
     email: sessionRow.email,
     role: sessionRow.role,
+    emailVerifiedAt: sessionRow.email_verified_at,
   }
   request.authenticatedBusiness = {
     id: sessionRow.business_id,

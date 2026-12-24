@@ -44,3 +44,13 @@ Resend (Resend, Inc.) receives each recipient's email address and the email cont
 
 - Resend dashboard, **Emails**: every message and its status (delivered, bounced).
 - Database: `SELECT id, status, attempt_count, last_error FROM jobs WHERE queue_name = 'email_delivery' ORDER BY created_at DESC LIMIT 20;`
+
+## Email verification (#205)
+
+- A new owner gets an `emailVerification` email at sign-up with a link to `/verify-email#token=...`. The link works once, for 24 hours. A signed-in user can ask for a new one (`POST /api/authentication/verification-email`, 3 per hour), which makes the old link stop working.
+- `POST /api/authentication/verify-email` with `{ token }` confirms the address. It needs no session, so the link works in any browser.
+- These also count as proof of the address: accepting an invitation that was emailed (`user_invitations.is_emailed`), and resetting the password.
+- **Until the owner confirms**, the widget refuses new chats (403) and AI mode cannot be switched on: neither the AI default mode nor hand-to-AI on a conversation. Staff can still sign in and set everything else up. `GET /api/business` returns `isOwnerEmailVerified`.
+- **A sign-up still unconfirmed after 7 days** is deleted with its workspace by the `workspace_deletion` sweep. This frees the email address. The audit log records the reason (`email_not_verified`).
+- **Email off** (`EMAIL_PROVIDER` unset, for example in development): accounts are verified at once, because no link could arrive.
+- **Existing accounts:** accounts that existed before migration 020 count as verified. A workspace with no owner account, like the seeded demo business, also counts as verified.

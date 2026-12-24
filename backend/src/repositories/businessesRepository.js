@@ -4,7 +4,11 @@
 // itself is never returned, only until when it still works.
 const BUSINESS_PROFILE_COLUMNS_SQL = `id, name, slug, widget_key, allowed_widget_origins,
   CASE WHEN previous_widget_key_expires_at > now() THEN previous_widget_key_expires_at END
-    AS previous_widget_key_expires_at`
+    AS previous_widget_key_expires_at,
+  NOT EXISTS (
+         SELECT 1 FROM users
+         WHERE users.business_id = businesses.id AND users.role = 'owner' AND users.email_verified_at IS NULL
+       ) AS is_owner_email_verified`
 
 export async function insertBusiness(databaseExecutor, { name, slug, widgetKey }) {
   const result = await databaseExecutor.query(
@@ -28,7 +32,11 @@ export async function findBusinessById(databaseExecutor, businessId) {
 // The key before the last rotation still matches until its grace period ends (#202).
 export async function findBusinessByWidgetKey(databaseExecutor, { widgetKey }) {
   const result = await databaseExecutor.query(
-    `SELECT id, name, slug, widget_key, allowed_widget_origins, deletion_due_at
+    `SELECT id, name, slug, widget_key, allowed_widget_origins, deletion_due_at,
+       NOT EXISTS (
+         SELECT 1 FROM users
+         WHERE users.business_id = businesses.id AND users.role = 'owner' AND users.email_verified_at IS NULL
+       ) AS is_owner_email_verified
      FROM businesses
      WHERE widget_key = $1
         OR (previous_widget_key = $1 AND previous_widget_key_expires_at > now())`,

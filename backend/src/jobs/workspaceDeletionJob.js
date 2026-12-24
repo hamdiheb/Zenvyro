@@ -5,6 +5,8 @@ import { PermanentJobError } from './jobWorker.js'
 import { isValidUuid } from '../utils/inputValidation.js'
 import { logger as applicationLogger } from '../observability/logger.js'
 import { DATA_REQUEST_AUDIT_RETENTION_SECONDS } from '../services/dataRequestsService.js'
+import { UNVERIFIED_SIGN_UP_LIFETIME_SECONDS } from '../services/emailVerificationService.js'
+import { findBusinessIdsWithStaleUnverifiedOwner } from '../repositories/usersRepository.js'
 import {
   countBusinessData,
   deleteBusiness,
@@ -12,11 +14,14 @@ import {
   findBusinessIdsDueForDeletion,
   insertDataRequestAudit,
   lockBusinessDueForDeletion,
+  scheduleBusinessDeletion,
 } from '../repositories/dataRequestsRepository.js'
 
 // The workspace_deletion queue (#203). Its sweep runs every few minutes and:
-//   1. enqueues one job per workspace whose 14-day waiting period is over, and
-//   2. deletes audit log rows older than 2 years.
+//   1. schedules the deletion, due at once, of every workspace whose owner signed up more than 7 days ago and
+//      never confirmed their email (#205), which frees the email,
+//   2. enqueues one job per workspace whose waiting period is over, and
+//   3. deletes audit log rows older than 2 years.
 // The job deletes the workspace in one transaction, after checking it is still due (the owner may have cancelled),
 // and writes a 'workspace_deleted' audit row that outlives it.
 //
@@ -63,7 +68,28 @@ export function createWorkspaceDeletionQueue({ databaseExecutor = pool, logger =
     }
   }
 
+  async function scheduleUnverifiedSignUps() {
+    const staleBusinessIds = await findBusinessIdsWithStaleUnverifiedOwner(databaseExecutor, {
+      olderThanSeconds: UNVERIFIED_SIGN_UP_LIFETIME_SECONDS,
+      maximumCount: SWEEP_BATCH_SIZE,
+    })
+    for (const businessId of staleBusinessIds) {
+      await runInTransaction(async (client) => {
+        const scheduledRow = await scheduleBusinessDeletion(client, { businessId, waitSeconds: 0 })
+        if (scheduledRow) {
+          await insertDataRequestAudit(client, {
+            businessId,
+            action: 'workspace_deletion_scheduled',
+            details: { reason: 'email_not_verified', deletionDueAt: scheduledRow.deletion_due_at },
+          })
+        }
+      })
+      logger.info('Unverified sign-up scheduled for deletion', { businessId })
+    }
+  }
+
   async function sweep() {
+    await scheduleUnverifiedSignUps()
     const dueBusinessIds = await findBusinessIdsDueForDeletion(databaseExecutor, { maximumCount: SWEEP_BATCH_SIZE })
     for (const businessId of dueBusinessIds) {
       await enqueueJob(databaseExecutor, {

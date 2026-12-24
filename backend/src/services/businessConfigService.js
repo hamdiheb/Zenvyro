@@ -1,4 +1,5 @@
 import { pool } from '../db/databasePool.js'
+import { requireVerifiedWorkspace } from './emailVerificationService.js'
 import { runInTransaction } from '../db/runInTransaction.js'
 import { ApplicationError } from '../utils/applicationError.js'
 import { DEFAULT_AI_SETTINGS } from '../utils/businessConfigValues.js'
@@ -121,8 +122,11 @@ export async function getAiSettingsForBusiness({ businessId }) {
   return toPublicAiSettings(settingsRow)
 }
 
-// Replaces every setting and writes a new config version.
+// Replaces every setting and writes a new config version. AI as the default mode needs a verified workspace (#205).
 export async function replaceAiSettingsForBusiness({ businessId, staffUserId, settings }) {
+  if (settings.defaultMode === 'ai') {
+    await requireVerifiedWorkspace(pool, { businessId })
+  }
   const { changeResult, versionRow } = await saveConfigChange({
     businessId,
     staffUserId,

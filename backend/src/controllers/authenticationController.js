@@ -6,6 +6,7 @@ import {
   acceptStaffInvitation,
 } from '../services/authenticationService.js'
 import { requestPasswordReset, resetPassword } from '../services/passwordResetService.js'
+import { resendVerificationEmail, verifyEmail } from '../services/emailVerificationService.js'
 
 const FORGOT_PASSWORD_MESSAGE = 'If this email has a Zenvyro account, a reset link is on its way.'
 
@@ -71,4 +72,19 @@ export function createResetPasswordHandler({ realtimePublisher }) {
     response.clearCookie(environmentConfig.sessionCookieName, { path: '/' })
     response.status(204).end()
   }
+}
+
+// Public (#205): the token in the link is the credential, so it works in any browser. Returns { emailVerifiedAt }.
+export async function confirmEmail(request, response) {
+  const { emailVerifiedAt } = await verifyEmail({ token: request.validatedBody.token })
+  response.status(200).json({ emailVerifiedAt })
+}
+
+// Sends a new verify link to the signed-in user (#205).
+export async function sendVerificationEmail(request, response) {
+  await resendVerificationEmail({
+    businessId: request.authenticatedUser.businessId,
+    userId: request.authenticatedUser.id,
+  })
+  response.status(202).json({ message: 'A new confirmation link is on its way.' })
 }

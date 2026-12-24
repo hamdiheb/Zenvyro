@@ -142,7 +142,11 @@ describe('POST /api/users/invitations', () => {
 
     expect(response.status).toBe(201)
     expect(response.body).not.toHaveProperty('invitationLink')
-    const jobResult = await pool.query('SELECT * FROM jobs WHERE queue_name = $1', [EMAIL_DELIVERY_QUEUE_NAME])
+    // Sign-up also queued the owner's email verification (#205); this test is about the invitation.
+    const jobResult = await pool.query(
+      `SELECT * FROM jobs WHERE queue_name = $1 AND payload->>'template' = 'invitation'`,
+      [EMAIL_DELIVERY_QUEUE_NAME],
+    )
     expect(jobResult.rows).toHaveLength(1)
     const job = toJob(jobResult.rows[0])
     expect(job.businessId).toBe(business.businessId)

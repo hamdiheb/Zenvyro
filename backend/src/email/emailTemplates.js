@@ -65,12 +65,15 @@ const TEMPLATES = Object.freeze({
       footer: 'If you did not ask for this, ignore this email: your password stays the same.',
     }),
   }),
-  // data: { verificationLink }
-  emailVerification: ({ verificationLink }) => ({
+  // data: { verificationLink, expiresInHours, deleteAfterDays }
+  emailVerification: ({ verificationLink, expiresInHours = 24, deleteAfterDays = 7 }) => ({
     subject: `Confirm your email for ${PRODUCT_NAME}`,
     ...renderLayout({
       heading: 'Confirm your email address',
-      paragraphs: [`Confirm this address to finish setting up your ${PRODUCT_NAME} account.`],
+      paragraphs: [
+        `Confirm this address to finish setting up your ${PRODUCT_NAME} account. Until you do, your chat widget and AI replies stay off.`,
+        `The link works for ${expiresInHours} hours. An account that is not confirmed within ${deleteAfterDays} days is deleted.`,
+      ],
       buttonLabel: 'Confirm email',
       buttonLink: verificationLink,
       footer: 'If you did not create an account, you can ignore this email.',

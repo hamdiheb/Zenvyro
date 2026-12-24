@@ -1,0 +1,33 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; overflow: hidden; font-family: "Inter", sans-serif; background: #0b0c14; }
+    #s6-glow { position: absolute; inset: 0; background: radial-gradient(ellipse 65% 50% at 50% 50%, rgba(91, 91, 246, 0.18) 0%, rgba(11, 12, 20, 0) 72%); }
+    #s6-grid { position: absolute; left: 200px; right: 200px; top: 250px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 30px; }
+    .s6-card { height: 500px; padding: 40px 34px; border-radius: 28px; background: #171930; border: 1.5px solid rgba(167, 139, 250, 0.28); }
+    .s6-icon { width: 76px; height: 76px; border-radius: 22px; display: grid; place-items: center; background: linear-gradient(135deg, #5b5bf6, #a78bfa); color: #ffffff; font-size: 36px; font-weight: 700; }
+    .s6-card h3 { margin-top: 34px; font-size: 38px; line-height: 1.12; font-weight: 700; letter-spacing: -0.02em; color: #ffffff; }
+    .s6-card p { margin-top: 18px; font-size: 29px; line-height: 1.4; color: #c9cbe0; }
+    #s6-stack { position: absolute; left: 0; right: 0; top: 820px; text-align: center; font-size: 30px; color: #9a9db0; letter-spacing: 0.02em; }
+    #s6-stack b { color: #e7e8f0; font-weight: 700; }
+  </style>
+  <div id="root" data-composition-id="s6" data-width="1920" data-height="1080">
+    <div id="s6-glow"></div>
+    <div id="s6-grid" data-hold="true">
+      <div class="s6-card" id="s6-card-1"><div class="s6-icon">§</div><h3>Business rules</h3><p>Write your policies in plain language.</p></div>
+      <div class="s6-card" id="s6-card-2"><div class="s6-icon">✓</div><h3>Full audit trail</h3><p>Who took over, who handed back, who approved what, and when.</p></div>
+      <div class="s6-card" id="s6-card-3"><div class="s6-icon">⇄</div><h3>Shared inbox</h3><p>Mine, Unassigned and All views, labels, assignment, live updates.</p></div>
+      <div class="s6-card" id="s6-card-4"><div class="s6-icon">↺</div><h3>Versioned AI settings</h3><p>Every change to rules and tone is saved as a version you can review.</p></div>
+    </div>
+    <div id="s6-stack">Built with <b>React</b> · <b>Node.js</b> · <b>Express</b> · <b>PostgreSQL</b> · <b>Socket.IO</b> · <b>MCP</b></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    // Four cards, quick in (0.5 s apart), then all held together for reading.
+    [["#s6-card-1", 0.2], ["#s6-card-2", 0.7], ["#s6-card-3", 1.2], ["#s6-card-4", 1.7]].forEach(([selector, time]) => {
+      tl.fromTo(selector, { opacity: 0, y: 70, filter: "blur(8px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.6, ease: "expo.out" }, time);
+    });
+    tl.fromTo("#s6-stack", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.25, ease: "power2.out" }, 2.6);
+    tl.to(["#s6-grid", "#s6-stack"], { opacity: 0, scale: 0.94, filter: "blur(10px)", duration: 0.3, ease: "power3.in" }, 6.15);
+    window.__timelines["s6"] = tl;
+  </script>
+</template>

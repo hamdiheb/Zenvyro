@@ -1,34 +1,53 @@
-# Zenvyro promo videos
+# Zenvyro promo video
 
-Promo videos for Zenvyro, built with [Remotion](https://www.remotion.dev) (videos written in React). The plan, script and storyboard are in [SCRIPT.md](SCRIPT.md).
+A 52 second narrated launch video for LinkedIn, made with the [brag](https://github.com/latent-spaces/brag) skill workflow and rendered with [Hyperframes](https://github.com/heygen-com/hyperframes) (HTML and GSAP rendered to MP4).
 
-## Run
+| File | What |
+|---|---|
+| `brag-output/brag-plan.md` | The plan: angle, hook, storyboard, voiceover script, audio direction |
+| `brag-output/composition-brief.md` | The brief handed to Hyperframes |
+| `brag-output/composition/` | The video itself: `index.html` (timing, music, voice, sound) and one file per scene in `compositions/` |
+| `brag-output/share-copy.txt` | The caption to post with the video |
+| `brag-output/share-copy-variants.md` | A longer LinkedIn post |
+
+## Render
+
+Needs Node 22+, FFmpeg and Chrome (Hyperframes downloads its own headless Chrome on first render). Telemetry is switched off with the two variables below.
 
 ```bash
-cd promo
-npm install
-npm run studio          # live preview in the browser
-npm run render:opening  # renders out/opening.mp4
-npx remotion still src/index.js Opening out/frame.png --frame=200   # one frame, for quick checks
+cd promo/brag-output/composition
+export HYPERFRAMES_NO_TELEMETRY=1 DO_NOT_TRACK=1
+npx -y hyperframes@0.10.68 check                                   # the gate: must pass with 0 errors
+npx -y hyperframes@0.10.68 preview                                 # live preview in the browser
+npx -y hyperframes@0.10.68 render --quality delivery -o ../brag.mp4
 ```
 
-Rendering runs on the CPU. `--concurrency=4` keeps memory use reasonable on a 16 GB laptop.
+Then, from `promo/brag-output`, pick the poster frame and bake it in as frame 0 (the thumbnail social players show), normalising loudness for social feeds:
 
-## What is here
+```bash
+ffmpeg -y -ss 25.0 -i brag.mp4 -frames:v 1 -q:v 2 brag.jpg
+ffmpeg -y -i brag.mp4 -i brag.jpg \
+  -filter_complex "[0:v][1:v]overlay=0:0:enable='eq(n,0)'[v];[0:a]loudnorm=I=-16:TP=-1.5:LRA=11[a]" \
+  -map "[v]" -map "[a]" -c:v libx264 -crf 18 -preset slow -pix_fmt yuv420p \
+  -c:a aac -b:a 192k -ar 48000 -movflags +faststart brag.poster.mp4 && mv brag.poster.mp4 brag.mp4
+```
 
-| Path | What |
-|---|---|
-| `src/Opening.jsx` | Scenes 1 to 4 in order (40 s) |
-| `src/scenes/ColdOpen.jsx` | Scene 1: the risky promise is typed, cracks and is stamped SENT |
-| `src/scenes/Headline.jsx` | Scene 2: the public Air Canada chatbot case |
-| `src/scenes/Problem.jsx` | Scene 3: grammar check versus promise check, then the labelled example maths |
-| `src/scenes/LogoReveal.jsx` | Scene 4: the red underline draws the Zenvyro "Z", then the tagline |
-| `src/components/DarkStage.jsx` | Shared cinematic background (glow, dust, grain, vignette) |
-| `src/theme.js` | Colours from the app's design tokens, fonts, video size |
+## Voice
 
-Rendered videos go to `out/` and raw screen recordings to `captures/`. Both are git-ignored.
+The narration is generated locally with Kokoro (voice `am_michael`, male, American) through `hyperframes tts`. To regenerate a line, install Kokoro in a virtual environment and point Hyperframes at it:
 
-## Rules for content
+```bash
+python3 -m venv ~/.local/share/kokoro-venv
+~/.local/share/kokoro-venv/bin/pip install kokoro-onnx soundfile
+export HYPERFRAMES_PYTHON=~/.local/share/kokoro-venv/bin/python
+npx -y hyperframes@0.10.68 tts --voice am_michael --output assets/voice/s3.wav -- "Zenvyro checks every message before your customer sees it."
+```
 
-- No real customer, visitor or staff data on screen. Demo businesses only.
-- Numbers on screen are either the public case, measured on the real product, or labelled "Example".
+If a line's length changes, update its `data-duration` in `index.html` and the scene timings.
+
+## Credits and rules
+
+- Music: "Happy Beats / Business Moves Vol. 12" by Sascha Ende, ende.app, CC BY 4.0. The credit must go with the post (it is in `share-copy.txt`).
+- Sound effects: Kenney.nl and unicae_games, CC0.
+- All conversations on screen are fictional sample data (Acme Shoes is the demo store). No real customer, visitor or staff data.
+- Every product claim on screen is quoted from the app's own copy.

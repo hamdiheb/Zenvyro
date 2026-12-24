@@ -1,0 +1,79 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; overflow: hidden; font-family: "Inter", sans-serif; background: #0b0c14; }
+    #s1-glow { position: absolute; inset: 0; background: radial-gradient(ellipse 60% 55% at 50% 52%, rgba(91, 91, 246, 0.22) 0%, rgba(11, 12, 20, 0) 70%); }
+    #s1-camera { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 40px; }
+    #s1-customer { align-self: center; width: 1240px; display: flex; flex-direction: column; gap: 14px; }
+    .s1-meta { font-size: 28px; color: #9a9db0; font-weight: 400; }
+    .s1-meta b { color: #e7e8f0; font-weight: 700; }
+    #s1-customer-bubble { max-width: 900px; padding: 26px 34px; border-radius: 28px; border-bottom-left-radius: 8px; background: #f1f2f7; color: #1b1d29; font-size: 36px; line-height: 1.35; }
+    #s1-composer { width: 1240px; border-radius: 26px; background: #ffffff; box-shadow: 0 40px 120px rgba(0, 0, 0, 0.55); overflow: hidden; }
+    #s1-tabs { display: flex; gap: 10px; padding: 20px 28px 0; }
+    .s1-tab { padding: 10px 20px; border-radius: 999px; font-size: 28px; font-weight: 700; color: #6b6f85; background: #f5f6fb; }
+    .s1-tab.is-active { color: #ffffff; background: #5b5bf6; }
+    #s1-field { min-height: 190px; padding: 28px 32px 18px; font-size: 54px; line-height: 1.3; font-weight: 700; color: #1b1d29; letter-spacing: -0.01em; }
+    #s1-placeholder { color: #a3a6b8; font-weight: 400; font-size: 40px; }
+    .s1-ch { display: none; }
+    #s1-risky { background-image: linear-gradient(#ef4444, #ef4444); background-repeat: no-repeat; background-position: 0 100%; background-size: 0% 6px; padding-bottom: 4px; }
+    #s1-caret { display: inline-block; width: 4px; height: 56px; margin-left: 4px; vertical-align: -6px; background: #5b5bf6; }
+    #s1-footer { display: flex; align-items: center; justify-content: space-between; padding: 18px 32px 24px; border-top: 1.5px solid #e7e8f0; }
+    #s1-hint { font-size: 28px; color: #6b6f85; padding: 8px 16px; border-radius: 12px; }
+    #s1-hint b { color: #1b1d29; }
+    #s1-review { padding: 14px 26px; border-radius: 14px; background: #5b5bf6; color: #fff; font-size: 28px; font-weight: 700; }
+    #s1-cursor { position: absolute; left: 0; top: 0; width: 44px; height: 44px; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.5)); }
+  </style>
+  <div id="root" data-composition-id="s1" data-width="1920" data-height="1080">
+    <div id="s1-glow"></div>
+    <div id="s1-camera">
+      <div id="s1-customer">
+        <div class="s1-meta"><b>Customer</b> · Acme Shoes · 23:48</div>
+        <div id="s1-customer-bubble">Hi, my order still hasn't arrived and I'd like my money back.</div>
+      </div>
+      <div id="s1-composer">
+        <div id="s1-tabs"><span class="s1-tab is-active">Reply to customer</span><span class="s1-tab">Private note</span></div>
+        <div id="s1-field"><span id="s1-placeholder">Write a reply to the customer…</span><span id="s1-typed"><span class="s1-plain">Don't worry, we'll </span><span id="s1-risky">definitely refund you tomorrow</span><span class="s1-plain">.</span></span><span id="s1-caret"></span></div>
+        <div id="s1-footer"><span id="s1-hint"><b>Enter</b> to review</span><span id="s1-review">Review</span></div>
+      </div>
+    </div>
+    <svg id="s1-cursor" viewBox="0 0 24 24"><path d="M4 2l15 11-7 1-3.5 7z" fill="#ffffff" stroke="#1b1d29" stroke-width="1.4" stroke-linejoin="round" /></svg>
+  </div>
+  <script>
+    // Split the draft into characters so each can appear on its own frame (seek-safe sets).
+    const s1Typed = document.getElementById("s1-typed");
+    s1Typed.querySelectorAll(".s1-plain, #s1-risky").forEach((part) => {
+      const text = part.textContent;
+      part.textContent = "";
+      for (const character of text) {
+        const span = document.createElement("span");
+        span.className = "s1-ch";
+        span.textContent = character;
+        part.appendChild(span);
+      }
+    });
+    const s1Chars = Array.from(s1Typed.querySelectorAll(".s1-ch"));
+
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#s1-customer", { opacity: 0, y: 30, filter: "blur(8px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.6, ease: "expo.out" }, 0.15);
+    tl.fromTo("#s1-composer", { opacity: 0, y: 60 }, { opacity: 1, y: 0, duration: 0.7, ease: "expo.out" }, 0.35);
+    tl.fromTo("#s1-cursor", { x: 1500, y: 980, opacity: 0 }, { x: 1180, y: 700, opacity: 1, duration: 0.8, ease: "power2.out" }, 0.5);
+
+    // Typing: 50 characters from 1.0 s to 3.4 s.
+    tl.set("#s1-placeholder", { display: "none" }, 0.98);
+    s1Chars.forEach((span, index) => tl.set(span, { display: "inline" }, 1.0 + index * 0.048));
+
+    // The promise is underlined in red, and the camera pushes in on it.
+    tl.fromTo("#s1-risky", { backgroundSize: "0% 6px" }, { backgroundSize: "100% 6px", duration: 0.45, ease: "power2.inOut" }, 3.75);
+    tl.fromTo("#s1-camera", { scale: 1, y: 0 }, { scale: 1.1, y: -40, duration: 0.7, ease: "power2.inOut" }, 3.7);
+
+    // Caret blinks while the agent hesitates.
+    [3.9, 4.4, 4.9, 5.4].forEach((time) => {
+      tl.to("#s1-caret", { opacity: 0, duration: 0.01 }, time);
+      tl.to("#s1-caret", { opacity: 1, duration: 0.01 }, time + 0.25);
+    });
+
+    // The cursor drifts toward "Enter to review".
+    tl.to("#s1-cursor", { x: 470, y: 770, duration: 1.0, ease: "power3.inOut" }, 4.3);
+    tl.fromTo("#s1-hint", { backgroundColor: "rgba(91, 91, 246, 0)" }, { backgroundColor: "rgba(91, 91, 246, 0.14)", duration: 0.3, ease: "power2.out" }, 5.1);
+    window.__timelines["s1"] = tl;
+  </script>
+</template>

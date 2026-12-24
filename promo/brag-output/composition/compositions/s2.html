@@ -1,0 +1,40 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; overflow: hidden; font-family: "Inter", sans-serif; background: #0b0c14; }
+    #s2-glow { position: absolute; inset: 0; background: radial-gradient(ellipse 55% 50% at 50% 40%, rgba(239, 68, 68, 0.16) 0%, rgba(11, 12, 20, 0) 70%); }
+    #s2-stack { position: absolute; left: 230px; right: 230px; top: 240px; }
+    #s2-headline { font-size: 104px; line-height: 1.04; font-weight: 900; letter-spacing: -0.035em; color: #ffffff; }
+    .s2-word { display: inline-block; margin-right: 0.22em; }
+    .s2-word.is-hot { color: #ff7a7a; }
+    #s2-lines { margin-top: 70px; display: flex; flex-direction: column; gap: 26px; }
+    .s2-line { display: flex; align-items: center; gap: 24px; font-size: 46px; font-weight: 400; color: #c9cbe0; }
+    .s2-dot { width: 16px; height: 16px; border-radius: 50%; background: #ef4444; flex: none; }
+  </style>
+  <div id="root" data-composition-id="s2" data-width="1920" data-height="1080">
+    <div id="s2-glow"></div>
+    <div id="s2-stack">
+      <h1 id="s2-headline">
+        <span class="s2-word">One</span><span class="s2-word is-hot">wrong</span><span class="s2-word">sentence</span><span class="s2-word">can</span><span class="s2-word">cost</span><span class="s2-word">you</span><span class="s2-word">a</span><span class="s2-word">customer</span>
+      </h1>
+      <div id="s2-lines">
+        <div class="s2-line" id="s2-line-1"><span class="s2-dot"></span>Agents make promises under pressure.</div>
+        <div class="s2-line" id="s2-line-2"><span class="s2-dot"></span>Chatbots go off script.</div>
+        <div class="s2-line" id="s2-line-3"><span class="s2-dot"></span>Brand voice drifts.</div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    // Headline: per word, blur and opacity only, 0.067 s apart.
+    gsap.utils.toArray("#s2-headline .s2-word").forEach((word, index) => {
+      tl.fromTo(word, { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.13, ease: "power2.out" }, 0.15 + index * 0.067);
+    });
+    // The three problem lines, each held well past its reading time.
+    [["#s2-line-1", 2.0], ["#s2-line-2", 3.35], ["#s2-line-3", 4.55]].forEach(([selector, time]) => {
+      tl.fromTo(selector, { opacity: 0, x: -40 }, { opacity: 1, x: 0, duration: 0.5, ease: "expo.out" }, time);
+    });
+    // Exit: the whole stack blurs out as the logo is about to land.
+    tl.to("#s2-stack", { opacity: 0, filter: "blur(10px)", duration: 0.25, ease: "power3.in" }, 6.7);
+    window.__timelines["s2"] = tl;
+  </script>
+</template>

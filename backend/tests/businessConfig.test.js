@@ -420,3 +420,50 @@ describe('config snapshot cache', () => {
     expect(await getActiveConfigForBusiness({ businessId: businessResult.rows[0].id })).toBeNull()
   })
 })
+
+describe('saving AI settings that someone else changed (#194)', () => {
+  it('refuses a save based on settings that were saved again since, and writes nothing', async () => {
+    const { owner, admin } = await createBusinessWithStaff('conflict')
+    const loadedByOwner = (await request(app).get(SETTINGS_PATH).set('Cookie', owner.cookieHeader)).body.settings
+    const loadedByAdmin = (await request(app).get(SETTINGS_PATH).set('Cookie', admin.cookieHeader)).body.settings
+
+    const adminSave = await request(app)
+      .put(SETTINGS_PATH)
+      .set('Cookie', admin.cookieHeader)
+      .send({ ...VALID_SETTINGS, brandVoiceGuidelines: 'Admin voice', baseUpdatedAt: loadedByAdmin.updatedAt })
+    expect(adminSave.status).toBe(200)
+    const versionsAfterAdmin = await listVersions(owner.cookieHeader)
+
+    const ownerSave = await request(app)
+      .put(SETTINGS_PATH)
+      .set('Cookie', owner.cookieHeader)
+      .send({ ...VALID_SETTINGS, brandVoiceGuidelines: 'Owner voice', baseUpdatedAt: loadedByOwner.updatedAt })
+
+    expect(ownerSave.status).toBe(409)
+    expect(ownerSave.body.error).toMatch(/Someone else saved the AI settings/)
+    const current = (await request(app).get(SETTINGS_PATH).set('Cookie', owner.cookieHeader)).body.settings
+    expect(current.brandVoiceGuidelines).toBe('Admin voice')
+    expect(await listVersions(owner.cookieHeader)).toHaveLength(versionsAfterAdmin.length)
+  })
+
+  it('saves again from the reloaded settings, and without baseUpdatedAt as before', async () => {
+    const { owner } = await createBusinessWithStaff('reload')
+    const loaded = (await request(app).get(SETTINGS_PATH).set('Cookie', owner.cookieHeader)).body.settings
+
+    const first = await request(app)
+      .put(SETTINGS_PATH)
+      .set('Cookie', owner.cookieHeader)
+      .send({ ...VALID_SETTINGS, baseUpdatedAt: loaded.updatedAt })
+    expect(first.status).toBe(200)
+    const second = await request(app)
+      .put(SETTINGS_PATH)
+      .set('Cookie', owner.cookieHeader)
+      .send({ ...VALID_SETTINGS, aiInstructions: 'Be brief.', baseUpdatedAt: first.body.settings.updatedAt })
+    expect(second.status).toBe(200)
+    expect((await request(app).put(SETTINGS_PATH).set('Cookie', owner.cookieHeader).send(VALID_SETTINGS)).status).toBe(200)
+    expect(
+      (await request(app).put(SETTINGS_PATH).set('Cookie', owner.cookieHeader).send({ ...VALID_SETTINGS, baseUpdatedAt: 'yesterday' }))
+        .status,
+    ).toBe(400)
+  })
+})

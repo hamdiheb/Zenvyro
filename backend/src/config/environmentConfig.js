@@ -35,6 +35,21 @@ function readPositiveInteger(name, fallback) {
   return value
 }
 
+function readEmailConfig() {
+  const resendApiKey = process.env.RESEND_API_KEY?.trim() ?? ''
+  const isResend = process.env.EMAIL_PROVIDER === 'resend'
+  if (isResend && !resendApiKey) {
+    throw new Error('EMAIL_PROVIDER is resend but RESEND_API_KEY is empty. Set the key or remove EMAIL_PROVIDER.')
+  }
+  return Object.freeze({
+    provider: isResend ? 'resend' : 'none',
+    resendApiKey,
+    resendBaseUrl: (process.env.RESEND_BASE_URL ?? 'https://api.resend.com').replace(/\/+$/, ''),
+    fromAddress: process.env.EMAIL_FROM?.trim() || 'Zenvyro <no-reply@zenvyro.site>',
+    replyToAddress: process.env.EMAIL_REPLY_TO?.trim() ?? '',
+  })
+}
+
 function readPasswordHashCost() {
   const cost = readPositiveInteger('PASSWORD_HASH_COST', 12)
   if (cost < 4 || cost > 15) {
@@ -90,6 +105,8 @@ export const environmentConfig = Object.freeze({
   isJobWorkerInProcess: process.env.JOB_WORKER_IN_PROCESS
     ? process.env.JOB_WORKER_IN_PROCESS === 'true'
     : nodeEnvironment !== 'production',
+  // Transactional email (#200, docs/email.md). Off unless EMAIL_PROVIDER=resend and RESEND_API_KEY are set.
+  emailConfig: readEmailConfig(),
   aiConfig: Object.freeze({
     // 'openrouter' calls the real provider. Anything else (default 'mock') uses the deterministic mock.
     provider: process.env.AI_PROVIDER === 'openrouter' ? 'openrouter' : 'mock',

@@ -17,7 +17,8 @@ import {
   insertInvitation,
 } from '../repositories/userInvitationsRepository.js'
 import { generateSessionToken, hashSessionToken } from './sessionTokenService.js'
-import { getInvitationMailer } from './invitationMailService.js'
+import { enqueueEmail } from '../email/emailDeliveryJob.js'
+import { isEmailDeliveryEnabled } from '../email/emailTransport.js'
 
 const UNIQUE_VIOLATION_CODE = '23505'
 const STAFF_MEMBER_NOT_FOUND_MESSAGE = 'Staff member not found.'
@@ -63,11 +64,15 @@ export async function inviteStaffMember({ business, inviter, email, role }) {
   }
 
   const invitationToken = generateSessionToken()
+  const invitationLink = buildInvitationLink(invitationToken)
+  // With email on, the invitation is emailed (queued in the same transaction) and the link stays out of the
+  // response. With email off, the inviter gets the link and shares it themselves.
+  const isEmailed = isEmailDeliveryEnabled()
   let invitationRow
   try {
     invitationRow = await runInTransaction(async (client) => {
       await deleteOpenInvitationForEmail(client, { businessId: business.id, email })
-      return insertInvitation(client, {
+      const insertedRow = await insertInvitation(client, {
         businessId: business.id,
         email,
         role,
@@ -75,6 +80,15 @@ export async function inviteStaffMember({ business, inviter, email, role }) {
         invitedByUserId: inviter.id,
         durationSeconds: environmentConfig.invitationDurationSeconds,
       })
+      if (isEmailed) {
+        await enqueueEmail(client, {
+          businessId: business.id,
+          template: 'invitation',
+          recipient: email,
+          data: { invitationLink, businessName: business.name, inviterName: inviter.name, role },
+        })
+      }
+      return insertedRow
     })
   } catch (error) {
     // Two invitations for the same email at the same moment: the unique index lets only one through.
@@ -84,18 +98,9 @@ export async function inviteStaffMember({ business, inviter, email, role }) {
     throw error
   }
 
-  const invitationLink = buildInvitationLink(invitationToken)
-  const delivery = await getInvitationMailer().deliverInvitation({
-    email,
-    role,
-    invitationLink,
-    businessName: business.name,
-    inviterName: inviter.name,
-  })
-
   return {
     invitation: toPublicInvitation(invitationRow),
-    invitationLink: delivery.isLinkReturnedToInviter ? invitationLink : undefined,
+    invitationLink: isEmailed ? undefined : invitationLink,
   }
 }
 

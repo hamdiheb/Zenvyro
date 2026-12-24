@@ -2,7 +2,9 @@ import request from 'supertest'
 import { createHash } from 'node:crypto'
 import { app } from './helpers/testApp.js'
 import { pool } from '../src/db/databasePool.js'
-import { setInvitationMailer } from '../src/services/invitationMailService.js'
+import { setEmailTransport, createMemoryEmailTransport } from '../src/email/emailTransport.js'
+import { createEmailDeliveryQueue, EMAIL_DELIVERY_QUEUE_NAME } from '../src/email/emailDeliveryJob.js'
+import { toJob } from '../src/jobs/jobQueue.js'
 import {
   prepareTestDatabase,
   clearTestDatabase,
@@ -49,11 +51,11 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await clearTestDatabase()
-  setInvitationMailer()
+  setEmailTransport(null)
 })
 
 afterAll(async () => {
-  setInvitationMailer()
+  setEmailTransport(null)
   await closeTestDatabase()
 })
 
@@ -131,29 +133,56 @@ describe('POST /api/users/invitations', () => {
     expect(response.body.error).toBe(expectedError)
   })
 
-  it('hands the link to the mail port and keeps it out of the response when a provider delivers it', async () => {
-    const deliveredInvitations = []
-    setInvitationMailer({
-      async deliverInvitation(invitation) {
-        deliveredInvitations.push(invitation)
-        return { isLinkReturnedToInviter: false }
-      },
-    })
+  it('emails the invitation through a job, keeps the link out of the response and wipes the job afterwards', async () => {
+    const memoryTransport = createMemoryEmailTransport()
+    setEmailTransport(memoryTransport)
     const business = await createBusinessWithStaff('home')
 
     const response = await invite(business.owner, { email: 'mailed@invite.test', role: 'agent' })
 
     expect(response.status).toBe(201)
     expect(response.body).not.toHaveProperty('invitationLink')
-    expect(deliveredInvitations).toEqual([
-      {
-        email: 'mailed@invite.test',
-        role: 'agent',
+    const jobResult = await pool.query('SELECT * FROM jobs WHERE queue_name = $1', [EMAIL_DELIVERY_QUEUE_NAME])
+    expect(jobResult.rows).toHaveLength(1)
+    const job = toJob(jobResult.rows[0])
+    expect(job.businessId).toBe(business.businessId)
+    expect(job.payload).toEqual({
+      template: 'invitation',
+      recipient: 'mailed@invite.test',
+      data: {
         invitationLink: expect.stringMatching(/#token=[\w-]{43}$/),
         businessName: 'home Shop',
         inviterName: 'Olivia Owner',
+        role: 'agent',
       },
-    ])
+    })
+
+    await createEmailDeliveryQueue({ getTransport: () => memoryTransport }).handle(job)
+
+    expect(memoryTransport.sentEmails).toHaveLength(1)
+    const [sentEmail] = memoryTransport.sentEmails
+    expect(sentEmail).toMatchObject({
+      recipient: 'mailed@invite.test',
+      subject: 'Olivia Owner invited you to home Shop on Zenvyro',
+      idempotencyKey: `email-job-${job.id}`,
+    })
+    expect(sentEmail.text).toContain(job.payload.data.invitationLink)
+    const storedPayload = await pool.query('SELECT payload FROM jobs WHERE id = $1', [job.id])
+    expect(storedPayload.rows[0].payload).toEqual({ template: 'invitation', isRedacted: true })
+
+    const acceptResponse = await accept(readTokenFromLink(job.payload.data.invitationLink))
+    expect(acceptResponse.status).toBe(201)
+  })
+
+  it('queues no email while email is off', async () => {
+    const business = await createBusinessWithStaff('home')
+
+    const response = await invite(business.owner, { email: 'linked@invite.test', role: 'agent' })
+
+    expect(response.status).toBe(201)
+    expect(response.body.invitationLink).toMatch(/#token=/)
+    const jobResult = await pool.query('SELECT 1 FROM jobs WHERE queue_name = $1', [EMAIL_DELIVERY_QUEUE_NAME])
+    expect(jobResult.rows).toHaveLength(0)
   })
 })
 

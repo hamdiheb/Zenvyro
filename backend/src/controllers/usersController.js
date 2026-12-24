@@ -12,7 +12,7 @@ export function createUsersController({ realtimePublisher }) {
     response.status(200).json({ users })
   }
 
-  // invitationLink is present only while no mail provider delivers invitations (see invitationMailService.js).
+  // invitationLink is present only while email is off; with email on, the invitation is emailed (#200).
   async function createInvitation(request, response) {
     const { invitation, invitationLink } = await inviteStaffMember({
       business: request.authenticatedBusiness,

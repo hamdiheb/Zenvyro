@@ -23,6 +23,7 @@ import { CONVERSATION_UPDATED_EVENT, NOTE_CREATED_EVENT } from '../hooks/realtim
 import { useConversation } from '../hooks/useConversation.js'
 import { useConversationList } from '../hooks/useConversationList.js'
 import { useConversationMessages } from '../hooks/useConversationMessages.js'
+import { useCannedResponses } from '../hooks/useCannedResponses.js'
 import { useInternalNotes } from '../hooks/useInternalNotes.js'
 import { useLabels } from '../hooks/useLabels.js'
 import { useCurrentUser } from '../hooks/useCurrentUser.jsx'
@@ -76,6 +77,7 @@ export function AgentInboxPage() {
   const selectedConversation = useConversation(conversationId)
   const conversationMessages = useConversationMessages(conversationId)
   const internalNotes = useInternalNotes(conversationId)
+  const { cannedResponses } = useCannedResponses()
   const { replaceConversation, refresh: refreshConversationList } = conversationList
   const { setConversation, reloadConversation } = selectedConversation
   const { appendMessage } = conversationMessages
@@ -295,6 +297,7 @@ export function AgentInboxPage() {
         currentUserId={currentUser?.id}
         internalNotes={internalNotes}
         onAddNote={addInternalNote}
+        cannedResponses={cannedResponses}
         copilot={copilot}
         canSendWithoutReview={canSendUnreviewed(currentUser, aiSettings)}
         onStatusChange={changeStatus}

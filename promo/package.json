@@ -1,0 +1,21 @@
+{
+  "name": "zenvyro-promo",
+  "version": "0.1.0",
+  "description": "Zenvyro promo videos, built with Remotion",
+  "private": true,
+  "scripts": {
+    "studio": "remotion studio src/index.js",
+    "render:opening": "remotion render src/index.js Opening out/opening.mp4 --concurrency=4",
+    "still": "remotion still src/index.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.551",
+    "@remotion/google-fonts": "4.0.551",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.551"
+  }
+}

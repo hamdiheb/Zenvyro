@@ -83,3 +83,11 @@
 .menuItem:hover {
   background: var(--color-danger-soft);
 }
+
+.menuItemNeutral {
+  color: var(--color-text);
+}
+
+.menuItemNeutral:hover {
+  background: var(--color-primary-soft);
+}

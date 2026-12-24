@@ -7,6 +7,8 @@ import { AcceptInvitationPage } from './auth/AcceptInvitationPage.jsx'
 import { ForgotPasswordPage } from './auth/ForgotPasswordPage.jsx'
 import { ResetPasswordPage } from './auth/ResetPasswordPage.jsx'
 import { VerifyEmailPage } from './auth/VerifyEmailPage.jsx'
+import { ConfirmEmailChangePage } from './auth/ConfirmEmailChangePage.jsx'
+import { AccountPage } from './account/AccountPage.jsx'
 import { OverviewPage } from './dashboard/OverviewPage.jsx'
 import { RulesPage } from './dashboard/RulesPage.jsx'
 import { KnowledgePage } from './dashboard/KnowledgePage.jsx'
@@ -44,6 +46,15 @@ export function App() {
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
+        <Route path="/confirm-email-change" element={<ConfirmEmailChangePage />} />
+        <Route
+          path="/account"
+          element={
+            <ProtectedRoute>
+              <AccountPage />
+            </ProtectedRoute>
+          }
+        />
         <Route
           path="/agent"
           element={

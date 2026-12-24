@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronUp, LogOut } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { ChevronUp, LogOut, UserCog } from 'lucide-react'
 import { Avatar } from '../../ui/Avatar'
 import styles from './UserMenu.module.css'
 
 const ROLE_LABELS = { owner: 'Owner', admin: 'Admin', agent: 'Agent' }
 
-// The user card at the bottom of the sidebar. Clicking it opens a small menu with "Sign out".
+// The user card at the bottom of the sidebar. Clicking it opens a small menu: account settings (#206) and sign out.
 export function UserMenu({ userName, userRole, onSignOut, isCollapsed = false }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const menuReference = useRef(null)
+  const navigate = useNavigate()
 
   useEffect(() => {
     if (!isMenuOpen) {
@@ -55,6 +57,18 @@ export function UserMenu({ userName, userRole, onSignOut, isCollapsed = false })
       </button>
       {isMenuOpen && (
         <div className={styles.menu} role="menu">
+          <button
+            type="button"
+            role="menuitem"
+            className={`${styles.menuItem} ${styles.menuItemNeutral}`}
+            onClick={() => {
+              setIsMenuOpen(false)
+              navigate('/account')
+            }}
+          >
+            <UserCog size={16} aria-hidden="true" />
+            Account settings
+          </button>
           <button type="button" role="menuitem" className={styles.menuItem} onClick={onSignOut}>
             <LogOut size={16} aria-hidden="true" />
             Sign out

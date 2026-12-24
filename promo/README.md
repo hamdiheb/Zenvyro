@@ -47,12 +47,12 @@ If a line's length changes, update its `data-duration` in `index.html` and the s
 
 ## The film: "23:48"
 
-A 59 second short film with real people (Mixkit stock footage) and the Zenvyro screens laid over it: a tired agent at 23:48 promises a refund the policy doesn't allow, then Zenvyro catches it. It lives in `film/`, built the same way as the video above.
+A 53 second short film with real people (Mixkit stock footage) and the Zenvyro screens laid over it: a tired agent at 23:48 promises a refund the policy doesn't allow, then Zenvyro catches it. It lives in `film/`, built the same way as the video above.
 
 | File | What |
 |---|---|
 | `film/composition/` | `index.html` (shots, captions, music, voice, sound) and one file per overlay in `compositions/` |
-| `film/fetch-footage.sh` | Downloads the 10 Mixkit clips (not stored in git) |
+| `film/fetch-footage.sh` | Downloads the 9 Mixkit clips (not stored in git) |
 | `film/share-copy.txt` | The caption to post with the film, with the credits |
 
 ```bash
@@ -70,7 +70,7 @@ ffmpeg -y -i film-raw.mp4 -i film.jpg \
   -c:a aac -b:a 192k -ar 48000 -movflags +faststart film.mp4
 ```
 
-Footage is used under the free Mixkit licence, for a personal project post, not an ad: no prices and no call to action. The voice lines `v1`, `v2` and `v7` are new Kokoro lines, the others are reused from the video above.
+Footage is used under the free Mixkit licence, for a personal project post, not an ad: no prices and no call to action. The voice lines `v1` and `v2` are new Kokoro lines, the others are reused from the video above.
 
 ## Credits and rules
 

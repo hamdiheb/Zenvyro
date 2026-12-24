@@ -1,0 +1,101 @@
+// The transactional emails Zenvyro sends (#200). Each template turns its data into { subject, text, html }.
+// Values are escaped in the HTML version. Keep personal data out: link, business and inviter names only,
+// never customer messages.
+
+const PRODUCT_NAME = 'Zenvyro'
+
+function escapeHtml(value) {
+  return String(value)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;')
+}
+
+function withArticle(word) {
+  return /^[aeiou]/i.test(word) ? `an ${word}` : `a ${word}`
+}
+
+// One layout for every email: a heading, paragraphs, one button, and the link spelled out for clients
+// that block buttons.
+function renderLayout({ heading, paragraphs, buttonLabel, buttonLink, footer }) {
+  const paragraphHtml = paragraphs
+    .map((paragraph) => `<p style="margin:0 0 16px;font-size:15px;line-height:1.5;color:#1f2933">${escapeHtml(paragraph)}</p>`)
+    .join('')
+  const html = `<!DOCTYPE html>
+<html><body style="margin:0;padding:24px;background:#f5f7fa;font-family:Helvetica,Arial,sans-serif">
+<div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:8px;padding:32px">
+<h1 style="margin:0 0 20px;font-size:20px;color:#111827">${escapeHtml(heading)}</h1>
+${paragraphHtml}
+<p style="margin:24px 0"><a href="${escapeHtml(buttonLink)}" style="display:inline-block;background:#111827;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:6px;font-weight:bold">${escapeHtml(buttonLabel)}</a></p>
+<p style="margin:0 0 16px;font-size:13px;color:#6b7280">Or open this link: <a href="${escapeHtml(buttonLink)}" style="color:#6b7280;word-break:break-all">${escapeHtml(buttonLink)}</a></p>
+<p style="margin:24px 0 0;font-size:12px;color:#9ca3af">${escapeHtml(footer)}</p>
+</div></body></html>`
+  const text = [heading, '', ...paragraphs.flatMap((paragraph) => [paragraph, '']), `${buttonLabel}: ${buttonLink}`, '', footer].join('\n')
+  return { html, text }
+}
+
+const TEMPLATES = Object.freeze({
+  // data: { invitationLink, businessName, inviterName, role }
+  invitation: ({ invitationLink, businessName, inviterName, role }) => ({
+    subject: `${inviterName} invited you to ${businessName} on ${PRODUCT_NAME}`,
+    ...renderLayout({
+      heading: `Join ${businessName} on ${PRODUCT_NAME}`,
+      paragraphs: [
+        `${inviterName} invited you to join ${businessName} as ${withArticle(role)}.`,
+        'Accept the invitation to choose your name and password. The link works once and expires in 7 days.',
+      ],
+      buttonLabel: 'Accept invitation',
+      buttonLink: invitationLink,
+      footer: 'If you did not expect this invitation, you can ignore this email.',
+    }),
+  }),
+  // data: { resetLink, expiresInMinutes }
+  passwordReset: ({ resetLink, expiresInMinutes }) => ({
+    subject: `Reset your ${PRODUCT_NAME} password`,
+    ...renderLayout({
+      heading: 'Reset your password',
+      paragraphs: [
+        `Someone asked to reset the password of your ${PRODUCT_NAME} account. The link works once and expires in ${expiresInMinutes} minutes.`,
+        'Resetting signs you out everywhere.',
+      ],
+      buttonLabel: 'Choose a new password',
+      buttonLink: resetLink,
+      footer: 'If you did not ask for this, ignore this email: your password stays the same.',
+    }),
+  }),
+  // data: { verificationLink }
+  emailVerification: ({ verificationLink }) => ({
+    subject: `Confirm your email for ${PRODUCT_NAME}`,
+    ...renderLayout({
+      heading: 'Confirm your email address',
+      paragraphs: [`Confirm this address to finish setting up your ${PRODUCT_NAME} account.`],
+      buttonLabel: 'Confirm email',
+      buttonLink: verificationLink,
+      footer: 'If you did not create an account, you can ignore this email.',
+    }),
+  }),
+  // data: { businessName, conversationLink, reason }
+  escalationAlert: ({ businessName, conversationLink, reason }) => ({
+    subject: `A customer needs a person at ${businessName}`,
+    ...renderLayout({
+      heading: 'A conversation needs you',
+      paragraphs: [`The AI handed a conversation to your team at ${businessName}.`, `Reason: ${reason}.`],
+      buttonLabel: 'Open the conversation',
+      buttonLink: conversationLink,
+      footer: `You get this email because you are on the team of ${businessName} in ${PRODUCT_NAME}.`,
+    }),
+  }),
+})
+
+export const EMAIL_TEMPLATE_NAMES = Object.freeze(Object.keys(TEMPLATES))
+
+// Returns { subject, text, html }. Throws for an unknown template.
+export function renderEmail(templateName, data) {
+  const template = TEMPLATES[templateName]
+  if (!template) {
+    throw new Error(`Unknown email template "${templateName}".`)
+  }
+  return template(data)
+}

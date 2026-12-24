@@ -50,6 +50,8 @@ function checkTextSetting(body, fieldName) {
 // PUT replaces the whole settings object, so every field is required.
 // Body: { brandVoiceGuidelines, aiInstructions, escalationRules, defaultMode, copilotBypassPolicy, modelTier }
 // and optionally handBackPolicy (#43). When it is left out the stored value is kept.
+// Optionally baseUpdatedAt (#194): the settings' updatedAt when the form was loaded. When someone saved since,
+// the save is refused with 409 instead of silently replacing their change.
 export function validateReplaceAiSettingsMiddleware(request, _response, nextFunction) {
   const body = request.body !== null && typeof request.body === 'object' && !Array.isArray(request.body) ? request.body : {}
 
@@ -77,6 +79,14 @@ export function validateReplaceAiSettingsMiddleware(request, _response, nextFunc
     )
   }
 
+  let baseUpdatedAt = null
+  if (body.baseUpdatedAt !== undefined && body.baseUpdatedAt !== null) {
+    baseUpdatedAt = typeof body.baseUpdatedAt === 'string' ? new Date(body.baseUpdatedAt) : null
+    if (!baseUpdatedAt || Number.isNaN(baseUpdatedAt.getTime())) {
+      return nextFunction(new ApplicationError(400, 'baseUpdatedAt must be the updatedAt date the settings were loaded with.'))
+    }
+  }
+
   const escalationRules = []
   for (const [position, rule] of body.escalationRules.entries()) {
     const checked = checkEscalationRule(rule, position)
@@ -94,6 +104,7 @@ export function validateReplaceAiSettingsMiddleware(request, _response, nextFunc
     copilotBypassPolicy: body.copilotBypassPolicy,
     modelTier: body.modelTier,
     handBackPolicy: body.handBackPolicy,
+    baseUpdatedAt,
   }
   return nextFunction()
 }

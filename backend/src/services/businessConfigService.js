@@ -122,15 +122,34 @@ export async function getAiSettingsForBusiness({ businessId }) {
   return toPublicAiSettings(settingsRow)
 }
 
+export const AI_SETTINGS_CONFLICT_MESSAGE =
+  'Someone else saved the AI settings after you opened them. Reload to see their changes, then make yours again.'
+
+// The API sends dates with millisecond precision; Postgres keeps microseconds. Within a millisecond is the same save.
+function isSameSave(storedUpdatedAt, baseUpdatedAt) {
+  return Math.abs(new Date(storedUpdatedAt).getTime() - baseUpdatedAt.getTime()) < 1
+}
+
 // Replaces every setting and writes a new config version. AI as the default mode needs a verified workspace (#205).
+// baseUpdatedAt (#194): when given and someone saved since, nothing is written and the answer is 409. The check
+// runs under the business row lock that saveConfigChange takes, so two saves cannot both pass it.
 export async function replaceAiSettingsForBusiness({ businessId, staffUserId, settings }) {
-  if (settings.defaultMode === 'ai') {
+  const { baseUpdatedAt = null, ...newSettings } = settings
+  if (newSettings.defaultMode === 'ai') {
     await requireVerifiedWorkspace(pool, { businessId })
   }
   const { changeResult, versionRow } = await saveConfigChange({
     businessId,
     staffUserId,
-    applyChange: (client) => upsertAiSettings(client, { businessId, settings }),
+    applyChange: async (client) => {
+      if (baseUpdatedAt) {
+        const currentRow = await findAiSettingsForBusiness(client, { businessId })
+        if (currentRow && !isSameSave(currentRow.updated_at, baseUpdatedAt)) {
+          throw new ApplicationError(409, AI_SETTINGS_CONFLICT_MESSAGE)
+        }
+      }
+      return upsertAiSettings(client, { businessId, settings: newSettings })
+    },
   })
   return {
     settings: toPublicAiSettings(changeResult),

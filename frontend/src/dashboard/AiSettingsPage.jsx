@@ -23,16 +23,28 @@ export function AiSettingsPage() {
   const { settings, setSettings, isLoading, errorMessage, reloadSettings } = useAiSettings()
   // A new key after each save makes the form start from the saved values again.
   const [formKey, setFormKey] = useState(0)
+  // Someone else saved since this form was loaded (#194). The draft stays so nothing typed is lost.
+  const [hasConflict, setHasConflict] = useState(false)
   const canEdit = isStaffManager(currentUser)
+
+  const loadTheirChanges = () => {
+    setHasConflict(false)
+    reloadSettings()
+  }
 
   const saveSettings = async (settingsFields) => {
     try {
-      const saveResponse = await replaceAiSettings(settingsFields)
+      const saveResponse = await replaceAiSettings(settingsFields, { baseUpdatedAt: settings?.updatedAt ?? null })
       setSettings(saveResponse.settings)
+      setHasConflict(false)
       setFormKey((key) => key + 1)
       showToast({ tone: 'success', message: `Saved as configuration version ${saveResponse.configVersion.versionNumber}` })
       return saveResponse.settings
     } catch (error) {
+      if (error.statusCode === 409) {
+        setHasConflict(true)
+        return null
+      }
       showToast({ tone: 'error', message: error.message })
       if (error.statusCode === 403) {
         reloadSettings()
@@ -64,7 +76,26 @@ export function AiSettingsPage() {
           />
         </Card>
       )}
-      {!isLoading && settings && <AiSettingsForm key={formKey} settings={settings} canEdit={canEdit} onSave={saveSettings} />}
+      {hasConflict && (
+        <div className={styles.conflictNotice} role="alert">
+          <p>
+            Someone else saved the AI settings while you were editing, so your changes were not saved. Load their
+            version, then make your changes again.
+          </p>
+          <Button variant="secondary" size="small" onClick={loadTheirChanges}>
+            Load their changes
+          </Button>
+        </div>
+      )}
+      {!isLoading && settings && (
+        // The key also changes when freshly loaded settings arrive, so the form starts from them.
+        <AiSettingsForm
+          key={`${formKey}-${settings.updatedAt ?? 'defaults'}`}
+          settings={settings}
+          canEdit={canEdit}
+          onSave={saveSettings}
+        />
+      )}
     </AppShell>
   )
 }

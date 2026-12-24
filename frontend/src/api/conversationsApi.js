@@ -2,8 +2,8 @@ import { requestJson, buildQueryString } from './apiClient.js'
 
 const CONVERSATIONS_BASE_PATH = '/api/conversations'
 
-export function listConversations({ view, status, cursor, limit }) {
-  return requestJson(`${CONVERSATIONS_BASE_PATH}${buildQueryString({ view, status, cursor, limit })}`)
+export function listConversations({ view, status, cursor, limit, signal }) {
+  return requestJson(`${CONVERSATIONS_BASE_PATH}${buildQueryString({ view, status, cursor, limit })}`, { signal })
 }
 
 export function getConversation(conversationId) {
@@ -16,8 +16,10 @@ export function updateConversation(conversationId, changes) {
   return requestJson(`${CONVERSATIONS_BASE_PATH}/${conversationId}`, { method: 'PATCH', body: changes })
 }
 
-export function listConversationMessages(conversationId, { cursor, limit } = {}) {
-  return requestJson(`${CONVERSATIONS_BASE_PATH}/${conversationId}/messages${buildQueryString({ cursor, limit })}`)
+export function listConversationMessages(conversationId, { cursor, limit, signal } = {}) {
+  return requestJson(`${CONVERSATIONS_BASE_PATH}/${conversationId}/messages${buildQueryString({ cursor, limit })}`, {
+    signal,
+  })
 }
 
 // Staff replies in Human Copilot go through drafts (draftsApi.js); the server answers 409 to a direct post.

@@ -37,3 +37,10 @@
     display: flex;
   }
 }
+
+@media (max-width: 767px) {
+  .inbox {
+    border-width: 1px 0 0;
+    border-radius: 0;
+  }
+}

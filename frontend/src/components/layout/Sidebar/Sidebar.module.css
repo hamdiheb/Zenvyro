@@ -15,6 +15,11 @@
   padding-right: var(--space-3);
 }
 
+/* Inside the small-screen menu the drawer sets the width. */
+.inMenu {
+  width: 100%;
+}
+
 .brandRow {
   display: flex;
   align-items: center;
@@ -54,8 +59,6 @@
   padding: 0 var(--space-1);
   font-size: var(--font-size-caption);
   font-weight: var(--font-weight-medium);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--color-text-subtle);
 }
 

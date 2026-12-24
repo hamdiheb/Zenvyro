@@ -13,6 +13,7 @@ import {
   UserCheck,
   Users,
   Workflow,
+  X,
 } from 'lucide-react'
 import { useEscalatedCount } from '../../../hooks/useEscalatedCount.js'
 import { BrandLogo } from '../../ui/BrandLogo'
@@ -22,8 +23,9 @@ import { UserMenu } from '../UserMenu'
 import styles from './Sidebar.module.css'
 
 // Left navigation (DESIGN_GUIDELINES.md §6.1). Items without a page yet stay disabled with a "Soon" tag;
-// the tag goes when the page ships. Email and WhatsApp are post-MVP channels, so only Website Chat is listed.
-export function Sidebar({ businessName, currentUser, isCollapsed, onToggleCollapsed, onSignOut }) {
+// the tag goes when the page ships. Inside the small-screen menu it gets onClose instead of onToggleCollapsed.
+// Email and WhatsApp are post-MVP channels, so only Website Chat is listed.
+export function Sidebar({ businessName, currentUser, isCollapsed = false, onToggleCollapsed, onClose = null, onSignOut }) {
   const { pathname, search } = useLocation()
   const { escalatedCount, isCountCapped } = useEscalatedCount()
   const isInboxRoute = pathname.startsWith('/agent')
@@ -33,12 +35,18 @@ export function Sidebar({ businessName, currentUser, isCollapsed, onToggleCollap
   const sectionTitle = (title) => <p className={styles.sectionTitle}>{isCollapsed ? '' : title}</p>
 
   return (
-    <aside className={`${styles.sidebar} ${isCollapsed ? styles.collapsed : ''}`}>
+    <aside className={`${styles.sidebar} ${isCollapsed ? styles.collapsed : ''} ${onClose ? styles.inMenu : ''}`}>
       <div className={styles.brandRow}>
         <BrandLogo isWordmarkVisible={!isCollapsed} />
-        <IconButton label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'} size="small" onClick={onToggleCollapsed}>
-          <PanelLeft size={18} aria-hidden="true" />
-        </IconButton>
+        {onClose ? (
+          <IconButton label="Close menu" onClick={onClose}>
+            <X size={20} aria-hidden="true" />
+          </IconButton>
+        ) : (
+          <IconButton label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'} size="small" onClick={onToggleCollapsed}>
+            <PanelLeft size={18} aria-hidden="true" />
+          </IconButton>
+        )}
       </div>
 
       {!isCollapsed && (

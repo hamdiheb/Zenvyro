@@ -62,6 +62,8 @@ describe('email templates', () => {
       invitation: { invitationLink: 'https://app.test/i', businessName: 'Shop', inviterName: 'Ana', role: 'agent' },
       passwordReset: { resetLink: 'https://app.test/r', expiresInMinutes: 60 },
       emailVerification: { verificationLink: 'https://app.test/v' },
+      emailChange: { confirmationLink: 'https://app.test/e', newEmail: 'new@shop.test', expiresInHours: 24 },
+      emailChanged: { resetLink: 'https://app.test/f', newEmail: 'new@shop.test' },
       escalationAlert: { businessName: 'Shop', conversationLink: 'https://app.test/c', reason: 'asked for a person' },
       workspaceDeletionScheduled: { businessName: 'Shop', deletionDate: '15/03/2027', settingsLink: 'https://app.test/d' },
     }

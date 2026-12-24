@@ -53,18 +53,27 @@ function toPublicUser(userRow) {
   }
 }
 
-async function createSessionForUser(databaseExecutor, userId) {
+// The user agent is kept so the person can tell their sessions apart on the account page (#206).
+const USER_AGENT_MAXIMUM_LENGTH = 512
+
+function toStoredUserAgent(userAgent) {
+  const trimmedUserAgent = typeof userAgent === 'string' ? userAgent.trim() : ''
+  return trimmedUserAgent ? trimmedUserAgent.slice(0, USER_AGENT_MAXIMUM_LENGTH) : null
+}
+
+async function createSessionForUser(databaseExecutor, userId, userAgent = null) {
   const sessionToken = generateSessionToken()
   await insertSession(databaseExecutor, {
     userId,
     tokenHash: hashSessionToken(sessionToken),
     durationSeconds: environmentConfig.sessionDurationSeconds,
+    userAgent: toStoredUserAgent(userAgent),
   })
   return sessionToken
 }
 
 // Creates the business, its owner and the first session in one transaction.
-export async function signUpBusinessOwner({ businessName, name, email, password }) {
+export async function signUpBusinessOwner({ businessName, name, email, password, userAgent = null }) {
   const passwordHash = await bcrypt.hash(password, PASSWORD_HASH_COST)
 
   try {
@@ -86,7 +95,7 @@ export async function signUpBusinessOwner({ businessName, name, email, password 
       if (!userRow.email_verified_at) {
         await queueVerificationEmail(client, { businessId: businessRow.id, userId: userRow.id, email })
       }
-      const sessionToken = await createSessionForUser(client, userRow.id)
+      const sessionToken = await createSessionForUser(client, userRow.id, userAgent)
 
       return {
         user: toPublicUser(userRow),
@@ -103,7 +112,7 @@ export async function signUpBusinessOwner({ businessName, name, email, password 
 }
 
 // Checks the password and creates a new session. Each sign-in gets its own session row and cookie.
-export async function signInUser({ email, password }) {
+export async function signInUser({ email, password, userAgent = null }) {
   const userRow = await findUserWithPasswordByEmail(pool, email)
   const passwordHashToCheck = userRow ? userRow.password_hash : DUMMY_PASSWORD_HASH
   const isPasswordValid = await bcrypt.compare(password, passwordHashToCheck)
@@ -112,7 +121,7 @@ export async function signInUser({ email, password }) {
     throw new ApplicationError(401, INVALID_CREDENTIALS_MESSAGE)
   }
 
-  const sessionToken = await createSessionForUser(pool, userRow.id)
+  const sessionToken = await createSessionForUser(pool, userRow.id, userAgent)
   return {
     user: toPublicUser(userRow),
     business: {
@@ -142,7 +151,7 @@ export async function previewStaffInvitation({ token }) {
 
 // Accepts a staff invitation: creates the user with the invited role in the inviting business and
 // signs them in. The token works once and only until it expires. Every unusable token gets the same answer.
-export async function acceptStaffInvitation({ token, name, password }) {
+export async function acceptStaffInvitation({ token, name, password, userAgent = null }) {
   const invitationTokenHash = hashSessionToken(token)
 
   // Checked before the slow password hash, so random tokens cannot make the server do bcrypt work.
@@ -168,7 +177,7 @@ export async function acceptStaffInvitation({ token, name, password }) {
         isEmailVerified: invitationRow.is_emailed || isVerifiedWithoutEmail(),
       })
       const businessRow = await findBusinessById(client, invitationRow.business_id)
-      const sessionToken = await createSessionForUser(client, userRow.id)
+      const sessionToken = await createSessionForUser(client, userRow.id, userAgent)
 
       return {
         user: toPublicUser(userRow),

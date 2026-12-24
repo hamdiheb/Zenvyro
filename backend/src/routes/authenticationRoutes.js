@@ -10,6 +10,8 @@ import {
   validateResetPasswordMiddleware,
   validateVerifyEmailMiddleware,
 } from '../middleware/validatePasswordResetMiddleware.js'
+import { validateEmailChangeTokenMiddleware } from '../middleware/validateAccountMiddleware.js'
+import { confirmEmailChangeHandler } from '../controllers/accountController.js'
 import { requireSessionMiddleware } from '../middleware/requireSessionMiddleware.js'
 import { rateLimit, RATE_LIMIT_RULES } from '../rateLimiting/rateLimitMiddleware.js'
 import {
@@ -65,6 +67,13 @@ export function createAuthenticationRoutes({ realtimePublisher }) {
     requireSessionMiddleware,
     rateLimit(RATE_LIMIT_RULES.resendVerificationEmail),
     sendVerificationEmail,
+  )
+  // Change of email (#206): the link's token confirms, so it works in any browser.
+  authenticationRoutes.post(
+    '/confirm-email-change',
+    rateLimit(RATE_LIMIT_RULES.confirmEmailChange),
+    validateEmailChangeTokenMiddleware,
+    confirmEmailChangeHandler,
   )
   authenticationRoutes.get('/me', requireSessionMiddleware, getCurrentUser)
   authenticationRoutes.post('/sign-out', requireSessionMiddleware, createSignOutHandler({ realtimePublisher }))

@@ -8,6 +8,8 @@ import { ROLE_LABELS, isStaffManager } from '../utils/staffRoles.js'
 import { AppShell } from '../components/layout/AppShell'
 import { PageHeader } from '../components/layout/PageHeader'
 import { InviteTeammateDialog } from '../components/team/InviteTeammateDialog'
+import { PendingInvitations } from '../components/team/PendingInvitations'
+import { TransferOwnershipDialog } from '../components/team/TransferOwnershipDialog'
 import { Avatar } from '../components/ui/Avatar'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
@@ -23,18 +25,40 @@ const EDITABLE_ROLE_OPTIONS = [
   { value: 'agent', label: 'Agent' },
 ]
 
-// Team: the staff of this business. Owners and admins invite people, change admin/agent roles and remove
-// people. The owner and your own row have no controls (the server refuses both anyway).
+// Team: the staff of this business. Owners and admins invite people, see and cancel pending invitations, change
+// admin/agent roles and remove people. The owner can make an admin with a confirmed email the owner (#207).
+// The owner and your own row have no role or remove controls (the server refuses both anyway).
 export function TeamPage() {
   useDocumentTitle('Team')
-  const { currentUser } = useCurrentUser()
+  const { currentUser, setCurrentUserRole } = useCurrentUser()
   const { showToast } = useToast()
-  const { members, isLoading, errorMessage, changeRole, removeMember } = useTeamMembers()
+  const { members, isLoading, errorMessage, changeRole, removeMember, reloadMembers } = useTeamMembers()
   const [inviteDialogKey, setInviteDialogKey] = useState(0)
   const [isInviteOpen, setIsInviteOpen] = useState(false)
   const [memberToRemove, setMemberToRemove] = useState(null)
   const [isRemoving, setIsRemoving] = useState(false)
+  const [invitationsReloadKey, setInvitationsReloadKey] = useState(0)
+  const [newOwnerCandidate, setNewOwnerCandidate] = useState(null)
+  const [transferDialogKey, setTransferDialogKey] = useState(0)
   const canManage = isStaffManager(currentUser)
+  const isOwner = currentUser?.role === 'owner'
+
+  const closeInvite = () => {
+    setIsInviteOpen(false)
+    setInvitationsReloadKey((key) => key + 1)
+  }
+
+  const openTransfer = (member) => {
+    setTransferDialogKey((key) => key + 1)
+    setNewOwnerCandidate(member)
+  }
+
+  const finishTransfer = ({ newOwner }) => {
+    setNewOwnerCandidate(null)
+    setCurrentUserRole('admin')
+    showToast({ tone: 'success', message: `${newOwner.name} is now the owner. You are an admin.` })
+    reloadMembers()
+  }
 
   const openInvite = () => {
     setInviteDialogKey((key) => key + 1)
@@ -99,17 +123,35 @@ export function TeamPage() {
         ),
     },
   ]
+  // Only an admin with a confirmed email can take over: an unconfirmed owner would turn the chat widget off.
+  const renderMakeOwner = (member) => {
+    if (!isOwner || member.role !== 'admin') {
+      return null
+    }
+    if (!member.isEmailVerified) {
+      return <span className={styles.secondaryText}>Email not confirmed</span>
+    }
+    return (
+      <Button variant="ghost" size="small" onClick={() => openTransfer(member)}>
+        Make owner
+      </Button>
+    )
+  }
+
   if (canManage) {
     columns.push({
       key: 'actions',
       header: <span className="visuallyHidden">Actions</span>,
-      width: 110,
+      width: isOwner ? 260 : 110,
       align: 'end',
       render: (member) =>
         hasControls(member) ? (
-          <Button variant="ghost" size="small" onClick={() => setMemberToRemove(member)}>
-            Remove
-          </Button>
+          <div className={styles.actions}>
+            {renderMakeOwner(member)}
+            <Button variant="ghost" size="small" onClick={() => setMemberToRemove(member)}>
+              Remove
+            </Button>
+          </div>
         ) : null,
     })
   }
@@ -137,7 +179,15 @@ export function TeamPage() {
         )}
       </Card>
 
-      <InviteTeammateDialog key={inviteDialogKey} isOpen={isInviteOpen} onClose={() => setIsInviteOpen(false)} />
+      {canManage && <PendingInvitations reloadKey={invitationsReloadKey} />}
+
+      <InviteTeammateDialog key={inviteDialogKey} isOpen={isInviteOpen} onClose={closeInvite} />
+      <TransferOwnershipDialog
+        key={transferDialogKey}
+        newOwner={newOwnerCandidate}
+        onClose={() => setNewOwnerCandidate(null)}
+        onTransferred={finishTransfer}
+      />
       <ConfirmDialog
         isOpen={Boolean(memberToRemove)}
         title={`Remove ${memberToRemove?.name || 'this person'}?`}

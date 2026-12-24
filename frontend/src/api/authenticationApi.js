@@ -18,6 +18,12 @@ export function acceptStaffInvitation({ token, name, password }) {
   return requestJson(`${AUTHENTICATION_BASE_PATH}/accept-invitation`, { method: 'POST', body: { token, name, password } })
 }
 
+// What the invitation page shows before accepting (#207): { invitation: { businessName, email, role, inviterName } }.
+// An unknown, used or expired token gets 400.
+export function previewStaffInvitation({ token }) {
+  return requestJson(`${AUTHENTICATION_BASE_PATH}/invitation-preview`, { method: 'POST', body: { token } })
+}
+
 export function fetchCurrentUser() {
   return requestJson(`${AUTHENTICATION_BASE_PATH}/me`)
 }

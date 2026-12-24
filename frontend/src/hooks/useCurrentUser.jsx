@@ -82,6 +82,11 @@ export function SessionProvider({ children }) {
     setCurrentUser((user) => (user ? { ...user, emailVerifiedAt } : user))
   }, [])
 
+  // After the owner hands the workspace to an admin (#207): they are an admin from now on.
+  const setCurrentUserRole = useCallback((role) => {
+    setCurrentUser((user) => (user ? { ...user, role } : user))
+  }, [])
+
   // After the owner schedules or cancels the workspace deletion (#203), so the notice appears or goes at once.
   const setWorkspaceDeletionDueAt = useCallback((deletionDueAt) => {
     setCurrentBusiness((business) => (business ? { ...business, deletionDueAt } : business))
@@ -99,6 +104,7 @@ export function SessionProvider({ children }) {
       workspaceDeletionDueAt,
       setWorkspaceDeletionDueAt,
       setEmailVerifiedAt,
+      setCurrentUserRole,
       signIn,
       signUp,
       acceptInvitation,
@@ -112,6 +118,7 @@ export function SessionProvider({ children }) {
       workspaceDeletionDueAt,
       setWorkspaceDeletionDueAt,
       setEmailVerifiedAt,
+      setCurrentUserRole,
       signIn,
       signUp,
       acceptInvitation,

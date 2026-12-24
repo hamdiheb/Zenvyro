@@ -274,9 +274,9 @@ All three use `AuthCardSection`: a split layout on desktop (form card left, a ca
 ### 5.3 Accept invitation (`/accept-invitation#token=...`)
 
 - Read the token from the URL fragment (never send it in a query string).
-- Title "Join {business name} on Zenvyro" if known, otherwise "Join your team on Zenvyro".
+- On load, ask the invitation preview (`POST /api/authentication/invitation-preview`, #207) and say who invites them: title "Join {business name} on Zenvyro", then "{inviter} invited {email} to join as an {role}." If the preview fails for another reason than an invalid link, keep "Join your team on Zenvyro" and show the form.
 - Fields: your name, password (same rules as sign up). The email and role are fixed by the invitation.
-- Any invalid, used or expired token gets the same message: "This invitation link is not valid any more. Ask your admin for a new one."
+- Any invalid, used or expired token gets the same message: "This invitation link is not valid any more. Ask your admin for a new one." It shows as soon as the preview says so, before the form.
 - On success go to `/agent` (invited people are usually agents).
 
 ### 5.4 Shared auth rules
@@ -373,6 +373,8 @@ Newest first: version number, saved by, date and time, an "Active" pill on the c
 - Table: name, email, role, and for owners/admins a role menu (admin / agent) and **Remove**.
 - **Invite teammate** dialog: email, role. Today the API returns the invitation link (no email provider yet), so show it with a **Copy link** button and the note "Send this link to your teammate. It is valid for 7 days."
 - You cannot change your own role or the owner's: hide those controls.
+- **Pending invitations** (owners and admins, #207): a second table under the team, hidden while empty. Email, role, "Link valid until" (European date) or an **Expired** tag, and **Send again** (new link and expiry; with email off, show the new link) and **Cancel** (confirm; "Keep it" / "Cancel invitation").
+- **Make owner** (the owner only, #207): on admin rows with a confirmed email; other admins show "Email not confirmed". A dialog explains that the owner becomes an admin and the new owner is signed out once, and asks for the owner's password. After it, the page treats you as an admin.
 
 ### 6.9 Install widget (`/dashboard/settings/widget`)
 

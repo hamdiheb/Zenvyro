@@ -16,6 +16,7 @@ import {
   claimOpenInvitation,
 } from '../repositories/userInvitationsRepository.js'
 import { OWNER_ROLE } from '../utils/userRoles.js'
+import { createWidgetKey } from '../utils/widgetKeys.js'
 import { generateSessionToken, hashSessionToken } from './sessionTokenService.js'
 
 // Native bcrypt hashes on the libuv thread pool, so a sign-in does not block the event loop (#145).
@@ -37,10 +38,6 @@ function createBusinessSlug(businessName) {
     .replace(/^-+|-+$/g, '')
   // A random suffix keeps two businesses with the same name from colliding on the unique slug.
   return `${readableSlug || 'business'}-${randomBytes(3).toString('hex')}`
-}
-
-function createWidgetKey() {
-  return `wk_${randomBytes(16).toString('hex')}`
 }
 
 function toPublicUser(userRow) {

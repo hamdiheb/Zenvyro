@@ -51,7 +51,8 @@ export async function deactivateUserInBusiness(databaseExecutor, { businessId, u
 export async function findUserWithPasswordByEmail(databaseExecutor, email) {
   const result = await databaseExecutor.query(
     `SELECT users.id, users.business_id, users.name, users.email, users.role, users.password_hash,
-            businesses.name AS business_name, businesses.slug AS business_slug
+            businesses.name AS business_name, businesses.slug AS business_slug,
+            businesses.deletion_due_at AS business_deletion_due_at
      FROM users
      JOIN businesses ON businesses.id = users.business_id
      WHERE users.email = $1 AND users.deactivated_at IS NULL`,
@@ -91,4 +92,13 @@ export async function updateUserPasswordInBusiness(databaseExecutor, { businessI
     [userId, businessId, passwordHash],
   )
   return result.rowCount === 1
+}
+
+// The password hash of one active staff member, to confirm a sensitive action such as deleting the workspace (#203).
+export async function findUserPasswordHashInBusiness(databaseExecutor, { businessId, userId }) {
+  const result = await databaseExecutor.query(
+    `SELECT password_hash FROM users WHERE id = $1 AND business_id = $2 AND deactivated_at IS NULL`,
+    [userId, businessId],
+  )
+  return result.rows[0]?.password_hash ?? null
 }

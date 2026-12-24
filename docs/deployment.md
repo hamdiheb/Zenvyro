@@ -21,7 +21,7 @@ push / pull request (any branch)
                   3. gcloud compute ssh --tunnel-through-iap, then on the VM (scripts/deploy/remote-deploy.sh):
                        fetch the commit, fast-forward the VM's main
                        pull the image
-                       pg_dump backup to backups/ (newest 10 kept)
+                       pg_dump backup to backups/ (newest 10 kept, none older than 30 days)
                        run migrations (compose "migrate" service)
                        switch the API container to the new image
                        wait for /health/ready; if it never gets ready, put the previous image back

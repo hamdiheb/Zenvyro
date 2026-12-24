@@ -46,8 +46,8 @@ export async function startWidgetSessionForWidgetKey({
   if (!businessRow) {
     throw new ApplicationError(401, INVALID_WIDGET_KEY_MESSAGE)
   }
-  // A workspace waiting to be deleted (#203) takes no new chats.
-  if (businessRow.deletion_due_at) {
+  // A workspace waiting to be deleted (#203), or whose owner has not confirmed their email (#205), takes no new chats.
+  if (businessRow.deletion_due_at || !businessRow.is_owner_email_verified) {
     throw new ApplicationError(403, BUSINESS_CLOSING_MESSAGE)
   }
   if (!isEmbedOriginAllowed({ allowedOrigins: businessRow.allowed_widget_origins, embedOrigin })) {

@@ -5,6 +5,7 @@ import { validateAcceptInvitationMiddleware } from '../middleware/validateAccept
 import {
   validateForgotPasswordMiddleware,
   validateResetPasswordMiddleware,
+  validateVerifyEmailMiddleware,
 } from '../middleware/validatePasswordResetMiddleware.js'
 import { requireSessionMiddleware } from '../middleware/requireSessionMiddleware.js'
 import { rateLimit, RATE_LIMIT_RULES } from '../rateLimiting/rateLimitMiddleware.js'
@@ -16,6 +17,8 @@ import {
   createSignOutHandler,
   forgotPassword,
   createResetPasswordHandler,
+  confirmEmail,
+  sendVerificationEmail,
 } from '../controllers/authenticationController.js'
 
 // Mounted at /api/authentication in app.js. realtimePublisher closes a signed-out session's sockets (#147).
@@ -44,6 +47,14 @@ export function createAuthenticationRoutes({ realtimePublisher }) {
     rateLimit(RATE_LIMIT_RULES.resetPassword),
     validateResetPasswordMiddleware,
     createResetPasswordHandler({ realtimePublisher }),
+  )
+  // Email verification (#205): the link's token confirms; a signed-in user can ask for a new link.
+  authenticationRoutes.post('/verify-email', rateLimit(RATE_LIMIT_RULES.verifyEmail), validateVerifyEmailMiddleware, confirmEmail)
+  authenticationRoutes.post(
+    '/verification-email',
+    requireSessionMiddleware,
+    rateLimit(RATE_LIMIT_RULES.resendVerificationEmail),
+    sendVerificationEmail,
   )
   authenticationRoutes.get('/me', requireSessionMiddleware, getCurrentUser)
   authenticationRoutes.post('/sign-out', requireSessionMiddleware, createSignOutHandler({ realtimePublisher }))

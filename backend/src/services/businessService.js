@@ -21,6 +21,8 @@ function toPublicBusiness(businessRow) {
     widgetKey: businessRow.widget_key,
     allowedWidgetOrigins: businessRow.allowed_widget_origins,
     previousWidgetKeyExpiresAt: businessRow.previous_widget_key_expires_at,
+    // False until the owner confirms their email (#205): the widget and AI mode stay off until then.
+    isOwnerEmailVerified: businessRow.is_owner_email_verified,
   }
 }
 

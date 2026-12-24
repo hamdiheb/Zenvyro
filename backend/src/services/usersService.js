@@ -79,6 +79,7 @@ export async function inviteStaffMember({ business, inviter, email, role }) {
         tokenHash: hashSessionToken(invitationToken),
         invitedByUserId: inviter.id,
         durationSeconds: environmentConfig.invitationDurationSeconds,
+        isEmailed,
       })
       if (isEmailed) {
         await enqueueEmail(client, {

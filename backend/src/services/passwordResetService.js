@@ -3,7 +3,11 @@ import { pool } from '../db/databasePool.js'
 import { runInTransaction } from '../db/runInTransaction.js'
 import { environmentConfig } from '../config/environmentConfig.js'
 import { ApplicationError } from '../utils/applicationError.js'
-import { findUserByEmail, updateUserPasswordInBusiness } from '../repositories/usersRepository.js'
+import {
+  findUserByEmail,
+  markUserEmailVerifiedInBusiness,
+  updateUserPasswordInBusiness,
+} from '../repositories/usersRepository.js'
 import { deleteSessionsForUser } from '../repositories/sessionsRepository.js'
 import {
   claimOpenPasswordResetToken,
@@ -79,6 +83,8 @@ export async function resetPassword({ token, password }) {
     if (!(await updateUserPasswordInBusiness(client, { ...identity, passwordHash }))) {
       throw new ApplicationError(400, INVALID_RESET_MESSAGE)
     }
+    // The link came by email, so the address is proven too (#205).
+    await markUserEmailVerifiedInBusiness(client, identity)
     await deleteSessionsForUser(client, identity.userId)
     return identity
   })

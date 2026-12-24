@@ -41,6 +41,7 @@ import {
   countLabelsInBusiness,
   replaceConversationLabels,
 } from '../repositories/labelsRepository.js'
+import { requireVerifiedWorkspace } from './emailVerificationService.js'
 
 const STAFF_SENDER_TYPE = 'agent'
 const CONVERSATION_NOT_FOUND_MESSAGE = 'Conversation not found.'
@@ -225,6 +226,8 @@ export async function takeOverConversationForBusiness({ businessId, user, conver
 // unless the business restricts hand-back to owners and admins (Q8). Handing back again is a no-op.
 export async function handConversationToAiForBusiness({ businessId, user, conversationId, realtimePublisher }) {
   return runStaffTransition({ businessId, conversationId, realtimePublisher }, async (lockedConversationRow, client) => {
+    // AI replies need a verified workspace (#205).
+    await requireVerifiedWorkspace(client, { businessId })
     const { handBackPolicy } = await readConversationPolicies(client, { businessId })
     if (!canHandBackToAi({ handBackPolicy, isStaffManager: isStaffManager(user) })) {
       throw new ApplicationError(403, FORBIDDEN_MESSAGE)

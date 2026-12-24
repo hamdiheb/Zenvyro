@@ -39,6 +39,7 @@ describe('GET /api/business', () => {
         widgetKey,
         allowedWidgetOrigins: [],
         previousWidgetKeyExpiresAt: null,
+        isOwnerEmailVerified: true,
       })
     }
   })

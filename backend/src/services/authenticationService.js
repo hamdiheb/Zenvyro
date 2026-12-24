@@ -6,6 +6,7 @@ import { environmentConfig } from '../config/environmentConfig.js'
 import { ApplicationError } from '../utils/applicationError.js'
 import { insertBusiness, findBusinessById } from '../repositories/businessesRepository.js'
 import { createInitialConfigForBusiness } from './businessConfigService.js'
+import { isVerifiedWithoutEmail, queueVerificationEmail } from './emailVerificationService.js'
 import { insertUser, findUserWithPasswordByEmail } from '../repositories/usersRepository.js'
 import {
   insertSession,
@@ -47,6 +48,7 @@ function toPublicUser(userRow) {
     name: userRow.name,
     email: userRow.email,
     role: userRow.role,
+    emailVerifiedAt: userRow.email_verified_at ?? null,
   }
 }
 
@@ -77,8 +79,12 @@ export async function signUpBusinessOwner({ businessName, name, email, password 
         email,
         passwordHash,
         role: OWNER_ROLE,
+        isEmailVerified: isVerifiedWithoutEmail(),
       })
       await createInitialConfigForBusiness(client, { businessId: businessRow.id, createdByUserId: userRow.id })
+      if (!userRow.email_verified_at) {
+        await queueVerificationEmail(client, { businessId: businessRow.id, userId: userRow.id, email })
+      }
       const sessionToken = await createSessionForUser(client, userRow.id)
 
       return {
@@ -142,6 +148,8 @@ export async function acceptStaffInvitation({ token, name, password }) {
         email: invitationRow.email,
         passwordHash,
         role: invitationRow.role,
+        // Opening the emailed link proves the address. A link the inviter received (email off) does not.
+        isEmailVerified: invitationRow.is_emailed || isVerifiedWithoutEmail(),
       })
       const businessRow = await findBusinessById(client, invitationRow.business_id)
       const sessionToken = await createSessionForUser(client, userRow.id)

@@ -20,6 +20,7 @@ export async function findLiveSessionByTokenHash(databaseExecutor, tokenHash) {
             users.name,
             users.email,
             users.role,
+            users.email_verified_at,
             businesses.name AS business_name,
             businesses.slug AS business_slug,
             businesses.deletion_due_at AS business_deletion_due_at

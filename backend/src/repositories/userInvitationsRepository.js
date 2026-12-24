@@ -12,13 +12,13 @@ export async function deleteOpenInvitationForEmail(databaseExecutor, { businessI
 
 export async function insertInvitation(
   databaseExecutor,
-  { businessId, email, role, tokenHash, invitedByUserId, durationSeconds },
+  { businessId, email, role, tokenHash, invitedByUserId, durationSeconds, isEmailed = false },
 ) {
   const result = await databaseExecutor.query(
-    `INSERT INTO user_invitations (business_id, email, role, token_hash, invited_by_user_id, expires_at)
-     VALUES ($1, $2, $3, $4, $5, now() + make_interval(secs => $6))
+    `INSERT INTO user_invitations (business_id, email, role, token_hash, invited_by_user_id, expires_at, is_emailed)
+     VALUES ($1, $2, $3, $4, $5, now() + make_interval(secs => $6), $7)
      RETURNING id, business_id, email, role, invited_by_user_id, created_at, expires_at`,
-    [businessId, email, role, tokenHash, invitedByUserId, durationSeconds],
+    [businessId, email, role, tokenHash, invitedByUserId, durationSeconds, isEmailed],
   )
   return result.rows[0]
 }
@@ -40,7 +40,7 @@ export async function claimOpenInvitation(databaseExecutor, tokenHash) {
     `UPDATE user_invitations
      SET accepted_at = now()
      WHERE token_hash = $1 AND accepted_at IS NULL AND expires_at > now()
-     RETURNING id, business_id, email, role`,
+     RETURNING id, business_id, email, role, is_emailed`,
     [tokenHash],
   )
   return result.rows[0] ?? null

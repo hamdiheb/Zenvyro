@@ -1,12 +1,13 @@
 // SQL for the users table. The executor is either the pool or a transaction client.
 // password_hash is only selected where sign-in needs it; it is never returned to the client.
 // Sign-up inserts the owner; accepting an invitation inserts an admin or agent.
-export async function insertUser(databaseExecutor, { businessId, name, email, passwordHash, role }) {
+// isEmailVerified: the person already proved the address (an emailed invitation), or email is off (#205).
+export async function insertUser(databaseExecutor, { businessId, name, email, passwordHash, role, isEmailVerified = false }) {
   const result = await databaseExecutor.query(
-    `INSERT INTO users (business_id, name, email, password_hash, role)
-     VALUES ($1, $2, $3, $4, $5)
-     RETURNING id, business_id, name, email, role, created_at`,
-    [businessId, name, email, passwordHash, role],
+    `INSERT INTO users (business_id, name, email, password_hash, role, email_verified_at)
+     VALUES ($1, $2, $3, $4, $5, CASE WHEN $6 THEN now() END)
+     RETURNING id, business_id, name, email, role, email_verified_at, created_at`,
+    [businessId, name, email, passwordHash, role, isEmailVerified],
   )
   return result.rows[0]
 }
@@ -50,7 +51,7 @@ export async function deactivateUserInBusiness(databaseExecutor, { businessId, u
 
 export async function findUserWithPasswordByEmail(databaseExecutor, email) {
   const result = await databaseExecutor.query(
-    `SELECT users.id, users.business_id, users.name, users.email, users.role, users.password_hash,
+    `SELECT users.id, users.business_id, users.name, users.email, users.role, users.password_hash, users.email_verified_at,
             businesses.name AS business_name, businesses.slug AS business_slug,
             businesses.deletion_due_at AS business_deletion_due_at
      FROM users
@@ -101,4 +102,55 @@ export async function findUserPasswordHashInBusiness(databaseExecutor, { busines
     [userId, businessId],
   )
   return result.rows[0]?.password_hash ?? null
+}
+
+// ---- Email verification (#205) ----
+
+// Marks the address verified (keeps the first date). Returns the row, or null for an unknown or removed user.
+export async function markUserEmailVerifiedInBusiness(databaseExecutor, { businessId, userId }) {
+  const result = await databaseExecutor.query(
+    `UPDATE users SET email_verified_at = COALESCE(email_verified_at, now())
+     WHERE id = $1 AND business_id = $2 AND deactivated_at IS NULL
+     RETURNING id, email, email_verified_at`,
+    [userId, businessId],
+  )
+  return result.rows[0] ?? null
+}
+
+export async function findUserEmailStatusInBusiness(databaseExecutor, { businessId, userId }) {
+  const result = await databaseExecutor.query(
+    `SELECT id, email, email_verified_at FROM users WHERE id = $1 AND business_id = $2 AND deactivated_at IS NULL`,
+    [userId, businessId],
+  )
+  return result.rows[0] ?? null
+}
+
+// A workspace counts as verified unless its owner has not confirmed their email: until then its widget and AI
+// mode stay off. A workspace with no owner account (the seeded demo business) counts as verified.
+export async function isBusinessOwnerEmailVerified(databaseExecutor, { businessId }) {
+  const result = await databaseExecutor.query(
+    `SELECT NOT EXISTS (
+       SELECT 1 FROM users
+       WHERE business_id = $1 AND role = 'owner' AND email_verified_at IS NULL
+     ) AS is_verified`,
+    [businessId],
+  )
+  return result.rows[0].is_verified
+}
+
+// Workspaces whose owner signed up more than olderThanSeconds ago and never verified, not yet scheduled for deletion.
+export async function findBusinessIdsWithStaleUnverifiedOwner(databaseExecutor, { olderThanSeconds, maximumCount }) {
+  const result = await databaseExecutor.query(
+    `SELECT users.business_id
+     FROM users
+     JOIN businesses ON businesses.id = users.business_id
+     WHERE users.role = 'owner'
+       AND users.email_verified_at IS NULL
+       AND users.created_at < now() - make_interval(secs => $1)
+       AND businesses.deletion_due_at IS NULL
+     ORDER BY users.created_at
+     LIMIT $2`,
+    [olderThanSeconds, maximumCount],
+  )
+  return result.rows.map((row) => row.business_id)
 }

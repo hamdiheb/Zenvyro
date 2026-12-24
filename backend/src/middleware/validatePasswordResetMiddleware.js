@@ -35,3 +35,13 @@ export function validateResetPasswordMiddleware(request, _response, nextFunction
   request.validatedBody = { token, password }
   return nextFunction()
 }
+
+// Body: { token }, from a verify-email link (#205).
+export function validateVerifyEmailMiddleware(request, _response, nextFunction) {
+  const token = readBodyText(request.body, 'token').trim()
+  if (token.length === 0 || token.length > TOKEN_MAXIMUM_LENGTH) {
+    return nextFunction(new ApplicationError(400, 'A valid confirmation token is required.'))
+  }
+  request.validatedBody = { token }
+  return nextFunction()
+}

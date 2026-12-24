@@ -35,7 +35,11 @@ function reset(token, password = NEW_PASSWORD) {
 }
 
 async function readResetJobs() {
-  const result = await pool.query('SELECT * FROM jobs WHERE queue_name = $1 ORDER BY created_at', [EMAIL_DELIVERY_QUEUE_NAME])
+  // Only reset emails: sign-up also queues an email verification (#205).
+  const result = await pool.query(
+    `SELECT * FROM jobs WHERE queue_name = $1 AND payload->>'template' IS DISTINCT FROM 'emailVerification' ORDER BY created_at`,
+    [EMAIL_DELIVERY_QUEUE_NAME],
+  )
   return result.rows.map(toJob)
 }
 

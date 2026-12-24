@@ -9,6 +9,7 @@ export function getAiSettings() {
 }
 
 // Replaces every field at once (owners and admins). Returns { settings, configVersion: { id, versionNumber } }.
-export function replaceAiSettings(settings) {
-  return requestJson(AI_SETTINGS_PATH, { method: 'PUT', body: settings })
+// baseUpdatedAt: the updatedAt the form was loaded with. 409 when someone saved since (#194); nothing is saved then.
+export function replaceAiSettings(settings, { baseUpdatedAt = null } = {}) {
+  return requestJson(AI_SETTINGS_PATH, { method: 'PUT', body: { ...settings, baseUpdatedAt } })
 }

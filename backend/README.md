@@ -329,6 +329,17 @@ Every conversation object also includes `lastMessage: { preview, senderType, cre
 - `middleware/validateCreateLabelMiddleware.js`, `validateSetConversationLabelsMiddleware.js`
 - `utils/labelValues.js`
 
+## Canned responses (#222)
+
+Saved texts a staff member inserts in the reply composer by typing `/` and the shortcut. Inserting only fills the text box: the reply still goes through the Copilot review like any other. There is no endpoint that sends one.
+
+| Method | Path | Roles | Success | Notes |
+|---|---|---|---|---|
+| GET | `/api/canned-responses` | any | 200 `{ cannedResponses: [{ id, shortcutText, body, createdAt, updatedAt }] }` | Sorted by shortcut. |
+| POST | `/api/canned-responses` | owner, admin | 201 `{ cannedResponse }` | Body `{ shortcutText, body }`. The shortcut is 1 to 40 letters, numbers, hyphens or underscores; it is stored lowercase, without the slash, and unique per business (409). The text is 1 to 5000 characters. |
+| PATCH | `/api/canned-responses/:cannedResponseId` | owner, admin | 200 `{ cannedResponse }` | One or both fields. |
+| DELETE | `/api/canned-responses/:cannedResponseId` | owner, admin | 204 | |
+
 ## Staff management: roles and invitations
 
 Roles are `owner` (one per business, created at sign-up, can be handed to an admin; a unique index enforces one), `admin` and `agent`. Owners and admins manage staff and anything that changes what the AI tells customers; agents work the inbox. Each staff member belongs to exactly one business, and `users.email` is globally unique.

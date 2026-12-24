@@ -7,6 +7,7 @@ import {
   signOutStaffUser,
   signUpBusinessOwner,
 } from '../api/authenticationApi.js'
+import { endStaffSession, listenForStaffSessionExpiry, startStaffSession } from '../api/staffSession.js'
 
 const SessionContext = createContext(null)
 
@@ -16,14 +17,41 @@ export function SessionProvider({ children }) {
   const [currentUser, setCurrentUser] = useState(null)
   const [isSessionLoading, setIsSessionLoading] = useState(true)
   const [currentBusiness, setCurrentBusiness] = useState(null)
+  // True after the session ended by itself (#161), so the sign-in page can say why the person is there.
+  const [hasSessionExpired, setHasSessionExpired] = useState(false)
+
+  // Every sign-in path ends here. The API client watches for 401s from now on (api/staffSession.js).
+  const openSession = useCallback((sessionResponse) => {
+    startStaffSession()
+    setHasSessionExpired(false)
+    setCurrentUser(sessionResponse.user)
+    setCurrentBusiness(sessionResponse.business)
+    return sessionResponse.user
+  }, [])
+
+  // Forgets the signed-in person in this tab only. ProtectedRoute then sends them to /sign-in.
+  const clearSession = useCallback(() => {
+    endStaffSession()
+    disconnectStaffSocket()
+    setCurrentUser(null)
+    setCurrentBusiness(null)
+  }, [])
+
+  useEffect(
+    () =>
+      listenForStaffSessionExpiry(() => {
+        setHasSessionExpired(true)
+        clearSession()
+      }),
+    [clearSession],
+  )
 
   useEffect(() => {
     let isCancelled = false
     fetchCurrentUser()
       .then((sessionResponse) => {
         if (!isCancelled) {
-          setCurrentUser(sessionResponse.user)
-          setCurrentBusiness(sessionResponse.business)
+          openSession(sessionResponse)
         }
       })
       .catch(() => {
@@ -39,38 +67,24 @@ export function SessionProvider({ children }) {
     return () => {
       isCancelled = true
     }
-  }, [])
+  }, [openSession])
 
-  const signIn = useCallback(async (credentials) => {
-    const signInResponse = await signInStaffUser(credentials)
-    setCurrentUser(signInResponse.user)
-    setCurrentBusiness(signInResponse.business)
-    return signInResponse.user
-  }, [])
+  const signIn = useCallback(async (credentials) => openSession(await signInStaffUser(credentials)), [openSession])
 
-  const signUp = useCallback(async (signUpFields) => {
-    const signUpResponse = await signUpBusinessOwner(signUpFields)
-    setCurrentUser(signUpResponse.user)
-    setCurrentBusiness(signUpResponse.business)
-    return signUpResponse.user
-  }, [])
+  const signUp = useCallback(async (signUpFields) => openSession(await signUpBusinessOwner(signUpFields)), [openSession])
 
-  const acceptInvitation = useCallback(async (invitationFields) => {
-    const invitationResponse = await acceptStaffInvitation(invitationFields)
-    setCurrentUser(invitationResponse.user)
-    setCurrentBusiness(invitationResponse.business)
-    return invitationResponse.user
-  }, [])
+  const acceptInvitation = useCallback(
+    async (invitationFields) => openSession(await acceptStaffInvitation(invitationFields)),
+    [openSession],
+  )
 
+  // Rejects when the server could not be reached or failed. The cookie then still works, so the person stays
+  // signed in on screen too and can try again (#161).
   const signOut = useCallback(async () => {
-    try {
-      await signOutStaffUser()
-    } finally {
-      disconnectStaffSocket()
-      setCurrentUser(null)
-      setCurrentBusiness(null)
-    }
-  }, [])
+    await signOutStaffUser()
+    setHasSessionExpired(false)
+    clearSession()
+  }, [clearSession])
 
   // After a rename (#199), so the sidebar and page titles show the new name without a reload.
   const setBusinessName = useCallback((name) => {
@@ -104,6 +118,7 @@ export function SessionProvider({ children }) {
     () => ({
       currentUser,
       isSessionLoading,
+      hasSessionExpired,
       businessName,
       setBusinessName,
       workspaceDeletionDueAt,
@@ -115,10 +130,12 @@ export function SessionProvider({ children }) {
       signUp,
       acceptInvitation,
       signOut,
+      clearSession,
     }),
     [
       currentUser,
       isSessionLoading,
+      hasSessionExpired,
       businessName,
       setBusinessName,
       workspaceDeletionDueAt,
@@ -130,6 +147,7 @@ export function SessionProvider({ children }) {
       signUp,
       acceptInvitation,
       signOut,
+      clearSession,
     ],
   )
 

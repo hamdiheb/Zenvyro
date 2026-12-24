@@ -1,12 +1,14 @@
 import { Fragment, useEffect, useLayoutEffect, useRef } from 'react'
 import { MessageCircle } from 'lucide-react'
 import { groupMessagesByDay } from '../../../utils/dateFormatting.js'
+import { buildThreadTimeline } from '../../../utils/threadTimeline.js'
 import { Button } from '../../ui/Button'
 import { EmptyState } from '../../ui/EmptyState'
 import { Spinner } from '../../ui/Spinner'
 import { TypingIndicator } from '../../ui/TypingIndicator'
 import { DaySeparator } from '../DaySeparator'
 import { EscalatedBanner } from '../EscalatedBanner'
+import { InternalNote } from '../InternalNote'
 import { MessageBubble } from '../MessageBubble'
 import { ReplyComposer } from '../ReplyComposer'
 import { SuggestedReplyReviewPanel } from '../SuggestedReplyReviewPanel'
@@ -15,7 +17,7 @@ import styles from './ConversationThreadPane.module.css'
 
 const NEAR_BOTTOM_PIXELS = 120
 
-// The middle inbox pane: header, the message list grouped by day, and the reply composer.
+// The middle inbox pane: header, the messages and internal notes (#221) grouped by day, and the composer.
 export function ConversationThreadPane({
   conversation,
   messages,
@@ -26,6 +28,9 @@ export function ConversationThreadPane({
   onLoadOlderMessages,
   messagesErrorMessage,
   currentUserId,
+  internalNotes,
+  onAddNote,
+  cannedResponses,
   copilot,
   canSendWithoutReview,
   onStatusChange,
@@ -40,7 +45,9 @@ export function ConversationThreadPane({
 }) {
   const scrollAreaReference = useRef(null)
   const isNearBottomReference = useRef(true)
-  const newestMessageId = messages[messages.length - 1]?.id
+  // Notes wait for the messages: on their own they would look like the whole conversation.
+  const timeline = isLoadingMessages ? [] : buildThreadTimeline(messages, internalNotes.notes, { hasOlderMessages })
+  const newestEntryId = timeline[timeline.length - 1]?.id
 
   // Follow new messages only when the agent is already reading the bottom of the thread.
   useLayoutEffect(() => {
@@ -48,7 +55,7 @@ export function ConversationThreadPane({
     if (scrollArea && isNearBottomReference.current) {
       scrollArea.scrollTop = scrollArea.scrollHeight
     }
-  }, [newestMessageId, isAiTyping])
+  }, [newestEntryId, isAiTyping])
 
   useEffect(() => {
     isNearBottomReference.current = true
@@ -76,7 +83,7 @@ export function ConversationThreadPane({
       scrollArea.scrollHeight - scrollArea.scrollTop - scrollArea.clientHeight < NEAR_BOTTOM_PIXELS
   }
 
-  const dayGroups = groupMessagesByDay(messages)
+  const dayGroups = groupMessagesByDay(timeline)
 
   // The review panel replaces the composer while a draft is open. Edit brings the composer back with the
   // suggestion (or, when there is none, the agent's own text) as the starting point.
@@ -112,6 +119,11 @@ export function ConversationThreadPane({
             {messagesErrorMessage}
           </p>
         )}
+        {internalNotes.hasLoadFailed && (
+          <p className={styles.errorMessage} role="alert">
+            The private notes of this conversation could not be loaded. Reload the page to see them.
+          </p>
+        )}
         {!isLoadingMessages && hasOlderMessages && (
           <div className={styles.loadOlder}>
             <Button variant="ghost" size="small" onClick={onLoadOlderMessages} isLoading={isLoadingOlderMessages}>
@@ -119,20 +131,24 @@ export function ConversationThreadPane({
             </Button>
           </div>
         )}
-        {!isLoadingMessages && !messagesErrorMessage && messages.length === 0 && (
+        {!isLoadingMessages && !messagesErrorMessage && timeline.length === 0 && (
           <EmptyState icon={<MessageCircle size={24} />} title="No messages yet" description="Say hello to start the conversation." />
         )}
         {dayGroups.map((dayGroup) => (
           <Fragment key={dayGroup.dayKey}>
             <DaySeparator label={dayGroup.dayLabel} />
-            {dayGroup.messages.map((message) => (
-              <MessageBubble
-                key={message.id}
-                message={message}
-                customerName={conversation.customerName}
-                currentUserId={currentUserId}
-              />
-            ))}
+            {dayGroup.messages.map((entry) =>
+              entry.kind === 'note' ? (
+                <InternalNote key={entry.id} note={entry} currentUserId={currentUserId} />
+              ) : (
+                <MessageBubble
+                  key={entry.id}
+                  message={entry}
+                  customerName={conversation.customerName}
+                  currentUserId={currentUserId}
+                />
+              ),
+            )}
           </Fragment>
         ))}
         {isAiTyping && (
@@ -169,6 +185,10 @@ export function ConversationThreadPane({
           onSend={copilot.submitForReview}
           onReopen={() => onStatusChange('open')}
           isReopening={isUpdatingStatus}
+          noteText={internalNotes.draftText}
+          onNoteTextChange={internalNotes.setDraftText}
+          onAddNote={onAddNote}
+          cannedResponses={cannedResponses}
         />
       )}
     </section>

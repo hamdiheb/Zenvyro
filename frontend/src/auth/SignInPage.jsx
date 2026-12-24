@@ -13,7 +13,8 @@ import styles from './AuthenticationForm.module.css'
 
 const DEFAULT_LANDING_PATH = '/dashboard'
 
-// "Forgot password?" stays hidden until password reset exists in the backend (DESIGN_GUIDELINES.md §11).
+// "Forgot password?" leads to the password reset flow (#201). A notice passed in the location state (for example
+// after a password reset) is shown above the form.
 export function SignInPage() {
   useDocumentTitle('Sign in')
   const { currentUser, signIn } = useCurrentUser()
@@ -27,6 +28,7 @@ export function SignInPage() {
   useFocusFirstInvalidField(formReference, failedSubmitCount)
 
   const returnPath = location.state?.returnPath || DEFAULT_LANDING_PATH
+  const notice = location.state?.notice || ''
   if (currentUser) {
     return <Navigate to={returnPath} replace />
   }
@@ -70,6 +72,11 @@ export function SignInPage() {
       }
     >
       <form ref={formReference} className={styles.form} onSubmit={handleSubmit} noValidate>
+        {notice && (
+          <p className={styles.formNotice} role="status">
+            {notice}
+          </p>
+        )}
         <TextInput
           label="Email"
           type="email"
@@ -89,6 +96,9 @@ export function SignInPage() {
           onChange={updateField('password')}
           errorMessage={fieldErrors.password}
         />
+        <Link className={styles.fieldLink} to="/forgot-password">
+          Forgot password?
+        </Link>
         {fieldErrors.form && (
           <p className={styles.formError} role="alert">
             {fieldErrors.form}

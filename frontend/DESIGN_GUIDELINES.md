@@ -266,7 +266,7 @@ All three use `AuthCardSection`: a split layout on desktop (form card left, a ca
 
 - Title "Welcome back". Fields: email, password (show/hide).
 - `401`: one message above the button, never saying which field was wrong.
-- "Forgot password?" link is **hidden** until password reset exists (gap, §11).
+- "Forgot password?" link under the password field goes to `/forgot-password`; the emailed link opens `/reset-password#token=...` (#201). After a reset, sign-in shows a notice that the password changed.
 - Footer: "New to Zenvyro? **Create a workspace**".
 - After sign-in, return to the page the user came from (`ProtectedRoute` passes it in the location state), else `/dashboard`.
 

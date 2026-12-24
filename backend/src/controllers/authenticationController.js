@@ -26,13 +26,13 @@ function setSessionCookie(response, sessionToken) {
 }
 
 export async function signUp(request, response) {
-  const { user, business, sessionToken } = await signUpBusinessOwner(request.validatedBody)
+  const { user, business, sessionToken } = await signUpBusinessOwner({ ...request.validatedBody, userAgent: request.get('user-agent') })
   setSessionCookie(response, sessionToken)
   response.status(201).json({ user, business })
 }
 
 export async function signIn(request, response) {
-  const { user, business, sessionToken } = await signInUser(request.validatedBody)
+  const { user, business, sessionToken } = await signInUser({ ...request.validatedBody, userAgent: request.get('user-agent') })
   setSessionCookie(response, sessionToken)
   response.status(200).json({ user, business })
 }
@@ -45,7 +45,7 @@ export async function previewInvitation(request, response) {
 
 // Creates the invited staff member and signs them in, like sign-up does for an owner.
 export async function acceptInvitation(request, response) {
-  const { user, business, sessionToken } = await acceptStaffInvitation(request.validatedBody)
+  const { user, business, sessionToken } = await acceptStaffInvitation({ ...request.validatedBody, userAgent: request.get('user-agent') })
   setSessionCookie(response, sessionToken)
   response.status(201).json({ user, business })
 }

@@ -91,6 +91,8 @@ export const environmentConfig = Object.freeze({
   passwordResetDurationSeconds: 60 * 60,
   // Email verification links (#205) work for 24 hours; ask again for a new one.
   emailVerificationDurationSeconds: 24 * 60 * 60,
+  // A change-of-email link (#206) works this long.
+  emailChangeDurationSeconds: 24 * 60 * 60,
   sessionCookieName: 'zenvyro_session',
   // bcrypt cost for new password hashes (#145). 12 in production; tests use 4 to stay fast.
   passwordHashCost: readPasswordHashCost(),

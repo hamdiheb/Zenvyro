@@ -1,5 +1,5 @@
 import { StrictMode } from 'react'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { confirmEmailChange } from '../api/accountApi.js'
@@ -41,7 +41,8 @@ describe('ConfirmEmailChangePage', () => {
     expect(await screen.findByText('Email changed')).toBeTruthy()
     expect(confirmEmailChange).toHaveBeenCalledTimes(1)
     expect(confirmEmailChange).toHaveBeenCalledWith({ token: 'change-token' })
-    expect(session.updateCurrentUser).toHaveBeenCalledWith({ email: 'new@shop.test' })
+    // The page updates the user in an effect, which can run just after the text appears.
+    await waitFor(() => expect(session.updateCurrentUser).toHaveBeenCalledWith({ email: 'new@shop.test' }))
     expect(screen.getByRole('link', { name: 'Go to account settings' })).toBeTruthy()
   })
 

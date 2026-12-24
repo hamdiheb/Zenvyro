@@ -44,7 +44,7 @@ Zenvyro is an AI customer support platform with **business rule enforcement**. A
 - Realtime: Socket.IO events for messages, conversation updates and draft review results.
 - Widget: session start/resume, visitor messages.
 
-**Not in the backend yet:** analytics endpoints for KPIs, AI Autopilot replies (#44), billing and plans, widget appearance settings, password reset, email delivery of invitations. Section 11 lists these gaps.
+**Not in the backend yet:** analytics endpoints for KPIs, billing and plans, widget appearance settings, password reset, email delivery of invitations. Section 11 lists these gaps.
 
 ---
 
@@ -55,19 +55,21 @@ Use the existing tokens in `src/styles/designTokens.css`. Never hard-code a colo
 | Role | Token | Value |
 |---|---|---|
 | Primary action, links, active nav | `--color-primary` | `#5B5BF6` (hover `#4A4AE0`) |
+| Links and active items as text | `--color-primary-text` | `#4A4AE0` |
 | Soft highlight (active item, table header) | `--color-primary-soft` | `#EEF0FF` |
 | App background / surface / border | `--color-app-background`, `--color-surface`, `--color-border` | `#F5F6FB`, `#FFFFFF`, `#E7E8F0` |
-| Text / muted text | `--color-text`, `--color-text-muted` | `#1B1D29`, `#6B6F80` |
-| Status: open, pending, escalated, resolved | info, warning, danger, success | `#3B82F6`, `#F59E0B`, `#EF4444`, `#16A34A` |
-| **AI only** | `--gradient-ai` | `#6366F1` to `#A78BFA` |
+| Text / muted text | `--color-text`, `--color-text-muted` | `#14162B`, `#565A6D` |
+| Times, placeholders, counters | `--color-text-subtle` | `#686C80` |
+| Status: open, pending, escalated, resolved | info, warning, danger, success | `#1D5FD1`, `#F59E0B` (text `#B45309`), `#C62828`, `#0F7A37` |
+| **AI only** | `--gradient-ai` | `#5B5BF6` to `#7C5CF0` |
 
 **Rules**
 
 1. **The AI gradient marks AI output and nothing else**: AI messages, the review panel, the AI mode badge, the "AI Activity" card, the rule-enforcement demo on the home page. A user must always be able to tell AI text from human text at a glance.
 2. **Status colours keep one meaning everywhere** (list, thread header, charts, home page illustrations).
-3. **Typography:** Inter. Sizes 12 / 13 / 14 / 16 / 20 / 28 in the app. The public website adds two display sizes: 40px (section titles) and 56px (hero, 36px on mobile). Add them as `--font-size-section-title` and `--font-size-hero` in `designTokens.css`.
+3. **Typography:** Inter for the staff app, the widget and all body text. Schibsted Grotesk, semibold, for headlines on the public website and the auth pages (`--font-family-headline`). Both are self-hosted. Sizes 12 / 13 / 14 / 16 / 20 / 28 in the app, plus 11 for counts and tags inside a small badge. The public website adds two display sizes: 40px (section titles) and 56px (hero, 36px on mobile). Add them as `--font-size-section-title` and `--font-size-hero` in `designTokens.css`.
 4. **Spacing** on the 4px scale. Marketing sections use `--space-16` (64px) top and bottom on desktop, `--space-10` (40px) on mobile.
-5. **Radius:** cards 12px, large panels and the hero preview 20px, pills for badges and chips.
+5. **Radius:** controls 8px, panels 12px, message bubbles, dialogs and the chat window 16px, pills for badges and chips. Shadows only on things that float; panels on the page use a border.
 6. **Icons:** `lucide-react` only, 16px in forms, 18 to 20px in navigation, 24px in feature cards.
 7. **Imagery:** real product screenshots or illustrations built from our own components. Never copy the art, names or layouts of the inspiration products (Relay, Crisp, Chatwoot).
 8. **Dark mode** stays deferred. Tokens are named by role, so it is a token override later.
@@ -122,11 +124,11 @@ One long page, sections in this order. Build each one as a component in `src/com
 ### 4.2 Hero
 
 - Eyebrow pill: "AI customer support with business rule enforcement".
-- Headline (56px, bold): **"Every reply on brand. Every promise on policy."**
+- Headline (56px, Schibsted Grotesk semibold): **"Every reply on brand. Every promise on policy."**
 - Sub-headline (18px, muted, max 600px): "Zenvyro answers your customers with AI, and checks every message your team writes before it is sent. Grammar, tone and your business rules, in one review."
 - Primary CTA: **Start free now** (`/sign-up`). Secondary CTA: **See the live demo** (`/demo-store`, opens the Acme Shoes store with the widget).
 - Under the CTAs, a small muted line: "Free during early access. No credit card." (true today: there is no billing).
-- Right side (stacks under the copy on mobile): a product preview card with radius 20px and `--shadow-popover`. It shows an inbox thread with a customer message, the agent's risky draft and the review panel opening with the three verdict badges. Build it from the real `MessageBubble` and review components with static data, not a screenshot, so it stays in sync with the product.
+- Right side (stacks under the copy on mobile): a product preview card with radius 12px and `--shadow-popover`. It shows an inbox thread with a customer message, the agent's risky draft and the review panel opening with the three verdict badges. Build it from the real `MessageBubble` and review components with static data, not a screenshot, so it stays in sync with the product.
 - Background: `--color-app-background` with a soft radial wash of `--color-primary-soft` behind the preview.
 
 ### 4.3 Trust strip
@@ -169,15 +171,13 @@ Six to nine cards (3 columns desktop, 2 tablet, 1 mobile). Each one maps to some
 |---|---|---|
 | Business rules | Write your policies in plain language. Every reply is checked against them. | Business rules, rule enforcement |
 | Approval before send | Agents approve every AI-reviewed reply. Nothing slips through. | Copilot drafts (#42) |
-| AI Autopilot with escalation | The AI answers routine questions and hands hard ones to your team. | Modes, escalation rules (Autopilot itself lands with #44) |
+| AI Autopilot with escalation | The AI answers routine questions and hands hard ones to your team. | Modes, escalation rules, Autopilot replies (#44) |
 | Knowledge base | Give the AI your FAQs, return policy and shipping info. | Knowledge articles with search |
 | Shared inbox | Mine, Unassigned and All views, labels, assignment, live updates. | Conversations, labels, realtime |
 | Know your customer | See the visitor's country, languages and currency at a glance. | Customer origin |
 | Full audit trail | Who took over, who handed back, who approved what, and when. | Conversation events (#43) |
 | Versioned AI settings | Every change to rules and tone is saved as a version you can review. | Config versions (#40) |
 | Team roles | Owners, admins and agents, invited by link. | Roles, invitations |
-
-Mark the Autopilot card with a small "Coming soon" tag until #44 ships. Do not claim it works today.
 
 ### 4.8 Built for your whole team
 
@@ -416,8 +416,8 @@ Newest first: version number, saved by, date and time, an "Active" pill on the c
 
 ## 9. Responsive and accessibility
 
-- Breakpoints: 480, 768, 1024, 1280px. The public website is mobile first. The inbox below 1024px shows one pane at a time (list, then thread, details as a sheet).
-- Contrast at least 4.5:1 for text. White on the AI gradient is only used at 16px bold or larger.
+- Breakpoints: 640, 768, 1024px, written as `min-width: N` or `max-width: N - 1`. The inbox adds 1200px, below which its details pane opens over the thread. The public website is mobile first. The inbox below 1024px shows one pane at a time (list, then thread, details as a sheet).
+- Contrast at least 4.5:1 for text. This includes white text on the AI gradient.
 - Every interactive element is reachable by keyboard and has the `--focus-ring`.
 - Badges never rely on colour alone: always a text label (Passed, Failed, Needs improvement, Escalated).
 - `prefers-reduced-motion` disables the hero and showcase animations.

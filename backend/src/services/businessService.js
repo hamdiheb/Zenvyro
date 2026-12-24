@@ -1,27 +1,48 @@
 import { pool } from '../db/databasePool.js'
 import { ApplicationError } from '../utils/applicationError.js'
-import { findBusinessProfile, updateBusinessName } from '../repositories/businessesRepository.js'
+import { createWidgetKey } from '../utils/widgetKeys.js'
+import {
+  findBusinessProfile,
+  rotateBusinessWidgetKey,
+  updateBusinessSettings,
+} from '../repositories/businessesRepository.js'
 
 const BUSINESS_NOT_FOUND_MESSAGE = 'Business not found.'
+// How long the old key keeps working after a rotation, so the business can update its website (#202).
+export const WIDGET_KEY_GRACE_SECONDS = 7 * 24 * 60 * 60
 
-// The public shape of the caller's business (#199). The widget key is public by design (it is in the embed code
-// on the business's website), but only owners and admins reach this.
+// The public shape of the caller's business (#199, #202). The widget key is public by design (it is in the
+// embed code on the business's website), but only owners and admins reach this.
 function toPublicBusiness(businessRow) {
-  return { id: businessRow.id, name: businessRow.name, slug: businessRow.slug, widgetKey: businessRow.widget_key }
+  return {
+    id: businessRow.id,
+    name: businessRow.name,
+    slug: businessRow.slug,
+    widgetKey: businessRow.widget_key,
+    allowedWidgetOrigins: businessRow.allowed_widget_origins,
+    previousWidgetKeyExpiresAt: businessRow.previous_widget_key_expires_at,
+  }
+}
+
+function requireBusinessRow(businessRow) {
+  if (!businessRow) {
+    throw new ApplicationError(404, BUSINESS_NOT_FOUND_MESSAGE)
+  }
+  return toPublicBusiness(businessRow)
 }
 
 export async function getBusinessProfile({ businessId }) {
-  const businessRow = await findBusinessProfile(pool, businessId)
-  if (!businessRow) {
-    throw new ApplicationError(404, BUSINESS_NOT_FOUND_MESSAGE)
-  }
-  return toPublicBusiness(businessRow)
+  return requireBusinessRow(await findBusinessProfile(pool, businessId))
 }
 
-export async function renameBusiness({ businessId, name }) {
-  const businessRow = await updateBusinessName(pool, { businessId, name })
-  if (!businessRow) {
-    throw new ApplicationError(404, BUSINESS_NOT_FOUND_MESSAGE)
-  }
-  return toPublicBusiness(businessRow)
+// Changes the name and/or the allowed widget origins. A field left out stays as it is.
+export async function updateBusinessProfile({ businessId, name, allowedWidgetOrigins }) {
+  return requireBusinessRow(await updateBusinessSettings(pool, { businessId, name, allowedWidgetOrigins }))
+}
+
+// Gives the business a new widget key. The old one keeps working for WIDGET_KEY_GRACE_SECONDS.
+export async function rotateWidgetKey({ businessId }) {
+  return requireBusinessRow(
+    await rotateBusinessWidgetKey(pool, { businessId, newWidgetKey: createWidgetKey(), graceSeconds: WIDGET_KEY_GRACE_SECONDS }),
+  )
 }

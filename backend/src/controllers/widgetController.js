@@ -11,6 +11,7 @@ export function createWidgetController({ realtimePublisher }) {
     async startWidgetSession(request, response) {
       const widgetSession = await startWidgetSessionForWidgetKey({
         widgetKey: request.validatedBody.widgetKey,
+        embedOrigin: request.validatedBody.embedOrigin,
         visitorName: request.validatedBody.visitorName,
         visitorEmail: request.validatedBody.visitorEmail,
         ipAddress: request.ip,

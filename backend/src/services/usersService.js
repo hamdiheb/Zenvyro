@@ -18,6 +18,7 @@ import {
   findOpenInvitationsForBusiness,
   findOpenInvitationInBusiness,
   deleteOpenInvitationInBusiness,
+  deleteOpenInvitationsSentByUser,
 } from '../repositories/userInvitationsRepository.js'
 import { generateSessionToken, hashSessionToken } from './sessionTokenService.js'
 import { enqueueEmail } from '../email/emailDeliveryJob.js'
@@ -117,6 +118,7 @@ export async function inviteStaffMember({ business, inviter, email, role }) {
 }
 
 // Changes another staff member's role and ends all their sessions, so the new role applies at once.
+// Invitations they sent are cancelled too (#152): those were sent with the old role's authority.
 // The owner's role and your own role cannot be changed here.
 // Returns { user, hasEndedSessions }: the caller closes the user's live sockets when sessions ended (#147).
 export async function changeStaffMemberRole({ businessId, actingUserId, userId, role }) {
@@ -142,13 +144,15 @@ export async function changeStaffMemberRole({ businessId, actingUserId, userId, 
       throw new ApplicationError(404, STAFF_MEMBER_NOT_FOUND_MESSAGE)
     }
     await deleteSessionsForUser(client, userId)
+    await deleteOpenInvitationsSentByUser(client, { businessId, userId })
     return { user: toPublicStaffMember(updatedUserRow), hasEndedSessions: true }
   })
 }
 
 // Removes another staff member (#175): they are deactivated, not deleted, so the replies, approvals and
 // versions they made keep their author. In one transaction: no more sign-in, every session ends, and their
-// conversations go back to the unassigned queue. The owner and yourself cannot be removed.
+// conversations go back to the unassigned queue, and the invitations they sent stop working (#152).
+// The owner and yourself cannot be removed.
 export async function removeStaffMember({ businessId, actingUserId, userId }) {
   if (userId === actingUserId) {
     throw new ApplicationError(403, 'You cannot remove yourself.')
@@ -169,6 +173,7 @@ export async function removeStaffMember({ businessId, actingUserId, userId }) {
     }
     await deleteSessionsForUser(client, userId)
     await unassignConversationsFromUser(client, { businessId, userId })
+    await deleteOpenInvitationsSentByUser(client, { businessId, userId })
   })
 }
 

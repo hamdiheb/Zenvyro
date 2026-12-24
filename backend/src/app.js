@@ -10,6 +10,7 @@ import { createWidgetRoutes } from './routes/widgetRoutes.js'
 import { labelsRoutes } from './routes/labelsRoutes.js'
 import { createUsersRoutes } from './routes/usersRoutes.js'
 import { businessRoutes } from './routes/businessRoutes.js'
+import { customersRoutes, dataRequestsRoutes } from './routes/dataRequestsRoutes.js'
 import { businessRulesRoutes } from './routes/businessRulesRoutes.js'
 import { knowledgeArticlesRoutes } from './routes/knowledgeArticlesRoutes.js'
 import { businessSettingsRoutes } from './routes/businessSettingsRoutes.js'
@@ -58,6 +59,8 @@ export function createApp({ realtimePublisher, readiness }) {
   app.use('/api/labels', labelsRoutes)
   app.use('/api/users', createUsersRoutes({ realtimePublisher }))
   app.use('/api/business', businessRoutes)
+  app.use('/api/customers', customersRoutes)
+  app.use('/api/data-requests', dataRequestsRoutes)
   app.use('/api/business-rules', businessRulesRoutes)
   app.use('/api/knowledge-articles', knowledgeArticlesRoutes)
   app.use('/api/business-settings', businessSettingsRoutes)

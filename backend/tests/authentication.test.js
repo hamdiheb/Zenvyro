@@ -145,6 +145,7 @@ describe('POST /api/authentication/sign-in', () => {
       id: response.body.user.businessId,
       name: VALID_SIGN_UP_BODY.businessName,
       slug: expect.any(String),
+      deletionDueAt: null,
     })
     expect(extractSessionToken(response)).toEqual(expect.any(String))
     expect(await countSessionRows()).toBe(sessionRowsBefore + 1)

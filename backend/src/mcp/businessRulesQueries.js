@@ -37,6 +37,7 @@ export async function findBusinessesByName(database, name) {
          ON business_config_versions.business_id = businesses.id
         AND business_config_versions.id = businesses.active_config_version_id
       WHERE businesses.name ILIKE $1
+        AND businesses.deletion_due_at IS NULL
       ORDER BY (lower(businesses.name) = lower($2)) DESC, businesses.name, businesses.created_at, businesses.slug
       LIMIT $3`,
     [`%${escapeLikePattern(searchText)}%`, searchText, MAXIMUM_BUSINESSES_PER_CALL],

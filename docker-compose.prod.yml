@@ -35,6 +35,20 @@ services:
     depends_on:
       - application
 
+  # Deletes pre-deploy database backups older than 30 days, every 6 hours (#203). A deleted customer or workspace
+  # is then gone from every backup within 30 days, even when there is no deploy for a long time.
+  # Started by every deploy (profile "maintenance").
+  backup-pruner:
+    image: alpine:3.22
+    profiles: [maintenance]
+    restart: always
+    command:
+      - sh
+      - -c
+      - while true; do find /backups -name 'pre-deploy-*.dump' -type f -mtime +29 -print -delete; sleep 21600; done
+    volumes:
+      - ./backups:/backups
+
   # Grafana Alloy: ships app telemetry, container logs, host and Postgres metrics to Grafana Cloud.
   # Started by the deploy only when GRAFANA_CLOUD_API_TOKEN is set in .env (profile "observability").
   # Gets only the variables it needs, not the whole .env.

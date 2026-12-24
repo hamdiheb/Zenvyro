@@ -83,7 +83,7 @@ export async function signUpBusinessOwner({ businessName, name, email, password 
 
       return {
         user: toPublicUser(userRow),
-        business: { id: businessRow.id, name: businessRow.name, slug: businessRow.slug },
+        business: { id: businessRow.id, name: businessRow.name, slug: businessRow.slug, deletionDueAt: null },
         sessionToken,
       }
     })
@@ -108,7 +108,12 @@ export async function signInUser({ email, password }) {
   const sessionToken = await createSessionForUser(pool, userRow.id)
   return {
     user: toPublicUser(userRow),
-    business: { id: userRow.business_id, name: userRow.business_name, slug: userRow.business_slug },
+    business: {
+      id: userRow.business_id,
+      name: userRow.business_name,
+      slug: userRow.business_slug,
+      deletionDueAt: userRow.business_deletion_due_at,
+    },
     sessionToken,
   }
 }
@@ -143,7 +148,12 @@ export async function acceptStaffInvitation({ token, name, password }) {
 
       return {
         user: toPublicUser(userRow),
-        business: { id: businessRow.id, name: businessRow.name, slug: businessRow.slug },
+        business: {
+          id: businessRow.id,
+          name: businessRow.name,
+          slug: businessRow.slug,
+          deletionDueAt: businessRow.deletion_due_at,
+        },
         sessionToken,
       }
     })

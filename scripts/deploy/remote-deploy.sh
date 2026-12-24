@@ -83,8 +83,10 @@ main() {
   "${COMPOSE[@]}" exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom' > "$BACKUP_FILE"
   chmod 600 "$BACKUP_FILE"
   echo "backup: $APP_DIR/$BACKUP_FILE ($(du -h "$BACKUP_FILE" | cut -f1))"
-  # Keep the newest backups only.
+  # Keep the newest backups only, and none older than 30 days (#203: deleted data leaves the backups within
+  # 30 days). The backup-pruner service applies the 30 days between deploys too.
   ls -1t backups/pre-deploy-*.dump | tail -n +$((BACKUPS_TO_KEEP + 1)) | xargs -r rm -f
+  find backups -name 'pre-deploy-*.dump' -type f -mtime +29 -delete
 
   log "Running database migrations"
   "${COMPOSE[@]}" run --rm --no-deps migrate
@@ -123,6 +125,8 @@ main() {
     else
       echo "No certificate in proxy/certs/; skipping the HTTPS proxy (docs/deployment.md, \"HTTPS\")."
     fi
+    log "Starting the backup pruner"
+    "${COMPOSE[@]}" --profile maintenance up -d --no-deps backup-pruner
     docker image prune -f > /dev/null
     log "Deployed $DEPLOY_SHA"
     exit 0

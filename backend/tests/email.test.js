@@ -63,6 +63,7 @@ describe('email templates', () => {
       passwordReset: { resetLink: 'https://app.test/r', expiresInMinutes: 60 },
       emailVerification: { verificationLink: 'https://app.test/v' },
       escalationAlert: { businessName: 'Shop', conversationLink: 'https://app.test/c', reason: 'asked for a person' },
+      workspaceDeletionScheduled: { businessName: 'Shop', deletionDate: '15/03/2027', settingsLink: 'https://app.test/d' },
     }
     expect(Object.keys(dataByTemplate).sort()).toEqual([...EMAIL_TEMPLATE_NAMES].sort())
 

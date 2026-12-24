@@ -34,6 +34,8 @@ export async function requireSessionMiddleware(request, response, nextFunction) 
     id: sessionRow.business_id,
     name: sessionRow.business_name,
     slug: sessionRow.business_slug,
+    // Set while the workspace waits to be deleted (#203), so every staff member sees the notice.
+    deletionDueAt: sessionRow.business_deletion_due_at,
   }
   request.sessionTokenHash = sessionTokenHash
   request.sessionId = sessionRow.session_id

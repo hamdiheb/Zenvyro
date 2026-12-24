@@ -18,7 +18,7 @@ export async function insertBusiness(databaseExecutor, { name, slug, widgetKey }
 
 export async function findBusinessById(databaseExecutor, businessId) {
   const result = await databaseExecutor.query(
-    `SELECT id, name, slug FROM businesses WHERE id = $1`,
+    `SELECT id, name, slug, deletion_due_at FROM businesses WHERE id = $1`,
     [businessId],
   )
   return result.rows[0] ?? null
@@ -28,7 +28,7 @@ export async function findBusinessById(databaseExecutor, businessId) {
 // The key before the last rotation still matches until its grace period ends (#202).
 export async function findBusinessByWidgetKey(databaseExecutor, { widgetKey }) {
   const result = await databaseExecutor.query(
-    `SELECT id, name, slug, widget_key, allowed_widget_origins
+    `SELECT id, name, slug, widget_key, allowed_widget_origins, deletion_due_at
      FROM businesses
      WHERE widget_key = $1
         OR (previous_widget_key = $1 AND previous_widget_key_expires_at > now())`,

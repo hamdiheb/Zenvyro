@@ -87,6 +87,20 @@ const TEMPLATES = Object.freeze({
       footer: `You get this email because you are on the team of ${businessName} in ${PRODUCT_NAME}.`,
     }),
   }),
+  // data: { businessName, deletionDate, settingsLink }. deletionDate is already formatted (15/03/2027).
+  workspaceDeletionScheduled: ({ businessName, deletionDate, settingsLink }) => ({
+    subject: `${businessName} will be deleted on ${deletionDate}`,
+    ...renderLayout({
+      heading: 'Your workspace is scheduled for deletion',
+      paragraphs: [
+        `The ${businessName} workspace and everything in it (team, customers, conversations, rules and articles) will be permanently deleted on ${deletionDate}.`,
+        'Until then the chat widget is off. You can cancel the deletion at any time before that date.',
+      ],
+      buttonLabel: 'Review or cancel',
+      buttonLink: settingsLink,
+      footer: `If you did not ask for this, sign in and cancel the deletion, then change your password.`,
+    }),
+  }),
 })
 
 export const EMAIL_TEMPLATE_NAMES = Object.freeze(Object.keys(TEMPLATES))

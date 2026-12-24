@@ -19,10 +19,11 @@ import { useConversationEvents } from '../hooks/useConversationEvents.js'
 import { useStaffMembers } from '../hooks/useStaffMembers.js'
 import { useAiSettings } from '../hooks/useAiSettings.js'
 import { canHandBackToAi, canSendUnreviewed, isStaffManager } from '../utils/staffRoles.js'
-import { CONVERSATION_UPDATED_EVENT } from '../hooks/realtimeEventNames.js'
+import { CONVERSATION_UPDATED_EVENT, NOTE_CREATED_EVENT } from '../hooks/realtimeEventNames.js'
 import { useConversation } from '../hooks/useConversation.js'
 import { useConversationList } from '../hooks/useConversationList.js'
 import { useConversationMessages } from '../hooks/useConversationMessages.js'
+import { useInternalNotes } from '../hooks/useInternalNotes.js'
 import { useLabels } from '../hooks/useLabels.js'
 import { useCurrentUser } from '../hooks/useCurrentUser.jsx'
 import {
@@ -74,6 +75,7 @@ export function AgentInboxPage() {
   const conversationList = useConversationList(view, status)
   const selectedConversation = useConversation(conversationId)
   const conversationMessages = useConversationMessages(conversationId)
+  const internalNotes = useInternalNotes(conversationId)
   const { replaceConversation, refresh: refreshConversationList } = conversationList
   const { setConversation, reloadConversation } = selectedConversation
   const { appendMessage } = conversationMessages
@@ -117,6 +119,7 @@ export function AgentInboxPage() {
     }
     refreshConversationList()
   })
+  useRealtimeEventListener(realtimeSocket, NOTE_CREATED_EVENT, (realtimeEvent) => internalNotes.appendNote(realtimeEvent.note))
   // Another agent's takeover, hand-back or status change arrives on the business room.
   useRealtimeEventListener(realtimeSocket, CONVERSATION_UPDATED_EVENT, (realtimeEvent) => {
     if (realtimeEvent?.conversation) {
@@ -177,6 +180,17 @@ export function AgentInboxPage() {
       return false
     } finally {
       setIsUpdatingStatus(false)
+    }
+  }
+
+  // Returns true when the note was saved. On an error the text stays in the composer.
+  const addInternalNote = async (noteText) => {
+    try {
+      await internalNotes.addNote(noteText)
+      return true
+    } catch (error) {
+      showToast({ tone: 'error', message: error.message })
+      return false
     }
   }
 
@@ -279,6 +293,8 @@ export function AgentInboxPage() {
         onLoadOlderMessages={conversationMessages.loadOlder}
         messagesErrorMessage={conversationMessages.errorMessage}
         currentUserId={currentUser?.id}
+        internalNotes={internalNotes}
+        onAddNote={addInternalNote}
         copilot={copilot}
         canSendWithoutReview={canSendUnreviewed(currentUser, aiSettings)}
         onStatusChange={changeStatus}

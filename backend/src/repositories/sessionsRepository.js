@@ -21,7 +21,8 @@ export async function findLiveSessionByTokenHash(databaseExecutor, tokenHash) {
             users.email,
             users.role,
             businesses.name AS business_name,
-            businesses.slug AS business_slug
+            businesses.slug AS business_slug,
+            businesses.deletion_due_at AS business_deletion_due_at
      FROM sessions
      JOIN users ON users.id = sessions.user_id
      JOIN businesses ON businesses.id = users.business_id

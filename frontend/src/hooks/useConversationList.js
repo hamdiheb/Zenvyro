@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { listConversations } from '../api/conversationsApi.js'
+import { isAbortError } from '../api/apiClient.js'
 
 // Realtime only reaches the open conversation's room, so the list also refetches on a timer.
 const LIST_REFRESH_INTERVAL_MILLISECONDS = 20_000
@@ -9,15 +10,28 @@ const EMPTY_LIST_STATE = { listKey: null, conversations: [], nextCursor: null, e
 
 // Loads the inbox list for a view (mine | unassigned | all) and an optional status, with cursor
 // pagination. The list is "loading" until a response for the current view and status arrives.
+// A "Load more" page is applied only to the list it was asked for (#192): changing the view or status aborts the
+// request, and a late answer for the old filters is dropped.
 export function useConversationList(view, status) {
   const listKey = `${view}|${status || ''}`
   const [listState, setListState] = useState(EMPTY_LIST_STATE)
-  const [isLoadingMore, setIsLoadingMore] = useState(false)
+  // The list key whose next page is loading, or null.
+  const [loadingMoreListKey, setLoadingMoreListKey] = useState(null)
+  const isLoadingMore = loadingMoreListKey !== null && loadingMoreListKey === listKey
   const latestListKeyReference = useRef(listKey)
+  const moreRequestReference = useRef(null)
 
   useEffect(() => {
     latestListKeyReference.current = listKey
   })
+
+  // New filters cancel the old list's "Load more" request.
+  useEffect(() => {
+    return () => {
+      moreRequestReference.current?.abort()
+      moreRequestReference.current = null
+    }
+  }, [listKey])
 
   const fetchFirstPage = useCallback(async () => {
     const requestedListKey = listKey
@@ -64,10 +78,22 @@ export function useConversationList(view, status) {
     if (!nextCursor || isLoadingMore) {
       return
     }
-    setIsLoadingMore(true)
+    const requestedListKey = listKey
+    const abortController = new AbortController()
+    moreRequestReference.current = abortController
+    setLoadingMoreListKey(requestedListKey)
     try {
-      const conversationPage = await listConversations({ view, status, cursor: nextCursor, limit: CONVERSATION_PAGE_SIZE })
+      const conversationPage = await listConversations({
+        view,
+        status,
+        cursor: nextCursor,
+        limit: CONVERSATION_PAGE_SIZE,
+        signal: abortController.signal,
+      })
       setListState((currentState) => {
+        if (currentState.listKey !== requestedListKey || latestListKeyReference.current !== requestedListKey) {
+          return currentState
+        }
         const knownIds = new Set(currentState.conversations.map((conversation) => conversation.id))
         return {
           ...currentState,
@@ -79,11 +105,18 @@ export function useConversationList(view, status) {
         }
       })
     } catch (error) {
-      setListState((currentState) => ({ ...currentState, errorMessage: error.message }))
+      if (!isAbortError(error)) {
+        setListState((currentState) =>
+          currentState.listKey === requestedListKey ? { ...currentState, errorMessage: error.message } : currentState,
+        )
+      }
     } finally {
-      setIsLoadingMore(false)
+      if (moreRequestReference.current === abortController) {
+        moreRequestReference.current = null
+      }
+      setLoadingMoreListKey((loadingKey) => (loadingKey === requestedListKey ? null : loadingKey))
     }
-  }, [view, status, nextCursor, isLoadingMore])
+  }, [listKey, view, status, nextCursor, isLoadingMore])
 
   // Puts an updated conversation (after assign, label or status changes) straight into the list.
   const replaceConversation = useCallback((updatedConversation) => {

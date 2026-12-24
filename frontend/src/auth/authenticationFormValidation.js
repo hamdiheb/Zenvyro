@@ -74,3 +74,17 @@ export function placeServerError(serverMessage) {
   }
   return { form: serverMessage }
 }
+
+export function findForgotPasswordFieldErrors({ email }) {
+  return EMAIL_PATTERN.test(email.trim()) ? {} : { email: 'Enter a valid email.' }
+}
+
+export function findResetPasswordFieldErrors({ password }) {
+  if (password.length < PASSWORD_MINIMUM_LENGTH) {
+    return { password: 'Password must be at least 8 characters.' }
+  }
+  if (password.length > PASSWORD_MAXIMUM_LENGTH) {
+    return { password: 'Password must be at most 72 characters.' }
+  }
+  return {}
+}

@@ -159,6 +159,59 @@ describe('pending invitations', () => {
   })
 })
 
+describe('invitations sent by a removed or demoted staff member (#152)', () => {
+  async function expectLinkDead(invitationLink) {
+    const response = await request(app)
+      .post(ACCEPT_PATH)
+      .send({ token: readTokenFromLink(invitationLink), name: 'Rogue Return', password: TEST_PASSWORD })
+    expect(response.status).toBe(400)
+    expect(response.body.error).toBe(INVALID_INVITATION_MESSAGE)
+  }
+
+  it('cancels them when the admin is removed, and keeps everyone else\'s', async () => {
+    const business = await createBusinessWithStaff('rogue')
+    const rogueBody = await invite(business.admin, { email: 'backdoor@rogue.test', role: 'admin' })
+    const ownerBody = await invite(business.owner, { email: 'fine@rogue.test', role: 'agent' })
+
+    const response = await request(app)
+      .delete(`/api/users/${business.admin.userId}`)
+      .set('Cookie', business.owner.cookieHeader)
+    expect(response.status).toBe(204)
+
+    await expectLinkDead(rogueBody.invitationLink)
+    const listed = (await listInvitations(business.owner)).body.invitations
+    expect(listed).toEqual([expect.objectContaining({ id: ownerBody.invitation.id })])
+  })
+
+  it('cancels them when the admin is demoted to agent', async () => {
+    const business = await createBusinessWithStaff('demote')
+    const rogueBody = await invite(business.admin, { email: 'backdoor@demote.test', role: 'admin' })
+
+    const response = await request(app)
+      .patch(`/api/users/${business.admin.userId}`)
+      .set('Cookie', business.owner.cookieHeader)
+      .send({ role: 'agent' })
+    expect(response.status).toBe(200)
+
+    await expectLinkDead(rogueBody.invitationLink)
+    expect((await listInvitations(business.owner)).body.invitations).toEqual([])
+  })
+
+  it('leaves them alone when the role does not actually change', async () => {
+    const business = await createBusinessWithStaff('same')
+    const body = await invite(business.admin, { email: 'kept@same.test', role: 'agent' })
+
+    await request(app)
+      .patch(`/api/users/${business.admin.userId}`)
+      .set('Cookie', business.owner.cookieHeader)
+      .send({ role: 'admin' })
+
+    expect((await listInvitations(business.owner)).body.invitations).toEqual([
+      expect.objectContaining({ id: body.invitation.id }),
+    ])
+  })
+})
+
 describe('POST /api/authentication/invitation-preview', () => {
   it('shows the workspace, email, role and inviter before accepting', async () => {
     const business = await createBusinessWithStaff('preview')

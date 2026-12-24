@@ -81,6 +81,17 @@ export async function deleteOpenInvitationInBusiness(databaseExecutor, { busines
   return result.rowCount === 1
 }
 
+// Cancels every open invitation this staff member sent (#152), when they are removed or their role changes, so a
+// removed or demoted admin cannot come back through a link they kept. Returns how many were cancelled.
+export async function deleteOpenInvitationsSentByUser(databaseExecutor, { businessId, userId }) {
+  const result = await databaseExecutor.query(
+    `DELETE FROM user_invitations
+     WHERE business_id = $1 AND invited_by_user_id = $2 AND accepted_at IS NULL`,
+    [businessId, userId],
+  )
+  return result.rowCount
+}
+
 // What the invitation page shows before the person accepts: who invites them, to which workspace, as what.
 export async function findInvitationPreviewByTokenHash(databaseExecutor, tokenHash) {
   const result = await databaseExecutor.query(

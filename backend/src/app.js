@@ -1,6 +1,7 @@
 import express from 'express'
 import cors from 'cors'
 import cookieParser from 'cookie-parser'
+import helmet from 'helmet'
 import { environmentConfig } from './config/environmentConfig.js'
 import { createAuthenticationRoutes } from './routes/authenticationRoutes.js'
 import { createConversationsRoutes } from './routes/conversationsRoutes.js'
@@ -23,6 +24,20 @@ import { createHealthRoutes } from './routes/healthRoutes.js'
 import { createWebTelemetryRoutes } from './routes/webTelemetryRoutes.js'
 import { pool } from './db/databasePool.js'
 
+const TWO_YEARS_IN_SECONDS = 2 * 365 * 24 * 60 * 60
+
+// Security headers (#156). The API only answers JSON, so nothing may be loaded from or framed around a response.
+// The pages get their own headers in frontend/vercel.json.
+const securityHeadersMiddleware = helmet({
+  contentSecurityPolicy: {
+    useDefaults: false,
+    directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] },
+  },
+  xFrameOptions: { action: 'deny' },
+  // This domain only: other subdomains may belong to other services.
+  strictTransportSecurity: { maxAge: TWO_YEARS_IN_SECONDS, includeSubDomains: false },
+})
+
 // Builds the whole HTTP app. The server passes a Socket.IO publisher, tests pass a no-op or a recording one.
 // readiness (optional): turns /health/ready to 503 when a graceful shutdown starts (src/lifecycle/gracefulShutdown.js).
 // Each call returns a new, independent app.
@@ -32,7 +47,10 @@ export function createApp({ realtimePublisher, readiness }) {
   // Behind a load balancer, req.ip must be the visitor's address, not the proxy's (see TRUST_PROXY_HOP_COUNT).
   app.set('trust proxy', environmentConfig.trustProxyHopCount)
 
-  // First, so every response (including CORS rejections and 404s) carries the id.
+  // Also removes X-Powered-By. Before everything else, so errors and health checks carry the headers too.
+  app.use(securityHeadersMiddleware)
+
+  // Early, so every response (including CORS rejections and 404s) carries the id.
   app.use(requestIdMiddleware)
 
   // Before CORS and body parsing: health checks come from the server itself, never from a browser.

@@ -15,6 +15,7 @@ import {
 } from '../repositories/customersRepository.js'
 import {
   countConversationsByStatus,
+  findRatingSummary,
   insertConversation,
   findConversationForBusiness,
   findConversationsPageForBusiness,
@@ -125,11 +126,19 @@ export async function listConversationsForBusiness({ businessId, staffUserId, fi
   }
 }
 
+const RATING_SUMMARY_DAYS = 30
+
 // How many conversations the business has in each status, for example { open: 3, pending: 0, ... } (#193).
 export async function countConversationsForBusiness({ businessId }) {
   const countRows = await countConversationsByStatus(pool, { businessId })
   const countByStatus = new Map(countRows.map((row) => [row.status, row.conversation_count]))
   return Object.fromEntries(CONVERSATION_STATUSES.map((status) => [status, countByStatus.get(status) ?? 0]))
+}
+
+// The average visitor rating (#216), for example { averageScore: 4.6, ratingCount: 12, days: 30 }.
+export async function getRatingSummary({ businessId }) {
+  const summaryRow = await findRatingSummary(pool, { businessId, days: RATING_SUMMARY_DAYS })
+  return { averageScore: summaryRow.average_score, ratingCount: summaryRow.rating_count, days: RATING_SUMMARY_DAYS }
 }
 
 export async function getConversationForBusiness({ businessId, conversationId }) {

@@ -5,6 +5,7 @@ import {
   listWidgetMessagesAfterSequence,
   postVisitorMessageToWidgetConversation,
 } from '../services/widgetSessionService.js'
+import { rateWidgetConversation } from '../services/conversationRatingService.js'
 
 // The widget is embedded on other websites, so these handlers never read the staff session cookie.
 // The publisher is passed to the services, which publish after their commit. Controllers never publish.
@@ -39,6 +40,15 @@ export function createWidgetController({ realtimePublisher }) {
         filters: request.validatedQuery,
       })
       response.status(200).json(page)
+    },
+
+    async rateWidgetConversation(request, response) {
+      const conversation = await rateWidgetConversation({
+        widgetSession: request.widgetSession,
+        ...request.validatedBody,
+        realtimePublisher,
+      })
+      response.status(200).json({ conversation })
     },
 
     async postWidgetMessage(request, response) {

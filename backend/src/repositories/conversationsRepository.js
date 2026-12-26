@@ -24,6 +24,9 @@ const SELECT_CONVERSATION_WITH_CUSTOMER = `
          conversations.sentiment,
          conversations.handoff_summary,
          conversations.handoff_summary_at,
+         conversations.csat_score,
+         conversations.csat_comment,
+         conversations.csat_rated_at,
          conversations.created_at,
          conversations.updated_at,
          conversations.last_message_at::text AS sort_value,
@@ -187,6 +190,29 @@ export async function updateHandoffSummary(databaseExecutor, { businessId, conve
      WHERE id = $1 AND business_id = $2`,
     [conversationId, businessId, summary],
   )
+}
+
+// Saves the visitor's rating, unless this resolution was rated already (#216). The caller has locked the row and checked
+// that it is resolved. Returns whether it was saved.
+export async function updateConversationRating(databaseExecutor, { businessId, conversationId, score, comment }) {
+  const result = await databaseExecutor.query(
+    `UPDATE conversations
+     SET csat_score = $3, csat_comment = $4, csat_rated_at = now()
+     WHERE id = $1 AND business_id = $2 AND (csat_rated_at IS NULL OR csat_rated_at < resolved_at)`,
+    [conversationId, businessId, score, comment],
+  )
+  return result.rowCount > 0
+}
+
+// The average rating of the last days, to one decimal, and how many conversations it covers. NULL without ratings.
+export async function findRatingSummary(databaseExecutor, { businessId, days }) {
+  const result = await databaseExecutor.query(
+    `SELECT round(avg(csat_score), 1)::float8 AS average_score, count(*)::int AS rating_count
+     FROM conversations
+     WHERE business_id = $1 AND csat_rated_at > now() - make_interval(days => $2)`,
+    [businessId, days],
+  )
+  return result.rows[0]
 }
 
 // Stores the detected visitor origin on the conversation. Done once per conversation, when the chat starts.

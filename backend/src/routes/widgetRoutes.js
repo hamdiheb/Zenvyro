@@ -3,6 +3,7 @@ import { validateStartWidgetSessionMiddleware } from '../middleware/validateStar
 import { requireWidgetSessionMiddleware } from '../middleware/requireWidgetSessionMiddleware.js'
 import { validateMessagesAfterSequenceMiddleware } from '../middleware/validateMessagesAfterSequenceMiddleware.js'
 import { validatePostMessageMiddleware } from '../middleware/validatePostMessageMiddleware.js'
+import { validateWidgetRatingMiddleware } from '../middleware/validateWidgetRatingMiddleware.js'
 import { validateWidgetSettingsMiddleware } from '../middleware/validateWidgetSettingsMiddleware.js'
 import { createWidgetController } from '../controllers/widgetController.js'
 import { rateLimit, RATE_LIMIT_RULES } from '../rateLimiting/rateLimitMiddleware.js'
@@ -28,6 +29,13 @@ export function createWidgetRoutes({ realtimePublisher }) {
     rateLimit(RATE_LIMIT_RULES.postWidgetMessage),
     validatePostMessageMiddleware,
     controller.postWidgetMessage,
+  )
+  widgetRoutes.post(
+    '/rating',
+    requireWidgetSessionMiddleware,
+    rateLimit(RATE_LIMIT_RULES.rateWidgetConversation),
+    validateWidgetRatingMiddleware,
+    controller.rateWidgetConversation,
   )
 
   return widgetRoutes

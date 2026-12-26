@@ -2,6 +2,7 @@ import {
   createConversationForBusiness,
   listConversationsForBusiness,
   countConversationsForBusiness,
+  getRatingSummary,
   getConversationForBusiness,
   updateConversationForBusiness,
   takeOverConversationForBusiness,
@@ -35,8 +36,9 @@ export function createConversationsController({ realtimePublisher }) {
     },
 
     async countConversations(request, response) {
-      const counts = await countConversationsForBusiness({ businessId: request.authenticatedUser.businessId })
-      response.status(200).json({ counts })
+      const { businessId } = request.authenticatedUser
+      const [counts, rating] = await Promise.all([countConversationsForBusiness({ businessId }), getRatingSummary({ businessId })])
+      response.status(200).json({ counts, rating })
     },
 
     async getConversation(request, response) {

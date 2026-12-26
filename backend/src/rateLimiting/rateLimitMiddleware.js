@@ -101,6 +101,9 @@ export const RATE_LIMIT_RULES = Object.freeze({
     { name: 'widget-message:session', limit: 30, windowMilliseconds: MINUTE, key: (request) => request.widgetSession?.id },
     { name: 'widget-message:ip', limit: 120, windowMilliseconds: MINUTE, key: (request) => request.ip },
   ],
+  rateWidgetConversation: [
+    { name: 'widget-rating:session', limit: 10, windowMilliseconds: MINUTE, key: (request) => request.widgetSession?.id },
+  ],
   // The owner confirms a workspace deletion with their password (#203): limit wrong guesses per account.
   scheduleWorkspaceDeletion: [
     {

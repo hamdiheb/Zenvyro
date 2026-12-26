@@ -11,6 +11,7 @@ import {
 } from '../repositories/conversationsRepository.js'
 import { findMessagesPageForConversation } from '../repositories/messagesRepository.js'
 import { buildOriginForCountryCode, normalizeCountryCode } from './geoOriginService.js'
+import { toPublicConversation, toVisitorConversationState } from './conversationViews.js'
 import { toVisitorMessage } from './messageViews.js'
 import { appendMessageInTransaction, runConversationCommand } from './conversationMessagesService.js'
 import { listMessagesAfterSequence } from './messageCatchUpService.js'
@@ -153,7 +154,7 @@ export async function getWidgetConversationWithRecentMessages({ widgetSession })
     business: { name: widgetSession.business_name },
     conversation: {
       id: conversationRow.id,
-      status: conversationRow.status,
+      ...toVisitorConversationState(toPublicConversation(conversationRow)),
       createdAt: conversationRow.created_at,
     },
     messages: messageRowsNewestFirst.reverse().map(toVisitorMessage),

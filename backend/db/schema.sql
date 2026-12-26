@@ -269,7 +269,7 @@ CREATE TABLE public.conversation_events (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT conversation_events_actor_type_check CHECK ((actor_type = ANY (ARRAY['agent'::text, 'ai'::text, 'system'::text, 'customer'::text]))),
     CONSTRAINT conversation_events_details_check CHECK ((jsonb_typeof(details) = 'object'::text)),
-    CONSTRAINT conversation_events_event_type_check CHECK ((event_type = ANY (ARRAY['mode_changed'::text, 'status_changed'::text, 'assigned'::text, 'escalated'::text, 'draft_sent'::text, 'review_bypassed'::text])))
+    CONSTRAINT conversation_events_event_type_check CHECK ((event_type = ANY (ARRAY['mode_changed'::text, 'status_changed'::text, 'assigned'::text, 'escalated'::text, 'draft_sent'::text, 'review_bypassed'::text, 'csat_rated'::text])))
 );
 
 --
@@ -334,7 +334,10 @@ CREATE TABLE public.conversations (
     last_message_sequence integer DEFAULT 0 NOT NULL,
     handoff_summary text,
     handoff_summary_at timestamp with time zone,
+    csat_comment text,
+    csat_rated_at timestamp with time zone,
     CONSTRAINT conversations_channel_check CHECK ((channel = 'web_widget'::text)),
+    CONSTRAINT conversations_csat_comment_check CHECK ((char_length(csat_comment) <= 1000)),
     CONSTRAINT conversations_csat_score_check CHECK (((csat_score >= 1) AND (csat_score <= 5))),
     CONSTRAINT conversations_escalation_reason_check CHECK ((char_length(escalation_reason) <= 500)),
     CONSTRAINT conversations_handoff_summary_check CHECK ((char_length(handoff_summary) <= 1000)),
@@ -1256,6 +1259,12 @@ CREATE INDEX conversations_business_last_message_idx ON public.conversations USI
 --
 
 CREATE INDEX conversations_business_status_idx ON public.conversations USING btree (business_id, status);
+
+--
+-- Name: conversations_csat_rated_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conversations_csat_rated_idx ON public.conversations USING btree (business_id, csat_rated_at) WHERE (csat_rated_at IS NOT NULL);
 
 --
 -- Name: conversations_customer_id_idx; Type: INDEX; Schema: public; Owner: -

@@ -1,47 +1,39 @@
-import { useEffect, useState } from 'react'
-import { getWidgetSettings } from '../../../api/widgetApi.js'
+import { useState } from 'react'
 import { Button } from '../../ui/Button'
 import { TextInput } from '../../ui/TextInput'
 import styles from './PreChatForm.module.css'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-// The business's privacy notice, or null. Only an https address is ever used as a link. Without an answer from the
-// server the chat still works, just without the link.
-function usePrivacyNoticeUrl(widgetKey) {
-  const [privacyNoticeUrl, setPrivacyNoticeUrl] = useState(null)
-  useEffect(() => {
-    let isCancelled = false
-    getWidgetSettings(widgetKey)
-      .then(({ business }) => {
-        if (!isCancelled && business.privacyNoticeUrl?.startsWith('https://')) {
-          setPrivacyNoticeUrl(business.privacyNoticeUrl)
-        }
-      })
-      .catch(() => {})
-    return () => {
-      isCancelled = true
-    }
-  }, [widgetKey])
-  return privacyNoticeUrl
-}
-
-// Optional name and email before the chat starts. "Skip" starts as "Website visitor". Says that AI may answer, and
-// links the business's privacy notice (#209).
-export function PreChatForm({ widgetKey, businessName, onStart, isStarting, errorMessage }) {
+// Name and email before the chat starts: optional ("Skip" starts as "Website visitor"), or required when the business says so
+// (#208). Says that AI may answer, and links the business's privacy notice (#209).
+// settings: privacyNoticeUrl, requireName, requireEmail, offlineMessage. Only an https address is ever used as a link.
+export function PreChatForm({ businessName, settings, onStart, isStarting, errorMessage }) {
+  const { requireName = false, requireEmail = false, offlineMessage = null } = settings ?? {}
+  const privacyNoticeUrl = settings?.privacyNoticeUrl?.startsWith('https://') ? settings.privacyNoticeUrl : null
+  const isAnythingRequired = requireName || requireEmail
   const [visitorName, setVisitorName] = useState('')
   const [visitorEmail, setVisitorEmail] = useState('')
+  const [nameError, setNameError] = useState('')
   const [emailError, setEmailError] = useState('')
-  const privacyNoticeUrl = usePrivacyNoticeUrl(widgetKey)
 
   const handleSubmit = (event) => {
     event.preventDefault()
+    const trimmedName = visitorName.trim()
     const trimmedEmail = visitorEmail.trim()
-    if (trimmedEmail && !EMAIL_PATTERN.test(trimmedEmail)) {
-      setEmailError('Enter a valid email, or leave it empty.')
+    const newNameError = requireName && !trimmedName ? 'Enter your name.' : ''
+    let newEmailError = ''
+    if (requireEmail && !trimmedEmail) {
+      newEmailError = 'Enter your email.'
+    } else if (trimmedEmail && !EMAIL_PATTERN.test(trimmedEmail)) {
+      newEmailError = requireEmail ? 'Enter a valid email.' : 'Enter a valid email, or leave it empty.'
+    }
+    setNameError(newNameError)
+    setEmailError(newEmailError)
+    if (newNameError || newEmailError) {
       return
     }
-    onStart({ name: visitorName.trim(), email: trimmedEmail })
+    onStart({ name: trimmedName, email: trimmedEmail })
   }
 
   return (
@@ -49,19 +41,31 @@ export function PreChatForm({ widgetKey, businessName, onStart, isStarting, erro
       <div>
         <h2 className={styles.title}>Hi there 👋</h2>
         <p className={styles.description}>
-          Tell {businessName} who you are so they can follow up. Both fields are optional.
+          {isAnythingRequired
+            ? `Tell ${businessName} who you are so they can follow up.`
+            : `Tell ${businessName} who you are so they can follow up. Both fields are optional.`}
         </p>
       </div>
+      {offlineMessage && (
+        <p className={styles.offlineMessage} role="status">
+          {offlineMessage}
+        </p>
+      )}
       <TextInput
-        label="Name"
+        label={requireName ? 'Name' : 'Name (optional)'}
         autoComplete="name"
         placeholder="Your name"
         maxLength={120}
         value={visitorName}
-        onChange={(event) => setVisitorName(event.target.value)}
+        onChange={(event) => {
+          setVisitorName(event.target.value)
+          setNameError('')
+        }}
+        errorMessage={nameError}
+        required={requireName}
       />
       <TextInput
-        label="Email"
+        label={requireEmail ? 'Email' : 'Email (optional)'}
         type="email"
         autoComplete="email"
         placeholder="you@example.com"
@@ -71,6 +75,7 @@ export function PreChatForm({ widgetKey, businessName, onStart, isStarting, erro
           setEmailError('')
         }}
         errorMessage={emailError}
+        required={requireEmail}
       />
       {errorMessage && (
         <p className={styles.errorMessage} role="alert">
@@ -94,9 +99,11 @@ export function PreChatForm({ widgetKey, businessName, onStart, isStarting, erro
         <Button type="submit" isFullWidth isLoading={isStarting}>
           Start chat
         </Button>
-        <Button variant="ghost" isFullWidth onClick={() => onStart({})} disabled={isStarting}>
-          Skip
-        </Button>
+        {!isAnythingRequired && (
+          <Button variant="ghost" isFullWidth onClick={() => onStart({})} disabled={isStarting}>
+            Skip
+          </Button>
+        )}
       </div>
     </form>
   )

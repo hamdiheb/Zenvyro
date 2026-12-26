@@ -29,3 +29,15 @@ export function updatePrivacyNoticeUrl(privacyNoticeUrl) {
 export function rotateWidgetKey() {
   return requestJson(`${BUSINESS_PATH}/widget-key/rotate`, { method: 'POST' })
 }
+
+// How the chat widget looks and behaves (#208). { settings: { brandColor, position, greeting, launcherText, replyTimeText,
+// requireName, requireEmail, offlineMessage, timezone, businessHours, showOnlineStatus } }. businessHours is null (always
+// available) or { monday: { open: '09:00', close: '18:00' } | null, ... }.
+export function getWidgetAppearance() {
+  return requestJson(`${BUSINESS_PATH}/widget-settings`)
+}
+
+// Saves the whole set. An empty text goes back to the default. Returns { settings }.
+export function saveWidgetAppearance(settings) {
+  return requestJson(`${BUSINESS_PATH}/widget-settings`, { method: 'PUT', body: settings })
+}

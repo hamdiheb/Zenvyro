@@ -20,6 +20,8 @@
   var widgetOrigin = new URL(loaderScript.src, window.location.href).origin
   var MOBILE_MAXIMUM_WIDTH = 480
   var CLOSED_SIZE = { width: '88px', height: '88px' }
+  // With words next to the launcher (#208) the closed frame is wider.
+  var CLOSED_SIZE_WITH_TEXT = { width: '300px', height: '88px' }
   var OPEN_SIZE = { width: '402px', height: '660px' }
 
   var widgetFrame = document.createElement('iframe')
@@ -47,9 +49,10 @@
     widgetFrame.style[styleName] = baseFrameStyle[styleName]
   })
 
+  var hasLauncherText = false
   function resizeFrame(isOpen) {
     var isMobileScreen = window.innerWidth <= MOBILE_MAXIMUM_WIDTH
-    var frameSize = CLOSED_SIZE
+    var frameSize = hasLauncherText ? CLOSED_SIZE_WITH_TEXT : CLOSED_SIZE
     if (isOpen) {
       frameSize = isMobileScreen ? { width: '100vw', height: '100vh' } : OPEN_SIZE
     }
@@ -79,6 +82,11 @@
     }
     if (messageEvent.data.type === 'zenvyro:widget-state') {
       isWidgetOpen = Boolean(messageEvent.data.isOpen)
+      hasLauncherText = Boolean(messageEvent.data.hasLauncherText)
+      // Only these two words are accepted: the chat is the business's own page, but a position is just a side.
+      var isLeft = messageEvent.data.position === 'left'
+      widgetFrame.style.left = isLeft ? '0' : 'auto'
+      widgetFrame.style.right = isLeft ? 'auto' : '0'
       resizeFrame(isWidgetOpen)
     }
   }

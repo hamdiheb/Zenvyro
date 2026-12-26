@@ -3,6 +3,8 @@ import { useSearchParams } from 'react-router-dom'
 import { ChatLauncherButton } from '../components/widget/ChatLauncherButton'
 import { ChatWindow } from '../components/widget/ChatWindow'
 import { useWidgetChat } from '../hooks/useWidgetChat.js'
+import { useWidgetSettings } from '../hooks/useWidgetSettings.js'
+import { buildBrandStyle } from '../utils/brandColor.js'
 import {
   HOST_VIEWPORT_MESSAGE_TYPE,
   isEmbedded,
@@ -30,6 +32,9 @@ export function WidgetPage() {
   const [hasUnread, setHasUnread] = useState(false)
   const [isCompactLayout, setIsCompactLayout] = useState(() => !isEmbedded && isOwnViewportCompact())
   const chat = useWidgetChat(widgetKey)
+  const { settings, refreshSettings } = useWidgetSettings(widgetKey)
+  const isOnLeft = settings.position === 'left'
+  const hasLauncherText = Boolean(settings.launcherText)
   const businessName = chat.sessionBusinessName || embedBusinessName || 'Support'
   const newestMessage = chat.messages[chat.messages.length - 1]
 
@@ -51,7 +56,10 @@ export function WidgetPage() {
     return () => window.removeEventListener('message', handleHostMessage)
   }, [])
 
-  useEffect(() => reportWidgetState(isOpen), [isOpen])
+  useEffect(
+    () => reportWidgetState({ isOpen, position: settings.position, hasLauncherText }),
+    [isOpen, settings.position, hasLauncherText],
+  )
 
   // A new reply from the business while the window is closed shows a dot on the launcher.
   useEffect(() => {
@@ -63,25 +71,39 @@ export function WidgetPage() {
   }, [newestMessage, isOpen])
 
   const toggleOpen = () => {
+    if (!isOpen) {
+      // Whether the team is online may have changed since the page loaded.
+      refreshSettings()
+    }
     setIsOpen((wasOpen) => !wasOpen)
     setHasUnread(false)
   }
 
   return (
-    <div className={`${styles.widgetFrame} ${isOpen ? styles.isOpen : ''} ${isCompactLayout ? styles.compact : ''}`}>
+    <div
+      className={`${styles.widgetFrame} ${isOpen ? styles.isOpen : ''} ${isCompactLayout ? styles.compact : ''} ${isOnLeft ? styles.onLeft : ''}`}
+      style={buildBrandStyle(settings.brandColor) ?? undefined}
+    >
       {isOpen && (
         <div className={styles.windowSlot}>
           <ChatWindow
             widgetKey={widgetKey}
             businessName={businessName}
             chat={chat}
+            settings={settings}
             onMinimize={toggleOpen}
             isFullScreen={isCompactLayout}
           />
         </div>
       )}
       <div className={styles.launcherSlot}>
-        <ChatLauncherButton isOpen={isOpen} onToggle={toggleOpen} hasUnread={hasUnread} />
+        <ChatLauncherButton
+          isOpen={isOpen}
+          onToggle={toggleOpen}
+          hasUnread={hasUnread}
+          text={settings.launcherText}
+          isOnLeft={isOnLeft}
+        />
       </div>
     </div>
   )

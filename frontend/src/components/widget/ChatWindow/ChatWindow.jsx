@@ -9,7 +9,8 @@ import { PreChatForm } from '../PreChatForm'
 import styles from './ChatWindow.module.css'
 
 // 370×560 on desktop, full screen on phones. The body depends on the chat phase.
-export function ChatWindow({ widgetKey, businessName, chat, onMinimize, isFullScreen = false }) {
+// settings: the business's own look and words (hooks/useWidgetSettings.js, #208).
+export function ChatWindow({ businessName, chat, settings, onMinimize, isFullScreen = false }) {
   const renderBody = () => {
     if (chat.phase === 'invalid-key') {
       return (
@@ -29,8 +30,8 @@ export function ChatWindow({ widgetKey, businessName, chat, onMinimize, isFullSc
     if (chat.phase === 'pre-chat') {
       return (
         <PreChatForm
-          widgetKey={widgetKey}
           businessName={businessName}
+          settings={settings}
           onStart={chat.startChat}
           isStarting={chat.isStarting}
           errorMessage={chat.errorMessage}
@@ -44,8 +45,13 @@ export function ChatWindow({ widgetKey, businessName, chat, onMinimize, isFullSc
           messages={chat.messages}
           isAiTyping={chat.isAiTyping}
           businessName={businessName}
-          welcomeText={`Hi! Welcome to ${businessName}. How can we help you today?`}
+          welcomeText={settings.greeting || `Hi! Welcome to ${businessName}. How can we help you today?`}
         />
+        {settings.offlineMessage && (
+          <p className={styles.offlineMessage} role="status">
+            {settings.offlineMessage}
+          </p>
+        )}
         {chat.errorMessage && (
           <p className={styles.errorMessage} role="alert">
             {chat.errorMessage}
@@ -64,7 +70,7 @@ export function ChatWindow({ widgetKey, businessName, chat, onMinimize, isFullSc
 
   return (
     <section className={`${styles.chatWindow} ${isFullScreen ? styles.fullScreen : ''}`} aria-label={`Chat with ${businessName}`}>
-      <ChatWindowHeader businessName={businessName} onMinimize={onMinimize} />
+      <ChatWindowHeader businessName={businessName} onMinimize={onMinimize} settings={settings} />
       {renderBody()}
       <p className={styles.poweredBy}>
         Powered by <strong>Zenvyro</strong>

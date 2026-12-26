@@ -22,6 +22,7 @@ import { EmptyState } from '../components/ui/EmptyState'
 import { Skeleton } from '../components/ui/Skeleton'
 import { TagInput } from '../components/ui/TagInput'
 import { TextInput } from '../components/ui/TextInput'
+import { WidgetAppearanceCard } from './WidgetAppearanceCard.jsx'
 import settingsStyles from './SettingsPage.module.css'
 import styles from './InstallWidgetPage.module.css'
 
@@ -152,6 +153,8 @@ function InstallWidgetContent({ onRenamed }) {
         savedOrigins={business.allowedWidgetOrigins}
         onSaved={setBusiness}
       />
+
+      <WidgetAppearanceCard />
 
       <PrivacyNoticeCard
         key={`privacy ${business.privacyNoticeUrl ?? ''}`}

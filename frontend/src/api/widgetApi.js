@@ -26,7 +26,8 @@ function readEmbedOrigin() {
   }
 }
 
-// What the chat form shows before a session exists (#209): { business: { name, privacyNoticeUrl } }.
+// What the chat shows before a session exists (#209, #208): { business: { name, privacyNoticeUrl }, widget: { brandColor,
+// position, greeting, launcherText, replyTimeText, requireName, requireEmail, offlineMessage, showOnlineStatus, isOnline } }.
 export function getWidgetSettings(widgetKey) {
   return requestJson(`${WIDGET_BASE_PATH}/settings${buildQueryString({ widgetKey, embedOrigin: readEmbedOrigin() })}`, {
     credentials: 'omit',

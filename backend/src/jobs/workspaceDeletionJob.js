@@ -5,6 +5,7 @@ import { PermanentJobError } from '../shared/errors.js'
 import { isValidUuid } from '../utils/inputValidation.js'
 import { logger as applicationLogger } from '../observability/logger.js'
 import { DATA_REQUEST_AUDIT_RETENTION_SECONDS } from '../services/dataRequestsService.js'
+import { deleteAuditEventsOlderThan } from '../repositories/auditLogRepository.js'
 import { UNVERIFIED_SIGN_UP_LIFETIME_SECONDS } from '../services/emailVerificationService.js'
 import { findBusinessIdsWithStaleUnverifiedOwner } from '../repositories/usersRepository.js'
 import {
@@ -102,6 +103,12 @@ export function createWorkspaceDeletionQueue({ databaseExecutor = pool, logger =
     const purgedCount = await deleteDataRequestAuditOlderThan(databaseExecutor, {
       retentionSeconds: DATA_REQUEST_AUDIT_RETENTION_SECONDS,
     })
+    const purgedAuditCount = await deleteAuditEventsOlderThan(databaseExecutor, {
+      retentionSeconds: DATA_REQUEST_AUDIT_RETENTION_SECONDS,
+    })
+    if (purgedAuditCount > 0) {
+      logger.info('Old audit log rows deleted', { purgedCount: purgedAuditCount })
+    }
     if (purgedCount > 0) {
       logger.info('Old data request audit rows deleted', { purgedCount })
     }

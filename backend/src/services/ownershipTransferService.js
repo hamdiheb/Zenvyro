@@ -12,6 +12,7 @@ import {
 } from '../repositories/usersRepository.js'
 import { findBusinessDeletionStatus } from '../repositories/dataRequestsRepository.js'
 import { deleteSessionsForUser } from '../repositories/sessionsRepository.js'
+import { recordAuditEvent } from './auditLogService.js'
 
 // Ownership transfer (#207). The owner hands the workspace to one of its admins and becomes an admin themselves.
 // Rules:
@@ -73,6 +74,13 @@ export async function transferOwnership({ businessId, ownerUserId, newOwnerUserI
       throw new ConflictError('This person can no longer become the owner. Reload the Team page and try again.')
     }
     await deleteSessionsForUser(client, newOwnerUserId)
+    await recordAuditEvent(client, {
+      businessId,
+      actorUserId: ownerUserId,
+      action: 'team.ownership_transferred',
+      targetType: 'user',
+      targetId: newOwnerUserId,
+    })
     return {
       newOwner: toPublicStaffMember(promotedRow),
       formerOwner: { id: ownerUserId, role: ADMIN_ROLE },

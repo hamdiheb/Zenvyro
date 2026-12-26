@@ -9,6 +9,7 @@ export async function getBusiness(request, response) {
 export async function updateBusiness(request, response) {
   const business = await updateBusinessProfile({
     businessId: request.authenticatedUser.businessId,
+    actorUserId: request.authenticatedUser.id,
     ...request.validatedBody,
   })
   response.status(200).json({ business })
@@ -21,12 +22,16 @@ export async function getWidgetAppearance(request, response) {
 export async function putWidgetAppearance(request, response) {
   const settings = await updateWidgetSettings({
     businessId: request.authenticatedUser.businessId,
+    actorUserId: request.authenticatedUser.id,
     settings: request.validatedBody,
   })
   response.status(200).json({ settings })
 }
 
 export async function rotateBusinessWidgetKey(request, response) {
-  const business = await rotateWidgetKey({ businessId: request.authenticatedUser.businessId })
+  const business = await rotateWidgetKey({
+    businessId: request.authenticatedUser.businessId,
+    actorUserId: request.authenticatedUser.id,
+  })
   response.status(200).json({ business })
 }

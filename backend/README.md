@@ -460,3 +460,17 @@ Handlers may run a job more than once (a worker can die after the work but befor
 **Why not a library:** graphile-worker and pg-boss both enqueue inside a transaction, but neither has a per-tenant in-flight cap. Neither can cancel or supersede by business or conversation without querying its own internal tables. Both also manage their own schema outside `db/migrations`. One table fits the raw-SQL style and the tenant rules. Switching later stays possible: callers only use `enqueueJob`, `cancelQueuedJobs` and `supersedeQueuedJobs`.
 
 Layout: `jobs/jobQueue.js` (enqueue and cancel API), `jobs/jobWorker.js` (worker), `jobs/jobHandlers.js` (queue registry), `repositories/jobsRepository.js` (SQL), `worker.js` (entry point). Tests: `tests/jobs.test.js`, including a real `SIGKILL` of a worker process in the middle of a job.
+
+## Audit log (#211)
+
+`GET /api/audit-log` (owners and admins) lists what happened in the workspace, newest first: `{ events: [{ id, action, actor: { id, name } | null, targetType, targetId, details, createdAt }], nextCursor }`. Filters: `action` (exact, such as `team.role_changed`, or the kind before the dot, such as `team`), `actorUserId`, `from` and `to` (dates), `cursor` and `limit` (1 to 100, default 50).
+
+| Action | Written when |
+|---|---|
+| `auth.signed_in` | A staff member signs in. Failed attempts are not recorded: they have no person to name. |
+| `auth.password_changed`, `auth.password_reset`, `auth.email_changed` | The person changed it, used a reset link, or changed their sign-in email. |
+| `team.invitation_sent` (`details.role`), `team.invitation_cancelled`, `team.invitation_accepted` | Invitations, including a new link sent again. |
+| `team.role_changed` (`details.previousRole`, `details.newRole`), `team.member_removed`, `team.ownership_transferred` | Team changes. |
+| `business.updated` (`details.fields`: the names, not the values), `business.widget_key_rotated`, `widget.settings_changed`, `ai.settings_changed` | Settings. What changed in the AI settings and rules is in the configuration history. |
+
+The event is written inside the transaction of the action, with `services/auditLogService.js` (`recordAuditEvent`): both exist or neither does. It holds ids and small facts only, never a name, an email, a key or a link. The table is append-only (an `UPDATE` is refused) and rows older than 2 years are deleted by the maintenance sweep, with the data request log. IP addresses are not stored. Data requests (exports, deletions, retention) have their own log, shown on the Data and privacy page.

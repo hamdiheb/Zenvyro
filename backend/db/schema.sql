@@ -91,6 +91,18 @@ END;
 $$;
 
 --
+-- Name: reject_audit_log_update(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.reject_audit_log_update() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  RAISE EXCEPTION 'audit_log rows are append-only';
+END;
+$$;
+
+--
 -- Name: reject_business_config_version_update(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -170,6 +182,41 @@ CREATE TABLE public.ai_runs (
     CONSTRAINT ai_runs_purpose_check CHECK ((purpose = ANY (ARRAY['draft_review'::text, 'autopilot_reply'::text, 'reply_review'::text, 'handoff_summary'::text]))),
     CONSTRAINT ai_runs_status_check CHECK ((status = ANY (ARRAY['succeeded'::text, 'failed'::text])))
 );
+
+--
+-- Name: audit_log; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.audit_log (
+    id bigint NOT NULL,
+    business_id uuid NOT NULL,
+    actor_user_id uuid,
+    action text NOT NULL,
+    target_type text,
+    target_id uuid,
+    details jsonb DEFAULT '{}'::jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT audit_log_action_check CHECK ((action ~ '^[a-z_]+\.[a-z_]+$'::text)),
+    CONSTRAINT audit_log_details_check CHECK ((jsonb_typeof(details) = 'object'::text)),
+    CONSTRAINT audit_log_target_type_check CHECK ((target_type = ANY (ARRAY['user'::text, 'invitation'::text, 'business'::text, 'widget'::text, 'ai_settings'::text])))
+);
+
+--
+-- Name: audit_log_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.audit_log_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: audit_log_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.audit_log_id_seq OWNED BY public.audit_log.id;
 
 --
 -- Name: business_ai_settings; Type: TABLE; Schema: public; Owner: -
@@ -825,6 +872,12 @@ CREATE TABLE public.widget_settings (
 );
 
 --
+-- Name: audit_log id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.audit_log ALTER COLUMN id SET DEFAULT nextval('public.audit_log_id_seq'::regclass);
+
+--
 -- Name: conversation_events id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -861,6 +914,13 @@ ALTER TABLE ONLY public.ai_runs
 
 ALTER TABLE ONLY public.ai_runs
     ADD CONSTRAINT ai_runs_pkey PRIMARY KEY (id);
+
+--
+-- Name: audit_log audit_log_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.audit_log
+    ADD CONSTRAINT audit_log_pkey PRIMARY KEY (id);
 
 --
 -- Name: business_ai_settings business_ai_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -1279,6 +1339,24 @@ CREATE INDEX ai_runs_created_at_idx ON public.ai_runs USING btree (created_at);
 CREATE INDEX ai_runs_unpurged_created_at_idx ON public.ai_runs USING btree (created_at) WHERE (payloads_purged_at IS NULL);
 
 --
+-- Name: audit_log_business_action_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX audit_log_business_action_idx ON public.audit_log USING btree (business_id, action, id DESC);
+
+--
+-- Name: audit_log_business_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX audit_log_business_idx ON public.audit_log USING btree (business_id, id DESC);
+
+--
+-- Name: audit_log_created_at_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX audit_log_created_at_idx ON public.audit_log USING btree (created_at);
+
+--
 -- Name: business_rules_business_id_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1553,6 +1631,12 @@ CREATE INDEX users_unverified_owner_idx ON public.users USING btree (created_at)
 --
 
 CREATE INDEX widget_sessions_expires_at_idx ON public.widget_sessions USING btree (expires_at);
+
+--
+-- Name: audit_log audit_log_append_only; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER audit_log_append_only BEFORE UPDATE ON public.audit_log FOR EACH ROW EXECUTE FUNCTION public.reject_audit_log_update();
 
 --
 -- Name: business_config_versions business_config_versions_immutable; Type: TRIGGER; Schema: public; Owner: -
@@ -1995,6 +2079,18 @@ GRANT USAGE ON SCHEMA public TO zenvyro_app;
 --
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.ai_runs TO zenvyro_app;
+
+--
+-- Name: TABLE audit_log; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.audit_log TO zenvyro_app;
+
+--
+-- Name: SEQUENCE audit_log_id_seq; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,USAGE ON SEQUENCE public.audit_log_id_seq TO zenvyro_app;
 
 --
 -- Name: TABLE business_ai_settings; Type: ACL; Schema: public; Owner: -

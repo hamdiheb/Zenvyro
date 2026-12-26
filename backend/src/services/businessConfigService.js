@@ -1,4 +1,5 @@
 import { pool } from '../db/databasePool.js'
+import { recordAuditEvent } from './auditLogService.js'
 import { requireVerifiedWorkspace } from './emailVerificationService.js'
 import { runInTransaction } from '../db/runInTransaction.js'
 import { ConflictError, NotFoundError } from '../shared/errors.js'
@@ -148,7 +149,15 @@ export async function replaceAiSettingsForBusiness({ businessId, staffUserId, se
           throw new ConflictError(AI_SETTINGS_CONFLICT_MESSAGE)
         }
       }
-      return upsertAiSettings(client, { businessId, settings: newSettings })
+      const savedRow = await upsertAiSettings(client, { businessId, settings: newSettings })
+      await recordAuditEvent(client, {
+        businessId,
+        actorUserId: staffUserId,
+        action: 'ai.settings_changed',
+        targetType: 'ai_settings',
+        targetId: businessId,
+      })
+      return savedRow
     },
   })
   return {

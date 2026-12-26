@@ -247,3 +247,12 @@ export async function findUnansweredAiConversations(databaseExecutor, { waitedMi
   )
   return result.rows
 }
+
+// One row per status that has conversations.
+export async function countConversationsByStatus(databaseExecutor, { businessId }) {
+  const result = await databaseExecutor.query(
+    `SELECT status, count(*)::int AS conversation_count FROM conversations WHERE business_id = $1 GROUP BY status`,
+    [businessId],
+  )
+  return result.rows
+}

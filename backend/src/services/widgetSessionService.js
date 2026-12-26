@@ -13,6 +13,7 @@ import { findMessagesPageForConversation } from '../repositories/messagesReposit
 import { buildOriginForCountryCode, normalizeCountryCode } from './geoOriginService.js'
 import { toVisitorMessage } from './messageViews.js'
 import { appendMessageInTransaction, runConversationCommand } from './conversationMessagesService.js'
+import { listMessagesAfterSequence } from './messageCatchUpService.js'
 import {
   insertWidgetSession,
   findLiveWidgetSessionByTokenHash,
@@ -146,6 +147,19 @@ export async function getWidgetConversationWithRecentMessages({ widgetSession })
     },
     messages: messageRowsNewestFirst.reverse().map(toVisitorMessage),
   }
+}
+
+// The messages the visitor missed while disconnected (#193). Before the first message there is nothing to miss.
+export async function listWidgetMessagesAfterSequence({ widgetSession, filters }) {
+  if (!widgetSession.conversation_id) {
+    return { messages: [], nextAfterSequence: null }
+  }
+  return listMessagesAfterSequence({
+    businessId: widgetSession.business_id,
+    conversationId: widgetSession.conversation_id,
+    ...filters,
+    toView: toVisitorMessage,
+  })
 }
 
 // A visitor message. The first one creates the conversation and announces it to the inbox. The shared append rules reopen the conversation when it was resolved.

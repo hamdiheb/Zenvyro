@@ -22,7 +22,8 @@ services:
       COOKIE_INSECURE: "false"
       # https:// only: the API refuses to start in production with any other origin.
       CORS_ALLOWED_ORIGINS: https://www.zenvyro.site,https://zenvyro.site,https://zenvyromigracode.vercel.app
-      JOB_WORKER_IN_PROCESS: "true"
+      # The deploy sets API_RUNS_JOBS=false when .env has SEPARATE_WORKER=true (docs/deployment.md, "Job worker").
+      JOB_WORKER_IN_PROCESS: ${API_RUNS_JOBS:-true}
       # Observability (docs/observability.md): JSON logs for Loki, traces and metrics to Alloy over OTLP.
       LOG_FORMAT: json
       OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4318
@@ -32,6 +33,35 @@ services:
       APP_VERSION: ${DEPLOY_SHA:-unknown}
       # Website telemetry (Grafana Faro) is passed on to Alloy's Faro receiver, on the Docker network only.
       FARO_RECEIVER_URL: http://alloy:12347/collect
+
+  # The job worker (AI replies, reviews, emails, clean-up) in its own process, same image as the API (#179).
+  # Off unless .env has SEPARATE_WORKER=true (profile "worker"); otherwise the API runs the jobs itself.
+  worker:
+    image: ${BACKEND_IMAGE:?set BACKEND_IMAGE to the image to run (see .deploy/current-image)}
+    pull_policy: missing
+    profiles: [worker]
+    restart: always
+    stop_grace_period: 30s
+    command: ["node", "--import", "./src/observability/telemetry.js", "src/worker.js"]
+    # No HTTP server, so the image's health check does not apply.
+    healthcheck:
+      disable: true
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://zenvyro_app:${APP_DATABASE_PASSWORD:?missing in .env, see scripts/deploy/remote-deploy.sh}@db:5432/${POSTGRES_DB}
+      POSTGRES_PASSWORD: ""
+      TEST_DATABASE_URL: ""
+      COOKIE_INSECURE: "false"
+      CORS_ALLOWED_ORIGINS: https://www.zenvyro.site,https://zenvyro.site,https://zenvyromigracode.vercel.app
+      LOG_FORMAT: json
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4318
+      OTEL_SERVICE_NAME: zenvyro-worker
+      OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=production,service.version=${DEPLOY_SHA:-unknown}
+      APP_VERSION: ${DEPLOY_SHA:-unknown}
+    depends_on:
+      db:
+        condition: service_healthy
 
   # HTTPS proxy for api.zenvyro.site (proxy/Caddyfile, docs/deployment.md "HTTPS").
   # Started by the deploy only when the Cloudflare Origin Certificate is in proxy/certs/ (profile "https").

@@ -97,8 +97,26 @@ main() {
   log "Running database migrations"
   "${COMPOSE[@]}" run --rm --no-deps migrate
 
-  log "Starting the API on the new image"
-  "${COMPOSE[@]}" up -d --no-deps application
+  # Jobs run in the API, or in their own container when .env says so (#179).
+  SEPARATE_WORKER=false
+  if grep -Eq '^SEPARATE_WORKER=true[[:space:]]*$' .env; then
+    SEPARATE_WORKER=true
+    export API_RUNS_JOBS=false
+  fi
+
+  # Called with the image to run in BACKEND_IMAGE: the new one, or the previous one on a rollback.
+  start_backend() {
+    if [ "$SEPARATE_WORKER" = true ]; then
+      "${COMPOSE[@]}" --profile worker up -d --no-deps application worker
+    else
+      "${COMPOSE[@]}" up -d --no-deps application
+      # Only after the API runs the jobs again, so none are left waiting.
+      "${COMPOSE[@]}" --profile worker rm --stop --force worker
+    fi
+  }
+
+  log "Starting the API on the new image (separate job worker: $SEPARATE_WORKER)"
+  start_backend
 
   wait_until_ready() {
     for attempt in $(seq 1 "$READY_ATTEMPTS"); do
@@ -145,7 +163,7 @@ main() {
 
   if [ -n "$PREVIOUS_IMAGE" ]; then
     log "Rolling back to $PREVIOUS_IMAGE"
-    BACKEND_IMAGE="$PREVIOUS_IMAGE" "${COMPOSE[@]}" up -d --no-deps application
+    BACKEND_IMAGE="$PREVIOUS_IMAGE" start_backend
     if BACKEND_IMAGE="$PREVIOUS_IMAGE" wait_until_ready; then
       echo "Rollback is healthy. The database keeps the new migrations; the backup is $APP_DIR/$BACKUP_FILE." >&2
     else

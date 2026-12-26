@@ -1,4 +1,4 @@
-import { ApplicationError } from '../utils/applicationError.js'
+import { ValidationError } from '../shared/errors.js'
 import { readQueryText } from '../utils/inputValidation.js'
 import { decodePaginationCursor, readPageLimit } from '../utils/paginationCursor.js'
 
@@ -9,7 +9,7 @@ export function validateListMessagesMiddleware(request, _response, nextFunction)
     const cursorText = readQueryText(request.query, 'cursor')
 
     if (limitText === null || cursorText === null) {
-      return nextFunction(new ApplicationError(400, 'Each query parameter may appear only once.'))
+      return nextFunction(new ValidationError('Each query parameter may appear only once.'))
     }
 
     request.validatedQuery = {

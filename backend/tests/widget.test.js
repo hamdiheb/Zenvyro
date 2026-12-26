@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { jest } from '@jest/globals'
 import { app } from './helpers/testApp.js'
 import { pool } from '../src/db/databasePool.js'
-import { ApplicationError } from '../src/utils/applicationError.js'
+import { NotFoundError } from '../src/shared/errors.js'
 import { createMaintenanceQueue } from '../src/jobs/maintenanceJob.js'
 import { noopRealtimePublisher } from '../src/realtime/realtimePublisher.js'
 import { getWidgetConversationWithRecentMessages } from '../src/services/widgetSessionService.js'
@@ -255,8 +255,7 @@ describe('GET /api/widget/session', () => {
     await pool.query('DELETE FROM conversations WHERE id = $1', [conversation.id])
 
     const failure = await getWidgetConversationWithRecentMessages({ widgetSession }).catch((error) => error)
-    expect(failure).toBeInstanceOf(ApplicationError)
-    expect(failure.statusCode).toBe(404)
+    expect(failure).toBeInstanceOf(NotFoundError)
     expect(failure.message).toBe('Conversation not found.')
   })
 

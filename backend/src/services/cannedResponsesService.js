@@ -1,5 +1,5 @@
 import { pool } from '../db/databasePool.js'
-import { ApplicationError } from '../utils/applicationError.js'
+import { ConflictError, NotFoundError } from '../shared/errors.js'
 import {
   deleteCannedResponse,
   findCannedResponsesForBusiness,
@@ -27,7 +27,7 @@ async function refuseTakenShortcut(runWrite) {
     return await runWrite()
   } catch (error) {
     if (error.code === UNIQUE_VIOLATION_CODE && error.constraint === SHORTCUT_CONSTRAINT_NAME) {
-      throw new ApplicationError(409, SHORTCUT_TAKEN_MESSAGE)
+      throw new ConflictError(SHORTCUT_TAKEN_MESSAGE)
     }
     throw error
   }
@@ -46,7 +46,7 @@ export async function createCannedResponseForBusiness({ businessId, shortcutText
 export async function updateCannedResponseForBusiness({ businessId, cannedResponseId, changes }) {
   const row = await refuseTakenShortcut(() => updateCannedResponse(pool, { businessId, cannedResponseId, changes }))
   if (!row) {
-    throw new ApplicationError(404, NOT_FOUND_MESSAGE)
+    throw new NotFoundError(NOT_FOUND_MESSAGE)
   }
   return toPublicCannedResponse(row)
 }
@@ -54,6 +54,6 @@ export async function updateCannedResponseForBusiness({ businessId, cannedRespon
 export async function deleteCannedResponseForBusiness({ businessId, cannedResponseId }) {
   const isDeleted = await deleteCannedResponse(pool, { businessId, cannedResponseId })
   if (!isDeleted) {
-    throw new ApplicationError(404, NOT_FOUND_MESSAGE)
+    throw new NotFoundError(NOT_FOUND_MESSAGE)
   }
 }

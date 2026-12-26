@@ -1,6 +1,6 @@
 import { environmentConfig } from '../config/environmentConfig.js'
 import { pool } from '../db/databasePool.js'
-import { ApplicationError } from '../utils/applicationError.js'
+import { UnauthenticatedError } from '../shared/errors.js'
 import { findLiveSessionByTokenHash, touchSessionLastSeen } from '../repositories/sessionsRepository.js'
 import { hashSessionToken } from '../services/sessionTokenService.js'
 
@@ -18,7 +18,7 @@ export async function requireSessionMiddleware(request, response, nextFunction) 
   const sessionToken = request.cookies?.[environmentConfig.sessionCookieName]
 
   if (!sessionToken) {
-    return nextFunction(new ApplicationError(401, 'You must be signed in.'))
+    return nextFunction(new UnauthenticatedError('You must be signed in.'))
   }
 
   const sessionTokenHash = hashSessionToken(sessionToken)
@@ -27,7 +27,7 @@ export async function requireSessionMiddleware(request, response, nextFunction) 
   if (!sessionRow) {
     // The cookie points at a session that is gone or expired, so remove it from the browser too.
     response.clearCookie(environmentConfig.sessionCookieName, { path: '/' })
-    return nextFunction(new ApplicationError(401, 'Your session has ended. Please sign in again.'))
+    return nextFunction(new UnauthenticatedError('Your session has ended. Please sign in again.'))
   }
 
   if (isLastSeenStale(sessionRow.session_last_seen_at)) {

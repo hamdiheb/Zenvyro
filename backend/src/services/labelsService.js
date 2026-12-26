@@ -1,5 +1,5 @@
 import { pool } from '../db/databasePool.js'
-import { ApplicationError } from '../utils/applicationError.js'
+import { ConflictError } from '../shared/errors.js'
 import {
   findLabelsForBusiness,
   insertLabel,
@@ -24,7 +24,7 @@ export async function createLabelForBusiness({ businessId, name, colorHex }) {
     return toPublicLabel(labelRow)
   } catch (error) {
     if (error.code === UNIQUE_VIOLATION_CODE && error.constraint === LABELS_NAME_CONSTRAINT_NAME) {
-      throw new ApplicationError(409, LABEL_NAME_TAKEN_MESSAGE)
+      throw new ConflictError(LABEL_NAME_TAKEN_MESSAGE)
     }
     throw error
   }

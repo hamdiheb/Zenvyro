@@ -1,4 +1,4 @@
-import { ApplicationError } from '../utils/applicationError.js'
+import { UnauthenticatedError } from '../shared/errors.js'
 import { findLiveWidgetSessionForToken } from '../services/widgetSessionService.js'
 
 const BEARER_TOKEN_PATTERN = /^Bearer\s+(\S+)$/
@@ -9,12 +9,12 @@ export async function requireWidgetSessionMiddleware(request, _response, nextFun
   const authorizationHeader = request.get('Authorization') ?? ''
   const bearerMatch = BEARER_TOKEN_PATTERN.exec(authorizationHeader)
   if (!bearerMatch) {
-    return nextFunction(new ApplicationError(401, 'Start a chat session first.'))
+    return nextFunction(new UnauthenticatedError('Start a chat session first.'))
   }
 
   const widgetSession = await findLiveWidgetSessionForToken(bearerMatch[1])
   if (!widgetSession) {
-    return nextFunction(new ApplicationError(401, 'Your chat session has ended. Start a new chat.'))
+    return nextFunction(new UnauthenticatedError('Your chat session has ended. Start a new chat.'))
   }
 
   request.widgetSession = widgetSession

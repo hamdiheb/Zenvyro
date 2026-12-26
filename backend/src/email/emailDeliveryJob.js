@@ -1,6 +1,6 @@
 import { pool } from '../db/databasePool.js'
 import { enqueueJob } from '../jobs/jobQueue.js'
-import { PermanentJobError } from '../jobs/jobWorker.js'
+import { PermanentJobError } from '../shared/errors.js'
 import { redactJobPayload } from '../repositories/jobsRepository.js'
 import { logger as applicationLogger } from '../observability/logger.js'
 import { EMAIL_TEMPLATE_NAMES, renderEmail } from './emailTemplates.js'

@@ -4,8 +4,9 @@ import { pool } from '../src/db/databasePool.js'
 import { runInTransaction } from '../src/db/runInTransaction.js'
 import { environmentConfig } from '../src/config/environmentConfig.js'
 import { cancelQueuedJobs, enqueueJob, supersedeQueuedJobs } from '../src/jobs/jobQueue.js'
-import { computeRetryDelayMilliseconds, createJobWorker, PermanentJobError } from '../src/jobs/jobWorker.js'
+import { computeRetryDelayMilliseconds, createJobWorker } from '../src/jobs/jobWorker.js'
 import { claimNextJob, completeJob, reapExpiredJobs } from '../src/repositories/jobsRepository.js'
+import { ConflictError, NotFoundError, PermanentJobError } from '../src/shared/errors.js'
 import { prepareTestDatabase, clearTestDatabase, closeTestDatabase } from './helpers/databaseTestHelper.js'
 
 const TEST_QUEUE_NAME = 'test_queue'
@@ -345,6 +346,28 @@ describe('job worker', () => {
     const failedRow = await waitForJobStatus(job.id, 'failed')
     expect(attemptCount).toBe(1)
     expect(failedRow.last_error).toBe('conversation no longer exists')
+  })
+
+  it.each([
+    ['fails at once and runs the failure hook', new NotFoundError('Conversation not found.'), 'failed', 1],
+    ['completes without a failure', new ConflictError('This conversation is resolved.'), 'succeeded', 0],
+  ])('%s on a domain error (#182)', async (_title, error, expectedStatus, expectedHookCalls) => {
+    let attemptCount = 0
+    let hookCalls = 0
+    await startWorker({
+      [TEST_QUEUE_NAME]: {
+        handle: async () => {
+          attemptCount += 1
+          throw error
+        },
+        onPermanentFailure: () => { hookCalls += 1 },
+      },
+    })
+    const { job } = await enqueueCommitted({ maximumAttemptCount: 3 })
+
+    await waitForJobStatus(job.id, expectedStatus)
+    await waitFor(() => hookCalls === expectedHookCalls)
+    expect({ attemptCount, hookCalls }).toEqual({ attemptCount: 1, hookCalls: expectedHookCalls })
   })
 
   it('times out a hanging attempt and aborts its signal', async () => {

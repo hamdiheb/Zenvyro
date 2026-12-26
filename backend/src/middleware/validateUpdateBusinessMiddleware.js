@@ -1,4 +1,4 @@
-import { ApplicationError } from '../utils/applicationError.js'
+import { ValidationError } from '../shared/errors.js'
 import { readBodyText } from '../utils/inputValidation.js'
 import { BUSINESS_NAME_MINIMUM_LENGTH, BUSINESS_NAME_MAXIMUM_LENGTH } from '../utils/businessValues.js'
 import { ALLOWED_WIDGET_ORIGINS_MAXIMUM_COUNT, normalizeWidgetOrigin } from '../utils/widgetOrigins.js'
@@ -6,8 +6,7 @@ import { ALLOWED_WIDGET_ORIGINS_MAXIMUM_COUNT, normalizeWidgetOrigin } from '../
 function readName(body) {
   const name = readBodyText(body, 'name').trim()
   if (name.length < BUSINESS_NAME_MINIMUM_LENGTH || name.length > BUSINESS_NAME_MAXIMUM_LENGTH) {
-    throw new ApplicationError(
-      400,
+    throw new ValidationError(
       `name must be ${BUSINESS_NAME_MINIMUM_LENGTH} to ${BUSINESS_NAME_MAXIMUM_LENGTH} characters.`,
     )
   }
@@ -18,17 +17,16 @@ function readName(body) {
 function readAllowedWidgetOrigins(body) {
   const originTexts = body.allowedWidgetOrigins
   if (!Array.isArray(originTexts)) {
-    throw new ApplicationError(400, 'allowedWidgetOrigins must be a list of website addresses.')
+    throw new ValidationError('allowedWidgetOrigins must be a list of website addresses.')
   }
   if (originTexts.length > ALLOWED_WIDGET_ORIGINS_MAXIMUM_COUNT) {
-    throw new ApplicationError(400, `allowedWidgetOrigins can have at most ${ALLOWED_WIDGET_ORIGINS_MAXIMUM_COUNT} websites.`)
+    throw new ValidationError(`allowedWidgetOrigins can have at most ${ALLOWED_WIDGET_ORIGINS_MAXIMUM_COUNT} websites.`)
   }
   const normalizedOrigins = []
   for (const originText of originTexts) {
     const normalizedOrigin = normalizeWidgetOrigin(originText)
     if (!normalizedOrigin) {
-      throw new ApplicationError(
-        400,
+      throw new ValidationError(
         `"${String(originText).slice(0, 80)}" is not a website address. Use the form https://shop.example, without a path.`,
       )
     }
@@ -46,7 +44,7 @@ export function validateUpdateBusinessMiddleware(request, _response, nextFunctio
   const hasName = body.name !== undefined
   const hasAllowedOrigins = body.allowedWidgetOrigins !== undefined
   if (!hasName && !hasAllowedOrigins) {
-    return nextFunction(new ApplicationError(400, 'Send name or allowedWidgetOrigins.'))
+    return nextFunction(new ValidationError('Send name or allowedWidgetOrigins.'))
   }
   try {
     request.validatedBody = {

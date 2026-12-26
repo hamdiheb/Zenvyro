@@ -1,9 +1,20 @@
-import { ApplicationError } from '../utils/applicationError.js'
+import { DomainError } from '../shared/errors.js'
 import { describeError, logger } from '../observability/logger.js'
 import { isDatabaseUnavailableError } from '../db/databaseErrors.js'
 
 const INTERNAL_ERROR_MESSAGE = 'Something went wrong. Please try again.'
 const FIRST_SERVER_ERROR_STATUS = 500
+// The only place that knows which HTTP status a domain error gets (#182).
+const HTTP_STATUS_BY_ERROR_CODE = Object.freeze({
+  validation_failed: 400,
+  unauthenticated: 401,
+  forbidden: 403,
+  not_found: 404,
+  conflict: 409,
+  rule_violation: 422,
+  operation_failed: 500,
+  unavailable: 503,
+})
 const DATABASE_UNAVAILABLE_MESSAGE = 'The service is busy. Please try again in a moment.'
 const DATABASE_UNAVAILABLE_RETRY_AFTER_SECONDS = '5'
 
@@ -12,12 +23,13 @@ const DATABASE_UNAVAILABLE_RETRY_AFTER_SECONDS = '5'
 // Every 5xx is logged with its stack, route, request id and the signed-in business/user, so it can be diagnosed.
 // Express identifies this as an error handler by its four-argument signature.
 export function errorHandlerMiddleware(error, request, response, _nextFunction) {
-  if (error instanceof ApplicationError) {
-    if (error.statusCode < FIRST_SERVER_ERROR_STATUS) {
-      return response.status(error.statusCode).json({ error: error.message })
+  if (error instanceof DomainError) {
+    const statusCode = HTTP_STATUS_BY_ERROR_CODE[error.code] ?? FIRST_SERVER_ERROR_STATUS
+    if (statusCode < FIRST_SERVER_ERROR_STATUS) {
+      return response.status(statusCode).json({ error: error.message })
     }
     logServerError(request, error)
-    return response.status(error.statusCode).json({ error: error.message, requestId: request.requestId })
+    return response.status(statusCode).json({ error: error.message, requestId: request.requestId })
   }
 
   // Malformed JSON bodies come from express.json() with a 4xx status and a safe message.

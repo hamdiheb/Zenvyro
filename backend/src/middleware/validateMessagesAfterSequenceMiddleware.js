@@ -1,4 +1,4 @@
-import { ApplicationError } from '../utils/applicationError.js'
+import { ValidationError } from '../shared/errors.js'
 import { readQueryText } from '../utils/inputValidation.js'
 import { readPageLimit } from '../utils/paginationCursor.js'
 import { validateListMessagesMiddleware } from './validateListMessagesMiddleware.js'
@@ -9,7 +9,7 @@ function readAfterSequence(queryParameters) {
   const afterSequenceText = readQueryText(queryParameters, 'afterSequence')
   const afterSequence = Number(afterSequenceText)
   if (!afterSequenceText || !/^\d+$/.test(afterSequenceText) || afterSequence > MAXIMUM_SEQUENCE_NUMBER) {
-    throw new ApplicationError(400, 'afterSequence must be a whole number, 0 or more.')
+    throw new ValidationError('afterSequence must be a whole number, 0 or more.')
   }
   return afterSequence
 }
@@ -19,7 +19,7 @@ export function validateMessagesAfterSequenceMiddleware(request, _response, next
   try {
     const limitText = readQueryText(request.query, 'limit')
     if (limitText === null) {
-      throw new ApplicationError(400, 'Each query parameter may appear only once.')
+      throw new ValidationError('Each query parameter may appear only once.')
     }
     request.validatedQuery = { limit: readPageLimit(limitText), afterSequence: readAfterSequence(request.query) }
     return nextFunction()
@@ -34,7 +34,7 @@ export function validateConversationMessagesQueryMiddleware(request, response, n
     return validateListMessagesMiddleware(request, response, nextFunction)
   }
   if (request.query.cursor !== undefined) {
-    return nextFunction(new ApplicationError(400, 'Use cursor or afterSequence, not both.'))
+    return nextFunction(new ValidationError('Use cursor or afterSequence, not both.'))
   }
   return validateMessagesAfterSequenceMiddleware(request, response, nextFunction)
 }

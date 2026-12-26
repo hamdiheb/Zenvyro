@@ -1,4 +1,4 @@
-import { ApplicationError } from '../utils/applicationError.js'
+import { ValidationError } from '../shared/errors.js'
 import {
   AI_DEFAULT_MODES,
   COPILOT_BYPASS_POLICIES,
@@ -57,25 +57,25 @@ export function validateReplaceAiSettingsMiddleware(request, _response, nextFunc
 
   const textError = checkTextSetting(body, 'brandVoiceGuidelines') ?? checkTextSetting(body, 'aiInstructions')
   if (textError) {
-    return nextFunction(new ApplicationError(400, textError))
+    return nextFunction(new ValidationError(textError))
   }
   if (!AI_DEFAULT_MODES.includes(body.defaultMode)) {
-    return nextFunction(new ApplicationError(400, `defaultMode must be one of: ${AI_DEFAULT_MODES.join(', ')}.`))
+    return nextFunction(new ValidationError(`defaultMode must be one of: ${AI_DEFAULT_MODES.join(', ')}.`))
   }
   if (!COPILOT_BYPASS_POLICIES.includes(body.copilotBypassPolicy)) {
     return nextFunction(
-      new ApplicationError(400, `copilotBypassPolicy must be one of: ${COPILOT_BYPASS_POLICIES.join(', ')}.`),
+      new ValidationError(`copilotBypassPolicy must be one of: ${COPILOT_BYPASS_POLICIES.join(', ')}.`),
     )
   }
   if (body.handBackPolicy !== undefined && !HAND_BACK_POLICIES.includes(body.handBackPolicy)) {
-    return nextFunction(new ApplicationError(400, `handBackPolicy must be one of: ${HAND_BACK_POLICIES.join(', ')}.`))
+    return nextFunction(new ValidationError(`handBackPolicy must be one of: ${HAND_BACK_POLICIES.join(', ')}.`))
   }
   if (!MODEL_TIERS.includes(body.modelTier)) {
-    return nextFunction(new ApplicationError(400, `modelTier must be one of: ${MODEL_TIERS.join(', ')}.`))
+    return nextFunction(new ValidationError(`modelTier must be one of: ${MODEL_TIERS.join(', ')}.`))
   }
   if (!Array.isArray(body.escalationRules) || body.escalationRules.length > ESCALATION_RULES_MAXIMUM_COUNT) {
     return nextFunction(
-      new ApplicationError(400, `escalationRules must be a list of at most ${ESCALATION_RULES_MAXIMUM_COUNT} rules.`),
+      new ValidationError(`escalationRules must be a list of at most ${ESCALATION_RULES_MAXIMUM_COUNT} rules.`),
     )
   }
 
@@ -83,7 +83,7 @@ export function validateReplaceAiSettingsMiddleware(request, _response, nextFunc
   if (body.baseUpdatedAt !== undefined && body.baseUpdatedAt !== null) {
     baseUpdatedAt = typeof body.baseUpdatedAt === 'string' ? new Date(body.baseUpdatedAt) : null
     if (!baseUpdatedAt || Number.isNaN(baseUpdatedAt.getTime())) {
-      return nextFunction(new ApplicationError(400, 'baseUpdatedAt must be the updatedAt date the settings were loaded with.'))
+      return nextFunction(new ValidationError('baseUpdatedAt must be the updatedAt date the settings were loaded with.'))
     }
   }
 
@@ -91,7 +91,7 @@ export function validateReplaceAiSettingsMiddleware(request, _response, nextFunc
   for (const [position, rule] of body.escalationRules.entries()) {
     const checked = checkEscalationRule(rule, position)
     if (checked.error) {
-      return nextFunction(new ApplicationError(400, checked.error))
+      return nextFunction(new ValidationError(checked.error))
     }
     escalationRules.push(checked.rule)
   }

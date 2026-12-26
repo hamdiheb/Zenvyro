@@ -1,7 +1,7 @@
 import { pool } from '../db/databasePool.js'
 import { runInTransaction } from '../db/runInTransaction.js'
 import { environmentConfig } from '../config/environmentConfig.js'
-import { ApplicationError } from '../utils/applicationError.js'
+import { ConflictError, ForbiddenError, NotFoundError, UnavailableError, ValidationError } from '../shared/errors.js'
 import { enqueueEmail } from '../email/emailDeliveryJob.js'
 import { isEmailDeliveryEnabled } from '../email/emailTransport.js'
 import {
@@ -69,13 +69,13 @@ export async function queueVerificationEmail(transactionClient, { businessId, us
 export async function resendVerificationEmail({ businessId, userId }) {
   const userRow = await findUserEmailStatusInBusiness(pool, { businessId, userId })
   if (!userRow) {
-    throw new ApplicationError(404, 'User not found.')
+    throw new NotFoundError('User not found.')
   }
   if (userRow.email_verified_at) {
-    throw new ApplicationError(409, ALREADY_VERIFIED_MESSAGE)
+    throw new ConflictError(ALREADY_VERIFIED_MESSAGE)
   }
   if (!isEmailDeliveryEnabled()) {
-    throw new ApplicationError(503, EMAIL_UNAVAILABLE_MESSAGE)
+    throw new UnavailableError(EMAIL_UNAVAILABLE_MESSAGE)
   }
   await runInTransaction((client) => queueVerificationEmail(client, { businessId, userId, email: userRow.email }))
 }
@@ -85,17 +85,17 @@ export async function resendVerificationEmail({ businessId, userId }) {
 export async function verifyEmail({ token }) {
   const tokenHash = hashSessionToken(token)
   if (!(await findOpenEmailVerificationToken(pool, tokenHash))) {
-    throw new ApplicationError(400, INVALID_VERIFICATION_MESSAGE)
+    throw new ValidationError(INVALID_VERIFICATION_MESSAGE)
   }
   return runInTransaction(async (client) => {
     const tokenRow = await claimOpenEmailVerificationToken(client, tokenHash)
     if (!tokenRow) {
-      throw new ApplicationError(400, INVALID_VERIFICATION_MESSAGE)
+      throw new ValidationError(INVALID_VERIFICATION_MESSAGE)
     }
     const identity = { businessId: tokenRow.business_id, userId: tokenRow.user_id }
     const userRow = await markUserEmailVerifiedInBusiness(client, identity)
     if (!userRow) {
-      throw new ApplicationError(400, INVALID_VERIFICATION_MESSAGE)
+      throw new ValidationError(INVALID_VERIFICATION_MESSAGE)
     }
     return { ...identity, emailVerifiedAt: userRow.email_verified_at }
   })
@@ -104,6 +104,6 @@ export async function verifyEmail({ token }) {
 // Throws 403 while the workspace's owner has not confirmed their email.
 export async function requireVerifiedWorkspace(databaseExecutor, { businessId }) {
   if (!(await isBusinessOwnerEmailVerified(databaseExecutor, { businessId }))) {
-    throw new ApplicationError(403, WORKSPACE_NOT_VERIFIED_MESSAGE)
+    throw new ForbiddenError(WORKSPACE_NOT_VERIFIED_MESSAGE)
   }
 }

@@ -1,4 +1,4 @@
-import { ApplicationError } from '../utils/applicationError.js'
+import { ValidationError } from '../shared/errors.js'
 import {
   RULE_SEVERITIES,
   DEFAULT_RULE_SEVERITY,
@@ -41,11 +41,11 @@ function readBody(request) {
 export function validateCreateBusinessRuleMiddleware(request, _response, nextFunction) {
   const body = readBody(request)
   if (body.title === undefined || body.description === undefined) {
-    return nextFunction(new ApplicationError(400, 'title and description are required.'))
+    return nextFunction(new ValidationError('title and description are required.'))
   }
   const fieldError = findRuleFieldError(body)
   if (fieldError) {
-    return nextFunction(new ApplicationError(400, fieldError))
+    return nextFunction(new ValidationError(fieldError))
   }
   request.validatedBody = {
     title: body.title.trim(),
@@ -61,7 +61,7 @@ export function validateUpdateBusinessRuleMiddleware(request, _response, nextFun
   const body = readBody(request)
   const fieldError = findRuleFieldError(body)
   if (fieldError) {
-    return nextFunction(new ApplicationError(400, fieldError))
+    return nextFunction(new ValidationError(fieldError))
   }
   const changes = {}
   if (body.title !== undefined) changes.title = body.title.trim()
@@ -69,7 +69,7 @@ export function validateUpdateBusinessRuleMiddleware(request, _response, nextFun
   if (body.severity !== undefined) changes.severity = body.severity
   if (body.isEnabled !== undefined) changes.isEnabled = body.isEnabled
   if (Object.keys(changes).length === 0) {
-    return nextFunction(new ApplicationError(400, 'Send at least one of: title, description, severity, isEnabled.'))
+    return nextFunction(new ValidationError('Send at least one of: title, description, severity, isEnabled.'))
   }
   request.validatedBody = changes
   return nextFunction()

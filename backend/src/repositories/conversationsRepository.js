@@ -22,6 +22,8 @@ const SELECT_CONVERSATION_WITH_CUSTOMER = `
          conversations.mode_changed_at,
          conversations.category,
          conversations.sentiment,
+         conversations.handoff_summary,
+         conversations.handoff_summary_at,
          conversations.created_at,
          conversations.updated_at,
          conversations.last_message_at::text AS sort_value,
@@ -174,6 +176,16 @@ export async function updateConversationSignals(databaseExecutor, { businessId, 
          sentiment = $4
      WHERE id = $1 AND business_id = $2`,
     [conversationId, businessId, category, sentiment, isCategoryKept],
+  )
+}
+
+// The note for the agent who takes over (#213). summary null removes the note of an earlier hand-over.
+export async function updateHandoffSummary(databaseExecutor, { businessId, conversationId, summary }) {
+  await databaseExecutor.query(
+    `UPDATE conversations
+     SET handoff_summary = $3::text, handoff_summary_at = CASE WHEN $3::text IS NULL THEN NULL ELSE now() END
+     WHERE id = $1 AND business_id = $2`,
+    [conversationId, businessId, summary],
   )
 }
 

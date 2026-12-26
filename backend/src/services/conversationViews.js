@@ -42,6 +42,9 @@ export function toPublicConversation(conversationRow) {
     // What the AI read in the customer's messages (#212): the intent, and the mood of the latest one. null without AI.
     category: conversationRow.category,
     sentiment: conversationRow.sentiment,
+    // The AI's note for the agent who takes over (#213). null when there is none, or not yet.
+    handoffSummary: conversationRow.handoff_summary,
+    handoffSummaryAt: conversationRow.handoff_summary_at,
     modeChangedAt: conversationRow.mode_changed_at,
     createdAt: conversationRow.created_at,
     updatedAt: conversationRow.updated_at,

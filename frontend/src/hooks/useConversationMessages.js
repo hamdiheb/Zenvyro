@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { listConversationMessages } from '../api/conversationsApi.js'
+import { listConversationMessages, listMessagesAfterSequence } from '../api/conversationsApi.js'
 import { isAbortError } from '../api/apiClient.js'
+import { fetchMissedMessages } from './messageCatchUp.js'
 import { mergeMessagesById } from './messageListUpdates.js'
 
 const MESSAGE_PAGE_SIZE = 50
@@ -16,7 +17,14 @@ export function useConversationMessages(conversationId) {
   // The conversation whose older page is loading, or null.
   const [loadingOlderConversationId, setLoadingOlderConversationId] = useState(null)
   const olderRequestReference = useRef(null)
+  const historyReference = useRef(historyState)
+  // A new object for every catch-up, so each one runs.
+  const [catchUpRequest, setCatchUpRequest] = useState({ conversationId: null })
   const isLoadingOlder = loadingOlderConversationId !== null && loadingOlderConversationId === conversationId
+
+  useEffect(() => {
+    historyReference.current = historyState
+  })
 
   // Leaving a conversation cancels its "Load earlier messages" request.
   useEffect(() => {
@@ -53,6 +61,41 @@ export function useConversationMessages(conversationId) {
   }, [conversationId])
 
   const isCurrentHistory = historyState.conversationId === conversationId
+
+  // Loads the messages missed while the connection was away (#193). It waits for the first page, and when that
+  // page had failed it loads that page instead.
+  useEffect(() => {
+    if (!isCurrentHistory || catchUpRequest.conversationId !== conversationId) {
+      return undefined
+    }
+    let isCancelled = false
+    const { messages, errorMessage } = historyReference.current
+    const hasFirstPage = messages.length > 0 || !errorMessage
+    const loadMissing = hasFirstPage
+      ? fetchMissedMessages((afterSequence) => listMessagesAfterSequence(conversationId, afterSequence), messages).then(
+          (missedMessages) => ({ messages: missedMessages }),
+        )
+      : listConversationMessages(conversationId, { limit: MESSAGE_PAGE_SIZE })
+    loadMissing
+      .then((loaded) => {
+        if (!isCancelled) {
+          setHistoryState((currentState) => ({
+            ...currentState,
+            messages: mergeMessagesById(currentState.messages, loaded.messages),
+            olderCursor: hasFirstPage ? currentState.olderCursor : loaded.nextCursor,
+            errorMessage: hasFirstPage ? currentState.errorMessage : '',
+          }))
+        }
+      })
+      .catch(() => {
+        // The next reconnect tries again.
+      })
+    return () => {
+      isCancelled = true
+    }
+  }, [catchUpRequest, isCurrentHistory, conversationId])
+
+  const catchUp = useCallback(() => setCatchUpRequest({ conversationId }), [conversationId])
   const olderCursor = isCurrentHistory ? historyState.olderCursor : null
 
   const loadOlder = useCallback(async () => {
@@ -108,5 +151,6 @@ export function useConversationMessages(conversationId) {
     errorMessage: isCurrentHistory ? historyState.errorMessage : '',
     loadOlder,
     appendMessage,
+    catchUp,
   }
 }

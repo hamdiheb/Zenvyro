@@ -8,8 +8,8 @@ import styles from './EscalatedConversations.module.css'
 const MAXIMUM_SHOWN = 5
 
 // The customers waiting for a person, first on the Overview because nobody else will answer them.
-// conversations: null when the request failed. isCapped: there are more than one page of them.
-export function EscalatedConversations({ conversations, isCapped = false, isLoading = false, onSelect }) {
+// conversations: the newest few, null when the request failed. totalCount: how many there are, null when unknown.
+export function EscalatedConversations({ conversations, totalCount = null, isLoading = false, onSelect }) {
   if (isLoading) {
     return (
       <Card padding="none">
@@ -37,14 +37,14 @@ export function EscalatedConversations({ conversations, isCapped = false, isLoad
     )
   }
 
-  const total = `${conversations.length}${isCapped ? '+' : ''}`
+  const total = Math.max(totalCount ?? 0, conversations.length)
   return (
     <Card padding="none" className={styles.card} aria-labelledby="escalated-conversations-title">
       <header className={styles.header}>
         <h2 id="escalated-conversations-title" className={styles.title}>
-          {conversations.length === 1 ? '1 customer is waiting for a person' : `${total} customers are waiting for a person`}
+          {total === 1 ? '1 customer is waiting for a person' : `${total} customers are waiting for a person`}
         </h2>
-        {conversations.length > MAXIMUM_SHOWN && (
+        {total > MAXIMUM_SHOWN && (
           <Link to="/agent?status=escalated" className={styles.link}>See all</Link>
         )}
       </header>

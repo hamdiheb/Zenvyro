@@ -6,6 +6,11 @@ export function listConversations({ view, status, cursor, limit, signal }) {
   return requestJson(`${CONVERSATIONS_BASE_PATH}${buildQueryString({ view, status, cursor, limit })}`, { signal })
 }
 
+// { counts: { open, pending, resolved, escalated } } for the whole business.
+export function countConversations() {
+  return requestJson(`${CONVERSATIONS_BASE_PATH}/counts`)
+}
+
 export function getConversation(conversationId) {
   return requestJson(`${CONVERSATIONS_BASE_PATH}/${conversationId}`)
 }
@@ -20,6 +25,11 @@ export function listConversationMessages(conversationId, { cursor, limit, signal
   return requestJson(`${CONVERSATIONS_BASE_PATH}/${conversationId}/messages${buildQueryString({ cursor, limit })}`, {
     signal,
   })
+}
+
+// The messages after a sequence number, oldest first: { messages, nextAfterSequence } (#193).
+export function listMessagesAfterSequence(conversationId, afterSequence) {
+  return requestJson(`${CONVERSATIONS_BASE_PATH}/${conversationId}/messages${buildQueryString({ afterSequence })}`)
 }
 
 // Staff replies in Human Copilot go through drafts (draftsApi.js); the server answers 409 to a direct post.

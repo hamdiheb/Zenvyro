@@ -34,6 +34,10 @@ export function useInternalNotes(conversationId) {
     )
   }, [])
 
+  // Counts up when the notes must load again, for example after a reconnect (#193).
+  const [reloadNumber, setReloadNumber] = useState(0)
+  const reloadNotes = useCallback(() => setReloadNumber((currentNumber) => currentNumber + 1), [])
+
   useEffect(() => {
     if (!conversationId) {
       return undefined
@@ -43,7 +47,7 @@ export function useInternalNotes(conversationId) {
       .then((loadedNotes) => {
         if (!abortController.signal.aborted) {
           // Merged, because a live note can arrive before this answer.
-          updateNotes(conversationId, (state) => ({ ...state, notes: mergeMessagesById(state.notes, loadedNotes) }))
+          updateNotes(conversationId, (state) => ({ ...state, notes: mergeMessagesById(state.notes, loadedNotes), hasLoadFailed: false }))
         }
       })
       .catch((error) => {
@@ -52,7 +56,7 @@ export function useInternalNotes(conversationId) {
         }
       })
     return () => abortController.abort()
-  }, [conversationId, updateNotes])
+  }, [conversationId, updateNotes, reloadNumber])
 
   // Ignores notes for any conversation other than the one on screen.
   const appendNote = useCallback(
@@ -90,6 +94,7 @@ export function useInternalNotes(conversationId) {
     draftText: currentState.draftText,
     setDraftText,
     appendNote,
+    reloadNotes,
     addNote,
   }
 }

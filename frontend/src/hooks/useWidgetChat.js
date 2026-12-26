@@ -1,13 +1,21 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { io } from 'socket.io-client'
-import { getWidgetSession, postWidgetMessage, startWidgetSession } from '../api/widgetApi.js'
+import {
+  getWidgetSession,
+  listWidgetMessagesAfterSequence,
+  postWidgetMessage,
+  startWidgetSession,
+} from '../api/widgetApi.js'
 import { CONVERSATION_AI_TYPING_EVENT, MESSAGE_CREATED_EVENT } from './realtimeEventNames.js'
+import { fetchMissedMessages } from './messageCatchUp.js'
 import { mergeMessagesById } from './messageListUpdates.js'
 import { usePendingClientMessageId } from './usePendingClientMessageId.js'
+import { watchReconnecting } from './useIsReconnecting.js'
 
 const UNAUTHORIZED_STATUS_CODE = 401
 // If the "typing" end never arrives (a lost socket event), the dots go away on their own.
 const AI_TYPING_TIMEOUT_MILLISECONDS = 45_000
+const SOCKET_RETRY_DELAY_MILLISECONDS = 5_000
 const WIDGET_KEY_PATTERN = /^wk_[0-9a-f]{32}$/
 
 // The 30-day visitor session lives in the iframe's own localStorage, one entry per widget key.
@@ -47,6 +55,12 @@ export function useWidgetChat(widgetKey) {
   const [errorMessage, setErrorMessage] = useState('')
   const [isStarting, setIsStarting] = useState(false)
   const [isAiTyping, setIsAiTyping] = useState(false)
+  const [isReconnecting, setIsReconnecting] = useState(false)
+  const messagesReference = useRef(messages)
+
+  useEffect(() => {
+    messagesReference.current = messages
+  })
 
   const endSession = useCallback(
     (endMessage) => {
@@ -101,15 +115,56 @@ export function useWidgetChat(widgetKey) {
         setIsAiTyping(false)
       }
     })
+    // Every connect asks for what arrived while the visitor was away (#193). A token the server no longer knows
+    // ends the chat.
+    let isClosed = false
+    let retryTimeoutId = null
+    const catchUp = async () => {
+      try {
+        const missedMessages = await fetchMissedMessages(
+          (afterSequence) => listWidgetMessagesAfterSequence(loadedToken, afterSequence),
+          messagesReference.current,
+        )
+        if (!isClosed) {
+          setMessages((currentMessages) => mergeMessagesById(currentMessages, missedMessages))
+        }
+      } catch (error) {
+        if (!isClosed && error.statusCode === UNAUTHORIZED_STATUS_CODE) {
+          endSession('Your chat session has ended. Start a new chat.')
+        }
+      }
+    }
+    visitorSocket.on('connect', catchUp)
+    // Socket.IO reconnects by itself after a network problem, but not after the server closed the socket (every
+    // deploy does) or refused it.
+    visitorSocket.on('disconnect', (reason) => {
+      setIsAiTyping(false)
+      if (reason === 'io server disconnect') {
+        visitorSocket.connect()
+      }
+    })
+    visitorSocket.on('connect_error', () => {
+      if (visitorSocket.active) {
+        return
+      }
+      catchUp()
+      clearTimeout(retryTimeoutId)
+      retryTimeoutId = setTimeout(() => visitorSocket.connect(), SOCKET_RETRY_DELAY_MILLISECONDS)
+    })
+    const stopWatching = watchReconnecting(visitorSocket, setIsReconnecting)
     // In AI mode the business's AI answers: show it is writing, like a person typing.
     visitorSocket.on(CONVERSATION_AI_TYPING_EVENT, (realtimeEvent) => {
       setIsAiTyping(Boolean(realtimeEvent?.isTyping))
     })
     return () => {
+      isClosed = true
+      clearTimeout(retryTimeoutId)
+      stopWatching()
       visitorSocket.disconnect()
       setIsAiTyping(false)
+      setIsReconnecting(false)
     }
-  }, [loadedToken])
+  }, [loadedToken, endSession])
 
   useEffect(() => {
     if (!isAiTyping) {
@@ -173,5 +228,15 @@ export function useWidgetChat(widgetKey) {
   }
 
   // The business name from the API, once a session exists. Before that the page uses the embed's name.
-  return { phase, messages, isAiTyping, sessionBusinessName, errorMessage, isStarting, startChat, sendMessage }
+  return {
+    phase,
+    messages,
+    isAiTyping,
+    isReconnecting,
+    sessionBusinessName,
+    errorMessage,
+    isStarting,
+    startChat,
+    sendMessage,
+  }
 }

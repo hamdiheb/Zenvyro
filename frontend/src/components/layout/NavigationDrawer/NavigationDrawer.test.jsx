@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ToastProvider } from '../../../hooks/useToast.jsx'
 import { AppShell } from '../AppShell'
 
-vi.mock('../../../hooks/useEscalatedCount.js', () => ({ useEscalatedCount: () => ({ escalatedCount: 0, isCountCapped: false }) }))
+vi.mock('../../../hooks/useEscalatedCount.js', () => ({ useEscalatedCount: () => ({ escalatedCount: 0 }) }))
 vi.mock('../../../hooks/useCurrentUser.jsx', () => ({
   useCurrentUser: () => ({
     currentUser: { id: 'user-id', name: 'Ada Admin', email: 'ada@shop.test', role: 'admin', emailVerifiedAt: '2027-03-01T10:00:00Z' },

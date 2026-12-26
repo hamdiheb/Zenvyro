@@ -1,4 +1,5 @@
 import { AlertTriangle } from 'lucide-react'
+import { ReconnectingBanner } from '../../ui/ReconnectingBanner'
 import { Spinner } from '../../ui/Spinner'
 import { ChatComposer } from '../ChatComposer'
 import { ChatMessageList } from '../ChatMessageList'
@@ -36,6 +37,7 @@ export function ChatWindow({ businessName, chat, onMinimize, isFullScreen = fals
     }
     return (
       <>
+        <ReconnectingBanner isReconnecting={chat.isReconnecting} />
         <ChatMessageList
           messages={chat.messages}
           isAiTyping={chat.isAiTyping}

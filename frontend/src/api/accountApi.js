@@ -47,3 +47,13 @@ export function endSession(sessionId) {
 export function endOtherSessions() {
   return requestJson(`${ACCOUNT_BASE_PATH}/sessions`, { method: 'DELETE' })
 }
+
+// { notifications: { newConversations, needsPerson, assignments, escalationEmails } }, each true or false (#224).
+export function getNotificationSettings() {
+  return requestJson(`${ACCOUNT_BASE_PATH}/notifications`)
+}
+
+// changes: any of those settings. Returns them all.
+export function updateNotificationSettings(changes) {
+  return requestJson(`${ACCOUNT_BASE_PATH}/notifications`, { method: 'PATCH', body: changes })
+}

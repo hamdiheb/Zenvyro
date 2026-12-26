@@ -5,7 +5,7 @@ import { useConfigVersions } from '../hooks/useConfigVersions.js'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import { useStaffMembers } from '../hooks/useStaffMembers.js'
 import { formatEuropeanDateTime } from '../utils/dateFormatting.js'
-import { AppShell } from '../components/layout/AppShell'
+import { StaffPage } from '../components/layout/StaffPage'
 import { ConfigVersionDrawer } from '../components/settings/ConfigVersionDrawer'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
@@ -44,7 +44,7 @@ export function ConfigVersionsPage() {
   }
 
   return (
-    <AppShell title="Configuration history" subtitle="Every change to your rules and AI settings. Select a version to see what was saved.">
+    <StaffPage title="Configuration history" subtitle="Every change to your rules and AI settings. Select a version to see what was saved.">
       <Card padding="none">
         {isLoading && <SkeletonRows rowCount={5} columnCount={4} label="Loading versions" />}
         {!isLoading && errorMessage && (
@@ -73,6 +73,6 @@ export function ConfigVersionsPage() {
         isOpen={isDrawerOpen}
         onClose={() => setIsDrawerOpen(false)}
       />
-    </AppShell>
+    </StaffPage>
   )
 }

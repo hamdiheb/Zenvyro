@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useMatch, useNavigate, useSearchParams } from 'react-router-dom'
 import { MessagesSquare } from 'lucide-react'
-import { AppShell } from '../components/layout/AppShell'
+import { StaffPage } from '../components/layout/StaffPage'
 import { ConversationListPane } from '../components/inbox/ConversationListPane'
 import { ConversationThreadPane } from '../components/inbox/ConversationThreadPane'
 import { ConversationDetailsPane } from '../components/inbox/ConversationDetailsPane'
@@ -60,7 +60,8 @@ const STATUS_CHANGE_MESSAGES = {
 // The three-pane agent inbox (3.jpeg). The view and status filters live in the query string,
 // so "Assigned to me" in the sidebar is just /agent?view=mine.
 export function AgentInboxPage() {
-  const { conversationId } = useParams()
+  // /agent and /agent/conversations/:conversationId are both this page, so it does not remount between them.
+  const conversationId = useMatch('/agent/conversations/:conversationId')?.params.conversationId
   const navigate = useNavigate()
   const [searchParameters, setSearchParameters] = useSearchParams()
   const { currentUser } = useCurrentUser()
@@ -342,7 +343,7 @@ export function AgentInboxPage() {
   )
 
   return (
-    <AppShell title="Inbox" isBodyFlush>
+    <StaffPage title="Inbox" isBodyFlush>
       <div className={styles.page}>
         <ReconnectingBanner isReconnecting={isReconnecting} />
         <div className={`${styles.inbox} ${conversationId ? styles.hasSelection : ''}`}>
@@ -389,6 +390,6 @@ export function AgentInboxPage() {
         onConfirm={confirmEscalation}
         isSaving={isUpdatingStatus}
       />
-    </AppShell>
+    </StaffPage>
   )
 }

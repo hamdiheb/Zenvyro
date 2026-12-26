@@ -6,7 +6,7 @@ import { useCurrentUser } from '../hooks/useCurrentUser.jsx'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import { useToast } from '../hooks/useToast.jsx'
 import { isStaffManager } from '../utils/staffRoles.js'
-import { AppShell } from '../components/layout/AppShell'
+import { StaffPage } from '../components/layout/StaffPage'
 import { AiSettingsForm } from '../components/settings/AiSettingsForm'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
@@ -54,7 +54,7 @@ export function AiSettingsPage() {
   }
 
   return (
-    <AppShell
+    <StaffPage
       title="AI settings"
       subtitle={canEdit ? 'Changes are saved together as a new configuration version.' : 'Only owners and admins can change these settings.'}
     >
@@ -96,6 +96,6 @@ export function AiSettingsPage() {
           onSave={saveSettings}
         />
       )}
-    </AppShell>
+    </StaffPage>
   )
 }

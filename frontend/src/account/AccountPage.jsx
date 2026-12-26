@@ -15,7 +15,7 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import { useToast } from '../hooks/useToast.jsx'
 import { describeUserAgent } from '../utils/describeUserAgent.js'
 import { formatEuropeanDateTime } from '../utils/dateFormatting.js'
-import { AppShell } from '../components/layout/AppShell'
+import { StaffPage } from '../components/layout/StaffPage'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
@@ -44,14 +44,14 @@ export function AccountPage() {
   const refreshSessions = useCallback(() => setSessionsVersion((version) => version + 1), [])
 
   return (
-    <AppShell title="Account settings" subtitle="Your name, sign-in email, password and where you are signed in.">
+    <StaffPage title="Account settings" subtitle="Your name, sign-in email, password and where you are signed in.">
       <div className={styles.layout}>
         <NameCard />
         <EmailCard />
         <PasswordCard onOtherSessionsEnded={refreshSessions} />
         <SessionsCard version={sessionsVersion} />
       </div>
-    </AppShell>
+    </StaffPage>
   )
 }
 

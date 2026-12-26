@@ -1,0 +1,25 @@
+import { Outlet } from 'react-router-dom'
+import { ProtectedRoute } from '../auth/ProtectedRoute.jsx'
+import { AppShell } from '../components/layout/AppShell'
+import { StaffPage } from '../components/layout/StaffPage'
+import { ErrorMessage } from './RouteErrorPage.jsx'
+
+// Around every staff page. It stays mounted while the person moves between them.
+export function StaffLayout() {
+  return (
+    <ProtectedRoute>
+      <AppShell>
+        <Outlet />
+      </AppShell>
+    </ProtectedRoute>
+  )
+}
+
+// A staff page that failed, inside the shell: the menu keeps working.
+export function StaffRouteErrorPage() {
+  return (
+    <StaffPage title="Something went wrong">
+      <ErrorMessage homePath="/dashboard" homeLabel="Go to the overview" />
+    </StaffPage>
+  )
+}

@@ -5,7 +5,7 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import { useTeamMembers } from '../hooks/useTeamMembers.js'
 import { useToast } from '../hooks/useToast.jsx'
 import { ROLE_LABELS, isStaffManager } from '../utils/staffRoles.js'
-import { AppShell } from '../components/layout/AppShell'
+import { StaffPage } from '../components/layout/StaffPage'
 import { InviteTeammateDialog } from '../components/team/InviteTeammateDialog'
 import { PendingInvitations } from '../components/team/PendingInvitations'
 import { TransferOwnershipDialog } from '../components/team/TransferOwnershipDialog'
@@ -156,7 +156,7 @@ export function TeamPage() {
   }
 
   return (
-    <AppShell
+    <StaffPage
       title="Team"
       subtitle={`The people who answer your customers.${canManage ? '' : ' Only owners and admins can change the team.'}`}
       navbarActions={
@@ -195,6 +195,6 @@ export function TeamPage() {
         onCancel={() => setMemberToRemove(null)}
         isWorking={isRemoving}
       />
-    </AppShell>
+    </StaffPage>
   )
 }

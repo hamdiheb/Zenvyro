@@ -7,7 +7,7 @@ import { useToast } from '../hooks/useToast.jsx'
 import { isStaffManager } from '../utils/staffRoles.js'
 import { buildWidgetSnippet, buildWidgetTestUrl } from '../utils/widgetSnippet.js'
 import { formatEuropeanDateTime } from '../utils/dateFormatting.js'
-import { AppShell } from '../components/layout/AppShell'
+import { StaffPage } from '../components/layout/StaffPage'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { CodeBlock } from '../components/ui/CodeBlock'
@@ -33,7 +33,7 @@ export function InstallWidgetPage() {
   const canManage = isStaffManager(currentUser)
 
   return (
-    <AppShell title="Install widget" subtitle="Put the Zenvyro chat on your website.">
+    <StaffPage title="Install widget" subtitle="Put the Zenvyro chat on your website.">
       {canManage ? (
         <InstallWidgetContent onRenamed={setBusinessName} />
       ) : (
@@ -45,7 +45,7 @@ export function InstallWidgetPage() {
           />
         </Card>
       )}
-    </AppShell>
+    </StaffPage>
   )
 }
 

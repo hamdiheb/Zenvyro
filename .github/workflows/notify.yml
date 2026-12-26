@@ -1,12 +1,13 @@
 name: Pipeline notifications
 
-# When CI or the deploy fails: a Slack message (if the SLACK_WEBHOOK_URL secret is set) and a GitHub issue
-# labelled ci-failure, one per workflow and branch (later failures comment on it). The next green run of that
-# workflow on that branch closes the issue. GitHub also emails the person whose push started a failed run.
+# When CI, the deploy or the daily backup check fails: a Slack message (if the SLACK_WEBHOOK_URL secret is set)
+# and a GitHub issue labelled ci-failure, one per workflow and branch (later failures comment on it). The next
+# green run of that workflow on that branch closes the issue. GitHub also emails the person whose push started
+# a failed run.
 # Note: workflow_run only fires once this file is on the default branch (main).
 on:
   workflow_run:
-    workflows: [CI, Deploy backend]
+    workflows: [CI, Deploy backend, Backup check]
     types: [completed]
 
 permissions:

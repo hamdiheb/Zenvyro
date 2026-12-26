@@ -11,7 +11,9 @@ import {
   validateCreateDraftMiddleware,
   validateListDraftsMiddleware,
 } from '../middleware/validateMessageDraftMiddleware.js'
+import { validateInternalNoteMiddleware } from '../middleware/validateInternalNoteMiddleware.js'
 import { createConversationsController } from '../controllers/conversationsController.js'
+import { createInternalNotesController } from '../controllers/internalNotesController.js'
 
 // Mounted at /api/conversations in app.js. Every endpoint needs a staff session.
 // The app passes in the realtime publisher, so tests and the server can each choose their own.
@@ -19,6 +21,7 @@ import { createConversationsController } from '../controllers/conversationsContr
 export function createConversationsRoutes({ realtimePublisher, draftsController }) {
   const conversationsRoutes = Router()
   const controller = createConversationsController({ realtimePublisher })
+  const internalNotesController = createInternalNotesController({ realtimePublisher })
 
   conversationsRoutes.use(requireSessionMiddleware)
 
@@ -40,6 +43,19 @@ export function createConversationsRoutes({ realtimePublisher, draftsController 
     validateConversationIdMiddleware,
     validateListMessagesMiddleware,
     controller.listConversationMessages,
+  )
+  // Internal notes (#221): staff only, never shown to the customer or sent to the AI.
+  conversationsRoutes.post(
+    '/:conversationId/notes',
+    validateConversationIdMiddleware,
+    validateInternalNoteMiddleware,
+    internalNotesController.createNote,
+  )
+  conversationsRoutes.get(
+    '/:conversationId/notes',
+    validateConversationIdMiddleware,
+    validateListMessagesMiddleware,
+    internalNotesController.listNotes,
   )
   conversationsRoutes.put(
     '/:conversationId/labels',

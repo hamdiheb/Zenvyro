@@ -7,6 +7,7 @@ import {
 } from './conversationRoomNames.js'
 import {
   MESSAGE_CREATED_EVENT,
+  NOTE_CREATED_EVENT,
   CONVERSATION_CREATED_EVENT,
   CONVERSATION_UPDATED_EVENT,
   DRAFT_REVIEW_COMPLETED_EVENT,
@@ -21,6 +22,7 @@ import { logger } from '../observability/logger.js'
 //
 // Event shapes:
 //   { type: 'message.created',      businessId, conversationId, message }   message is a messages row
+//   { type: 'note.created',         businessId, conversationId, note }      an internal note (#221), staff room only
 //   { type: 'conversation.created', businessId, conversation }              conversation is the public shape
 //   { type: 'conversation.updated', businessId, conversation }              conversation is the public shape
 //   { type: 'draft.review_completed', businessId, userId, draft }            draft is the draft view (#42)
@@ -56,6 +58,12 @@ function publishSocketEvent(socketServer, event) {
       socketServer
         .to(buildConversationVisitorRoomName(event.conversationId))
         .emit(MESSAGE_CREATED_EVENT, { conversationId: event.conversationId, message: toVisitorMessage(event.message) })
+      return
+    case 'note.created':
+      // Staff room only. Never add the visitor room here.
+      socketServer
+        .to(buildConversationRoomName(event.conversationId))
+        .emit(NOTE_CREATED_EVENT, { conversationId: event.conversationId, note: event.note })
       return
     case 'conversation.created':
       socketServer

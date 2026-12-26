@@ -2,7 +2,7 @@ import { ApplicationError } from '../utils/applicationError.js'
 import { readQueryText } from '../utils/inputValidation.js'
 import { decodePaginationCursor, readPageLimit } from '../utils/paginationCursor.js'
 
-// Reads limit and cursor for the message history into request.validatedQuery.
+// Reads limit and cursor for the message history and the internal notes into request.validatedQuery.
 export function validateListMessagesMiddleware(request, _response, nextFunction) {
   try {
     const limitText = readQueryText(request.query, 'limit')

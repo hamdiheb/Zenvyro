@@ -7,6 +7,7 @@ import {
   Inbox,
   LayoutGrid,
   MessageSquare,
+  MessageSquareText,
   PanelLeft,
   ShieldCheck,
   Sparkles,
@@ -89,6 +90,7 @@ export function Sidebar({ businessName, currentUser, isCollapsed = false, onTogg
         <SidebarNavItem to="/dashboard/settings/ai" icon={Sparkles} label="AI settings" isCollapsed={isCollapsed} />
 
         {sectionTitle('Workspace')}
+        <SidebarNavItem to="/dashboard/canned-responses" icon={MessageSquareText} label="Canned responses" isCollapsed={isCollapsed} />
         <SidebarNavItem to="/dashboard/team" icon={Users} label="Team" isCollapsed={isCollapsed} />
         <SidebarNavItem to="/dashboard/install" icon={Code2} label="Install widget" isCollapsed={isCollapsed} />
         <SidebarNavItem to="/dashboard/settings/versions" icon={History} label="Configuration history" isCollapsed={isCollapsed} />

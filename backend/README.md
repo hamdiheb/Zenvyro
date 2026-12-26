@@ -221,6 +221,7 @@ Socket.IO runs on the same HTTP server as Express (`src/server.js`). Path: the S
 | server to client | `conversation:created` | `{ conversation }` | none, sent to the business room after the commit |
 | server to client | `conversation:updated` | `{ conversation }` | none, sent to the business room after the commit |
 | server to client | `draft:review_completed`, `draft:review_failed` | `{ draftId, revisionId, status, draft }` | none, sent to the author's room `user:<userId>` after the review is stored (#42) |
+| server to client | `note:created` | `{ conversationId, note }` | none, sent to the conversation's staff room only (#221) |
 | server to client | `conversation:ai_typing` | `{ conversationId, isTyping }` | none, sent to the conversation's staff and visitor rooms while the autopilot writes a reply (#44) |
 
 - Each conversation has one room, named `conversation:<conversationId>`.
@@ -289,6 +290,8 @@ Two separate fields: `mode` (`ai` | `human`: who owns the next reply) and `statu
 | `POST /api/conversations/:id/takeover` | Mode `human`, assigned to the caller, queued AI jobs (`autopilot_reply`) for the conversation cancelled. 409 on a resolved conversation; 403 when an agent tries to take it from another agent (owners and admins can). A repeat is a no-op. |
 | `POST /api/conversations/:id/hand-to-ai` | Mode `ai`, open drafts discarded (`mode_changed`), an `escalated` conversation goes back to `open`. Allowed to any staff member unless `handBackPolicy` is `managers_only` (Q8). 409 on a resolved conversation. |
 | `GET /api/conversations/:id/events` | `{ events: [{ id, type, actorType, actorUserId, details, createdAt }] }`, oldest first. |
+| `POST /api/conversations/:id/notes` | Internal note (#221). Body `{ body }`, 1 to 5000 characters. 201 `{ note: { id, conversationId, authorUserId, authorName, body, createdAt } }`. Any staff member, in every mode and status. Never shown to the customer or sent to the AI. |
+| `GET /api/conversations/:id/notes` | `{ notes, nextCursor }`, newest page first, each page oldest first. Query `limit` (max 50) and `cursor`. |
 
 Staff status moves (`PATCH`): `open` → `pending` | `escalated` | `resolved`; `pending` → `open` | `escalated` | `resolved`; `escalated` → `open` | `pending` | `resolved`; `resolved` → `open` only. The same status is a no-op.
 
@@ -325,6 +328,17 @@ Every conversation object also includes `lastMessage: { preview, senderType, cre
 - `routes/labelsRoutes.js`, `controllers/labelsController.js`, `services/labelsService.js`, `repositories/labelsRepository.js`
 - `middleware/validateCreateLabelMiddleware.js`, `validateSetConversationLabelsMiddleware.js`
 - `utils/labelValues.js`
+
+## Canned responses (#222)
+
+Saved texts a staff member inserts in the reply composer by typing `/` and the shortcut. Inserting only fills the text box: the reply still goes through the Copilot review like any other. There is no endpoint that sends one.
+
+| Method | Path | Roles | Success | Notes |
+|---|---|---|---|---|
+| GET | `/api/canned-responses` | any | 200 `{ cannedResponses: [{ id, shortcutText, body, createdAt, updatedAt }] }` | Sorted by shortcut. |
+| POST | `/api/canned-responses` | owner, admin | 201 `{ cannedResponse }` | Body `{ shortcutText, body }`. The shortcut is 1 to 40 letters, numbers, hyphens or underscores; it is stored lowercase, without the slash, and unique per business (409). The text is 1 to 5000 characters. |
+| PATCH | `/api/canned-responses/:cannedResponseId` | owner, admin | 200 `{ cannedResponse }` | One or both fields. |
+| DELETE | `/api/canned-responses/:cannedResponseId` | owner, admin | 204 | |
 
 ## Staff management: roles and invitations
 

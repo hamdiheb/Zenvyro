@@ -14,6 +14,7 @@ import { RulesPage } from './dashboard/RulesPage.jsx'
 import { KnowledgePage } from './dashboard/KnowledgePage.jsx'
 import { AiSettingsPage } from './dashboard/AiSettingsPage.jsx'
 import { ConfigVersionsPage } from './dashboard/ConfigVersionsPage.jsx'
+import { CannedResponsesPage } from './dashboard/CannedResponsesPage.jsx'
 import { TeamPage } from './dashboard/TeamPage.jsx'
 import { InstallWidgetPage } from './dashboard/InstallWidgetPage.jsx'
 import { DataPrivacyPage } from './dashboard/DataPrivacyPage.jsx'
@@ -92,6 +93,14 @@ export function App() {
           element={
             <ProtectedRoute>
               <KnowledgePage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/dashboard/canned-responses"
+          element={
+            <ProtectedRoute>
+              <CannedResponsesPage />
             </ProtectedRoute>
           }
         />

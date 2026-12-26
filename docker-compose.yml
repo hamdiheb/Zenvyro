@@ -33,8 +33,9 @@ services:
       timeout: 3s
       retries: 20
 
+  # Applies backend/db/migrations with the same runner as CI and the tests (backend/src/db/migrationRunner.js, #181).
   migrate:
-    image: postgres:16-alpine
+    build: ./backend
     restart: "no"
     depends_on:
       db:
@@ -44,12 +45,11 @@ services:
       PGUSER: ${POSTGRES_USER}
       PGPASSWORD: ${POSTGRES_PASSWORD}
       PGDATABASE: ${POSTGRES_DB}
-      # Password of the API's own database role, set by migrate.sh (#168).
+      # Password of the API's own database role, set by the migration runner (#168).
       APP_DATABASE_PASSWORD: ${APP_DATABASE_PASSWORD:-local-only-app-password}
-    volumes:
-      - ./backend/db/migrations:/migrations:ro
-      - ./backend/db/migrate.sh:/migrate.sh:ro
-    command: sh /migrate.sh
+    command: ["node", "src/db/migrate.js"]
+    healthcheck:
+      disable: true
 
   application:
     build: ./backend

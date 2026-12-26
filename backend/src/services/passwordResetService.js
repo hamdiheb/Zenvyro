@@ -1,4 +1,5 @@
 import bcrypt from 'bcrypt'
+import { recordAuditEvent } from './auditLogService.js'
 import { pool } from '../db/databasePool.js'
 import { runInTransaction } from '../db/runInTransaction.js'
 import { environmentConfig } from '../config/environmentConfig.js'
@@ -86,6 +87,13 @@ export async function resetPassword({ token, password }) {
     // The link came by email, so the address is proven too (#205).
     await markUserEmailVerifiedInBusiness(client, identity)
     await deleteSessionsForUser(client, identity.userId)
+    await recordAuditEvent(client, {
+      businessId: identity.businessId,
+      actorUserId: identity.userId,
+      action: 'auth.password_reset',
+      targetType: 'user',
+      targetId: identity.userId,
+    })
     return identity
   })
 }

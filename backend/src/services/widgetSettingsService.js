@@ -1,4 +1,6 @@
 import { pool } from '../db/databasePool.js'
+import { runInTransaction } from '../db/runInTransaction.js'
+import { recordAuditEvent } from './auditLogService.js'
 import { findWidgetSettings, hasRecentlyActiveStaff, saveWidgetSettings } from '../repositories/widgetSettingsRepository.js'
 import { isWithinBusinessHours } from '../utils/businessHours.js'
 
@@ -43,8 +45,20 @@ export async function readWidgetSettings({ businessId }) {
   return toSettings(await findWidgetSettings(pool, businessId))
 }
 
-export async function updateWidgetSettings({ businessId, settings }) {
-  return toSettings(await saveWidgetSettings(pool, { businessId, settings }))
+export async function updateWidgetSettings({ businessId, actorUserId, settings }) {
+  return toSettings(
+    await runInTransaction(async (client) => {
+      const row = await saveWidgetSettings(client, { businessId, settings })
+      await recordAuditEvent(client, {
+        businessId,
+        actorUserId,
+        action: 'widget.settings_changed',
+        targetType: 'widget',
+        targetId: businessId,
+      })
+      return row
+    }),
+  )
 }
 
 // What the widget itself gets: no hours or time zone, only whether the team can answer now (#208).

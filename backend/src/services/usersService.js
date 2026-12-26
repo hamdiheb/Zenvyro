@@ -20,6 +20,7 @@ import {
   deleteOpenInvitationInBusiness,
   deleteOpenInvitationsSentByUser,
 } from '../repositories/userInvitationsRepository.js'
+import { recordAuditEvent } from './auditLogService.js'
 import { generateSessionToken, hashSessionToken } from './sessionTokenService.js'
 import { enqueueEmail } from '../email/emailDeliveryJob.js'
 import { isEmailDeliveryEnabled } from '../email/emailTransport.js'
@@ -92,6 +93,14 @@ export async function inviteStaffMember({ business, inviter, email, role }) {
         durationSeconds: environmentConfig.invitationDurationSeconds,
         isEmailed,
       })
+      await recordAuditEvent(client, {
+        businessId: business.id,
+        actorUserId: inviter.id,
+        action: 'team.invitation_sent',
+        targetType: 'invitation',
+        targetId: insertedRow.id,
+        details: { role },
+      })
       if (isEmailed) {
         await enqueueEmail(client, {
           businessId: business.id,
@@ -144,6 +153,14 @@ export async function changeStaffMemberRole({ businessId, actingUserId, userId, 
     }
     await deleteSessionsForUser(client, userId)
     await deleteOpenInvitationsSentByUser(client, { businessId, userId })
+    await recordAuditEvent(client, {
+      businessId,
+      actorUserId: actingUserId,
+      action: 'team.role_changed',
+      targetType: 'user',
+      targetId: userId,
+      details: { previousRole: targetUserRow.role, newRole: role },
+    })
     return { user: toPublicStaffMember(updatedUserRow), hasEndedSessions: true }
   })
 }
@@ -173,6 +190,14 @@ export async function removeStaffMember({ businessId, actingUserId, userId }) {
     await deleteSessionsForUser(client, userId)
     await unassignConversationsFromUser(client, { businessId, userId })
     await deleteOpenInvitationsSentByUser(client, { businessId, userId })
+    await recordAuditEvent(client, {
+      businessId,
+      actorUserId: actingUserId,
+      action: 'team.member_removed',
+      targetType: 'user',
+      targetId: userId,
+      details: { role: targetUserRow.role },
+    })
   })
 }
 
@@ -184,11 +209,19 @@ export async function listOpenInvitations({ businessId }) {
 }
 
 // The link stops working at once. Someone who already accepted is a staff member: remove them on the Team page instead.
-export async function cancelInvitation({ businessId, invitationId }) {
-  const isDeleted = await deleteOpenInvitationInBusiness(pool, { businessId, invitationId })
-  if (!isDeleted) {
-    throw new NotFoundError(INVITATION_NOT_FOUND_MESSAGE)
-  }
+export async function cancelInvitation({ businessId, actingUserId, invitationId }) {
+  await runInTransaction(async (client) => {
+    if (!(await deleteOpenInvitationInBusiness(client, { businessId, invitationId }))) {
+      throw new NotFoundError(INVITATION_NOT_FOUND_MESSAGE)
+    }
+    await recordAuditEvent(client, {
+      businessId,
+      actorUserId: actingUserId,
+      action: 'team.invitation_cancelled',
+      targetType: 'invitation',
+      targetId: invitationId,
+    })
+  })
 }
 
 // Sends the invitation again with a new link and a new expiry: the old link stops working. Works for expired ones too.

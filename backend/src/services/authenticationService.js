@@ -1,4 +1,5 @@
 import bcrypt from 'bcrypt'
+import { recordAuditEvent } from './auditLogService.js'
 import { randomBytes } from 'node:crypto'
 import { pool } from '../db/databasePool.js'
 import { runInTransaction } from '../db/runInTransaction.js'
@@ -121,7 +122,10 @@ export async function signInUser({ email, password, userAgent = null }) {
     throw new UnauthenticatedError(INVALID_CREDENTIALS_MESSAGE)
   }
 
-  const sessionToken = await createSessionForUser(pool, userRow.id, userAgent)
+  const sessionToken = await runInTransaction(async (client) => {
+    await recordAuditEvent(client, { businessId: userRow.business_id, actorUserId: userRow.id, action: 'auth.signed_in' })
+    return createSessionForUser(client, userRow.id, userAgent)
+  })
   return {
     user: toPublicUser(userRow),
     business: {
@@ -177,6 +181,14 @@ export async function acceptStaffInvitation({ token, name, password, userAgent =
         isEmailVerified: invitationRow.is_emailed || isVerifiedWithoutEmail(),
       })
       const businessRow = await findBusinessById(client, invitationRow.business_id)
+      await recordAuditEvent(client, {
+        businessId: invitationRow.business_id,
+        actorUserId: userRow.id,
+        action: 'team.invitation_accepted',
+        targetType: 'user',
+        targetId: userRow.id,
+        details: { role: invitationRow.role },
+      })
       const sessionToken = await createSessionForUser(client, userRow.id, userAgent)
 
       return {

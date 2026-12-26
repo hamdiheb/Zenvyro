@@ -17,7 +17,10 @@ import {
 import { getRetention, getRetentionPreview, putRetention } from '../controllers/retentionController.js'
 import { validateWidgetAppearanceMiddleware } from '../middleware/validateWidgetAppearanceMiddleware.js'
 import {
+  createIdentitySecret,
+  deleteIdentitySecret,
   getBusiness,
+  getIdentityVerification,
   getWidgetAppearance,
   putWidgetAppearance,
   rotateBusinessWidgetKey,
@@ -35,6 +38,11 @@ businessRoutes.post('/widget-key/rotate', rotateBusinessWidgetKey)
 // How the chat widget looks and behaves (#208).
 businessRoutes.get('/widget-settings', getWidgetAppearance)
 businessRoutes.put('/widget-settings', validateWidgetAppearanceMiddleware, putWidgetAppearance)
+
+// Signed customer identity (#217): the secret the website signs customer ids with. Shown once, when it is made.
+businessRoutes.get('/identity-verification', getIdentityVerification)
+businessRoutes.post('/identity-verification/secret', rateLimit(RATE_LIMIT_RULES.identitySecret), createIdentitySecret)
+businessRoutes.delete('/identity-verification/secret', deleteIdentitySecret)
 
 // Workspace deletion (#203): scheduled by the owner, carried out 14 days later unless the owner cancels.
 const ownerOnly = requireRoleMiddleware([OWNER_ROLE])

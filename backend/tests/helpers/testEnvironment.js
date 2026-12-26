@@ -7,7 +7,10 @@ if (!process.env.TEST_DATABASE_URL) {
 }
 
 process.env.NODE_ENV = 'test'
-process.env.DATABASE_URL = process.env.TEST_DATABASE_URL
+// The app under test runs with the rights of zenvyro_app, like production (#168), so a missing grant fails a test.
+// TEST_DATABASE_URL is the owner: it applies the migrations (databaseTestHelper.js) and may switch to any role.
+const optionsSeparator = process.env.TEST_DATABASE_URL.includes('?') ? '&' : '?'
+process.env.DATABASE_URL = `${process.env.TEST_DATABASE_URL}${optionsSeparator}options=-c%20role%3Dzenvyro_app`
 process.env.CORS_ALLOWED_ORIGINS = 'http://localhost:5173'
 // Geo lookups must never reach the real internet from tests. Tests that need a lookup mock fetch instead.
 process.env.GEO_IP_LOOKUP_BASE_URL = 'https://geo-lookup.test'

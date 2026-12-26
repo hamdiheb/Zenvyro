@@ -543,3 +543,19 @@ CREATE INDEX mcp_requests_requested_at_idx ON mcp_requests (requested_at);
 GRANT USAGE ON SCHEMA public TO zenvyro_mcp;
 GRANT SELECT ON businesses, business_config_versions TO zenvyro_mcp;
 GRANT INSERT ON mcp_requests TO zenvyro_mcp;
+
+-- The role the API and the worker connect as (migration 026, issue #168): rows only, no changes to the schema.
+-- NOLOGIN until db/migrate.sh, or you by hand, gives it a password.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'zenvyro_app') THEN
+    CREATE ROLE zenvyro_app NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT;
+  END IF;
+END
+$$;
+GRANT USAGE ON SCHEMA public TO zenvyro_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO zenvyro_app;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO zenvyro_app;
+REVOKE ALL ON mcp_requests FROM zenvyro_app;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO zenvyro_app;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO zenvyro_app;

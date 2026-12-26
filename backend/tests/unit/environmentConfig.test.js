@@ -7,8 +7,8 @@ const CONFIG_URL = new URL('../../src/config/environmentConfig.js', import.meta.
 const BACKEND_DIRECTORY = fileURLToPath(new URL('..', import.meta.url))
 const PRINT_CONFIG_SCRIPT = `
   const { environmentConfig } = await import(${JSON.stringify(CONFIG_URL)})
-  const { isCookieSecure, isJobWorkerInProcess, isRealtimeShared } = environmentConfig
-  console.log('CONFIG' + JSON.stringify({ isCookieSecure, isJobWorkerInProcess, isRealtimeShared }))
+  const { isCookieSecure, isJobWorkerInProcess, isRealtimeShared, aiConfig } = environmentConfig
+  console.log('CONFIG' + JSON.stringify({ isCookieSecure, isJobWorkerInProcess, isRealtimeShared, modelsByTask: aiConfig.modelsByTask }))
 `
 
 // Every variable under test is always set ('' counts as unset), so the developer's own .env cannot change the result.
@@ -96,5 +96,29 @@ describe('environmentConfig security defaults (#151)', () => {
     expect(single.config.isRealtimeShared).toBe(false)
     expect(separateWorker.config.isRealtimeShared).toBe(true)
     expect(severalApis.config.isRealtimeShared).toBe(true)
+  })
+})
+
+describe('AI models per task and tier (#214)', () => {
+  it('uses the standard chain for a tier without its own models', async () => {
+    const { config } = await loadConfig({
+      OPENROUTER_MODEL: 'default/model',
+      AI_MODELS_REPLY: 'reply/a, reply/b',
+      AI_MODELS_REPLY_ECONOMY: '',
+      AI_MODELS_REPLY_PREMIUM: 'reply/big',
+      AI_MODELS_REVIEW: '',
+      AI_MODELS_REVIEW_ECONOMY: 'review/small',
+      AI_MODELS_REVIEW_PREMIUM: '',
+    })
+    expect(config.modelsByTask.reply).toEqual({
+      economy: ['reply/a', 'reply/b'],
+      standard: ['reply/a', 'reply/b'],
+      premium: ['reply/big'],
+    })
+    expect(config.modelsByTask.review).toEqual({
+      economy: ['review/small'],
+      standard: ['default/model'],
+      premium: ['default/model'],
+    })
   })
 })

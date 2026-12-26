@@ -57,16 +57,17 @@ const { parsedOutput, usage, modelName, latency } = await completeJson({
   purpose: 'draft_review',           // an ai_runs purpose
   messages,                          // [{ role, content }]
   jsonSchema,                        // strict JSON schema; the output is validated in code
-  modelTier: 'review',               // review | reply | summary
+  task: 'review',                    // review | reply | summary
+  modelTier: settings.modelTier,     // the business's setting: economy | standard | premium
   timeoutInMilliseconds,             // optional; default 12 s review, 15 s reply and summary
   audit: { businessId, conversationId, promptVersion, configVersionId, retrievedArticleIds },
 })
 ```
 
 - **Adapters** (`src/ai/adapters`): OpenRouter, and a deterministic mock used by all Jest tests. `AI_PROVIDER=openrouter` selects OpenRouter; the default is the mock, which never uses the network.
-- **Resilience**, per model of the tier's chain: a timeout, retries only for 429, 5xx and network errors (exponential backoff with jitter, `Retry-After` respected), a per-model circuit breaker, then the next model. Invalid JSON gets one repair attempt, then that model fails.
-- **Audit:** every call writes one `ai_runs` row (success or failure, attempts, tokens, payloads). `audit.businessId` and `audit.promptVersion` are required.
-- **Models:** `OPENROUTER_MODEL` is the default for every tier; `AI_MODELS_REVIEW`, `AI_MODELS_REPLY` and `AI_MODELS_SUMMARY` set a comma separated fallback chain per tier. `:free` models are capped and are for development and CI only. Choose paid models before any customer traffic.
+- **Resilience**, per model of the chain: a timeout, retries only for 429, 5xx and network errors (exponential backoff with jitter, `Retry-After` respected), a per-model circuit breaker, then the next model. Invalid JSON gets one repair attempt, then that model fails.
+- **Audit:** every call writes one `ai_runs` row (success or failure, attempts, tier, tokens, cost in US dollars as OpenRouter reports it, payloads). A cost of `NULL` is unknown, not free. `audit.businessId` and `audit.promptVersion` are required.
+- **Models:** `OPENROUTER_MODEL` is the default for every task; `AI_MODELS_REVIEW`, `AI_MODELS_REPLY` and `AI_MODELS_SUMMARY` set a comma separated fallback chain per task. Add `_ECONOMY` or `_PREMIUM` to a name for the businesses that chose that tier (#214); without it they get the standard chain. `:free` models are capped and are for development and CI only. Choose paid models before any customer traffic.
 - OpenRouter requests ask for providers that do not store or train on inputs (`data_collection: deny`).
 
 ## Rule enforcement (#41)

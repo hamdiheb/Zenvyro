@@ -3,7 +3,7 @@ import { AiProviderError, AI_ERROR_CODES } from '../aiProviderError.js'
 // The only module that talks to OpenRouter. Business code never imports it: it calls completeJson from
 // aiClient.js. `fetchFunction` is injectable, the same pattern as geoOriginService.
 //
-// complete({ model, messages, jsonSchema, signal }) -> { rawText, usage: { inputTokens, outputTokens } }
+// complete({ model, messages, jsonSchema, signal }) -> { rawText, usage: { inputTokens, outputTokens, costInUsd } }
 // It makes exactly one HTTP call and throws an AiProviderError. Timeouts, retries and fallbacks are decorators.
 
 function parseRetryAfterInMilliseconds(headerValue) {
@@ -74,6 +74,8 @@ export function createOpenRouterAdapter({ apiKey, baseUrl, fetchFunction = fetch
         usage: {
           inputTokens: body?.usage?.prompt_tokens ?? null,
           outputTokens: body?.usage?.completion_tokens ?? null,
+          // What OpenRouter charged for this call, in US dollars.
+          costInUsd: body?.usage?.cost ?? null,
         },
       }
     },

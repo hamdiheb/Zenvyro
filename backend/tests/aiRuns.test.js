@@ -44,12 +44,13 @@ describe('ai_runs', () => {
   test('stores a succeeded and a failed run', async () => {
     const businessId = await createBusiness('alpha')
     const conversationId = await createConversation(businessId)
-    await insertAiRun(pool, { ...baseRun, businessId, conversationId, status: 'succeeded', inputTokens: 10, outputTokens: 5 })
+    await insertAiRun(pool, { ...baseRun, businessId, conversationId, status: 'succeeded', inputTokens: 10, outputTokens: 5, modelTier: 'premium', costInUsd: 0.00012345 })
     await insertAiRun(pool, { ...baseRun, businessId, status: 'failed', errorCode: 'provider_timeout', attempts: 3 })
 
-    const rows = (await pool.query(`SELECT status, error_code, attempts FROM ai_runs ORDER BY created_at, status DESC`)).rows
+    const rows = (await pool.query(`SELECT status, error_code, attempts, model_tier, cost_usd FROM ai_runs ORDER BY created_at, status DESC`)).rows
     expect(rows).toHaveLength(2)
-    expect(rows.find((row) => row.status === 'failed')).toEqual({ status: 'failed', error_code: 'provider_timeout', attempts: 3 })
+    expect(rows.find((row) => row.status === 'failed')).toEqual({ status: 'failed', error_code: 'provider_timeout', attempts: 3, model_tier: null, cost_usd: null })
+    expect(rows.find((row) => row.status === 'succeeded')).toMatchObject({ model_tier: 'premium', cost_usd: '0.00012345' })
   })
 
   test('refuses a failed run without an error code and a succeeded run with one', async () => {

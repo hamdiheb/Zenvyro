@@ -87,6 +87,10 @@ gcloud compute ssh <instance> --zone <zone> --tunnel-through-iap -- -L 3333:loca
 
 New tables get the right grants by themselves when a migration creates them as the owner. The backend tests run as `zenvyro_app`, so a missing grant fails in CI. The deploy log shows which role the API is connected as.
 
+## MCP server (off)
+
+The MCP server is switched off since 26/12/2026 and will be redesigned. Its compose service has the `mcp` profile, so deploys and a plain `docker compose up` do not start it, and `/mcp/` answers 502.
+
 ## HTTPS
 
 Request path: browser -> Vercel (rewrites in `frontend/vercel.json`) -> Cloudflare -> `proxy` container on the VM (port 8443) -> `application` or `mcp`.

@@ -76,7 +76,9 @@ services:
   # No env_file on purpose: it gets only the variables it needs, never the API's secrets.
   # If MCP_PUBLIC_KEY or MCP_IP_HASH_SECRET is empty the service exits with a message; the rest of the stack is not affected.
   # Needs the role password set once: ALTER ROLE zenvyro_mcp WITH LOGIN PASSWORD '<MCP_DATABASE_PASSWORD>'
+  # Off since 26/12/2026, until it is redesigned: deploys and a plain `docker compose up` skip it (profile).
   mcp:
+    profiles: ["mcp"]
     build: ./backend
     restart: always
     command: ["node", "src/mcp/httpServer.js"]

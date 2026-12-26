@@ -1,0 +1,44 @@
+name: Backup check
+
+# Every day: fails when the VM's disk has no snapshot from last night (docs/backups.md).
+# A failure goes to Slack, email and a ci-failure issue through notify.yml.
+# To test the alert: Actions > Backup check > Run workflow with 0 hours, then again with the default.
+on:
+  schedule:
+    - cron: '17 8 * * *' # after the snapshot window (01:00 to 05:00 UTC)
+  workflow_dispatch:
+    inputs:
+      max_age_hours:
+        description: Fail when the newest snapshot is older than this many hours
+        required: false
+        default: '27'
+
+permissions:
+  contents: read
+  id-token: write # to get a GitHub OIDC token for Workload Identity Federation
+
+jobs:
+  snapshots:
+    name: Newest disk snapshot is recent
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Google only trusts this repository's production environment. The deploy account may list snapshots.
+    environment:
+      name: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Check the newest snapshot
+        env:
+          PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+          ZONE: ${{ vars.GCE_ZONE }}
+          VM_NAME: ${{ vars.GCE_INSTANCE }}
+          MAX_AGE_HOURS: ${{ inputs.max_age_hours || '27' }}
+        run: bash scripts/gcp/check-snapshots.sh

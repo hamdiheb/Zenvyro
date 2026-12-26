@@ -61,6 +61,8 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml restart applicat
 
 Redeploy an older commit of `main`: Actions > Deploy backend > Run workflow, and give the commit SHA.
 
+Lost the VM, the disk or data since the last deploy? Use the daily disk snapshots: [backups.md](backups.md).
+
 Restore the database from a pre-deploy backup (stops writes while it runs):
 
 ```bash

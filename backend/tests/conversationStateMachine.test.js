@@ -5,7 +5,7 @@ import { runInTransaction } from '../src/db/runInTransaction.js'
 import { enqueueJob } from '../src/jobs/jobQueue.js'
 import { appendMessageInTransaction } from '../src/services/conversationMessagesService.js'
 import { isStaffStatusTransitionAllowed, statusAfterMessage } from '../src/services/conversationStateMachine.js'
-import { prepareTestDatabase, clearTestDatabase, closeTestDatabase } from './helpers/databaseTestHelper.js'
+import { prepareTestDatabase, clearTestDatabase, closeTestDatabase, ownerPool } from './helpers/databaseTestHelper.js'
 import { createBusinessWithStaff } from './helpers/staffTestHelper.js'
 
 // #43: the conversation state machine, the takeover / hand-to-ai commands and the conversation_events audit.
@@ -224,7 +224,7 @@ describe('POST /api/conversations/:id/takeover', () => {
     const { agent, businessId, conversationId } = await setUp({ mode: 'ai' })
     const jobId = await enqueueAutopilotJob({ businessId, conversationId })
     // Make the audit write fail after the job was cancelled and the mode changed.
-    await pool.query(`
+    await ownerPool.query(`
       CREATE FUNCTION fail_mode_changed_event() RETURNS trigger AS $$
       BEGIN
         IF NEW.event_type = 'mode_changed' THEN RAISE EXCEPTION 'injected failure'; END IF;
@@ -238,7 +238,7 @@ describe('POST /api/conversations/:id/takeover', () => {
       const response = await command(agent, conversationId, 'takeover')
       expect(response.status).toBe(500)
     } finally {
-      await pool.query(`DROP TRIGGER fail_mode_changed_event ON conversation_events; DROP FUNCTION fail_mode_changed_event();`)
+      await ownerPool.query(`DROP TRIGGER fail_mode_changed_event ON conversation_events; DROP FUNCTION fail_mode_changed_event();`)
     }
 
     expect(await readJobStatus(jobId)).toBe('queued')

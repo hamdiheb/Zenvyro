@@ -44,6 +44,8 @@ services:
       PGUSER: ${POSTGRES_USER}
       PGPASSWORD: ${POSTGRES_PASSWORD}
       PGDATABASE: ${POSTGRES_DB}
+      # Password of the API's own database role, set by migrate.sh (#168).
+      APP_DATABASE_PASSWORD: ${APP_DATABASE_PASSWORD:-local-only-app-password}
     volumes:
       - ./backend/db/migrations:/migrations:ro
       - ./backend/db/migrate.sh:/migrate.sh:ro
@@ -55,7 +57,11 @@ services:
     env_file: .env
     environment:
       # Inside the compose network the database is the "db" service on 5432, not localhost.
-      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      # zenvyro_app may only read and write rows (#168); the owner POSTGRES_USER is for migrations and backups.
+      DATABASE_URL: postgres://zenvyro_app:${APP_DATABASE_PASSWORD:-local-only-app-password}@db:5432/${POSTGRES_DB}
+      # .env also holds the owner's password. The API must not have it.
+      POSTGRES_PASSWORD: ""
+      TEST_DATABASE_URL: ""
       PORT: 4000
     # Localhost only: public traffic arrives through the HTTPS proxy (proxy/Caddyfile, docs/deployment.md "HTTPS").
     ports:

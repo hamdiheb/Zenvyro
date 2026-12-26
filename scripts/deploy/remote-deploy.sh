@@ -54,6 +54,12 @@ main() {
   # Fast-forward only: if the VM's main has diverged from GitHub, stop instead of overwriting anything.
   as_owner git merge --quiet --ff-only "$DEPLOY_SHA"
 
+  # The API's own database role (#168). Made once, on this server, and never printed.
+  if ! grep -Eq '^APP_DATABASE_PASSWORD=.+' .env; then
+    log "Creating the password of the API's database role in .env"
+    printf '\nAPP_DATABASE_PASSWORD=%s\n' "$(openssl rand -hex 32)" >> .env
+  fi
+
   COMPOSE=(docker compose -f docker-compose.yml -f docker-compose.prod.yml)
   mkdir -p .deploy backups
 
@@ -108,6 +114,8 @@ main() {
   if wait_until_ready; then
     printf '%s\n' "$BACKEND_IMAGE" > .deploy/current-image
     printf '%s\n' "$DEPLOY_SHA" > .deploy/current-sha
+    log "Database roles the API is connected as"
+    "${COMPOSE[@]}" exec -T db sh -c 'psql -X -At -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT DISTINCT usename || CASE WHEN usesuper THEN \$\$ (superuser)\$\$ ELSE \$\$ (not a superuser)\$\$ END FROM pg_stat_activity JOIN pg_user USING (usename) WHERE application_name = \$\$zenvyro-backend\$\$"' || true
     # Observability is optional: start or update Grafana Alloy only when Grafana Cloud is configured.
     if grep -Eq '^GRAFANA_CLOUD_API_TOKEN=.+' .env 2>/dev/null; then
       # Recreated every time: its config (observability/alloy/config.alloy) is a mounted file, and compose

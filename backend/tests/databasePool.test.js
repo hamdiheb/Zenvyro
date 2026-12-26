@@ -1,9 +1,10 @@
 import express from 'express'
 import request from 'supertest'
 import { environmentConfig } from '../src/config/environmentConfig.js'
-import { buildPoolOptions, createDatabasePool, pool } from '../src/db/databasePool.js'
+import { buildPoolOptions, createDatabasePool } from '../src/db/databasePool.js'
 import { isDatabaseUnavailableError } from '../src/db/databaseErrors.js'
 import { errorHandlerMiddleware } from '../src/middleware/errorHandlerMiddleware.js'
+import { closeTestDatabase, ownerPool } from './helpers/databaseTestHelper.js'
 
 // The connection pool (#178): limits, timeouts, surviving a broken idle connection, and 503 when it is full.
 
@@ -26,7 +27,7 @@ function createTestPool(overrides = {}) {
 
 afterAll(async () => {
   await Promise.all(createdPools.map((testPool) => testPool.end().catch(() => {})))
-  await pool.end()
+  await closeTestDatabase()
 })
 
 describe('pool options', () => {
@@ -79,7 +80,7 @@ describe('the pool against the test database', () => {
     await testPool.query('SELECT 1')
     expect(testPool.idleCount).toBe(1)
 
-    await pool.query(`SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name = 'zenvyro-pool-kill-test'`)
+    await ownerPool.query(`SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name = 'zenvyro-pool-kill-test'`)
     // Give the pool time to see the broken connection and emit 'error' (an unhandled one would crash the test run).
     for (let tries = 0; tries < 50 && testPool.idleCount > 0; tries += 1) {
       await new Promise((resolve) => setTimeout(resolve, 20))

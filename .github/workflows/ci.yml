@@ -71,7 +71,7 @@ jobs:
       - run: npm run build
 
   docker-image:
-    name: Backend image builds and migrates
+    name: Backend image builds
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

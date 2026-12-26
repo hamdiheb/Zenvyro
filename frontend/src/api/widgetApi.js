@@ -26,6 +26,13 @@ function readEmbedOrigin() {
   }
 }
 
+// What the chat form shows before a session exists (#209): { business: { name, privacyNoticeUrl } }.
+export function getWidgetSettings(widgetKey) {
+  return requestJson(`${WIDGET_BASE_PATH}/settings${buildQueryString({ widgetKey, embedOrigin: readEmbedOrigin() })}`, {
+    credentials: 'omit',
+  })
+}
+
 export function startWidgetSession({ widgetKey, name, email }) {
   return requestJson(`${WIDGET_BASE_PATH}/sessions`, {
     method: 'POST',

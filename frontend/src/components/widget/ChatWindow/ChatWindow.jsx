@@ -8,7 +8,7 @@ import { PreChatForm } from '../PreChatForm'
 import styles from './ChatWindow.module.css'
 
 // 370×560 on desktop, full screen on phones. The body depends on the chat phase.
-export function ChatWindow({ businessName, chat, onMinimize, isFullScreen = false }) {
+export function ChatWindow({ widgetKey, businessName, chat, onMinimize, isFullScreen = false }) {
   const renderBody = () => {
     if (chat.phase === 'invalid-key') {
       return (
@@ -28,6 +28,7 @@ export function ChatWindow({ businessName, chat, onMinimize, isFullScreen = fals
     if (chat.phase === 'pre-chat') {
       return (
         <PreChatForm
+          widgetKey={widgetKey}
           businessName={businessName}
           onStart={chat.startChat}
           isStarting={chat.isStarting}

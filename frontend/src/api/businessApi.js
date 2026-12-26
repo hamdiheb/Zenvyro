@@ -3,7 +3,7 @@ import { requestJson } from './apiClient.js'
 const BUSINESS_PATH = '/api/business'
 
 // Owners and admins only (403 for agents).
-// { business: { id, name, slug, widgetKey, allowedWidgetOrigins, previousWidgetKeyExpiresAt } }.
+// { business: { id, name, slug, widgetKey, allowedWidgetOrigins, privacyNoticeUrl, previousWidgetKeyExpiresAt } }.
 export function getBusiness() {
   return requestJson(BUSINESS_PATH)
 }
@@ -17,6 +17,12 @@ export function renameBusiness(name) {
 // addresses (https://Shop.Example/ becomes https://shop.example). Returns { business }.
 export function updateAllowedWidgetOrigins(allowedWidgetOrigins) {
   return requestJson(BUSINESS_PATH, { method: 'PATCH', body: { allowedWidgetOrigins } })
+}
+
+// The business's own privacy notice, linked in the chat form (#209). https only; an empty text removes the link.
+// Returns { business }.
+export function updatePrivacyNoticeUrl(privacyNoticeUrl) {
+  return requestJson(BUSINESS_PATH, { method: 'PATCH', body: { privacyNoticeUrl } })
 }
 
 // A new widget key; the old one keeps working for 7 days (#202). Returns { business }.

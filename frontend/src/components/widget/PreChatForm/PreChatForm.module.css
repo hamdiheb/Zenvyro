@@ -27,6 +27,16 @@
   color: var(--color-danger);
 }
 
+.disclosure {
+  font-size: var(--font-size-caption);
+  color: var(--color-text-muted);
+}
+
+.disclosure a {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+
 .actions {
   display: flex;
   flex-direction: column;

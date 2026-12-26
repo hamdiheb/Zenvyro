@@ -9,7 +9,7 @@ import { logger } from './logger.js'
 const meter = metrics.getMeter('zenvyro')
 
 const jobAttemptCounter = meter.createCounter('zenvyro.jobs.attempts', {
-  description: 'Background job attempts, by queue and outcome (succeeded, retry, failed, lease_lost)',
+  description: 'Background job attempts, by queue and outcome (succeeded, obsolete, retry, failed, lease_lost)',
 })
 const jobAttemptDuration = meter.createHistogram('zenvyro.jobs.attempt.duration', {
   description: 'Time one job attempt took', unit: 's',

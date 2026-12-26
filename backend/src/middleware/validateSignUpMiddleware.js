@@ -1,4 +1,4 @@
-import { ApplicationError } from '../utils/applicationError.js'
+import { ValidationError } from '../shared/errors.js'
 import { readBodyText, isValidEmail } from '../utils/inputValidation.js'
 import { BUSINESS_NAME_MINIMUM_LENGTH, BUSINESS_NAME_MAXIMUM_LENGTH } from '../utils/businessValues.js'
 
@@ -43,7 +43,7 @@ export function validateSignUpMiddleware(request, _response, nextFunction) {
 
   const problemMessage = findSignUpProblem(signUpFields)
   if (problemMessage) {
-    return nextFunction(new ApplicationError(400, problemMessage))
+    return nextFunction(new ValidationError(problemMessage))
   }
   request.validatedBody = signUpFields
   return nextFunction()

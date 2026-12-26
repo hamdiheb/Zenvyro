@@ -1,7 +1,7 @@
 import { pool } from '../db/databasePool.js'
 import { runInTransaction } from '../db/runInTransaction.js'
 import { isValidUuid } from '../utils/inputValidation.js'
-import { PermanentJobError } from './jobWorker.js'
+import { PermanentJobError } from '../shared/errors.js'
 import { toDraftView } from '../services/draftViews.js'
 import { findRecentMessagesForConversation } from '../repositories/messagesRepository.js'
 import {

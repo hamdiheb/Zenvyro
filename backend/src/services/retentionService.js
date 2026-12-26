@@ -1,6 +1,6 @@
 import { pool } from '../db/databasePool.js'
 import { runInTransaction } from '../db/runInTransaction.js'
-import { ApplicationError } from '../utils/applicationError.js'
+import { NotFoundError } from '../shared/errors.js'
 import { insertDataRequestAudit } from '../repositories/dataRequestsRepository.js'
 import {
   countConversationsPastRetention,
@@ -45,7 +45,7 @@ export async function deleteConversationBatchPastRetention({ batchSize, realtime
 export async function getConversationRetention({ businessId }) {
   const months = await findConversationRetentionMonths(pool, { businessId })
   if (months === null) {
-    throw new ApplicationError(404, BUSINESS_NOT_FOUND_MESSAGE)
+    throw new NotFoundError(BUSINESS_NOT_FOUND_MESSAGE)
   }
   return { conversationRetentionMonths: months }
 }
@@ -58,7 +58,7 @@ export async function setConversationRetention({ businessId, actorUserId, months
   return runInTransaction(async (client) => {
     const previousMonths = await findConversationRetentionMonths(client, { businessId, isLocked: true })
     if (previousMonths === null) {
-      throw new ApplicationError(404, BUSINESS_NOT_FOUND_MESSAGE)
+      throw new NotFoundError(BUSINESS_NOT_FOUND_MESSAGE)
     }
     if (previousMonths !== months) {
       await updateConversationRetentionMonths(client, { businessId, months })

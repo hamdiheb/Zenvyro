@@ -2,7 +2,7 @@ import bcrypt from 'bcrypt'
 import { pool } from '../db/databasePool.js'
 import { runInTransaction } from '../db/runInTransaction.js'
 import { environmentConfig } from '../config/environmentConfig.js'
-import { ApplicationError } from '../utils/applicationError.js'
+import { ValidationError } from '../shared/errors.js'
 import {
   findUserByEmail,
   markUserEmailVerifiedInBusiness,
@@ -68,7 +68,7 @@ export async function resetPassword({ token, password }) {
 
   // Checked before the slow password hash, so random tokens cannot make the server do bcrypt work.
   if (!(await findOpenPasswordResetToken(pool, tokenHash))) {
-    throw new ApplicationError(400, INVALID_RESET_MESSAGE)
+    throw new ValidationError(INVALID_RESET_MESSAGE)
   }
   const passwordHash = await bcrypt.hash(password, environmentConfig.passwordHashCost)
 
@@ -76,12 +76,12 @@ export async function resetPassword({ token, password }) {
     // The claim is the single-use guard: of two requests with the same token, only one gets a row.
     const tokenRow = await claimOpenPasswordResetToken(client, tokenHash)
     if (!tokenRow) {
-      throw new ApplicationError(400, INVALID_RESET_MESSAGE)
+      throw new ValidationError(INVALID_RESET_MESSAGE)
     }
     const identity = { businessId: tokenRow.business_id, userId: tokenRow.user_id }
     // The user was removed after asking: the token is spent and nothing changes.
     if (!(await updateUserPasswordInBusiness(client, { ...identity, passwordHash }))) {
-      throw new ApplicationError(400, INVALID_RESET_MESSAGE)
+      throw new ValidationError(INVALID_RESET_MESSAGE)
     }
     // The link came by email, so the address is proven too (#205).
     await markUserEmailVerifiedInBusiness(client, identity)

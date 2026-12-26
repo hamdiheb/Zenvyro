@@ -1,3 +1,4 @@
+import { AiProviderError } from '../ai/aiProviderError.js'
 import { loadPromptTemplate, RULE_REVIEW_PROMPT_VERSION } from './promptTemplates.js'
 import { ruleReviewJsonSchema, REVIEW_PURPOSES } from './verdictSchema.js'
 import {
@@ -130,7 +131,7 @@ export function createRuleEnforcement({
     } catch (error) {
       // A provider failure (timeout, circuit open, bad output) leaves the certain checks as the whole verdict.
       // Anything else is a programming error and must not be hidden.
-      if (error?.name === 'AiProviderError') return null
+      if (error instanceof AiProviderError) return null
       throw error
     }
   }

@@ -4,7 +4,7 @@ import { jest } from '@jest/globals'
 import { app } from './helpers/testApp.js'
 import { requestIdMiddleware } from '../src/middleware/requestIdMiddleware.js'
 import { errorHandlerMiddleware } from '../src/middleware/errorHandlerMiddleware.js'
-import { ApplicationError } from '../src/utils/applicationError.js'
+import * as domainErrors from '../src/shared/errors.js'
 
 const SECRET_BODY_VALUE = 'super-secret-password'
 const SECRET_TOKEN_VALUE = 'raw-bearer-token-value'
@@ -27,13 +27,17 @@ function buildFailingApp() {
 
   failingApp.post('/widget-failure', (request) => {
     request.widgetSession = { business_id: 'business-2', customer_id: 'customer-2' }
-    throw new ApplicationError(500, 'Your message could not be sent. Please try again.', {
+    throw new domainErrors.OperationFailedError('Your message could not be sent. Please try again.', {
       cause: new Error('connection terminated'),
     })
   })
 
   failingApp.get('/not-found', () => {
-    throw new ApplicationError(404, 'Conversation not found.')
+    throw new domainErrors.NotFoundError('Conversation not found.')
+  })
+
+  failingApp.get('/domain-error/:className', (request) => {
+    throw new domainErrors[request.params.className]('A safe message.')
   })
 
   failingApp.use(errorHandlerMiddleware)
@@ -69,6 +73,34 @@ describe('request id', () => {
     const response = await request(app).get('/api/does-not-exist').set('Origin', 'http://localhost:5173')
 
     expect(response.headers['access-control-expose-headers']).toContain('X-Request-Id')
+  })
+})
+
+describe('HTTP status of domain errors (#182)', () => {
+  const STATUS_BY_CLASS_NAME = {
+    ValidationError: 400,
+    UnauthenticatedError: 401,
+    ForbiddenError: 403,
+    NotFoundError: 404,
+    ConflictError: 409,
+    RuleViolationError: 422,
+    OperationFailedError: 500,
+    UnavailableError: 503,
+  }
+
+  it('covers every domain error', () => {
+    const { DomainError } = domainErrors
+    const classNames = Object.keys(domainErrors).filter((name) => domainErrors[name].prototype instanceof DomainError)
+    expect(classNames.sort()).toEqual(Object.keys(STATUS_BY_CLASS_NAME).sort())
+  })
+
+  it.each(Object.entries(STATUS_BY_CLASS_NAME))('%s becomes %i', async (className, expectedStatus) => {
+    const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {})
+    const response = await request(buildFailingApp()).get(`/domain-error/${className}`)
+    consoleErrorSpy.mockRestore()
+
+    expect(response.status).toBe(expectedStatus)
+    expect(response.body.error).toBe('A safe message.')
   })
 })
 
@@ -136,7 +168,7 @@ describe('errorHandlerMiddleware', () => {
     expect(loggedEntry).toMatchObject({
       businessId: 'business-2',
       customerId: 'customer-2',
-      error: { name: 'ApplicationError', cause: { message: 'connection terminated' } },
+      error: { name: 'OperationFailedError', cause: { message: 'connection terminated' } },
     })
     expect(loggedEntry.error.cause.stack).toContain('errorHandler.test.js')
   })

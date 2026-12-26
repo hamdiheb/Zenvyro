@@ -1,4 +1,4 @@
-import { ApplicationError } from '../utils/applicationError.js'
+import { ValidationError } from '../shared/errors.js'
 import { readBodyText } from '../utils/inputValidation.js'
 
 // Invitation tokens are 43 base64url characters; anything far longer is not worth hashing.
@@ -38,7 +38,7 @@ export function validateAcceptInvitationMiddleware(request, _response, nextFunct
 
   const problemMessage = findAcceptInvitationProblem(acceptFields)
   if (problemMessage) {
-    return nextFunction(new ApplicationError(400, problemMessage))
+    return nextFunction(new ValidationError(problemMessage))
   }
   request.validatedBody = acceptFields
   return nextFunction()
@@ -48,7 +48,7 @@ export function validateAcceptInvitationMiddleware(request, _response, nextFunct
 export function validateInvitationTokenMiddleware(request, _response, nextFunction) {
   const token = readBodyText(request.body, 'token').trim()
   if (token.length === 0 || token.length > TOKEN_MAXIMUM_LENGTH) {
-    return nextFunction(new ApplicationError(400, 'A valid invitation token is required.'))
+    return nextFunction(new ValidationError('A valid invitation token is required.'))
   }
   request.validatedBody = { token }
   return nextFunction()

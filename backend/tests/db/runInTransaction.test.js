@@ -69,15 +69,15 @@ describe('runInTransaction', () => {
       expect(result.rows[0].count).toBe(0)
     })
 
-    it('should handle ApplicationError and rethrow it unchanged', async () => {
-      class ApplicationError extends Error {
+    it('should handle DomainLikeError and rethrow it unchanged', async () => {
+      class DomainLikeError extends Error {
         constructor(status, message) {
           super(message)
           this.status = status
         }
       }
 
-      const error = new ApplicationError(404, 'Not found')
+      const error = new DomainLikeError(404, 'Not found')
 
       await expect(
         runInTransaction(async (client) => {

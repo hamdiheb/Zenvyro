@@ -1,4 +1,4 @@
-import { ApplicationError } from '../utils/applicationError.js'
+import { ValidationError } from '../shared/errors.js'
 import { isValidUuid, readQueryText } from '../utils/inputValidation.js'
 import { decodePaginationCursor, readPageLimit } from '../utils/paginationCursor.js'
 import {
@@ -22,21 +22,21 @@ export function validateListConversationsMiddleware(request, _response, nextFunc
 
     const hasRepeatedParameter = [viewText, statusText, modeText, customerIdText, limitText, cursorText].includes(null)
     if (hasRepeatedParameter) {
-      return nextFunction(new ApplicationError(400, REPEATED_PARAMETER_MESSAGE))
+      return nextFunction(new ValidationError(REPEATED_PARAMETER_MESSAGE))
     }
 
     const view = viewText || 'all'
     if (!CONVERSATION_LIST_VIEWS.includes(view)) {
-      return nextFunction(new ApplicationError(400, `view must be one of: ${CONVERSATION_LIST_VIEWS.join(', ')}.`))
+      return nextFunction(new ValidationError(`view must be one of: ${CONVERSATION_LIST_VIEWS.join(', ')}.`))
     }
     if (statusText && !CONVERSATION_STATUSES.includes(statusText)) {
-      return nextFunction(new ApplicationError(400, `status must be one of: ${CONVERSATION_STATUSES.join(', ')}.`))
+      return nextFunction(new ValidationError(`status must be one of: ${CONVERSATION_STATUSES.join(', ')}.`))
     }
     if (modeText && !CONVERSATION_MODES.includes(modeText)) {
-      return nextFunction(new ApplicationError(400, `mode must be one of: ${CONVERSATION_MODES.join(', ')}.`))
+      return nextFunction(new ValidationError(`mode must be one of: ${CONVERSATION_MODES.join(', ')}.`))
     }
     if (customerIdText && !isValidUuid(customerIdText)) {
-      return nextFunction(new ApplicationError(400, 'customerId must be a valid id.'))
+      return nextFunction(new ValidationError('customerId must be a valid id.'))
     }
 
     request.validatedQuery = {

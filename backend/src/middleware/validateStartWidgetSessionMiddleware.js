@@ -1,4 +1,4 @@
-import { ApplicationError } from '../utils/applicationError.js'
+import { ValidationError } from '../shared/errors.js'
 import { readBodyText, isValidEmail } from '../utils/inputValidation.js'
 
 // Widget keys are "wk_" followed by 32 lowercase hex characters (see authenticationService.js).
@@ -9,19 +9,19 @@ const EMBED_ORIGIN_MAXIMUM_LENGTH = 300
 export function validateStartWidgetSessionMiddleware(request, _response, nextFunction) {
   const widgetKey = readBodyText(request.body, 'widgetKey').trim()
   if (!WIDGET_KEY_PATTERN.test(widgetKey)) {
-    return nextFunction(new ApplicationError(400, 'widgetKey is required and must be a valid widget key.'))
+    return nextFunction(new ValidationError('widgetKey is required and must be a valid widget key.'))
   }
 
   const visitorName = readBodyText(request.body, 'name').trim()
   if (visitorName.length > VISITOR_NAME_MAXIMUM_LENGTH) {
     return nextFunction(
-      new ApplicationError(400, `name must be at most ${VISITOR_NAME_MAXIMUM_LENGTH} characters.`),
+      new ValidationError(`name must be at most ${VISITOR_NAME_MAXIMUM_LENGTH} characters.`),
     )
   }
 
   const visitorEmail = readBodyText(request.body, 'email').trim().toLowerCase()
   if (visitorEmail.length > 0 && !isValidEmail(visitorEmail)) {
-    return nextFunction(new ApplicationError(400, 'email must be a valid email when given.'))
+    return nextFunction(new ValidationError('email must be a valid email when given.'))
   }
 
   // The website the widget page is embedded in (#202). Absent or null: the page was opened directly (or by an

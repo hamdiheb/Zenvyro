@@ -1,5 +1,5 @@
 import { pool } from '../db/databasePool.js'
-import { ApplicationError } from '../utils/applicationError.js'
+import { NotFoundError } from '../shared/errors.js'
 import { encodePaginationCursor } from '../utils/paginationCursor.js'
 import { findInternalNotesPage, insertInternalNote } from '../repositories/internalNotesRepository.js'
 import { getConversationForBusiness } from './conversationsService.js'
@@ -25,7 +25,7 @@ function toInternalNote(noteRow) {
 export async function addInternalNote({ businessId, conversationId, authorUserId, body, realtimePublisher }) {
   const noteRow = await insertInternalNote(pool, { businessId, conversationId, authorUserId, body })
   if (!noteRow) {
-    throw new ApplicationError(404, CONVERSATION_NOT_FOUND_MESSAGE)
+    throw new NotFoundError(CONVERSATION_NOT_FOUND_MESSAGE)
   }
   const note = toInternalNote(noteRow)
   realtimePublisher.publish([{ type: 'note.created', businessId, conversationId, note }])

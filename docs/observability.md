@@ -18,7 +18,7 @@ Postgres (db:5432) ─────────────> Alloy ────�
 - **Metrics**
   - HTTP: `http_server_request_duration_seconds` by route, method and status.
   - Node runtime: event loop delay and utilisation, heap, GC.
-  - Jobs: `zenvyro_jobs_attempts_total` (queue, outcome: succeeded, retry, failed, lease_lost), `zenvyro_jobs_attempt_duration_seconds`, `zenvyro_jobs_queued`, `zenvyro_jobs_running`, `zenvyro_jobs_oldest_ready_age_seconds`.
+  - Jobs: `zenvyro_jobs_attempts_total` (queue, outcome: succeeded, obsolete, retry, failed, lease_lost), `zenvyro_jobs_attempt_duration_seconds`, `zenvyro_jobs_queued`, `zenvyro_jobs_running`, `zenvyro_jobs_oldest_ready_age_seconds`.
   - AI: `zenvyro_ai_calls_total` (purpose, tier, model, status, error_code), `zenvyro_ai_call_duration_seconds`, `zenvyro_ai_tokens_total` (purpose, model, direction).
   - Realtime: `zenvyro_realtime_connections` (staff, visitor).
   - Chat visitors: `zenvyro_chat_conversations_started_total` (channel, country: two-letter code or `unknown`), `zenvyro_chat_messages_total` (sender: customer, ai, agent), `zenvyro_autopilot_outcomes_total` (outcome: answered, escalated; code: the escalation policy's code or `none`). Counted from committed events (`withEventMetrics` around the realtime publisher).

@@ -7,16 +7,18 @@ import { ChatRatingPrompt } from '../ChatRatingPrompt'
 import { ChatWindowHeader } from '../ChatWindowHeader'
 import { PreChatForm } from '../PreChatForm'
 import styles from './ChatWindow.module.css'
+import { Trans, useTranslation } from 'react-i18next'
 
 // 370×560 on desktop, full screen on phones. The body depends on the chat phase.
 // settings: the business's own look and words (hooks/useWidgetSettings.js, #208).
 export function ChatWindow({ businessName, chat, settings, onMinimize, isFullScreen = false }) {
+  const { t } = useTranslation()
   const renderBody = () => {
     if (chat.phase === 'invalid-key') {
       return (
         <div className={styles.notice}>
           <AlertTriangle size={20} aria-hidden="true" />
-          <p>This chat is not set up correctly. Please contact the website owner.</p>
+          <p>{t('widget.notSetUp')}</p>
         </div>
       )
     }
@@ -45,7 +47,7 @@ export function ChatWindow({ businessName, chat, settings, onMinimize, isFullScr
           messages={chat.messages}
           isAiTyping={chat.isAiTyping}
           businessName={businessName}
-          welcomeText={settings.greeting || `Hi! Welcome to ${businessName}. How can we help you today?`}
+          welcomeText={settings.greeting || t('widget.welcome', { businessName })}
         />
         {settings.offlineMessage && (
           <p className={styles.offlineMessage} role="status">
@@ -60,7 +62,7 @@ export function ChatWindow({ businessName, chat, settings, onMinimize, isFullScr
         {chat.isResolved && !chat.isRated && <ChatRatingPrompt onRate={chat.rateChat} />}
         {chat.isResolved && chat.isRated && (
           <p className={styles.ratingThanks} role="status">
-            Thank you for your rating.
+            {t('widget.ratingThanks')}
           </p>
         )}
         <ChatComposer onSend={chat.sendMessage} />
@@ -69,11 +71,11 @@ export function ChatWindow({ businessName, chat, settings, onMinimize, isFullScr
   }
 
   return (
-    <section className={`${styles.chatWindow} ${isFullScreen ? styles.fullScreen : ''}`} aria-label={`Chat with ${businessName}`}>
+    <section className={`${styles.chatWindow} ${isFullScreen ? styles.fullScreen : ''}`} aria-label={t('widget.chatWith', { businessName })}>
       <ChatWindowHeader businessName={businessName} onMinimize={onMinimize} settings={settings} />
       {renderBody()}
       <p className={styles.poweredBy}>
-        Powered by <strong>Zenvyro</strong>
+        <Trans i18nKey="widget.poweredBy" components={{ strong: <strong /> }} />
       </p>
     </section>
   )

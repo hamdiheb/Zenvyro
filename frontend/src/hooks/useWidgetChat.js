@@ -8,6 +8,7 @@ import {
   startWidgetSession,
 } from '../api/widgetApi.js'
 import { CONVERSATION_AI_TYPING_EVENT, MESSAGE_CREATED_EVENT, VISITOR_CONVERSATION_STATE_EVENT } from './realtimeEventNames.js'
+import { i18n } from '../i18n/index.js'
 import { fetchMissedMessages } from './messageCatchUp.js'
 import { mergeMessagesById } from './messageListUpdates.js'
 import { usePendingClientMessageId } from './usePendingClientMessageId.js'
@@ -120,7 +121,7 @@ export function useWidgetChat(widgetKey, identity = null, { isIdentityPending = 
           return
         }
         if (error.statusCode === UNAUTHORIZED_STATUS_CODE) {
-          endSession('Your previous chat has ended. Start a new one below.')
+          endSession(i18n.t('widget.chatEnded'))
         } else {
           setErrorMessage(error.message)
           setLoadedToken(sessionToken)
@@ -158,7 +159,7 @@ export function useWidgetChat(widgetKey, identity = null, { isIdentityPending = 
         }
       } catch (error) {
         if (!isClosed && error.statusCode === UNAUTHORIZED_STATUS_CODE) {
-          endSession('Your chat session has ended. Start a new chat.')
+          endSession(i18n.t('widget.sessionEnded'))
         }
       }
     }
@@ -269,7 +270,7 @@ export function useWidgetChat(widgetKey, identity = null, { isIdentityPending = 
         return true
       } catch (error) {
         if (error.statusCode === UNAUTHORIZED_STATUS_CODE) {
-          endSession('Your chat session has ended. Start a new chat.')
+          endSession(i18n.t('widget.sessionEnded'))
         } else {
           setErrorMessage(error.message)
         }
@@ -288,7 +289,7 @@ export function useWidgetChat(widgetKey, identity = null, { isIdentityPending = 
         return true
       } catch (error) {
         if (error.statusCode === UNAUTHORIZED_STATUS_CODE) {
-          endSession('Your chat session has ended. Start a new chat.')
+          endSession(i18n.t('widget.sessionEnded'))
         } else {
           setErrorMessage(error.message)
         }

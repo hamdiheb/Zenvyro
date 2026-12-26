@@ -1,0 +1,37 @@
+import { HUMAN_MODE } from './conversationStateMachine.js'
+
+// The live notices for staff (#224), as events for the realtime publisher. Every notice goes to staff rooms only, and never
+// to the person who caused it. What a person wants to see is their own setting, applied by their browser.
+//   conversation_started   a visitor started a conversation that a person must answer
+//   needs_person           a conversation was escalated, or the AI handed it over. To the assignee, or to everyone
+//   assigned               a colleague assigned it to the recipient
+
+function buildNotice({ businessId, conversation, kind, recipientUserId = null, actorUserId = null }) {
+  return {
+    type: 'staff.notified',
+    businessId,
+    recipientUserId,
+    actorUserId,
+    notification: { kind, conversationId: conversation.id, customerName: conversation.customerName },
+  }
+}
+
+// conversation: its public shape after the visitor's first message. In AI mode nobody needs to act: the AI answers.
+export function buildNewConversationNotices({ businessId, conversation }) {
+  return conversation.mode === HUMAN_MODE ? [buildNotice({ businessId, conversation, kind: 'conversation_started' })] : []
+}
+
+// conversation: its public shape after the change. actorUserId: the staff member who made it, or null.
+export function buildTransitionNotices({ businessId, conversation, actorUserId, needsPerson, isAssigneeChanged }) {
+  const { assignedAgentId } = conversation
+  const isForSomeoneElse = assignedAgentId !== null && assignedAgentId !== actorUserId
+  const context = { businessId, conversation, recipientUserId: assignedAgentId, actorUserId }
+  const notices = []
+  if (isAssigneeChanged && isForSomeoneElse) {
+    notices.push(buildNotice({ ...context, kind: 'assigned' }))
+  }
+  if (needsPerson && (assignedAgentId === null || isForSomeoneElse)) {
+    notices.push(buildNotice({ ...context, kind: 'needs_person' }))
+  }
+  return notices
+}

@@ -310,6 +310,16 @@ Side effects: moving to human mode or resolving cancels queued AI jobs; moving t
 
 **Audit** (`conversation_events`, append-only): one row per change. `status_changed { previousStatus, newStatus }`, `escalated { previousStatus, escalationReason }`, `mode_changed { previousMode, newMode, reason, cancelledAiJobCount, discardedDraftIds }`, `assigned { previousAssigneeId, newAssigneeId }`, plus `draft_sent` and `review_bypassed` (#42). `actorType` is `agent` (staff, with `actorUserId`), `customer`, `ai` or `system`. Conversations also carry `escalatedAt`, `escalationReason` (the latest escalation, kept as history) and `modeChangedAt`.
 
+## Notifications and unread messages (#224)
+
+| Endpoint | Notes |
+|---|---|
+| `GET /api/conversations/unread` | `{ unreadCounts: { [conversationId]: number } }`: customer messages the signed-in person has not seen, without resolved conversations and those the AI is answering. Messages from before they joined never count. |
+| `PUT /api/conversations/:id/read` `{ lastReadSequence }` | 204. The `sequenceNumber` of the newest message seen. An older number changes nothing. The person's other tabs get `conversation:read`. |
+| `GET` / `PATCH /api/account/notifications` | `{ notifications: { newConversations, needsPerson, assignments } }`, each true or false. Applied by the browser. |
+
+Staff sockets get `notification:created` `{ kind, conversationId, customerName }` (`services/staffNotifications.js`): `conversation_started` (a visitor started a conversation in human mode), `needs_person` (escalated, or handed over by the AI: to the assignee, or to everyone) and `assigned` (to the new assignee). Never to the person who caused it, and never to visitors.
+
 ## Agent inbox: assignment and labels
 
 ### Assignment

@@ -6,10 +6,13 @@ import {
   validateEmailChangeMiddleware,
   validateChangePasswordMiddleware,
 } from '../middleware/validateAccountMiddleware.js'
+import { validateNotificationSettingsMiddleware } from '../middleware/validateNotificationSettingsMiddleware.js'
 import { rateLimit, RATE_LIMIT_RULES } from '../rateLimiting/rateLimitMiddleware.js'
 import {
   getAccountHandler,
   updateNameHandler,
+  getNotificationSettingsHandler,
+  updateNotificationSettingsHandler,
   requestEmailChangeHandler,
   cancelEmailChangeHandler,
   createChangePasswordHandler,
@@ -28,6 +31,8 @@ export function createAccountRoutes({ realtimePublisher }) {
 
   accountRoutes.get('/', getAccountHandler)
   accountRoutes.patch('/', validateUpdateNameMiddleware, updateNameHandler)
+  accountRoutes.get('/notifications', getNotificationSettingsHandler)
+  accountRoutes.patch('/notifications', validateNotificationSettingsMiddleware, updateNotificationSettingsHandler)
   // Rate limits run before validation and before any password check (#145).
   accountRoutes.post(
     '/email-change',

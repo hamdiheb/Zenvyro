@@ -313,6 +313,19 @@ CREATE TABLE public.conversation_labels (
 );
 
 --
+-- Name: conversation_reads; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conversation_reads (
+    business_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    conversation_id uuid NOT NULL,
+    last_read_sequence integer NOT NULL,
+    read_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT conversation_reads_last_read_sequence_check CHECK ((last_read_sequence >= 0))
+);
+
+--
 -- Name: conversations; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -754,6 +767,10 @@ CREATE TABLE public.users (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     deactivated_at timestamp with time zone,
     email_verified_at timestamp with time zone,
+    notify_new_conversations boolean DEFAULT true NOT NULL,
+    notify_needs_person boolean DEFAULT true NOT NULL,
+    notify_assignments boolean DEFAULT true NOT NULL,
+    unread_since timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT users_role_check CHECK ((role = ANY (ARRAY['owner'::text, 'admin'::text, 'agent'::text])))
 );
 
@@ -899,6 +916,13 @@ ALTER TABLE ONLY public.conversation_events
 
 ALTER TABLE ONLY public.conversation_labels
     ADD CONSTRAINT conversation_labels_pkey PRIMARY KEY (conversation_id, label_id);
+
+--
+-- Name: conversation_reads conversation_reads_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conversation_reads
+    ADD CONSTRAINT conversation_reads_pkey PRIMARY KEY (user_id, conversation_id);
 
 --
 -- Name: conversations conversations_business_id_id_key; Type: CONSTRAINT; Schema: public; Owner: -
@@ -1253,6 +1277,12 @@ CREATE INDEX conversation_events_type_idx ON public.conversation_events USING bt
 --
 
 CREATE INDEX conversation_labels_business_label_idx ON public.conversation_labels USING btree (business_id, label_id);
+
+--
+-- Name: conversation_reads_conversation_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conversation_reads_conversation_idx ON public.conversation_reads USING btree (business_id, conversation_id);
 
 --
 -- Name: conversations_business_assigned_agent_idx; Type: INDEX; Schema: public; Owner: -
@@ -1617,6 +1647,20 @@ ALTER TABLE ONLY public.conversation_labels
     ADD CONSTRAINT conversation_labels_business_label_fkey FOREIGN KEY (business_id, label_id) REFERENCES public.labels(business_id, id) ON DELETE CASCADE;
 
 --
+-- Name: conversation_reads conversation_reads_business_conversation_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conversation_reads
+    ADD CONSTRAINT conversation_reads_business_conversation_fkey FOREIGN KEY (business_id, conversation_id) REFERENCES public.conversations(business_id, id) ON DELETE CASCADE;
+
+--
+-- Name: conversation_reads conversation_reads_business_user_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conversation_reads
+    ADD CONSTRAINT conversation_reads_business_user_fkey FOREIGN KEY (business_id, user_id) REFERENCES public.users(business_id, id) ON DELETE CASCADE;
+
+--
 -- Name: conversations conversations_business_assigned_agent_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1958,6 +2002,12 @@ GRANT SELECT,USAGE ON SEQUENCE public.conversation_events_id_seq TO zenvyro_app;
 --
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.conversation_labels TO zenvyro_app;
+
+--
+-- Name: TABLE conversation_reads; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.conversation_reads TO zenvyro_app;
 
 --
 -- Name: TABLE conversations; Type: ACL; Schema: public; Owner: -

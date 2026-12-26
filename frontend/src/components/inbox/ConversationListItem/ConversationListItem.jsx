@@ -1,4 +1,4 @@
-import { CornerUpLeft, MessageSquare, Sparkles } from 'lucide-react'
+import { CornerUpLeft, Frown, MessageSquare, Sparkles } from 'lucide-react'
 import { Avatar } from '../../ui/Avatar'
 import { CountryFlag } from '../../ui/CountryFlag'
 import { ModeBadge } from '../../ui/ModeBadge'
@@ -27,11 +27,13 @@ function LastMessagePreview({ lastMessage }) {
 }
 
 // One inbox row: name, flag and time, then the last message. A third line appears only when there is something to
-// notice: a channel other than the website chat, a status other than open, or a conversation the AI is handling.
+// notice: a channel other than the website chat, a status other than open, an unhappy customer, or a conversation the AI
+// is handling.
 export function ConversationListItem({ conversation, isSelected, onSelect }) {
   const isOtherChannel = Boolean(conversation.channel) && conversation.channel !== DEFAULT_CHANNEL
   const hasStatusToNotice = conversation.status !== 'open'
   const isAiMode = conversation.mode === 'ai'
+  const isUnhappy = conversation.sentiment === 'negative' && conversation.status !== 'resolved'
 
   return (
     <li>
@@ -55,10 +57,16 @@ export function ConversationListItem({ conversation, isSelected, onSelect }) {
             <RelativeTime className={styles.time} timestamp={conversation.lastMessageAt || conversation.createdAt} />
           </span>
           <LastMessagePreview lastMessage={conversation.lastMessage} />
-          {(isOtherChannel || hasStatusToNotice || isAiMode) && (
+          {(isOtherChannel || hasStatusToNotice || isAiMode || isUnhappy) && (
             <span className={styles.badges}>
               {hasStatusToNotice && <StatusPill status={conversation.status} />}
               {isAiMode && <ModeBadge mode={conversation.mode} />}
+              {isUnhappy && (
+                <span className={styles.unhappyTag}>
+                  <Frown size={12} aria-hidden="true" />
+                  Unhappy
+                </span>
+              )}
               {isOtherChannel && (
                 <span className={styles.channelTag}>
                   <MessageSquare size={12} aria-hidden="true" />

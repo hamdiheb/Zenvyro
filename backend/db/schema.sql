@@ -328,7 +328,7 @@ CREATE TABLE public.conversation_events (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT conversation_events_actor_type_check CHECK ((actor_type = ANY (ARRAY['agent'::text, 'ai'::text, 'system'::text, 'customer'::text]))),
     CONSTRAINT conversation_events_details_check CHECK ((jsonb_typeof(details) = 'object'::text)),
-    CONSTRAINT conversation_events_event_type_check CHECK ((event_type = ANY (ARRAY['mode_changed'::text, 'status_changed'::text, 'assigned'::text, 'escalated'::text, 'draft_sent'::text, 'review_bypassed'::text, 'csat_rated'::text])))
+    CONSTRAINT conversation_events_event_type_check CHECK ((event_type = ANY (ARRAY['mode_changed'::text, 'status_changed'::text, 'assigned'::text, 'escalated'::text, 'draft_sent'::text, 'review_bypassed'::text, 'csat_rated'::text, 'rule_used'::text])))
 );
 
 --
@@ -1403,6 +1403,12 @@ CREATE INDEX conversation_reads_conversation_idx ON public.conversation_reads US
 --
 
 CREATE INDEX conversations_business_assigned_agent_idx ON public.conversations USING btree (business_id, assigned_agent_id);
+
+--
+-- Name: conversations_business_created_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conversations_business_created_idx ON public.conversations USING btree (business_id, created_at);
 
 --
 -- Name: conversations_business_last_message_idx; Type: INDEX; Schema: public; Owner: -

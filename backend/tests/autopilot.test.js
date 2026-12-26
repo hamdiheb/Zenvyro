@@ -309,6 +309,8 @@ describe('autopilot_reply job', () => {
     expect(messages.at(-1)).toMatchObject({ sender_type: 'ai', body: HOLDING_MESSAGE })
     const events = await pool.query(`SELECT event_type, actor_type FROM conversation_events WHERE conversation_id = $1 ORDER BY created_at, id`, [conversationId])
     expect(events.rows).toEqual(expect.arrayContaining([{ event_type: 'escalated', actor_type: 'ai' }, { event_type: 'mode_changed', actor_type: 'ai' }]))
+    const escalated = await pool.query(`SELECT details FROM conversation_events WHERE conversation_id = $1 AND event_type = 'escalated'`, [conversationId])
+    expect(escalated.rows[0].details).toMatchObject({ escalationCode: 'ai_unavailable' })
   })
 
   it('does not let a prompt injection bypass the verifier: a rule-breaking reply is never sent', async () => {
@@ -354,6 +356,8 @@ describe('autopilot_reply job', () => {
     expect(calls.review).toHaveLength(1)
     expect((await readMessages(conversationId)).at(-1)).toMatchObject({ sender_type: 'ai', body: ruleReply })
     expect(await readConversation(conversationId)).toMatchObject({ mode: 'ai', status: 'open' })
+    const used = await pool.query(`SELECT actor_type, details FROM conversation_events WHERE conversation_id = $1 AND event_type = 'rule_used'`, [conversationId])
+    expect(used.rows).toEqual([{ actor_type: 'ai', details: { ruleIds: [REFUND_RULE_ID] } }])
   })
 
   it.each([
@@ -388,7 +392,7 @@ describe('autopilot_reply job', () => {
     expect(calls.generation).toHaveLength(0)
     expect(await readConversation(conversationId)).toMatchObject({ mode: 'human', status: 'open' })
     const modeEvent = await pool.query(`SELECT details FROM conversation_events WHERE conversation_id = $1 AND event_type = 'mode_changed'`, [conversationId])
-    expect(modeEvent.rows[0].details).toMatchObject({ reason: 'ai_handoff', escalationReason: expect.stringContaining('lawyer') })
+    expect(modeEvent.rows[0].details).toMatchObject({ reason: 'ai_handoff', escalationReason: expect.stringContaining('lawyer'), escalationCode: 'keyword_rule', escalationKeyword: 'lawyer' })
   })
 
   it('escalates when the reply took longer than the budget', async () => {

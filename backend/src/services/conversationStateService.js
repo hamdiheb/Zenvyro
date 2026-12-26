@@ -42,6 +42,8 @@ export async function readConversationPolicies(client, { businessId }) {
 // reason                  why it happened, stored on the mode_changed event: takeover, hand_back, escalation,
 //                         ai_handoff (the autopilot handed over, #44), reopen, ... (snake_case).
 // escalationReason        free text kept on the conversation when it becomes escalated.
+// escalationCode          the autopilot's stable code for it (#215), and escalationKeyword the keyword rule that matched.
+//                         Both only go into the event, for the analytics.
 // shouldCancelAiJobs      cancel queued AI jobs even if the mode does not change (takeover asks for it).
 //
 // Returns { isChanged, conversation, notices, events } where events are the realtime events to publish after COMMIT, with
@@ -56,6 +58,8 @@ export async function applyConversationTransition(
     actor,
     reason,
     escalationReason = null,
+    escalationCode = null,
+    escalationKeyword = null,
     shouldCancelAiJobs = false,
   },
 ) {
@@ -107,6 +111,10 @@ export async function applyConversationTransition(
     ? await discardActiveDrafts(client, { businessId, conversationId, reason: draftDiscardReason })
     : []
 
+  const escalationExtras = {
+    ...(escalationCode ? { escalationCode } : {}),
+    ...(escalationKeyword ? { escalationKeyword } : {}),
+  }
   const recordEvent = (eventType, details) =>
     insertConversationEvent(client, {
       businessId,
@@ -119,7 +127,7 @@ export async function applyConversationTransition(
 
   if (isStatusChanged) {
     if (after.status === ESCALATED_STATUS) {
-      await recordEvent('escalated', { previousStatus: before.status, escalationReason })
+      await recordEvent('escalated', { previousStatus: before.status, escalationReason, ...escalationExtras })
     } else {
       await recordEvent('status_changed', { previousStatus: before.status, newStatus: after.status })
     }
@@ -130,7 +138,7 @@ export async function applyConversationTransition(
       newMode: after.mode,
       reason,
       // A hand-over that does not escalate (switch_to_human, #44) has no escalated event, so the reason goes here.
-      ...(escalationReason && after.status !== ESCALATED_STATUS ? { escalationReason } : {}),
+      ...(escalationReason && after.status !== ESCALATED_STATUS ? { escalationReason, ...escalationExtras } : {}),
       cancelledAiJobCount,
       discardedDraftIds: discardedDraftRows.map((row) => row.id),
     })

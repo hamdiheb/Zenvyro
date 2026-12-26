@@ -90,6 +90,10 @@ function readDatabaseSsl() {
 
 assertSafeProductionSettings()
 
+const isJobWorkerInProcess = process.env.JOB_WORKER_IN_PROCESS
+  ? process.env.JOB_WORKER_IN_PROCESS === 'true'
+  : true
+
 export const environmentConfig = Object.freeze({
   databaseUrl,
   // The connection pool (#178). See src/db/databasePool.js.
@@ -130,9 +134,12 @@ export const environmentConfig = Object.freeze({
   // When true, the API process also runs the background job worker (Copilot reviews, autopilot replies), and
   // their results reach sockets live. Otherwise run `npm run worker`. Unset: true, whatever NODE_ENV is, so a
   // missing variable never leaves customers without replies. Production sets it in docker-compose.prod.yml.
-  isJobWorkerInProcess: process.env.JOB_WORKER_IN_PROCESS
-    ? process.env.JOB_WORKER_IN_PROCESS === 'true'
-    : true,
+  isJobWorkerInProcess,
+  // When true, live events are shared between processes through Postgres (#179). Needed with a separate worker or
+  // several API instances. Unset: on exactly when the worker is separate.
+  isRealtimeShared: process.env.REALTIME_SHARED
+    ? process.env.REALTIME_SHARED === 'true'
+    : !isJobWorkerInProcess,
   // Transactional email (#200, docs/email.md). Off unless EMAIL_PROVIDER=resend and RESEND_API_KEY are set.
   emailConfig: readEmailConfig(),
   aiConfig: Object.freeze({

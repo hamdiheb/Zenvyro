@@ -200,6 +200,7 @@ describe('GET /api/widget/session', () => {
       conversationId: conversation.id,
       senderType: 'agent',
       body: 'Hi, how can I help?',
+      sequenceNumber: 2,
       createdAt: expect.any(String),
     })
     expect(response.body.conversation.assignedAgentId).toBeUndefined()
@@ -265,6 +266,41 @@ describe('GET /api/widget/session', () => {
     })
     const response = await request(app).get('/api/widget/session').set('Cookie', staffCookieHeader)
     expect(response.status).toBe(401)
+  })
+})
+
+describe('GET /api/widget/messages (#193)', () => {
+  function listMessagesAfter(sessionToken, query) {
+    return request(app).get('/api/widget/messages').query(query).set('Authorization', `Bearer ${sessionToken}`)
+  }
+
+  it('returns only what the visitor missed, without sender ids', async () => {
+    const { staffCookieHeader, widgetKey } = await signUpStaffCookieAndWidgetKey({
+      businessName: 'Catch Up Shop',
+      email: 'owner@catch-up-shop.test',
+    })
+    const { sessionToken, message, conversation } = await startVisitorConversation(app, { widgetKey })
+    const other = await startVisitorConversation(app, { widgetKey, body: 'Another visitor' })
+    await sendApprovedStaffReply(app, { cookieHeader: staffCookieHeader, conversationId: conversation.id, body: 'Missed reply' })
+
+    const response = await listMessagesAfter(sessionToken, { afterSequence: message.sequenceNumber })
+
+    expect(response.status).toBe(200)
+    expect(response.body.nextAfterSequence).toBeNull()
+    expect(response.body.messages.map(({ body, sequenceNumber }) => [body, sequenceNumber])).toEqual([['Missed reply', 2]])
+    expect(response.body.messages[0].senderId).toBeUndefined()
+    // Each conversation counts from 1.
+    expect(other.message.sequenceNumber).toBe(1)
+  })
+
+  it('is empty before the first message, and refuses a missing token or number', async () => {
+    const { widgetKey } = await signUpStaffCookieAndWidgetKey({ businessName: 'New Shop', email: 'owner@new-shop.test' })
+    const { sessionToken } = (await request(app).post(WIDGET_SESSIONS_PATH).send({ widgetKey })).body
+
+    const emptyResponse = await listMessagesAfter(sessionToken, { afterSequence: 0 })
+    expect(emptyResponse.body).toEqual({ messages: [], nextAfterSequence: null })
+    expect((await listMessagesAfter(sessionToken, {})).status).toBe(400)
+    expect((await listMessagesAfter('unknown', { afterSequence: 0 })).status).toBe(401)
   })
 })
 

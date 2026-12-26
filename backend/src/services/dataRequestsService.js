@@ -94,8 +94,8 @@ export async function exportCustomerData({ businessId, actorUserId, customerId }
 
 // Deletes the customer and everything about them, at once. customerName must match the customer's name, so a
 // mistyped id or a slip of the mouse cannot delete the wrong person.
-export async function deleteCustomerData({ businessId, actorUserId, customerId, customerName }) {
-  return runInTransaction(async (client) => {
+export async function deleteCustomerData({ businessId, actorUserId, customerId, customerName, realtimePublisher }) {
+  const result = await runInTransaction(async (client) => {
     const customerRow = await requireLockedCustomer(client, { businessId, customerId })
     if (customerRow.name.trim() !== customerName.trim()) {
       throw new ApplicationError(400, CUSTOMER_NAME_MISMATCH_MESSAGE)
@@ -121,6 +121,11 @@ export async function deleteCustomerData({ businessId, actorUserId, customerId, 
     })
     return { conversationIds, conversationCount: counts.conversation_count, messageCount: counts.message_count }
   })
+  // Takes the customer off every open inbox (#193).
+  realtimePublisher.publish(
+    result.conversationIds.map((conversationId) => ({ type: 'conversation.deleted', businessId, conversationId })),
+  )
+  return result
 }
 
 function toDeletionStatus(businessRow) {

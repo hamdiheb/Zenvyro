@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { validateStartWidgetSessionMiddleware } from '../middleware/validateStartWidgetSessionMiddleware.js'
 import { requireWidgetSessionMiddleware } from '../middleware/requireWidgetSessionMiddleware.js'
+import { validateMessagesAfterSequenceMiddleware } from '../middleware/validateMessagesAfterSequenceMiddleware.js'
 import { validatePostMessageMiddleware } from '../middleware/validatePostMessageMiddleware.js'
 import { createWidgetController } from '../controllers/widgetController.js'
 import { rateLimit, RATE_LIMIT_RULES } from '../rateLimiting/rateLimitMiddleware.js'
@@ -13,6 +14,12 @@ export function createWidgetRoutes({ realtimePublisher }) {
 
   widgetRoutes.post('/sessions', rateLimit(RATE_LIMIT_RULES.startWidgetSession), validateStartWidgetSessionMiddleware, controller.startWidgetSession)
   widgetRoutes.get('/session', requireWidgetSessionMiddleware, controller.getWidgetSession)
+  widgetRoutes.get(
+    '/messages',
+    requireWidgetSessionMiddleware,
+    validateMessagesAfterSequenceMiddleware,
+    controller.listWidgetMessages,
+  )
   widgetRoutes.post(
     '/messages',
     requireWidgetSessionMiddleware,

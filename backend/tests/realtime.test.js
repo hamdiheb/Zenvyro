@@ -10,6 +10,7 @@ import {
   CONVERSATION_JOIN_EVENT,
   CONVERSATION_LEAVE_EVENT,
   MESSAGE_CREATED_EVENT,
+  CONVERSATION_DELETED_EVENT,
 } from '../src/realtime/realtimeEventNames.js'
 import {
   prepareTestDatabase,
@@ -553,6 +554,32 @@ describe('business inbox events', () => {
     expect(visitorEvents).toEqual([])
     inboxSocketClient.close()
     visitorSocketClient.close()
+  })
+
+  it('tells only the business staff when a customer is deleted, without any customer details (#193)', async () => {
+    const owner = await signUpBusinessOwner({ businessName: 'Erase Shop', email: 'owner@erase-shop.test' })
+    const other = await signUpBusinessOwner({ businessName: 'Bystander Shop', email: 'owner@bystander-shop.test' })
+    const { conversation } = await startVisitorSession(await widgetKeyForBusiness(owner.businessId))
+    const conversationResponse = await request(app)
+      .get(`/api/conversations/${conversation.id}`)
+      .set('Cookie', owner.cookieHeader)
+    const { customerId, customerName } = conversationResponse.body.conversation
+    const inboxSocketClient = await connectSocketClient(serverPort, owner.cookieHeader)
+    const otherSocketClient = await connectSocketClient(serverPort, other.cookieHeader)
+    const otherEvents = []
+    otherSocketClient.onAny((eventName) => otherEvents.push(eventName))
+    const deletedEventPromise = waitForEvent(inboxSocketClient, CONVERSATION_DELETED_EVENT)
+
+    const response = await request(app)
+      .delete(`/api/customers/${customerId}`)
+      .set('Cookie', owner.cookieHeader)
+      .send({ customerName })
+
+    expect(response.status).toBe(200)
+    expect(await deletedEventPromise).toEqual({ conversationId: conversation.id })
+    expect(otherEvents).toEqual([])
+    inboxSocketClient.close()
+    otherSocketClient.close()
   })
 
   it('tells the business staff when a visitor message reopens a resolved conversation', async () => {

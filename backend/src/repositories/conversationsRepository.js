@@ -1,5 +1,6 @@
 // SQL for the conversations table. The executor is either the pool or a transaction client.
 // Every query filters by business_id so one business can never read another business's rows.
+import { buildContainsPattern, buildWordPrefixQuery } from '../utils/conversationSearch.js'
 
 // sort_value is the last_message_at as Postgres text. It becomes the pagination cursor.
 // The newest message is joined for the inbox preview (cut to LAST_MESSAGE_PREVIEW_LENGTH characters);
@@ -97,9 +98,25 @@ export async function lockConversationForBusiness(databaseExecutor, { businessId
 }
 
 // Returns up to fetchCount rows, newest activity first. Filters are added only when given.
+// search: the customer's name, email or country contains it, or a message has all its words (#223).
+// activeFrom, activeTo: when the last message was written, activeTo not included.
 export async function findConversationsPageForBusiness(
   databaseExecutor,
-  { businessId, staffUserId, view, status, mode, customerId, cursor, fetchCount },
+  {
+    businessId,
+    staffUserId,
+    view,
+    status,
+    mode,
+    customerId,
+    search,
+    labelId,
+    assignedAgentId,
+    activeFrom,
+    activeTo,
+    cursor,
+    fetchCount,
+  },
 ) {
   const parameters = [businessId]
   const conditions = ['conversations.business_id = $1']
@@ -122,6 +139,40 @@ export async function findConversationsPageForBusiness(
   }
   if (customerId) {
     conditions.push(`conversations.customer_id = ${addParameter(customerId)}`)
+  }
+  if (assignedAgentId) {
+    conditions.push(`conversations.assigned_agent_id = ${addParameter(assignedAgentId)}`)
+  }
+  if (labelId) {
+    conditions.push(
+      `EXISTS (SELECT 1 FROM conversation_labels
+               WHERE conversation_labels.business_id = $1
+                 AND conversation_labels.conversation_id = conversations.id
+                 AND conversation_labels.label_id = ${addParameter(labelId)})`,
+    )
+  }
+  if (activeFrom) {
+    conditions.push(`conversations.last_message_at >= ${addParameter(activeFrom)}`)
+  }
+  if (activeTo) {
+    conditions.push(`conversations.last_message_at < ${addParameter(activeTo)}`)
+  }
+  if (search) {
+    const containsPlaceholder = addParameter(buildContainsPattern(search))
+    const wordsPlaceholder = addParameter(buildWordPrefixQuery(search))
+    conditions.push(
+      // Customers are looked up on their own: as a condition on the join, every customer would be compared with every
+      // conversation.
+      `(conversations.origin_country_name ILIKE ${containsPlaceholder}
+        OR conversations.customer_id IN (
+          SELECT matching_customers.id FROM customers AS matching_customers
+          WHERE matching_customers.business_id = $1
+            AND (matching_customers.name ILIKE ${containsPlaceholder} OR matching_customers.email ILIKE ${containsPlaceholder}))
+        OR conversations.id IN (
+          SELECT messages.conversation_id FROM messages
+          WHERE messages.business_id = $1
+            AND to_tsvector('simple', messages.body) @@ to_tsquery('simple', ${wordsPlaceholder})))`,
+    )
   }
   if (cursor) {
     const sortValuePlaceholder = addParameter(cursor.sortValue)

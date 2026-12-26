@@ -106,11 +106,7 @@ export async function listConversationsForBusiness({ businessId, staffUserId, fi
   const conversationRows = await findConversationsPageForBusiness(pool, {
     businessId,
     staffUserId,
-    view: filters.view,
-    status: filters.status,
-    mode: filters.mode,
-    customerId: filters.customerId,
-    cursor: filters.cursor,
+    ...filters,
     fetchCount,
   })
 

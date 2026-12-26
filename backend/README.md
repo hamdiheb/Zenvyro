@@ -316,6 +316,8 @@ Side effects: moving to human mode or resolving cancels queued AI jobs; moving t
 
 `PATCH /api/conversations/:conversationId` also accepts `assignedAgentId`. Send a staff user's id to assign, or `null` to unassign. Other fields in the same request are unchanged when `assignedAgentId` is absent. The assignee must be a staff member of the same business, otherwise 400. An agent may only assign a conversation to themselves or unassign themselves (403 otherwise); owners and admins may assign anyone. The inbox views are `GET /api/conversations?view=mine` (assigned to the signed-in user), `unassigned`, and `all`.
 
+`GET /api/conversations` also takes these filters (#223), over every conversation of the business and combined with AND: `search` (2 to 100 characters: part of the customer's name, email or country, or the beginnings of words in any message), `labelId`, `assignedAgentId`, and `activeFrom` / `activeTo` (when the last message was written, UTC times such as `2027-03-15T00:00:00Z`, `activeTo` not included).
+
 `GET /api/users` lists the staff of the signed-in user's business for the agent picker: 200 `{ users: [{ id, name, email, role }] }`, sorted by name. It needs a staff session (401 otherwise). It never returns password data or staff from other businesses.
 
 ### Labels

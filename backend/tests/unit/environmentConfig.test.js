@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from '@jest/globals'
 
 // environmentConfig.js reads process.env once, when it is imported, so each case loads it in its own process.
-const CONFIG_URL = new URL('../src/config/environmentConfig.js', import.meta.url).href
+const CONFIG_URL = new URL('../../src/config/environmentConfig.js', import.meta.url).href
 const BACKEND_DIRECTORY = fileURLToPath(new URL('..', import.meta.url))
 const PRINT_CONFIG_SCRIPT = `
   const { environmentConfig } = await import(${JSON.stringify(CONFIG_URL)})

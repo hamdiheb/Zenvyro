@@ -10,7 +10,7 @@ function listSourceFiles(directory) {
 }
 
 test('no module outside src/ai imports an AI adapter or the client factory', () => {
-  const sourceDirectory = join(import.meta.dirname, '..', 'src')
+  const sourceDirectory = join(import.meta.dirname, '..', '..', 'src')
   const offenders = listSourceFiles(sourceDirectory)
     .filter((path) => !relative(sourceDirectory, path).startsWith(`ai${sep}`))
     .filter((path) => /ai\/(adapters\/|createAiClient|decorators\/)/.test(readFileSync(path, 'utf8')))

@@ -1,6 +1,6 @@
-import { createAiClient } from '../src/ai/createAiClient.js'
-import { createMockAdapter } from '../src/ai/adapters/mockAdapter.js'
-import { goldenData, createGoldenEnforcement, reviewGoldenCase, expectVerdictToMatchGoldenCase } from './golden/runGoldenCase.js'
+import { createAiClient } from '../../src/ai/createAiClient.js'
+import { createMockAdapter } from '../../src/ai/adapters/mockAdapter.js'
+import { goldenData, createGoldenEnforcement, reviewGoldenCase, expectVerdictToMatchGoldenCase } from '../golden/runGoldenCase.js'
 
 // The golden set on the mock: each case's scripted model answer goes through the whole enforcement pipeline.
 // The same cases run against live models with `npm run test:ai-live` before any prompt or model change ships.

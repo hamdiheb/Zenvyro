@@ -1,5 +1,5 @@
-import { COUNTRIES } from '../src/data/countries.js'
-import { buildOriginForCountryCode, normalizeCountryCode, ORIGIN_STATUS } from '../src/services/geoOriginService.js'
+import { COUNTRIES } from '../../src/data/countries.js'
+import { buildOriginForCountryCode, normalizeCountryCode, ORIGIN_STATUS } from '../../src/services/geoOriginService.js'
 
 describe('normalizeCountryCode', () => {
   it('accepts a known country in any case', () => {

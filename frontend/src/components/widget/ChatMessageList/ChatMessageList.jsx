@@ -4,6 +4,8 @@ import { ChatMessageBubble } from '../ChatMessageBubble'
 import { TypingIndicator } from '../../ui/TypingIndicator'
 import styles from './ChatMessageList.module.css'
 
+// The welcome is the business's first bubble. It is only shown here: it is not a saved message, and the conversation
+// starts when the visitor writes (#167).
 // Scrolls to the newest message and shows a day label above each day's messages. While the AI writes a reply,
 // typing dots sit below the last message.
 export function ChatMessageList({ messages, businessName, welcomeText, isAiTyping = false }) {
@@ -21,9 +23,7 @@ export function ChatMessageList({ messages, businessName, welcomeText, isAiTypin
 
   return (
     <div className={styles.messageList} ref={scrollAreaReference} aria-live="polite">
-      <div className={styles.welcome}>
-        <p>{welcomeText}</p>
-      </div>
+      <ChatMessageBubble message={{ senderType: 'agent', body: welcomeText }} businessName={businessName} isFirstInGroup />
       {dayGroups.map((dayGroup) => (
         <Fragment key={dayGroup.dayKey}>
           <p className={styles.dayLabel}>{dayGroup.dayLabel}</p>

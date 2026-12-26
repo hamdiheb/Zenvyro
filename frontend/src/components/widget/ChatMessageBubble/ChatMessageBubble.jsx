@@ -12,11 +12,13 @@ export function ChatMessageBubble({ message, businessName, isFirstInGroup }) {
 
   const isVisitor = message.senderType === 'customer'
   const isAi = message.senderType === 'ai'
+  // The welcome bubble was never sent, so it has no time.
+  const sentAt = message.createdAt ? formatMessageTime(message.createdAt) : undefined
 
   if (isVisitor) {
     return (
       <div className={`${styles.row} ${styles.visitorRow}`}>
-        <p className={`${styles.bubble} ${styles.visitor}`} title={formatMessageTime(message.createdAt)}>
+        <p className={`${styles.bubble} ${styles.visitor}`} title={sentAt}>
           {message.body}
         </p>
       </div>
@@ -38,7 +40,7 @@ export function ChatMessageBubble({ message, businessName, isFirstInGroup }) {
             )}
           </p>
         )}
-        <p className={`${styles.bubble} ${isAi ? styles.ai : styles.business}`} title={formatMessageTime(message.createdAt)}>
+        <p className={`${styles.bubble} ${isAi ? styles.ai : styles.business}`} title={sentAt}>
           {message.body}
         </p>
       </div>

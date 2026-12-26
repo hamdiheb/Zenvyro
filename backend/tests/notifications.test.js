@@ -162,6 +162,15 @@ describe('unread messages', () => {
     expect(await readUnread(shop.owner)).toEqual({})
   })
 
+  it('counts what the AI answered only once a person takes over', async () => {
+    const shop = await openShop('ai-answers')
+    const { conversation } = await shop.startChat()
+    await pool.query("UPDATE conversations SET mode = 'ai' WHERE id = $1", [conversation.id])
+    expect(await readUnread(shop.agent)).toEqual({})
+    await requestAs(shop.owner, 'post', `/api/conversations/${conversation.id}/takeover`).expect(200)
+    expect(await readUnread(shop.agent)).toEqual({ [conversation.id]: 1 })
+  })
+
   it("refuses another business's conversation and a bad number", async () => {
     const shop = await openShop('mine')
     const other = await openShop('theirs')

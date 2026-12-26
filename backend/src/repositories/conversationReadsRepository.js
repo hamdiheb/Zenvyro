@@ -1,12 +1,14 @@
 // SQL for conversation_reads: which messages each staff member has seen (#224). The executor is either the pool or a
 // transaction client.
 
-// Customer messages this person has not seen, per conversation that is not resolved. Conversations without any are left out.
+// Customer messages this person has not seen, per conversation that a person answers and that is not resolved. While the AI
+// answers nothing is unread: it all is once the AI hands over. Conversations without any are left out.
 export async function countUnreadMessages(databaseExecutor, { businessId, userId }) {
   const result = await databaseExecutor.query(
     `SELECT conversations.id AS conversation_id, count(*)::int AS unread_count
      FROM users
      JOIN conversations ON conversations.business_id = users.business_id
+       AND conversations.mode = 'human'
        AND conversations.status <> 'resolved'
        AND conversations.last_message_at > users.unread_since
      LEFT JOIN conversation_reads ON conversation_reads.user_id = users.id

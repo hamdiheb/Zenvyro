@@ -314,7 +314,7 @@ Side effects: moving to human mode or resolving cancels queued AI jobs; moving t
 
 | Endpoint | Notes |
 |---|---|
-| `GET /api/conversations/unread` | `{ unreadCounts: { [conversationId]: number } }`: customer messages the signed-in person has not seen, without resolved conversations. Messages from before they joined never count. |
+| `GET /api/conversations/unread` | `{ unreadCounts: { [conversationId]: number } }`: customer messages the signed-in person has not seen, without resolved conversations and those the AI is answering. Messages from before they joined never count. |
 | `PUT /api/conversations/:id/read` `{ lastReadSequence }` | 204. The `sequenceNumber` of the newest message seen. An older number changes nothing. The person's other tabs get `conversation:read`. |
 | `GET` / `PATCH /api/account/notifications` | `{ notifications: { newConversations, needsPerson, assignments, escalationEmails } }`, each true or false. The first three are applied by the browser. |
 

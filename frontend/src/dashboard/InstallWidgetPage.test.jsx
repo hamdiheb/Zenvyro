@@ -21,6 +21,9 @@ vi.mock('../api/businessApi.js', () => ({
   updatePrivacyNoticeUrl: vi.fn(),
   getWidgetAppearance: vi.fn(() => new Promise(() => {})),
   saveWidgetAppearance: vi.fn(),
+  getIdentityVerification: vi.fn(() => new Promise(() => {})),
+  createIdentitySecret: vi.fn(),
+  removeIdentitySecret: vi.fn(),
 }))
 vi.mock('../hooks/useCurrentUser.jsx', () => ({ useCurrentUser: () => ({ currentUser: { role: 'owner' }, setBusinessName: () => {} }) }))
 vi.mock('../hooks/useToast.jsx', () => ({ useToast: () => ({ showToast: () => {} }) }))

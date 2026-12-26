@@ -7,6 +7,7 @@ import { ConversationActivityCard } from '../ConversationActivityCard'
 import { CustomerOriginCard } from '../CustomerOriginCard'
 import { CustomerRatingCard } from '../CustomerRatingCard'
 import { CustomerDataCard } from '../CustomerDataCard'
+import { CustomerIdentityCard } from '../CustomerIdentityCard'
 import styles from './ConversationDetailsPane.module.css'
 
 // The right inbox pane. Order history is a Week 3 slot (roadmap item 16).
@@ -36,6 +37,7 @@ export function ConversationDetailsPane({
           ratedAt={conversation.csatRatedAt}
         />
         <AiSignalsCard category={conversation.category} sentiment={conversation.sentiment} />
+        <CustomerIdentityCard isVerified={Boolean(conversation.isCustomerVerified)} externalId={conversation.customerExternalId} />
         <CustomerOriginCard origin={conversation.origin} />
         <ConversationActivityCard
           events={activity.events}

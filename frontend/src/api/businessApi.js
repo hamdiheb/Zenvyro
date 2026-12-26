@@ -41,3 +41,18 @@ export function getWidgetAppearance() {
 export function saveWidgetAppearance(settings) {
   return requestJson(`${BUSINESS_PATH}/widget-settings`, { method: 'PUT', body: settings })
 }
+
+// Signed customer identity (#217). { identityVerification: { isEnabled, createdAt, rotatedAt } }; the secret is never in it.
+export function getIdentityVerification() {
+  return requestJson(`${BUSINESS_PATH}/identity-verification`)
+}
+
+// Makes the secret, or replaces it (the old signatures stop working). The only answer that holds the secret:
+// { identityVerification: { secret, createdAt, rotatedAt } }.
+export function createIdentitySecret() {
+  return requestJson(`${BUSINESS_PATH}/identity-verification/secret`, { method: 'POST' })
+}
+
+export function removeIdentitySecret() {
+  return requestJson(`${BUSINESS_PATH}/identity-verification/secret`, { method: 'DELETE' })
+}

@@ -1,0 +1,29 @@
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.headline {
+  margin: 0;
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.note {
+  margin: var(--space-1) 0 0;
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.verified {
+  flex: none;
+  color: var(--color-success);
+}
+
+.unverified {
+  flex: none;
+  color: var(--color-text-subtle);
+}

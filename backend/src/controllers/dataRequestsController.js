@@ -20,14 +20,17 @@ export async function exportCustomer(request, response) {
   response.status(200).json(exportDocument)
 }
 
-export async function deleteCustomer(request, response) {
-  const result = await deleteCustomerData({
-    businessId: request.authenticatedUser.businessId,
-    actorUserId: request.authenticatedUser.id,
-    customerId: request.params.customerId,
-    customerName: request.validatedBody.customerName,
-  })
-  response.status(200).json({ conversationCount: result.conversationCount, messageCount: result.messageCount })
+export function createDeleteCustomerHandler({ realtimePublisher }) {
+  return async function deleteCustomer(request, response) {
+    const result = await deleteCustomerData({
+      businessId: request.authenticatedUser.businessId,
+      actorUserId: request.authenticatedUser.id,
+      customerId: request.params.customerId,
+      customerName: request.validatedBody.customerName,
+      realtimePublisher,
+    })
+    response.status(200).json({ conversationCount: result.conversationCount, messageCount: result.messageCount })
+  }
 }
 
 export async function getDataRequests(request, response) {

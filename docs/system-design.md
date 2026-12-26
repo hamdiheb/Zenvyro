@@ -373,6 +373,7 @@ sequenceDiagram
 | server → client | `message:created` | `conversation:{id}` | `{conversationId, message}` |
 | server → client | `conversation:created` | `business:{id}` | `{conversation}` |
 | server → client | `conversation:updated` | `business:{id}` | `{conversation}` |
+| server → client | `conversation:deleted` | `business:{id}` | `{conversationId}`: the customer was deleted |
 
 ---
 

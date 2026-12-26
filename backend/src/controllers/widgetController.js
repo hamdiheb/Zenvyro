@@ -21,6 +21,8 @@ export function createWidgetController({ realtimePublisher }) {
         embedOrigin: request.validatedBody.embedOrigin,
         visitorName: request.validatedBody.visitorName,
         visitorEmail: request.validatedBody.visitorEmail,
+        userId: request.validatedBody.userId,
+        userHash: request.validatedBody.userHash,
         // Added by the website's rewrite (frontend/vercel.json), not by the widget. Checked in the service.
         visitorCountryCode: request.query.country,
       })

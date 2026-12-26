@@ -58,7 +58,7 @@ describe('POST /api/widget/sessions', () => {
       .send({ widgetKey, name: 'Visitor Ada', email: 'Ada@Example.com' })
 
     expect(response.status).toBe(201)
-    expect(response.body).toEqual({ sessionToken: expect.any(String), business: { name: 'Widget Shop' } })
+    expect(response.body).toEqual({ sessionToken: expect.any(String), business: { name: 'Widget Shop' }, isIdentityVerified: false })
     const counts = await pool.query(
       'SELECT (SELECT count(*)::int FROM customers) AS customers, (SELECT count(*)::int FROM conversations) AS conversations',
     )

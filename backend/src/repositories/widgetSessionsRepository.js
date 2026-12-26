@@ -4,14 +4,14 @@
 
 export async function insertWidgetSession(
   databaseExecutor,
-  { businessId, visitorName, visitorEmail, visitorCountryCode, tokenHash, durationSeconds },
+  { businessId, visitorName, visitorEmail, visitorCountryCode, tokenHash, durationSeconds, verifiedUserId = null },
 ) {
   const result = await databaseExecutor.query(
     `INSERT INTO widget_sessions
-       (business_id, visitor_name, visitor_email, visitor_country_code, token_hash, expires_at)
-     VALUES ($1, $2, $3, $4, $5, now() + make_interval(secs => $6))
+       (business_id, visitor_name, visitor_email, visitor_country_code, token_hash, expires_at, external_user_id, is_identity_verified)
+     VALUES ($1, $2, $3, $4, $5, now() + make_interval(secs => $6), $7, $7::text IS NOT NULL)
      RETURNING id`,
-    [businessId, visitorName, visitorEmail, visitorCountryCode, tokenHash, durationSeconds],
+    [businessId, visitorName, visitorEmail, visitorCountryCode, tokenHash, durationSeconds, verifiedUserId],
   )
   return result.rows[0]
 }
@@ -37,7 +37,7 @@ export async function findLiveWidgetSessionByTokenHash(databaseExecutor, tokenHa
 // Locks the session, so two first messages sent at the same moment create one conversation, not two.
 export async function lockWidgetSession(transactionClient, { businessId, widgetSessionId }) {
   const result = await transactionClient.query(
-    `SELECT id, customer_id, conversation_id, visitor_name, visitor_email, visitor_country_code
+    `SELECT id, customer_id, conversation_id, visitor_name, visitor_email, visitor_country_code, external_user_id, is_identity_verified
      FROM widget_sessions
      WHERE id = $1 AND business_id = $2
      FOR UPDATE`,

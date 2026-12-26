@@ -258,6 +258,18 @@ CREATE TABLE public.business_config_versions (
 );
 
 --
+-- Name: business_identity_secrets; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.business_identity_secrets (
+    business_id uuid NOT NULL,
+    secret text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    rotated_at timestamp with time zone,
+    CONSTRAINT business_identity_secrets_secret_check CHECK (((char_length(secret) >= 32) AND (char_length(secret) <= 128)))
+);
+
+--
 -- Name: business_rules; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -408,6 +420,7 @@ CREATE TABLE public.conversations (
     handoff_summary_at timestamp with time zone,
     csat_comment text,
     csat_rated_at timestamp with time zone,
+    is_customer_verified boolean DEFAULT false NOT NULL,
     CONSTRAINT conversations_channel_check CHECK ((channel = 'web_widget'::text)),
     CONSTRAINT conversations_csat_comment_check CHECK ((char_length(csat_comment) <= 1000)),
     CONSTRAINT conversations_csat_score_check CHECK (((csat_score >= 1) AND (csat_score <= 5))),
@@ -838,9 +851,13 @@ CREATE TABLE public.widget_sessions (
     visitor_name text,
     visitor_email text,
     visitor_country_code text,
+    external_user_id text,
+    is_identity_verified boolean DEFAULT false NOT NULL,
     CONSTRAINT widget_sessions_check CHECK ((expires_at > created_at)),
     CONSTRAINT widget_sessions_customer_with_conversation_check CHECK (((customer_id IS NULL) = (conversation_id IS NULL))),
+    CONSTRAINT widget_sessions_external_user_id_check CHECK (((char_length(external_user_id) >= 1) AND (char_length(external_user_id) <= 200))),
     CONSTRAINT widget_sessions_token_hash_check CHECK ((token_hash ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT widget_sessions_verified_has_id_check CHECK (((NOT is_identity_verified) OR (external_user_id IS NOT NULL))),
     CONSTRAINT widget_sessions_visitor_country_code_check CHECK ((visitor_country_code ~ '^[A-Z]{2}$'::text))
 );
 
@@ -949,6 +966,13 @@ ALTER TABLE ONLY public.business_config_versions
 
 ALTER TABLE ONLY public.business_config_versions
     ADD CONSTRAINT business_config_versions_pkey PRIMARY KEY (id);
+
+--
+-- Name: business_identity_secrets business_identity_secrets_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.business_identity_secrets
+    ADD CONSTRAINT business_identity_secrets_pkey PRIMARY KEY (business_id);
 
 --
 -- Name: business_rules business_rules_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -1717,6 +1741,13 @@ ALTER TABLE ONLY public.business_config_versions
     ADD CONSTRAINT business_config_versions_business_id_fkey FOREIGN KEY (business_id) REFERENCES public.businesses(id) ON DELETE CASCADE;
 
 --
+-- Name: business_identity_secrets business_identity_secrets_business_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.business_identity_secrets
+    ADD CONSTRAINT business_identity_secrets_business_id_fkey FOREIGN KEY (business_id) REFERENCES public.businesses(id) ON DELETE CASCADE;
+
+--
 -- Name: business_rules business_rules_business_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2110,6 +2141,12 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.business_ai_settings TO zenvyr
 
 GRANT SELECT ON TABLE public.business_config_versions TO zenvyro_mcp;
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.business_config_versions TO zenvyro_app;
+
+--
+-- Name: TABLE business_identity_secrets; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.business_identity_secrets TO zenvyro_app;
 
 --
 -- Name: TABLE business_rules; Type: ACL; Schema: public; Owner: -

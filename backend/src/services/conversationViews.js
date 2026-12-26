@@ -49,6 +49,9 @@ export function toPublicConversation(conversationRow) {
     csatScore: conversationRow.csat_score,
     csatComment: conversationRow.csat_comment,
     csatRatedAt: conversationRow.csat_rated_at,
+    // The website signed this customer's id when the chat started (#217). Only then is the id the customer's own.
+    isCustomerVerified: conversationRow.is_customer_verified,
+    customerExternalId: conversationRow.is_customer_verified ? conversationRow.customer_external_id : null,
     modeChangedAt: conversationRow.mode_changed_at,
     createdAt: conversationRow.created_at,
     updatedAt: conversationRow.updated_at,

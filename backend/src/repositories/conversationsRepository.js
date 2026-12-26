@@ -28,6 +28,8 @@ const SELECT_CONVERSATION_WITH_CUSTOMER = `
          conversations.csat_score,
          conversations.csat_comment,
          conversations.csat_rated_at,
+         conversations.is_customer_verified,
+         customers.external_id AS customer_external_id,
          conversations.created_at,
          conversations.updated_at,
          conversations.last_message_at::text AS sort_value,
@@ -65,12 +67,12 @@ const SELECT_CONVERSATION_WITH_CUSTOMER = `
 
 // A new conversation starts in the business's default mode (business_ai_settings, #40). A business that has
 // not saved settings yet starts in human mode, as before.
-export async function insertConversation(databaseExecutor, { businessId, customerId }) {
+export async function insertConversation(databaseExecutor, { businessId, customerId, isCustomerVerified = false }) {
   const result = await databaseExecutor.query(
-    `INSERT INTO conversations (business_id, customer_id, mode, last_message_at)
-     VALUES ($1, $2, COALESCE((SELECT default_mode FROM business_ai_settings WHERE business_id = $1), 'human'), now())
+    `INSERT INTO conversations (business_id, customer_id, mode, last_message_at, is_customer_verified)
+     VALUES ($1, $2, COALESCE((SELECT default_mode FROM business_ai_settings WHERE business_id = $1), 'human'), now(), $3)
      RETURNING id`,
-    [businessId, customerId],
+    [businessId, customerId, isCustomerVerified],
   )
   return result.rows[0]
 }
@@ -357,4 +359,16 @@ export async function countConversationsByStatus(databaseExecutor, { businessId 
     [businessId],
   )
   return result.rows
+}
+
+// Whether the conversation's customer was verified, with their id in the business's own system (#217).
+export async function findConversationVerifiedIdentity(databaseExecutor, { businessId, conversationId }) {
+  const result = await databaseExecutor.query(
+    `SELECT conversations.is_customer_verified, customers.external_id
+     FROM conversations
+     JOIN customers ON customers.id = conversations.customer_id AND customers.business_id = conversations.business_id
+     WHERE conversations.id = $1 AND conversations.business_id = $2`,
+    [conversationId, businessId],
+  )
+  return result.rows[0] ?? null
 }

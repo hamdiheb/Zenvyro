@@ -114,6 +114,15 @@ export const RATE_LIMIT_RULES = Object.freeze({
       countOnStatus: [403],
     },
   ],
+  // Making or replacing the identity secret (#217): a few times an hour per account is plenty.
+  identitySecret: [
+    {
+      name: 'identity-secret:user',
+      limit: 10,
+      windowMilliseconds: 60 * MINUTE,
+      key: (request) => request.authenticatedUser?.id,
+    },
+  ],
   // Account settings (#206): wrong current passwords per account, and change-of-email requests per account so
   // nobody floods an inbox. Confirming a link is limited per IP, like the other emailed links.
   changePassword: [

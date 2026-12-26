@@ -3,7 +3,7 @@ import { environmentConfig } from '../config/environmentConfig.js'
 import { ForbiddenError, NotFoundError, OperationFailedError, UnauthenticatedError, ValidationError } from '../shared/errors.js'
 import { findBusinessByWidgetKey } from '../repositories/businessesRepository.js'
 import { isEmbedOriginAllowed } from '../utils/widgetOrigins.js'
-import { insertCustomer } from '../repositories/customersRepository.js'
+import { insertCustomer, upsertCustomerByExternalId } from '../repositories/customersRepository.js'
 import {
   insertConversation,
   findConversationForBusiness,
@@ -24,6 +24,7 @@ import {
 } from '../repositories/widgetSessionsRepository.js'
 import { readPublicWidgetConfiguration, readWidgetSettings } from './widgetSettingsService.js'
 import { generateSessionToken, hashSessionToken } from './sessionTokenService.js'
+import { readVerifiedUserId } from './identityVerificationService.js'
 
 const INVALID_WIDGET_KEY_MESSAGE = 'The widget key is not valid.'
 const ORIGIN_NOT_ALLOWED_MESSAGE = 'This chat is not available on this website.'
@@ -69,6 +70,8 @@ export async function startWidgetSessionForWidgetKey({
   visitorName,
   visitorEmail,
   visitorCountryCode,
+  userId = null,
+  userHash = null,
 }) {
   const businessRow = await requireBusinessForWidget({ widgetKey, embedOrigin })
   // The form asks for these, but the form is only a page: the server holds the rule too (#208).
@@ -76,9 +79,12 @@ export async function startWidgetSessionForWidgetKey({
   if ((requireName && !visitorName) || (requireEmail && !visitorEmail)) {
     throw new ValidationError(`Please enter your ${requireName && !visitorName ? 'name' : 'email'} to start the chat.`)
   }
+  // A missing or wrong signature is not an error: the visitor chats as an unverified visitor (#217).
+  const verifiedUserId = await readVerifiedUserId({ businessId: businessRow.id, userId, userHash })
   const sessionToken = generateSessionToken()
   try {
     await insertWidgetSession(pool, {
+      verifiedUserId,
       businessId: businessRow.id,
       visitorName: visitorName ?? null,
       visitorEmail: visitorEmail ?? null,
@@ -89,7 +95,7 @@ export async function startWidgetSessionForWidgetKey({
   } catch (error) {
     throw new OperationFailedError(SESSION_NOT_STARTED_MESSAGE, { cause: error })
   }
-  return { sessionToken, business: { name: businessRow.name } }
+  return { sessionToken, business: { name: businessRow.name }, isIdentityVerified: verifiedUserId !== null }
 }
 
 // The conversation of a session, created now when this is the visitor's first message. Runs inside the message's
@@ -108,13 +114,21 @@ async function findOrCreateWidgetConversation(client, { widgetSession }) {
     return { customerId: lockedSessionRow.customer_id, conversationId: lockedSessionRow.conversation_id, isNew: false }
   }
 
-  const customerRow = await insertCustomer(client, {
+  // A verified visitor is the customer with their id, the same one in every chat. Their name and email only fill a
+  // new customer: what the website sends next to the id is not signed, so it never overwrites a known customer.
+  const customerValues = {
     businessId,
     name: lockedSessionRow.visitor_name ?? DEFAULT_VISITOR_NAME,
     email: lockedSessionRow.visitor_email,
-    externalId: null,
+  }
+  const customerRow = lockedSessionRow.is_identity_verified
+    ? await upsertCustomerByExternalId(client, { ...customerValues, externalId: lockedSessionRow.external_user_id })
+    : await insertCustomer(client, { ...customerValues, externalId: null })
+  const conversationRow = await insertConversation(client, {
+    businessId,
+    customerId: customerRow.id,
+    isCustomerVerified: lockedSessionRow.is_identity_verified,
   })
-  const conversationRow = await insertConversation(client, { businessId, customerId: customerRow.id })
   await updateConversationOrigin(client, {
     businessId,
     conversationId: conversationRow.id,

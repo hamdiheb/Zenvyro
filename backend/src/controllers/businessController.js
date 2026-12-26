@@ -1,5 +1,6 @@
 import { readWidgetSettings, updateWidgetSettings } from '../services/widgetSettingsService.js'
 import { createOrRotateIdentitySecret, getIdentityVerificationStatus, removeIdentitySecret } from '../services/identityVerificationService.js'
+import { connectShop, disconnectShop, getEcommerceStatus } from '../services/ecommerceService.js'
 import { getBusinessProfile, rotateWidgetKey, updateBusinessProfile } from '../services/businessService.js'
 
 export async function getBusiness(request, response) {
@@ -52,5 +53,24 @@ export async function createIdentitySecret(request, response) {
 
 export async function deleteIdentitySecret(request, response) {
   await removeIdentitySecret({ businessId: request.authenticatedUser.businessId, actorUserId: request.authenticatedUser.id })
+  response.status(204).end()
+}
+
+// The online shop connection (#218). The token goes in, and never comes back out.
+export async function getShopConnection(request, response) {
+  response.status(200).json({ shop: await getEcommerceStatus({ businessId: request.authenticatedUser.businessId }) })
+}
+
+export async function putShopConnection(request, response) {
+  const shop = await connectShop({
+    businessId: request.authenticatedUser.businessId,
+    actorUserId: request.authenticatedUser.id,
+    ...request.validatedBody,
+  })
+  response.status(200).json({ shop })
+}
+
+export async function deleteShopConnection(request, response) {
+  await disconnectShop({ businessId: request.authenticatedUser.businessId, actorUserId: request.authenticatedUser.id })
   response.status(204).end()
 }

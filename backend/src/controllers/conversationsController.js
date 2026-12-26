@@ -12,6 +12,7 @@ import {
   postStaffMessageToConversation,
   replaceConversationLabelsForBusiness,
 } from '../services/conversationsService.js'
+import { readStaffOrders } from '../services/ecommerceService.js'
 import { getUnreadCounts, markConversationRead } from '../services/conversationReadsService.js'
 
 // The publisher is passed to the services, which publish after their commit. Controllers never publish.
@@ -65,6 +66,15 @@ export function createConversationsController({ realtimePublisher }) {
         conversationId: request.params.conversationId,
       })
       response.status(200).json({ conversation })
+    },
+
+    // The shop orders of the conversation's verified customer (#218).
+    async getConversationOrders(request, response) {
+      const orders = await readStaffOrders({
+        businessId: request.authenticatedUser.businessId,
+        conversationId: request.params.conversationId,
+      })
+      response.status(200).json({ orders })
     },
 
     async updateConversation(request, response) {

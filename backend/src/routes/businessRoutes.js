@@ -15,10 +15,14 @@ import {
   scheduleWorkspaceDeletionHandler,
 } from '../controllers/dataRequestsController.js'
 import { getRetention, getRetentionPreview, putRetention } from '../controllers/retentionController.js'
+import { validateShopConnectionMiddleware } from '../middleware/validateShopConnectionMiddleware.js'
 import { validateWidgetAppearanceMiddleware } from '../middleware/validateWidgetAppearanceMiddleware.js'
 import {
   createIdentitySecret,
   deleteIdentitySecret,
+  deleteShopConnection,
+  getShopConnection,
+  putShopConnection,
   getBusiness,
   getIdentityVerification,
   getWidgetAppearance,
@@ -60,3 +64,7 @@ businessRoutes.delete('/deletion', ownerOnly, cancelWorkspaceDeletionHandler)
 businessRoutes.get('/retention', getRetention)
 businessRoutes.get('/retention/preview', validateRetentionPreviewMiddleware, getRetentionPreview)
 businessRoutes.put('/retention', ownerOnly, validateSetRetentionMiddleware, putRetention)
+// The online shop (#218): connect with an access token, see the state, disconnect.
+businessRoutes.get('/integrations/ecommerce', getShopConnection)
+businessRoutes.put('/integrations/ecommerce', rateLimit(RATE_LIMIT_RULES.connectShop), validateShopConnectionMiddleware, putShopConnection)
+businessRoutes.delete('/integrations/ecommerce', deleteShopConnection)

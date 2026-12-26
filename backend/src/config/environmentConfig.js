@@ -1,4 +1,5 @@
 import './loadProjectEnvironmentFile.js'
+import { parseEncryptionKey } from '../utils/secretBox.js'
 
 const databaseUrl = process.env.DATABASE_URL
 
@@ -99,6 +100,13 @@ function readDatabaseSsl() {
   throw new Error(`DATABASE_SSL must be true, no-verify or false, got "${value}".`)
 }
 
+// INTEGRATION_ENCRYPTION_KEY (#218): 32 random bytes in base64 (openssl rand -base64 32). Encrypts the access tokens of
+// connected shops. Unset means the shop connection is switched off; a wrong key stops the start, so it is noticed at once.
+function readIntegrationEncryptionKey() {
+  const value = process.env.INTEGRATION_ENCRYPTION_KEY?.trim()
+  return value ? parseEncryptionKey(value) : null
+}
+
 assertSafeProductionSettings()
 
 const isJobWorkerInProcess = process.env.JOB_WORKER_IN_PROCESS
@@ -106,6 +114,7 @@ const isJobWorkerInProcess = process.env.JOB_WORKER_IN_PROCESS
   : true
 
 export const environmentConfig = Object.freeze({
+  integrationEncryptionKey: readIntegrationEncryptionKey(),
   databaseUrl,
   // The connection pool (#178). See src/db/databasePool.js.
   databasePool: Object.freeze({

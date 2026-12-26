@@ -14,6 +14,7 @@ import {
   validateListDraftsMiddleware,
 } from '../middleware/validateMessageDraftMiddleware.js'
 import { validateInternalNoteMiddleware } from '../middleware/validateInternalNoteMiddleware.js'
+import { rateLimit, RATE_LIMIT_RULES } from '../rateLimiting/rateLimitMiddleware.js'
 import { createConversationsController } from '../controllers/conversationsController.js'
 import { createInternalNotesController } from '../controllers/internalNotesController.js'
 
@@ -40,6 +41,12 @@ export function createConversationsRoutes({ realtimePublisher, draftsController 
     controller.markConversationRead,
   )
   conversationsRoutes.get('/:conversationId', validateConversationIdMiddleware, controller.getConversation)
+  conversationsRoutes.get(
+    '/:conversationId/orders',
+    rateLimit(RATE_LIMIT_RULES.shopOrders),
+    validateConversationIdMiddleware,
+    controller.getConversationOrders,
+  )
   conversationsRoutes.patch(
     '/:conversationId',
     validateConversationIdMiddleware,

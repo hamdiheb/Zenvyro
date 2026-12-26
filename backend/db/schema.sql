@@ -300,6 +300,21 @@ CREATE TABLE public.business_identity_secrets (
 );
 
 --
+-- Name: business_integrations; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.business_integrations (
+    business_id uuid NOT NULL,
+    provider text NOT NULL,
+    shop_domain text NOT NULL,
+    encrypted_token text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT business_integrations_provider_check CHECK ((provider = 'shopify'::text)),
+    CONSTRAINT business_integrations_shop_domain_check CHECK (((char_length(shop_domain) >= 4) AND (char_length(shop_domain) <= 255)))
+);
+
+--
 -- Name: business_rules; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1007,6 +1022,13 @@ ALTER TABLE ONLY public.business_config_versions
 
 ALTER TABLE ONLY public.business_identity_secrets
     ADD CONSTRAINT business_identity_secrets_pkey PRIMARY KEY (business_id);
+
+--
+-- Name: business_integrations business_integrations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.business_integrations
+    ADD CONSTRAINT business_integrations_pkey PRIMARY KEY (business_id, provider);
 
 --
 -- Name: business_rules business_rules_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -1782,6 +1804,13 @@ ALTER TABLE ONLY public.business_identity_secrets
     ADD CONSTRAINT business_identity_secrets_business_id_fkey FOREIGN KEY (business_id) REFERENCES public.businesses(id) ON DELETE CASCADE;
 
 --
+-- Name: business_integrations business_integrations_business_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.business_integrations
+    ADD CONSTRAINT business_integrations_business_id_fkey FOREIGN KEY (business_id) REFERENCES public.businesses(id) ON DELETE CASCADE;
+
+--
 -- Name: business_rules business_rules_business_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2181,6 +2210,12 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.business_config_versions TO ze
 --
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.business_identity_secrets TO zenvyro_app;
+
+--
+-- Name: TABLE business_integrations; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.business_integrations TO zenvyro_app;
 
 --
 -- Name: TABLE business_rules; Type: ACL; Schema: public; Owner: -

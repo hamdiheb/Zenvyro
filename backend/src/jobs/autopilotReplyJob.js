@@ -26,6 +26,7 @@ import {
 } from '../services/conversationStateMachine.js'
 import { autopilotReplyJsonSchema, UNSPECIFIC_INTENTS } from '../autopilot/replySchema.js'
 import { AI_ERROR_CODES, AiProviderError } from '../ai/aiProviderError.js'
+import { readOrdersForAi } from '../services/ecommerceService.js'
 import { AUTOPILOT_REPLY_PROMPT_VERSION, buildReplyPromptMessages } from '../autopilot/buildReplyPrompt.js'
 import {
   decideAfterGeneration,
@@ -195,6 +196,8 @@ export function createAutopilotReplyQueue({
     const articles = await retrieveKnowledge({ businessId, customerText, language: conversationRow?.language ?? null })
     const retrievedArticleIds = articles.map((article) => article.id)
     const businessRow = await findBusinessById(pool, businessId)
+    // Only a customer the website verified (#217) has orders here; everyone else gets an empty list.
+    const customerOrders = await readOrdersForAi({ businessId, conversationId })
 
     let generation
     try {
@@ -205,6 +208,7 @@ export function createAutopilotReplyQueue({
           configSnapshot: configVersion.snapshot,
           articles,
           messageRows,
+          customerOrders,
           promptVersion: AUTOPILOT_REPLY_PROMPT_VERSION,
         }),
         jsonSchema: autopilotReplyJsonSchema,
@@ -261,7 +265,7 @@ export function createAutopilotReplyQueue({
         citedArticleIds: output.citedArticleIds,
         // Contact details written in the knowledge articles may be repeated to the customer.
         allowedContactTexts: articles.map((article) => article.body),
-        quotableTexts: articles.flatMap((article) => [article.title, article.body]),
+        quotableTexts: [...articles.flatMap((article) => [article.title, article.body]), ...(customerOrders.length > 0 ? [JSON.stringify(customerOrders)] : [])],
       },
     })
 

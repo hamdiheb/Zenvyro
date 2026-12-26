@@ -496,3 +496,15 @@ Two facts are recorded since migration 040, so older ranges have no rule counts 
 | `business.updated` (`details.fields`: the names, not the values), `business.widget_key_rotated`, `widget.settings_changed`, `ai.settings_changed` | Settings. What changed in the AI settings and rules is in the configuration history. |
 
 The event is written inside the transaction of the action, with `services/auditLogService.js` (`recordAuditEvent`): both exist or neither does. It holds ids and small facts only, never a name, an email, a key or a link. The table is append-only (an `UPDATE` is refused) and rows older than 2 years are deleted by the maintenance sweep, with the data request log. IP addresses are not stored. Data requests (exports, deletions, retention) have their own log, shown on the Data and privacy page.
+
+## Online shop orders (#218)
+
+A business connects its Shopify store with an Admin API access token (scope `read_orders`):
+`PUT /api/business/integrations/ecommerce` with `{ shopDomain, token }` (owners and admins; `GET` shows the state,
+`DELETE` disconnects). The token is checked against the shop, then stored encrypted (AES-256-GCM, key
+`INTEGRATION_ENCRYPTION_KEY`) and never returned. Without the key the feature is off.
+
+`GET /api/conversations/:id/orders` returns the latest orders of the conversation's customer, only when the chat was
+verified by the website (#217): the signed customer id must be the Shopify customer id. The same orders (no address,
+email or phone) are given to the autopilot as data (prompt `autopilotReply.v4`). Other shop platforms are one more
+adapter behind `src/integrations/ecommerce/ecommerceProvider.js`.

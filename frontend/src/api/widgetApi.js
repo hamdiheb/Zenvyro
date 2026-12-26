@@ -1,4 +1,4 @@
-import { requestJson } from './apiClient.js'
+import { buildQueryString, requestJson } from './apiClient.js'
 
 // Widget requests never send the staff cookie. The visitor proves who they are with the
 // widget session token in the Authorization header.
@@ -36,6 +36,14 @@ export function startWidgetSession({ widgetKey, name, email }) {
 
 export function getWidgetSession(widgetSessionToken) {
   return requestJson(`${WIDGET_BASE_PATH}/session`, {
+    credentials: 'omit',
+    headers: buildWidgetAuthorizationHeaders(widgetSessionToken),
+  })
+}
+
+// The messages after a sequence number, oldest first: { messages, nextAfterSequence } (#193).
+export function listWidgetMessagesAfterSequence(widgetSessionToken, afterSequence) {
+  return requestJson(`${WIDGET_BASE_PATH}/messages${buildQueryString({ afterSequence })}`, {
     credentials: 'omit',
     headers: buildWidgetAuthorizationHeaders(widgetSessionToken),
   })

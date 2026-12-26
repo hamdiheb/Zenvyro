@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { getConversation } from '../api/conversationsApi.js'
 
+const NOT_FOUND_STATUS_CODE = 404
 const EMPTY_CONVERSATION_STATE = { conversationId: null, conversation: null, errorMessage: '' }
 
 // Loads one conversation for the thread header and details pane. setConversation stores the
@@ -11,9 +12,19 @@ export function useConversation(conversationId) {
   const loadConversation = useCallback(async (requestedId) => {
     try {
       const conversationResponse = await getConversation(requestedId)
-      setConversationState({ conversationId: requestedId, conversation: conversationResponse.conversation, errorMessage: '' })
+      // The person may have opened another conversation meanwhile.
+      setConversationState((currentState) =>
+        currentState.conversationId === requestedId
+          ? { ...currentState, conversation: conversationResponse.conversation, errorMessage: '' }
+          : currentState,
+      )
     } catch (error) {
-      setConversationState({ ...EMPTY_CONVERSATION_STATE, conversationId: requestedId, errorMessage: error.message })
+      // Only a conversation that is gone leaves the screen. A failed request keeps what is shown.
+      setConversationState((currentState) =>
+        currentState.conversationId === requestedId && (!currentState.conversation || error.statusCode === NOT_FOUND_STATUS_CODE)
+          ? { ...currentState, conversation: null, errorMessage: error.message }
+          : currentState,
+      )
     }
   }, [])
 

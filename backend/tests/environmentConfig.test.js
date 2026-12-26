@@ -7,8 +7,8 @@ const CONFIG_URL = new URL('../src/config/environmentConfig.js', import.meta.url
 const BACKEND_DIRECTORY = fileURLToPath(new URL('..', import.meta.url))
 const PRINT_CONFIG_SCRIPT = `
   const { environmentConfig } = await import(${JSON.stringify(CONFIG_URL)})
-  const { isCookieSecure, isJobWorkerInProcess } = environmentConfig
-  console.log('CONFIG' + JSON.stringify({ isCookieSecure, isJobWorkerInProcess }))
+  const { isCookieSecure, isJobWorkerInProcess, isRealtimeShared } = environmentConfig
+  console.log('CONFIG' + JSON.stringify({ isCookieSecure, isJobWorkerInProcess, isRealtimeShared }))
 `
 
 // Every variable under test is always set ('' counts as unset), so the developer's own .env cannot change the result.
@@ -19,6 +19,7 @@ function loadConfig(variables) {
     NODE_ENV: '',
     COOKIE_INSECURE: '',
     JOB_WORKER_IN_PROCESS: '',
+    REALTIME_SHARED: '',
     CORS_ALLOWED_ORIGINS: 'https://app.example.com',
     ...variables,
   }
@@ -84,5 +85,16 @@ describe('environmentConfig security defaults (#151)', () => {
 
     expect(unset.config.isJobWorkerInProcess).toBe(true)
     expect(off.config.isJobWorkerInProcess).toBe(false)
+  })
+
+  it('shares live events between processes when the worker is separate, or when asked to (#179)', async () => {
+    const [single, separateWorker, severalApis] = await Promise.all([
+      loadConfig({}),
+      loadConfig({ JOB_WORKER_IN_PROCESS: 'false' }),
+      loadConfig({ REALTIME_SHARED: 'true' }),
+    ])
+    expect(single.config.isRealtimeShared).toBe(false)
+    expect(separateWorker.config.isRealtimeShared).toBe(true)
+    expect(severalApis.config.isRealtimeShared).toBe(true)
   })
 })

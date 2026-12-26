@@ -31,7 +31,7 @@ function buildParts({ jobStop = async () => {} } = {}) {
   const readiness = createReadiness()
   const jobWorker = { stop: async (options) => { calls.push(['jobs.stop', options]); await jobStop() } }
   const pool = { end: async () => { calls.push(['pool.end']) } }
-  const socketServer = { disconnectSockets: (close) => { calls.push(['sockets.disconnect', close]) } }
+  const socketServer = { local: { disconnectSockets: (close) => { calls.push(['sockets.disconnect', close]) } } }
   const exitCodes = []
   return { calls, readiness, jobWorker, pool, socketServer, exitCodes, exit: (code) => exitCodes.push(code) }
 }

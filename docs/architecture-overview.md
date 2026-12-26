@@ -30,7 +30,6 @@ flowchart LR
     end
 
     DB[("PostgreSQL")]
-    Geo["Geo-IP services<br/>ipwho.is + REST Countries"]
 
     Visitor --> Loader --> Widget
     Agent --> Inbox
@@ -40,7 +39,6 @@ flowchart LR
     Inbox <-. "live messages" .-> Live
     API --> DB
     Live --> DB
-    API -- "where is the visitor?" --> Geo
 ```
 
 ## 2. Inside the backend: layers

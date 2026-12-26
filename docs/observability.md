@@ -14,7 +14,7 @@ Postgres (db:5432) ─────────────> Alloy ────�
 ```
 
 - **Grafana Alloy** runs on the VM as the `alloy` service of `docker-compose.prod.yml` (profile `observability`), configured by [`observability/alloy/config.alloy`](../observability/alloy/config.alloy). The deploy starts it when `GRAFANA_CLOUD_API_TOKEN` is set in `.env`.
-- **Traces**: every HTTP request (Express route), every Postgres query (statement text without values) and outgoing HTTP calls (OpenRouter, geo lookups). Health checks are not traced; query strings are not recorded.
+- **Traces**: every HTTP request (Express route), every Postgres query (statement text without values) and outgoing HTTP calls (OpenRouter). Health checks are not traced; query strings are not recorded.
 - **Metrics**
   - HTTP: `http_server_request_duration_seconds` by route, method and status.
   - Node runtime: event loop delay and utilisation, heap, GC.

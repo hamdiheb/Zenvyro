@@ -453,14 +453,20 @@ CREATE TABLE internal_notes (
 CREATE INDEX internal_notes_conversation_idx ON internal_notes (conversation_id);
 
 -- Anonymous chat sessions for the embeddable customer widget (see db/migrations/002_widget_sessions.sql).
+-- The customer and the conversation are created by the visitor's first message (027_lazy_widget_conversations.sql).
 CREATE TABLE widget_sessions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   business_id uuid NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
-  customer_id uuid NOT NULL,
-  conversation_id uuid NOT NULL,
+  customer_id uuid,
+  conversation_id uuid,
   token_hash text NOT NULL UNIQUE CHECK (token_hash ~ '^[0-9a-f]{64}$'),
   created_at timestamptz NOT NULL DEFAULT now(),
   expires_at timestamptz NOT NULL,
+  visitor_name text,
+  visitor_email text,
+  visitor_country_code text CHECK (visitor_country_code ~ '^[A-Z]{2}$'),
+  CONSTRAINT widget_sessions_customer_with_conversation_check
+    CHECK ((customer_id IS NULL) = (conversation_id IS NULL)),
   CHECK (expires_at > created_at),
   CONSTRAINT widget_sessions_business_customer_fkey
     FOREIGN KEY (business_id, customer_id) REFERENCES customers (business_id, id) ON DELETE CASCADE,

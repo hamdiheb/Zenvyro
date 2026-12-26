@@ -49,8 +49,6 @@ flowchart LR
     DB[("PostgreSQL 16<br/>pg_trgm · full-text search")]
 
     subgraph External["External services"]
-        IPWHO["ipwho.is<br/>(geo-IP)"]
-        RC["REST Countries"]
         OR["OpenRouter<br/>(LLM)"]
         DJ["DummyJSON<br/>(orders, products)"]
     end
@@ -62,8 +60,6 @@ flowchart LR
     D -- "REST /api (cookie)" --> R
 
     REPO --> DB
-    GEO --> IPWHO
-    GEO --> RC
     AI -.-> OR
     VER -.-> OR
     AI -.-> DJ
@@ -105,10 +101,8 @@ sequenceDiagram
     actor V as Visitor
     participant Wg as Widget iframe
     participant API as Express API
-    participant Geo as Geo-origin service
     participant DB as PostgreSQL
     participant GW as Socket.IO gateway
-    participant Ag as Agent inbox
 
     Note over V: ▶ START: the visitor opens the store page
     V->>Wg: zenvyro-widget.js injects /widget?key=wk_…
@@ -122,18 +116,13 @@ sequenceDiagram
         Wg->>+API: POST /api/widget/sessions {widgetKey, name?, email?}
         API->>+DB: find business by widget_key (401 if unknown)
         DB-->>-API: business
-        API->>+Geo: lookup(request.ip), before the transaction
-        Geo-->>-API: origin (detected · unavailable · private_address)
-        API->>+DB: BEGIN, insert customer, conversation (origin_*), widget_session, COMMIT
-        DB-->>-API: rows created
-        API-->>-Wg: 201 {sessionToken, business, customer, conversation}
-        Note over Wg: Request ends. The token is saved in localStorage
-        API->>GW: publish conversation:created → business:{id}
-        GW-->>Ag: conversation:created {conversation}
-        Note over Ag: ■ END: the new conversation appears in the inbox
+        API->>+DB: insert widget_session (country code from the website's host, no IP address)
+        DB-->>-API: row created
+        API-->>-Wg: 201 {sessionToken, business}
+        Note over Wg: Request ends. The token is saved in localStorage.<br/>The inbox shows nothing until the first message (1d)
     end
     Wg->>GW: connect, auth {widgetSessionToken}
-    GW-->>Wg: joined conversation:{id}, live from now on
+    GW-->>Wg: live from now on, joined to the conversation once it exists
 ```
 
 ### 1d. Flow: the customer sends a message (Built)

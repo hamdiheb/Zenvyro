@@ -127,8 +127,6 @@ export const environmentConfig = Object.freeze({
   isCookieSecure: !isCookieInsecure,
   // Number of reverse proxies in front of the API. Decides which address counts as the client IP.
   trustProxyHopCount: Number(process.env.TRUST_PROXY_HOP_COUNT ?? 0),
-  geoIpLookupBaseUrl: (process.env.GEO_IP_LOOKUP_BASE_URL ?? '').replace(/\/+$/, ''),
-  restCountriesBaseUrl: (process.env.REST_COUNTRIES_BASE_URL ?? '').replace(/\/+$/, ''),
   // When true, the API process also runs the background job worker (Copilot reviews, autopilot replies), and
   // their results reach sockets live. Otherwise run `npm run worker`. Unset: true, whatever NODE_ENV is, so a
   // missing variable never leaves customers without replies. Production sets it in docker-compose.prod.yml.

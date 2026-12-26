@@ -23,6 +23,7 @@ import { Skeleton } from '../components/ui/Skeleton'
 import { TagInput } from '../components/ui/TagInput'
 import { TextInput } from '../components/ui/TextInput'
 import { IdentityVerificationCard } from './IdentityVerificationCard.jsx'
+import { ShopConnectionCard } from './ShopConnectionCard.jsx'
 import { WidgetAppearanceCard } from './WidgetAppearanceCard.jsx'
 import settingsStyles from './SettingsPage.module.css'
 import styles from './InstallWidgetPage.module.css'
@@ -162,6 +163,7 @@ function InstallWidgetContent({ onRenamed }) {
       <WidgetAppearanceCard />
 
       <IdentityVerificationCard />
+      <ShopConnectionCard />
 
       <PrivacyNoticeCard
         key={`privacy ${business.privacyNoticeUrl ?? ''}`}

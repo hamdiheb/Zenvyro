@@ -56,3 +56,17 @@ export function createIdentitySecret() {
 export function removeIdentitySecret() {
   return requestJson(`${BUSINESS_PATH}/identity-verification/secret`, { method: 'DELETE' })
 }
+
+// The online shop connection (#218). { shop: { isAvailable, isConnected, provider, shopDomain, connectedAt, updatedAt } }.
+// The access token is sent once and never comes back.
+export function getShopConnection() {
+  return requestJson(`${BUSINESS_PATH}/integrations/ecommerce`)
+}
+
+export function connectShop({ shopDomain, token }) {
+  return requestJson(`${BUSINESS_PATH}/integrations/ecommerce`, { method: 'PUT', body: { shopDomain, token } })
+}
+
+export function disconnectShop() {
+  return requestJson(`${BUSINESS_PATH}/integrations/ecommerce`, { method: 'DELETE' })
+}

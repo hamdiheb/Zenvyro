@@ -239,7 +239,7 @@ Both message routes (`POST /api/conversations/:conversationId/messages` and `POS
 
 Unique in the database per `(conversation_id, client_message_id)`. Migration `006_message_idempotency_keys.sql` also adds `messages.source_draft_revision_id` and `messages.ai_run_id` (each UNIQUE, no foreign key yet) for #42 and #44.
 - Each business also has one room, named `business:<businessId>`. Every staff socket joins it automatically on connect, with no join request. Visitor sockets never join it.
-- `conversation:created` is sent when a staff member creates a conversation (`POST /api/conversations`) or a visitor starts a chat (`POST /api/widget/sessions`).
+- `conversation:created` is sent when a staff member creates a conversation (`POST /api/conversations`) or a visitor sends their first message (`POST /api/widget/messages`).
 - `conversation:updated` is sent when a conversation's status, mode or assignee changes (`PATCH`, `takeover`, `hand-to-ai`), its labels change (`PUT .../labels`), or a staff or visitor message is saved. A visitor message can reopen a resolved conversation.
 - Both inbox events carry the full conversation object, the same shape as `GET /api/conversations/:conversationId`. The inbox list can replace or insert the row from the event, with no refetch.
 
@@ -260,15 +260,17 @@ Widget keys are `wk_` followed by 32 lowercase hex characters. For local develop
 
 | Method | Path | Auth | Success | Notes |
 |---|---|---|---|---|
-| POST | `/sessions` | `widgetKey` in body | 201 `{ sessionToken, business, customer, conversation }` | Creates the visitor customer, a conversation and a session token. `name` (default "Website visitor") and `email` are optional. Unknown key: 401. |
-| GET | `/session` | `Authorization: Bearer <sessionToken>` | 200 `{ business, conversation, messages }` | The visitor's conversation and newest 50 messages, oldest first. Only visitor-safe fields. |
-| POST | `/messages` | `Authorization: Bearer <sessionToken>` | 201 `{ message }`, 200 on a retry | Body `{ body, clientMessageId? }`, body 1 to 5000 characters. Saved as a `customer` message. A resolved conversation is reopened. See duplicate messages below. |
+| POST | `/sessions` | `widgetKey` in body | 201 `{ sessionToken, business }` | Creates only a session token: nothing appears in the inbox yet (#167). `name` and `email` are optional. Unknown key: 401. |
+| GET | `/session` | `Authorization: Bearer <sessionToken>` | 200 `{ business, conversation, messages }` | The visitor's conversation and newest 50 messages, oldest first. Only visitor-safe fields. Before the first message `conversation` is `null` and `messages` is empty. |
+| POST | `/messages` | `Authorization: Bearer <sessionToken>` | 201 `{ message }`, 200 on a retry | Body `{ body, clientMessageId? }`, body 1 to 5000 characters. Saved as a `customer` message. The first one creates the customer (default name "Website visitor") and the conversation, in the same transaction. A resolved conversation is reopened. See duplicate messages below. |
+
+Until the first message, the name and email are kept on the session only. When a session expires without a message, the `workspace_deletion` sweep deletes it with them.
 
 `business` is `{ name }`, the display name the widget shows in its header. No other business data is sent to visitors.
 
 ### Realtime for visitors
 
-A visitor connects to Socket.IO with `io(url, { auth: { widgetSessionToken } })`. The server places the socket in its own room `conversation:<conversationId>` on connect, so it receives `message:created` for its conversation. Joining any other conversation gets `Conversation not found.`
+A visitor connects to Socket.IO with `io(url, { auth: { widgetSessionToken } })`. The server places the socket in the visitor room of its conversation on connect, so it receives `message:created`. A socket that connects before the first message waits in `widget-session:<sessionId>` and is moved into the conversation when it is created. Joining any other conversation gets `Conversation not found.`
 
 A socket that sends a `widgetSessionToken` is always authenticated as a visitor, even when the browser also sends a staff `zenvyro_session` cookie (for example, a staff member testing the widget on `/demo-store` in the same browser). It never joins the business room.
 
@@ -278,7 +280,7 @@ A socket that sends a `widgetSessionToken` is always authenticated as a visitor,
 - `services/widgetSessionService.js`: start session, read conversation, post visitor message, token lookup
 - `middleware/requireWidgetSessionMiddleware.js`, `validateStartWidgetSessionMiddleware.js`
 - `repositories/widgetSessionsRepository.js`
-- `db/migrations/002_widget_sessions.sql` (also in `db/schema.sql`)
+- `db/migrations/002_widget_sessions.sql`, `027_lazy_widget_conversations.sql` (also in `db/schema.sql`)
 
 ## Conversation state machine (#43)
 
@@ -378,23 +380,23 @@ Live Socket.IO connections of a removed or re-roled user are not cut yet (#50). 
 
 ## Visitor origin (geo detection)
 
-When a website visitor starts a chat (`POST /api/widget/sessions`), the API works out where they are from their IP address. The result is stored once on the conversation and shown to agents as `origin` on every conversation object.
+Agents see the visitor's country as `origin` on every conversation object. It is stored once, when the visitor's first message creates the conversation.
 
-- **Lookup:** the IP goes to `GEO_IP_LOOKUP_BASE_URL` (ipwho.is by default) to get a two-letter country code.
-- **Enrichment:** the country code goes to `REST_COUNTRIES_BASE_URL` for the name, region, flag, languages and currencies.
-- **Client IP:** taken from the socket address, or from the forwarded address when `TRUST_PROXY_HOP_COUNT` is set (one hop behind a load balancer).
-- **Timeouts:** each call waits at most 3 seconds, and the lookup runs before the database transaction opens.
+- **Source:** the website's rewrite for `POST /api/widget/sessions` (`frontend/vercel.json`) adds `?country=ES`, taken from the country header its host sets. The API accepts only codes in `src/data/countries.js`, because anyone can send this value.
+- **Details:** name, region, languages and currencies come from the same file (Unicode CLDR). The flag address is built from the checked code on `https://flagcdn.com/`.
+- **Privacy:** no network call is made. The visitor's IP address is not stored and not sent to anyone.
+- **Local development:** there is no rewrite, so the status is `unavailable`. Add `?country=ES` to the request to try it.
 
 | `origin.status` | Meaning |
 |---|---|
-| `detected` | Country found. Name, region, flag, languages and currencies are filled when REST Countries answers. |
-| `private_address` | Loopback or private IP. Not looked up. |
-| `unavailable` | Lookup failed or the provider does not know the address. The chat still starts. |
-| `not_attempted` | Conversations created by staff (no visitor IP) keep this status. |
+| `detected` | Country known. |
+| `unavailable` | No country, or not a known one. The chat still starts. |
+| `not_attempted` | Conversations created by staff keep this status. |
+| `private_address` | Only on older conversations, from when the IP address was looked up. |
 
 `origin` shape: `{ status, countryCode, countryName, region, flagImageUrl, languages: [string], currencies: [{ code, name, symbol }], detectedAt }`. Visitors never see it.
 
-Layout: `services/geoOriginService.js`, stored with `repositories/conversationsRepository.js` (`updateConversationOrigin`). `GEO_IP_API_KEY` is not used by ipwho.is, which needs no key.
+Layout: `services/geoOriginService.js`, `data/countries.js`, stored with `repositories/conversationsRepository.js` (`updateConversationOrigin`).
 
 ## Background jobs (#37)
 

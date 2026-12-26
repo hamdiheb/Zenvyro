@@ -9,6 +9,12 @@ export function buildConversationVisitorRoomName(conversationId) {
   return `conversation:${conversationId}:visitor`
 }
 
+// One room per widget session. The visitor's sockets join it on connect, so they can be moved into the conversation
+// that their first message creates (#167).
+export function buildWidgetSessionRoomName(widgetSessionId) {
+  return `widget-session:${widgetSessionId}`
+}
+
 // One room per business. Every signed-in staff socket of that business joins it, so the inbox list
 // hears about new and changed conversations. Website visitors never join it.
 export function buildBusinessRoomName(businessId) {

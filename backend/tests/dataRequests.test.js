@@ -4,6 +4,7 @@ import { app } from './helpers/testApp.js'
 import { pool } from '../src/db/databasePool.js'
 import { TEST_PASSWORD, createBusinessWithStaff } from './helpers/staffTestHelper.js'
 import { prepareTestDatabase, clearTestDatabase, closeTestDatabase } from './helpers/databaseTestHelper.js'
+import { startVisitorConversation } from './helpers/widgetTestHelper.js'
 import { createWorkspaceDeletionQueue, WORKSPACE_DELETION_QUEUE_NAME } from '../src/jobs/workspaceDeletionJob.js'
 import { formatEuropeanDate, WORKSPACE_DELETION_WAIT_SECONDS } from '../src/services/dataRequestsService.js'
 
@@ -35,9 +36,12 @@ async function startWidgetSession(widgetKey, name = 'Visitor Ada') {
 // A customer with one conversation and a row in every table that hangs off it, linked the way the app links them:
 // a sent draft whose revision was reviewed by an AI run, and the staff message that came from that revision.
 async function createCustomerWithEverything(staff, name = 'Visitor Ada') {
-  const sessionResponse = await startWidgetSession(await readWidgetKey(staff.businessId), name)
-  expect(sessionResponse.status).toBe(201)
-  const sessionToken = sessionResponse.body.sessionToken
+  const { sessionToken } = await startVisitorConversation(app, {
+    widgetKey: await readWidgetKey(staff.businessId),
+    name,
+    email: 'ada@example.com',
+    body: 'Where is my order 1234?',
+  })
   const sessionRow = (
     await pool.query(
       'SELECT customer_id, conversation_id FROM widget_sessions WHERE token_hash = $1',
@@ -49,11 +53,6 @@ async function createCustomerWithEverything(staff, name = 'Visitor Ada') {
   const conversationId = sessionRow.conversation_id
   const agentId = staff.agent.userId
 
-  await pool.query(
-    `INSERT INTO messages (business_id, conversation_id, sender_type, sender_customer_id, body)
-     VALUES ($1, $2, 'customer', $3, 'Where is my order 1234?')`,
-    [businessId, conversationId, customerId],
-  )
   const aiRunId = (
     await pool.query(
       `INSERT INTO ai_runs (business_id, conversation_id, purpose, status, provider, model, prompt_version, request_payload)

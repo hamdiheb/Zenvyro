@@ -46,6 +46,10 @@ Each deploy saves a database dump in `backups/` on the VM. Dumps older than 30 d
 
 **Restoring a backup brings deleted data back.** After a restore, repeat every customer deletion and workspace deletion in `data_request_audit_log` made since the dump was taken.
 
+## Visitors who never write
+
+Opening the website chat creates no customer. The name and email from the chat form stay on the widget session until the first message moves them to a customer. If no message comes, the session is deleted with them when it expires, after 30 days.
+
 ## Not covered here
 
 - Logs and traces in Grafana Cloud never hold message text, names or emails (see `backend/src/observability/logger.js`); they expire with Grafana Cloud's retention.

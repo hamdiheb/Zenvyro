@@ -1,15 +1,17 @@
 // SQL for the widget_sessions table. The executor is either the pool or a transaction client.
 // Only token_hash (SHA-256 hex) is stored, never the raw token the widget keeps.
+// customer_id and conversation_id are NULL until the visitor's first message (#167).
 
 export async function insertWidgetSession(
   databaseExecutor,
-  { businessId, customerId, conversationId, tokenHash, durationSeconds },
+  { businessId, visitorName, visitorEmail, visitorCountryCode, tokenHash, durationSeconds },
 ) {
   const result = await databaseExecutor.query(
-    `INSERT INTO widget_sessions (business_id, customer_id, conversation_id, token_hash, expires_at)
-     VALUES ($1, $2, $3, $4, now() + make_interval(secs => $5))
+    `INSERT INTO widget_sessions
+       (business_id, visitor_name, visitor_email, visitor_country_code, token_hash, expires_at)
+     VALUES ($1, $2, $3, $4, $5, now() + make_interval(secs => $6))
      RETURNING id`,
-    [businessId, customerId, conversationId, tokenHash, durationSeconds],
+    [businessId, visitorName, visitorEmail, visitorCountryCode, tokenHash, durationSeconds],
   )
   return result.rows[0]
 }
@@ -30,4 +32,37 @@ export async function findLiveWidgetSessionByTokenHash(databaseExecutor, tokenHa
     [tokenHash],
   )
   return result.rows[0] ?? null
+}
+
+// Locks the session, so two first messages sent at the same moment create one conversation, not two.
+export async function lockWidgetSession(transactionClient, { businessId, widgetSessionId }) {
+  const result = await transactionClient.query(
+    `SELECT id, customer_id, conversation_id, visitor_name, visitor_email, visitor_country_code
+     FROM widget_sessions
+     WHERE id = $1 AND business_id = $2
+     FOR UPDATE`,
+    [widgetSessionId, businessId],
+  )
+  return result.rows[0] ?? null
+}
+
+// The name and email now live on the customer, so the session's copy is cleared.
+export async function linkWidgetSessionToConversation(
+  transactionClient,
+  { businessId, widgetSessionId, customerId, conversationId },
+) {
+  await transactionClient.query(
+    `UPDATE widget_sessions
+     SET customer_id = $3, conversation_id = $4, visitor_name = NULL, visitor_email = NULL
+     WHERE id = $1 AND business_id = $2`,
+    [widgetSessionId, businessId, customerId, conversationId],
+  )
+}
+
+// Visitors who opened the chat and never wrote: nothing else points to them, so their details go with the session.
+export async function deleteExpiredUnusedWidgetSessions(databaseExecutor) {
+  const result = await databaseExecutor.query(
+    `DELETE FROM widget_sessions WHERE conversation_id IS NULL AND expires_at <= now()`,
+  )
+  return result.rowCount
 }

@@ -1,5 +1,5 @@
 import { runInTransaction } from '../db/runInTransaction.js'
-import { ApplicationError } from '../utils/applicationError.js'
+import { ConflictError, DomainError, NotFoundError, OperationFailedError } from '../shared/errors.js'
 import { RESOLVED_CONVERSATION_STATUS } from '../utils/conversationValues.js'
 import {
   findConversationForBusiness,
@@ -78,7 +78,7 @@ export async function appendMessageInTransaction(
   // The lock stops a resolve or a second reply from changing the status between the check and the insert.
   const lockedConversationRow = await lockConversationForBusiness(transactionClient, { businessId, conversationId })
   if (!lockedConversationRow) {
-    throw new ApplicationError(404, CONVERSATION_NOT_FOUND_MESSAGE)
+    throw new NotFoundError(CONVERSATION_NOT_FOUND_MESSAGE)
   }
 
   // Checked under the lock, so two concurrent sends with the same id cannot both insert. Checked before the
@@ -92,7 +92,7 @@ export async function appendMessageInTransaction(
     })
     if (storedMessageRow) {
       if (!isSameMessage(storedMessageRow, { senderType, senderId, body })) {
-        throw new ApplicationError(409, CLIENT_MESSAGE_ID_REUSED_MESSAGE)
+        throw new ConflictError(CLIENT_MESSAGE_ID_REUSED_MESSAGE)
       }
       const conversationRow = await findConversationForBusiness(transactionClient, { businessId, conversationId })
       return {
@@ -105,15 +105,15 @@ export async function appendMessageInTransaction(
   }
 
   if (senderPolicy.isDraftRequired && !sourceDraftRevisionId) {
-    throw new ApplicationError(409, DRAFT_REQUIRED_MESSAGE)
+    throw new ConflictError(DRAFT_REQUIRED_MESSAGE)
   }
 
   if (senderPolicy.isAiModeRequired && lockedConversationRow.mode !== AI_MODE) {
-    throw new ApplicationError(409, AI_MODE_REQUIRED_MESSAGE)
+    throw new ConflictError(AI_MODE_REQUIRED_MESSAGE)
   }
 
   if (lockedConversationRow.status === RESOLVED_CONVERSATION_STATUS && senderPolicy.whenResolved === 'reject') {
-    throw new ApplicationError(409, CONVERSATION_RESOLVED_MESSAGE)
+    throw new ConflictError(CONVERSATION_RESOLVED_MESSAGE)
   }
 
   // State machine (#43): a customer message reopens a resolved conversation (in the business default mode) or a
@@ -168,17 +168,17 @@ export async function appendMessageInTransaction(
 
 // Runs a write in one transaction, then publishes the events it returns, but only after COMMIT.
 // The work function must return { events, ...result }. The caller gets the result without the events.
-// Errors that are not ApplicationErrors become a 500 with failureMessage, and the cause is kept for logging.
+// Unexpected errors become an OperationFailedError with failureMessage, and the cause is kept for logging.
 export async function runConversationCommand({ realtimePublisher, failureMessage }, work) {
   let committedResult
   try {
     committedResult = await runInTransaction(work)
   } catch (error) {
-    if (error instanceof ApplicationError) {
+    if (error instanceof DomainError) {
       throw error
     }
     // The error handler logs the cause with its stack and the request context.
-    throw new ApplicationError(500, failureMessage, { cause: error })
+    throw new OperationFailedError(failureMessage, { cause: error })
   }
 
   const { events, ...result } = committedResult

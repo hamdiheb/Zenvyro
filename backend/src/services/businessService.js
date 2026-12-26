@@ -1,5 +1,5 @@
 import { pool } from '../db/databasePool.js'
-import { ApplicationError } from '../utils/applicationError.js'
+import { NotFoundError } from '../shared/errors.js'
 import { createWidgetKey } from '../utils/widgetKeys.js'
 import {
   findBusinessProfile,
@@ -28,7 +28,7 @@ function toPublicBusiness(businessRow) {
 
 function requireBusinessRow(businessRow) {
   if (!businessRow) {
-    throw new ApplicationError(404, BUSINESS_NOT_FOUND_MESSAGE)
+    throw new NotFoundError(BUSINESS_NOT_FOUND_MESSAGE)
   }
   return toPublicBusiness(businessRow)
 }

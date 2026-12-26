@@ -1,4 +1,4 @@
-import { ApplicationError } from '../utils/applicationError.js'
+import { ValidationError } from '../shared/errors.js'
 import { readQueryText } from '../utils/inputValidation.js'
 import { readPageLimit } from '../utils/paginationCursor.js'
 import {
@@ -50,11 +50,11 @@ function uniqueTrimmedTags(tags) {
 export function validateCreateKnowledgeArticleMiddleware(request, _response, nextFunction) {
   const body = readBody(request)
   if (body.title === undefined || body.body === undefined) {
-    return nextFunction(new ApplicationError(400, 'title and body are required.'))
+    return nextFunction(new ValidationError('title and body are required.'))
   }
   const fieldError = findArticleFieldError(body)
   if (fieldError) {
-    return nextFunction(new ApplicationError(400, fieldError))
+    return nextFunction(new ValidationError(fieldError))
   }
   request.validatedBody = {
     title: body.title.trim(),
@@ -70,7 +70,7 @@ export function validateUpdateKnowledgeArticleMiddleware(request, _response, nex
   const body = readBody(request)
   const fieldError = findArticleFieldError(body)
   if (fieldError) {
-    return nextFunction(new ApplicationError(400, fieldError))
+    return nextFunction(new ValidationError(fieldError))
   }
   const changes = {}
   if (body.title !== undefined) changes.title = body.title.trim()
@@ -78,7 +78,7 @@ export function validateUpdateKnowledgeArticleMiddleware(request, _response, nex
   if (body.tags !== undefined) changes.tags = uniqueTrimmedTags(body.tags)
   if (body.language !== undefined) changes.language = body.language
   if (Object.keys(changes).length === 0) {
-    return nextFunction(new ApplicationError(400, 'Send at least one of: title, body, tags, language.'))
+    return nextFunction(new ValidationError('Send at least one of: title, body, tags, language.'))
   }
   request.validatedBody = changes
   return nextFunction()
@@ -90,10 +90,10 @@ export function validateListKnowledgeArticlesMiddleware(request, _response, next
     const searchText = readQueryText(request.query, 'q')
     const limitText = readQueryText(request.query, 'limit')
     if (searchText === null || limitText === null) {
-      return nextFunction(new ApplicationError(400, 'Each query parameter may appear only once.'))
+      return nextFunction(new ValidationError('Each query parameter may appear only once.'))
     }
     if (searchText !== undefined && searchText.length > ARTICLE_SEARCH_MAXIMUM_LENGTH) {
-      return nextFunction(new ApplicationError(400, `q must be at most ${ARTICLE_SEARCH_MAXIMUM_LENGTH} characters.`))
+      return nextFunction(new ValidationError(`q must be at most ${ARTICLE_SEARCH_MAXIMUM_LENGTH} characters.`))
     }
     request.validatedQuery = { searchText: searchText || null, limit: readPageLimit(limitText) }
     return nextFunction()

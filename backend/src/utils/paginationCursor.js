@@ -1,4 +1,4 @@
-import { ApplicationError } from './applicationError.js'
+import { ValidationError } from '../shared/errors.js'
 import { isValidUuid } from './inputValidation.js'
 
 export const DEFAULT_PAGE_LIMIT = 20
@@ -13,7 +13,7 @@ function parseCursorJson(encodedCursorText) {
   try {
     return JSON.parse(Buffer.from(encodedCursorText, 'base64url').toString('utf8'))
   } catch {
-    throw new ApplicationError(400, INVALID_CURSOR_MESSAGE)
+    throw new ValidationError(INVALID_CURSOR_MESSAGE)
   }
 }
 
@@ -34,7 +34,7 @@ export function decodePaginationCursor(encodedCursorText) {
     isValidUuid(parsedCursor.id)
 
   if (!isCursorShapeValid) {
-    throw new ApplicationError(400, INVALID_CURSOR_MESSAGE)
+    throw new ValidationError(INVALID_CURSOR_MESSAGE)
   }
   return { sortValue: parsedCursor.sortValue, id: parsedCursor.id }
 }
@@ -45,7 +45,7 @@ export function readPageLimit(limitText) {
     return DEFAULT_PAGE_LIMIT
   }
   if (!/^\d+$/.test(limitText) || Number(limitText) < 1) {
-    throw new ApplicationError(400, 'limit must be a positive whole number.')
+    throw new ValidationError('limit must be a positive whole number.')
   }
   return Math.min(Number(limitText), MAXIMUM_PAGE_LIMIT)
 }

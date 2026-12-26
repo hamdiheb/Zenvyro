@@ -1,4 +1,4 @@
-import { ApplicationError } from '../utils/applicationError.js'
+import { NotFoundError } from '../shared/errors.js'
 import { DEFAULT_AI_SETTINGS } from '../utils/businessConfigValues.js'
 import { STAFF_MANAGER_ROLES } from '../utils/userRoles.js'
 import { findConversationForBusiness, updateConversationState } from '../repositories/conversationsRepository.js'
@@ -146,6 +146,6 @@ export async function applyConversationTransition(
 
 export function assertConversationFound(lockedConversationRow) {
   if (!lockedConversationRow) {
-    throw new ApplicationError(404, 'Conversation not found.')
+    throw new NotFoundError('Conversation not found.')
   }
 }

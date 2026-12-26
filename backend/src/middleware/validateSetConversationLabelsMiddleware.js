@@ -1,4 +1,4 @@
-import { ApplicationError } from '../utils/applicationError.js'
+import { ValidationError } from '../shared/errors.js'
 import { isValidUuid } from '../utils/inputValidation.js'
 
 const MAXIMUM_LABELS_PER_CONVERSATION = 20
@@ -8,12 +8,12 @@ export function validateSetConversationLabelsMiddleware(request, _response, next
   const labelIds = request.body?.labelIds
   if (!Array.isArray(labelIds) || labelIds.length > MAXIMUM_LABELS_PER_CONVERSATION) {
     return nextFunction(
-      new ApplicationError(400, `labelIds must be an array of up to ${MAXIMUM_LABELS_PER_CONVERSATION} label ids.`),
+      new ValidationError(`labelIds must be an array of up to ${MAXIMUM_LABELS_PER_CONVERSATION} label ids.`),
     )
   }
   const uniqueLabelIds = [...new Set(labelIds)]
   if (!uniqueLabelIds.every((labelId) => typeof labelId === 'string' && isValidUuid(labelId))) {
-    return nextFunction(new ApplicationError(400, 'Every labelIds entry must be a valid id.'))
+    return nextFunction(new ValidationError('Every labelIds entry must be a valid id.'))
   }
 
   request.validatedBody = { labelIds: uniqueLabelIds }

@@ -487,7 +487,7 @@ describe('autopilot_reply job', () => {
       runInTransaction((client) =>
         appendMessageInTransaction(client, { businessId, conversationId, senderType: 'ai', senderId: null, body: 'Hi' }),
       ),
-    ).rejects.toMatchObject({ statusCode: 409 })
+    ).rejects.toMatchObject({ code: 'conflict' })
   })
 })
 

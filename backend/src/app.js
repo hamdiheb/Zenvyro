@@ -20,7 +20,7 @@ import { businessSettingsRoutes } from './routes/businessSettingsRoutes.js'
 import { businessConfigVersionsRoutes } from './routes/businessConfigVersionsRoutes.js'
 import { errorHandlerMiddleware } from './middleware/errorHandlerMiddleware.js'
 import { requestIdMiddleware, REQUEST_ID_HEADER_NAME } from './middleware/requestIdMiddleware.js'
-import { ApplicationError } from './utils/applicationError.js'
+import { NotFoundError } from './shared/errors.js'
 import { createHealthRoutes } from './routes/healthRoutes.js'
 import { createWebTelemetryRoutes } from './routes/webTelemetryRoutes.js'
 import { pool } from './db/databasePool.js'
@@ -90,7 +90,7 @@ export function createApp({ realtimePublisher, readiness }) {
   app.use('/api/telemetry', createWebTelemetryRoutes())
 
   app.use((_request, _response, nextFunction) => {
-    nextFunction(new ApplicationError(404, 'Route not found.'))
+    nextFunction(new NotFoundError('Route not found.'))
   })
 
   app.use(errorHandlerMiddleware)

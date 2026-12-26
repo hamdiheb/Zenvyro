@@ -1,4 +1,4 @@
-import { ApplicationError } from '../utils/applicationError.js'
+import { ValidationError } from '../shared/errors.js'
 import { isValidEmail, readBodyText } from '../utils/inputValidation.js'
 
 // Account settings (#206). Same limits as sign-up.
@@ -16,10 +16,10 @@ function isUsableCurrentPassword(password) {
 export function validateUpdateNameMiddleware(request, _response, nextFunction) {
   const name = readBodyText(request.body, 'name').trim()
   if (name.length === 0) {
-    return nextFunction(new ApplicationError(400, 'Name is required.'))
+    return nextFunction(new ValidationError('Name is required.'))
   }
   if (name.length > NAME_MAXIMUM_LENGTH) {
-    return nextFunction(new ApplicationError(400, 'Name must be at most 120 characters.'))
+    return nextFunction(new ValidationError('Name must be at most 120 characters.'))
   }
   request.validatedBody = { name }
   return nextFunction()
@@ -31,10 +31,10 @@ export function validateEmailChangeMiddleware(request, _response, nextFunction) 
   // Passwords are not trimmed: leading and trailing spaces are part of them.
   const password = readBodyText(request.body, 'password')
   if (!isValidEmail(newEmail)) {
-    return nextFunction(new ApplicationError(400, 'A valid email is required.'))
+    return nextFunction(new ValidationError('A valid email is required.'))
   }
   if (!isUsableCurrentPassword(password)) {
-    return nextFunction(new ApplicationError(400, 'Enter your current password to confirm.'))
+    return nextFunction(new ValidationError('Enter your current password to confirm.'))
   }
   request.validatedBody = { newEmail, password }
   return nextFunction()
@@ -45,13 +45,13 @@ export function validateChangePasswordMiddleware(request, _response, nextFunctio
   const currentPassword = readBodyText(request.body, 'currentPassword')
   const newPassword = readBodyText(request.body, 'newPassword')
   if (!isUsableCurrentPassword(currentPassword)) {
-    return nextFunction(new ApplicationError(400, 'Enter your current password.'))
+    return nextFunction(new ValidationError('Enter your current password.'))
   }
   if (newPassword.length < PASSWORD_MINIMUM_LENGTH) {
-    return nextFunction(new ApplicationError(400, 'Password must be at least 8 characters.'))
+    return nextFunction(new ValidationError('Password must be at least 8 characters.'))
   }
   if (newPassword.length > PASSWORD_MAXIMUM_LENGTH) {
-    return nextFunction(new ApplicationError(400, 'Password must be at most 72 characters.'))
+    return nextFunction(new ValidationError('Password must be at most 72 characters.'))
   }
   request.validatedBody = { currentPassword, newPassword }
   return nextFunction()
@@ -61,7 +61,7 @@ export function validateChangePasswordMiddleware(request, _response, nextFunctio
 export function validateEmailChangeTokenMiddleware(request, _response, nextFunction) {
   const token = readBodyText(request.body, 'token').trim()
   if (token.length === 0 || token.length > TOKEN_MAXIMUM_LENGTH) {
-    return nextFunction(new ApplicationError(400, 'A valid confirmation token is required.'))
+    return nextFunction(new ValidationError('A valid confirmation token is required.'))
   }
   request.validatedBody = { token }
   return nextFunction()

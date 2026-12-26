@@ -39,6 +39,9 @@ export function toPublicConversation(conversationRow) {
     resolvedAt: conversationRow.resolved_at,
     escalatedAt: conversationRow.escalated_at,
     escalationReason: conversationRow.escalation_reason,
+    // What the AI read in the customer's messages (#212): the intent, and the mood of the latest one. null without AI.
+    category: conversationRow.category,
+    sentiment: conversationRow.sentiment,
     modeChangedAt: conversationRow.mode_changed_at,
     createdAt: conversationRow.created_at,
     updatedAt: conversationRow.updated_at,

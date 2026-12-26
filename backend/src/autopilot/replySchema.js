@@ -12,6 +12,8 @@ export const REPLY_INTENTS = [
   'human_request',
   'other',
 ]
+// Intents that say little about the conversation: "thanks!" must not replace what the customer came for (#212).
+export const UNSPECIFIC_INTENTS = ['greeting', 'other']
 export const REPLY_SENTIMENTS = ['neutral', 'positive', 'negative']
 export const REPLY_MAXIMUM_LENGTH = 1_500
 

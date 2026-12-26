@@ -117,7 +117,8 @@ export function createRuleEnforcement({
           { role: 'user', content: userContent },
         ],
         jsonSchema: ruleReviewJsonSchema,
-        modelTier: 'review',
+        task: 'review',
+        modelTier: settings.modelTier,
         signal,
         audit: {
           businessId,

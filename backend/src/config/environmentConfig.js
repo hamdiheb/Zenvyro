@@ -39,9 +39,20 @@ function parseModelList(value, fallbackModel) {
   return models.length > 0 ? models : fallbackModel ? [fallbackModel] : []
 }
 
-// OPENROUTER_MODEL stays as the single default model for every tier. AI_MODELS_<TIER> is a comma separated
-// fallback chain: the first model is tried first. Free ':free' models are for development and CI only.
+// OPENROUTER_MODEL is the default model for every task. AI_MODELS_<TASK> is a comma separated fallback chain: the
+// first model is tried first. Free ':free' models are for development and CI only.
 const defaultModel = process.env.OPENROUTER_MODEL?.trim()
+
+// The chain of a task for each value of the business setting "model tier" (#214). AI_MODELS_<TASK> is standard;
+// AI_MODELS_<TASK>_ECONOMY and AI_MODELS_<TASK>_PREMIUM are optional and use the standard chain when empty.
+function readModelsByTier(taskName) {
+  const standard = parseModelList(process.env[`AI_MODELS_${taskName}`], defaultModel || `mock-${taskName.toLowerCase()}`)
+  const readTier = (tierName) => {
+    const models = parseModelList(process.env[`AI_MODELS_${taskName}_${tierName}`])
+    return models.length > 0 ? models : standard
+  }
+  return Object.freeze({ economy: readTier('ECONOMY'), standard, premium: readTier('PREMIUM') })
+}
 
 function readPositiveInteger(name, fallback) {
   const rawValue = process.env[name]
@@ -147,12 +158,12 @@ export const environmentConfig = Object.freeze({
     provider: process.env.AI_PROVIDER === 'openrouter' ? 'openrouter' : 'mock',
     openRouterApiKey: process.env.OPENROUTER_API_KEY ?? '',
     openRouterBaseUrl: (process.env.OPENROUTER_BASE_URL ?? 'https://openrouter.ai/api/v1').replace(/\/+$/, ''),
-    modelsByTier: Object.freeze({
-      review: parseModelList(process.env.AI_MODELS_REVIEW, defaultModel ?? 'mock-review'),
-      reply: parseModelList(process.env.AI_MODELS_REPLY, defaultModel ?? 'mock-reply'),
-      summary: parseModelList(process.env.AI_MODELS_SUMMARY, defaultModel ?? 'mock-summary'),
+    modelsByTask: Object.freeze({
+      review: readModelsByTier('REVIEW'),
+      reply: readModelsByTier('REPLY'),
+      summary: readModelsByTier('SUMMARY'),
     }),
-    timeoutInMillisecondsByTier: Object.freeze({ review: 12000, reply: 15000, summary: 15000 }),
+    timeoutInMillisecondsByTask: Object.freeze({ review: 12000, reply: 15000, summary: 15000 }),
     retry: Object.freeze({ maximumAttemptCount: 3, baseDelayInMilliseconds: 500, maximumDelayInMilliseconds: 10000 }),
     circuitBreaker: Object.freeze({ failureThreshold: 5, cooldownInMilliseconds: 30000 }),
     // Spend limits (#146), in tokens (input + output) and calls. Starting values to tune against real usage;

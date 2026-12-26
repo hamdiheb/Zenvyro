@@ -42,7 +42,7 @@ Rows keep their database column names. `business_id` is left out. The file goes 
 
 ## Backups
 
-Each deploy saves a database dump in `backups/` on the VM. Dumps older than 30 days are deleted by the deploy and by the `backup-pruner` service (every 6 hours), so deleted data is gone from backups within 30 days.
+Each deploy saves a database dump in `backups/` on the VM. Dumps older than 30 days are deleted by the deploy and by the `backup-pruner` service (every 6 hours), so deleted data is gone from these dumps within 30 days. The daily disk snapshots are deleted after 14 days. See [backups.md](backups.md).
 
 **Restoring a backup brings deleted data back.** After a restore, repeat every customer deletion and workspace deletion in `data_request_audit_log` made since the dump was taken.
 

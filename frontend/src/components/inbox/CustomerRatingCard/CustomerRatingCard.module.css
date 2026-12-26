@@ -1,0 +1,30 @@
+.score {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-medium);
+}
+
+.stars {
+  display: inline-flex;
+  color: var(--color-warning-text);
+}
+
+.isFilled {
+  fill: currentColor;
+}
+
+.comment {
+  margin-top: var(--space-2);
+  font-size: var(--font-size-small);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.time {
+  display: block;
+  margin-top: var(--space-1);
+  font-size: var(--font-size-caption);
+  color: var(--color-text-subtle);
+}

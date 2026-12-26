@@ -39,7 +39,7 @@ export function OverviewPage() {
   const canDismiss = isStaffManager(currentUser)
   const [isDismissed, setIsDismissed] = useState(readDismissed)
   const onboardingProgress = useOnboardingProgress()
-  const { counts, escalatedConversations, isLoading: isLoadingCounts } = useConversationCounts()
+  const { counts, rating, escalatedConversations, isLoading: isLoadingCounts } = useConversationCounts()
   const navigate = useNavigate()
 
   const steps = CHECKLIST_STEPS.map((step) => ({ ...step, isDone: onboardingProgress.steps[step.key] ?? null }))
@@ -70,7 +70,7 @@ export function OverviewPage() {
           isLoading={isLoadingCounts}
           onSelect={(conversationId) => navigate(`/agent/conversations/${conversationId}`)}
         />
-        <ConversationCountCards cards={countCards} />
+        <ConversationCountCards cards={countCards} rating={rating} />
         {showChecklist && <OnboardingChecklist steps={steps} onDismiss={canDismiss ? dismissChecklist : null} />}
       </div>
     </StaffPage>

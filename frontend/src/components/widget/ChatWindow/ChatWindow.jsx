@@ -3,6 +3,7 @@ import { ReconnectingBanner } from '../../ui/ReconnectingBanner'
 import { Spinner } from '../../ui/Spinner'
 import { ChatComposer } from '../ChatComposer'
 import { ChatMessageList } from '../ChatMessageList'
+import { ChatRatingPrompt } from '../ChatRatingPrompt'
 import { ChatWindowHeader } from '../ChatWindowHeader'
 import { PreChatForm } from '../PreChatForm'
 import styles from './ChatWindow.module.css'
@@ -48,6 +49,12 @@ export function ChatWindow({ widgetKey, businessName, chat, onMinimize, isFullSc
         {chat.errorMessage && (
           <p className={styles.errorMessage} role="alert">
             {chat.errorMessage}
+          </p>
+        )}
+        {chat.isResolved && !chat.isRated && <ChatRatingPrompt onRate={chat.rateChat} />}
+        {chat.isResolved && chat.isRated && (
+          <p className={styles.ratingThanks} role="status">
+            Thank you for your rating.
           </p>
         )}
         <ChatComposer onSend={chat.sendMessage} />

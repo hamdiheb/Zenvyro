@@ -65,3 +65,13 @@ export function postWidgetMessage(widgetSessionToken, messageBody, clientMessage
     body: clientMessageId ? { body: messageBody, clientMessageId } : { body: messageBody },
   })
 }
+
+// The visitor's rating of a resolved conversation (#216). Returns { conversation: { status, isRated } }.
+export function rateWidgetConversation(widgetSessionToken, { score, comment }) {
+  return requestJson(`${WIDGET_BASE_PATH}/rating`, {
+    method: 'POST',
+    credentials: 'omit',
+    headers: buildWidgetAuthorizationHeaders(widgetSessionToken),
+    body: { score, comment },
+  })
+}

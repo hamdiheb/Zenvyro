@@ -5,6 +5,7 @@ import { AiSignalsCard } from '../AiSignalsCard'
 import { ConversationActionsCard } from '../ConversationActionsCard'
 import { ConversationActivityCard } from '../ConversationActivityCard'
 import { CustomerOriginCard } from '../CustomerOriginCard'
+import { CustomerRatingCard } from '../CustomerRatingCard'
 import { CustomerDataCard } from '../CustomerDataCard'
 import styles from './ConversationDetailsPane.module.css'
 
@@ -29,6 +30,11 @@ export function ConversationDetailsPane({
       </div>
       <div className={styles.cards}>
         <ConversationActionsCard conversation={conversation} nameFor={nameFor} {...actionsCardProperties} />
+        <CustomerRatingCard
+          score={conversation.csatScore}
+          comment={conversation.csatComment}
+          ratedAt={conversation.csatRatedAt}
+        />
         <AiSignalsCard category={conversation.category} sentiment={conversation.sentiment} />
         <CustomerOriginCard origin={conversation.origin} />
         <ConversationActivityCard

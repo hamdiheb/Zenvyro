@@ -1,6 +1,6 @@
 import express from 'express'
 import request from 'supertest'
-import { createWebTelemetryRoutes, sanitizeWebTelemetryPayload } from '../src/routes/webTelemetryRoutes.js'
+import { createWebTelemetryRoutes, sanitizeWebTelemetryPayload } from '../../src/routes/webTelemetryRoutes.js'
 
 function buildApp(options) {
   const app = express()

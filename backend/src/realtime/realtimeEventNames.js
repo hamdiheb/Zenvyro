@@ -8,6 +8,8 @@ export const MESSAGE_CREATED_EVENT = 'message:created'
 export const NOTE_CREATED_EVENT = 'note:created'
 export const CONVERSATION_CREATED_EVENT = 'conversation:created'
 export const CONVERSATION_UPDATED_EVENT = 'conversation:updated'
+// The visitor's side of conversation:updated (#216), to the visitor room: { conversationId, status, isRated }, no more.
+export const VISITOR_CONVERSATION_STATE_EVENT = 'conversation:state'
 // The conversation and its customer are gone (#193). Sent to the business's room, with the id only.
 export const CONVERSATION_DELETED_EVENT = 'conversation:deleted'
 // Sent to one staff member's user room when the review of their draft revision is stored (#42).

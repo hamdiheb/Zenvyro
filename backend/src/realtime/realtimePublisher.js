@@ -15,7 +15,9 @@ import {
   DRAFT_REVIEW_COMPLETED_EVENT,
   DRAFT_REVIEW_FAILED_EVENT,
   CONVERSATION_AI_TYPING_EVENT,
+  VISITOR_CONVERSATION_STATE_EVENT,
 } from './realtimeEventNames.js'
+import { toVisitorConversationState } from '../services/conversationViews.js'
 import { toStaffMessage, toVisitorMessage } from '../services/messageViews.js'
 import { logger } from '../observability/logger.js'
 
@@ -79,6 +81,13 @@ function publishSocketEvent(socketServer, event) {
       socketServer
         .to(buildBusinessRoomName(event.businessId))
         .emit(CONVERSATION_UPDATED_EVENT, { conversation: event.conversation })
+      // The visitor only learns whether the chat is resolved and rated, never who is assigned or why.
+      socketServer
+        .to(buildConversationVisitorRoomName(event.conversation.id))
+        .emit(VISITOR_CONVERSATION_STATE_EVENT, {
+          conversationId: event.conversation.id,
+          ...toVisitorConversationState(event.conversation),
+        })
       return
     case 'conversation.deleted':
       socketServer

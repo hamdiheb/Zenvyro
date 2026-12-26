@@ -45,8 +45,19 @@ export function toPublicConversation(conversationRow) {
     // The AI's note for the agent who takes over (#213). null when there is none, or not yet.
     handoffSummary: conversationRow.handoff_summary,
     handoffSummaryAt: conversationRow.handoff_summary_at,
+    // The visitor's latest rating (#216). csatScore is null until they rate.
+    csatScore: conversationRow.csat_score,
+    csatComment: conversationRow.csat_comment,
+    csatRatedAt: conversationRow.csat_rated_at,
     modeChangedAt: conversationRow.mode_changed_at,
     createdAt: conversationRow.created_at,
     updatedAt: conversationRow.updated_at,
   }
+}
+
+// All that a visitor learns about the state of their conversation (#216), from its public shape. isRated: this
+// resolution has its rating, so the chat does not ask again.
+export function toVisitorConversationState(conversation) {
+  const { status, resolvedAt, csatRatedAt } = conversation
+  return { status, isRated: Boolean(resolvedAt && csatRatedAt) && new Date(csatRatedAt) >= new Date(resolvedAt) }
 }

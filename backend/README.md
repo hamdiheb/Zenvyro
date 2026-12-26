@@ -269,6 +269,7 @@ Widget keys are `wk_` followed by 32 lowercase hex characters. For local develop
 | POST | `/sessions` | `widgetKey` in body | 201 `{ sessionToken, business }` | Creates only a session token: nothing appears in the inbox yet (#167). `name` and `email` are optional. Unknown key: 401. |
 | GET | `/session` | `Authorization: Bearer <sessionToken>` | 200 `{ business, conversation, messages }` | The visitor's conversation and newest 50 messages, oldest first. Only visitor-safe fields. Before the first message `conversation` is `null` and `messages` is empty. |
 | POST | `/messages` | `Authorization: Bearer <sessionToken>` | 201 `{ message }`, 200 on a retry | Body `{ body, clientMessageId? }`, body 1 to 5000 characters. Saved as a `customer` message. The first one creates the customer (default name "Website visitor") and the conversation, in the same transaction. A resolved conversation is reopened. See duplicate messages below. |
+| POST | `/rating` | `Authorization: Bearer <sessionToken>` | 200 `{ conversation: { status, isRated } }` | Body `{ score, comment? }`, score 1 to 5, comment at most 1000 characters (#216). Only while the conversation is resolved, and once each time it is resolved: otherwise 409. |
 
 Until the first message, the name and email are kept on the session only. When a session expires without a message, the `workspace_deletion` sweep deletes it with them.
 
@@ -276,7 +277,7 @@ Until the first message, the name and email are kept on the session only. When a
 
 ### Realtime for visitors
 
-A visitor connects to Socket.IO with `io(url, { auth: { widgetSessionToken } })`. The server places the socket in the visitor room of its conversation on connect, so it receives `message:created`. A socket that connects before the first message waits in `widget-session:<sessionId>` and is moved into the conversation when it is created. Joining any other conversation gets `Conversation not found.`
+A visitor connects to Socket.IO with `io(url, { auth: { widgetSessionToken } })`. The server places the socket in the visitor room of its conversation on connect, so it receives `message:created`. A socket that connects before the first message waits in `widget-session:<sessionId>` and is moved into the conversation when it is created. Joining any other conversation gets `Conversation not found.` When the conversation changes it also gets `conversation:state` `{ conversationId, status, isRated }`, so the chat can ask for a rating when it is resolved (#216).
 
 A socket that sends a `widgetSessionToken` is always authenticated as a visitor, even when the browser also sends a staff `zenvyro_session` cookie (for example, a staff member testing the widget on `/demo-store` in the same browser). It never joins the business room.
 

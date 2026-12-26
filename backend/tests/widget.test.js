@@ -193,6 +193,7 @@ describe('GET /api/widget/session', () => {
     expect(response.body.conversation).toEqual({
       id: conversation.id,
       status: 'open',
+      isRated: false,
       createdAt: expect.any(String),
     })
     expect(response.body.messages).toHaveLength(2)

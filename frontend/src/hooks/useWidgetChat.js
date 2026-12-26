@@ -4,9 +4,10 @@ import {
   getWidgetSession,
   listWidgetMessagesAfterSequence,
   postWidgetMessage,
+  rateWidgetConversation,
   startWidgetSession,
 } from '../api/widgetApi.js'
-import { CONVERSATION_AI_TYPING_EVENT, MESSAGE_CREATED_EVENT } from './realtimeEventNames.js'
+import { CONVERSATION_AI_TYPING_EVENT, MESSAGE_CREATED_EVENT, VISITOR_CONVERSATION_STATE_EVENT } from './realtimeEventNames.js'
 import { fetchMissedMessages } from './messageCatchUp.js'
 import { mergeMessagesById } from './messageListUpdates.js'
 import { usePendingClientMessageId } from './usePendingClientMessageId.js'
@@ -51,6 +52,8 @@ export function useWidgetChat(widgetKey) {
   const [sessionToken, setSessionToken] = useState(() => (isWidgetKeyValid ? readStoredSessionToken(widgetKey) : null))
   const [loadedToken, setLoadedToken] = useState(null)
   const [messages, setMessages] = useState([])
+  // { status, isRated } of the conversation, null before the first message (#216).
+  const [conversationState, setConversationState] = useState(null)
   const [sessionBusinessName, setSessionBusinessName] = useState('')
   const [errorMessage, setErrorMessage] = useState('')
   const [isStarting, setIsStarting] = useState(false)
@@ -68,6 +71,7 @@ export function useWidgetChat(widgetKey) {
       setSessionToken(null)
       setLoadedToken(null)
       setMessages([])
+      setConversationState(null)
       setErrorMessage(endMessage || '')
     },
     [widgetKey],
@@ -83,6 +87,7 @@ export function useWidgetChat(widgetKey) {
       .then((sessionResponse) => {
         if (!isCancelled) {
           setMessages(sessionResponse.messages)
+          setConversationState(sessionResponse.conversation)
           setSessionBusinessName(sessionResponse.business?.name || '')
           setLoadedToken(sessionToken)
         }
@@ -134,7 +139,19 @@ export function useWidgetChat(widgetKey) {
         }
       }
     }
-    visitorSocket.on('connect', catchUp)
+    let hasConnectedBefore = false
+    visitorSocket.on('connect', () => {
+      catchUp()
+      // The conversation may have been resolved while the visitor was away.
+      if (hasConnectedBefore) {
+        getWidgetSession(loadedToken).then(
+          (sessionResponse) => !isClosed && setConversationState(sessionResponse.conversation),
+          () => {},
+        )
+      }
+      hasConnectedBefore = true
+    })
+    visitorSocket.on(VISITOR_CONVERSATION_STATE_EVENT, ({ status, isRated }) => setConversationState({ status, isRated }))
     // Socket.IO reconnects by itself after a network problem, but not after the server closed the socket (every
     // deploy does) or refused it.
     visitorSocket.on('disconnect', (reason) => {
@@ -218,6 +235,25 @@ export function useWidgetChat(widgetKey) {
     [loadedToken, endSession, pendingClientMessageId],
   )
 
+  const rateChat = useCallback(
+    async (rating) => {
+      try {
+        const rateResponse = await rateWidgetConversation(loadedToken, rating)
+        setConversationState(rateResponse.conversation)
+        setErrorMessage('')
+        return true
+      } catch (error) {
+        if (error.statusCode === UNAUTHORIZED_STATUS_CODE) {
+          endSession('Your chat session has ended. Start a new chat.')
+        } else {
+          setErrorMessage(error.message)
+        }
+        return false
+      }
+    },
+    [loadedToken, endSession],
+  )
+
   let phase = 'pre-chat'
   if (!isWidgetKeyValid) {
     phase = 'invalid-key'
@@ -238,5 +274,8 @@ export function useWidgetChat(widgetKey) {
     isStarting,
     startChat,
     sendMessage,
+    isResolved: conversationState?.status === 'resolved',
+    isRated: Boolean(conversationState?.isRated),
+    rateChat,
   }
 }

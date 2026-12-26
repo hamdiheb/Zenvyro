@@ -6,7 +6,7 @@ export function listConversations({ view, status, cursor, limit, signal }) {
   return requestJson(`${CONVERSATIONS_BASE_PATH}${buildQueryString({ view, status, cursor, limit })}`, { signal })
 }
 
-// { counts: { open, pending, resolved, escalated } } for the whole business.
+// { counts: { open, pending, resolved, escalated }, rating: { averageScore, ratingCount, days } } for the whole business.
 export function countConversations() {
   return requestJson(`${CONVERSATIONS_BASE_PATH}/counts`)
 }

@@ -2,7 +2,11 @@ import { Router } from 'express'
 import { requireSessionMiddleware } from '../middleware/requireSessionMiddleware.js'
 import { requireRoleMiddleware } from '../middleware/requireRoleMiddleware.js'
 import { validateUpdateBusinessMiddleware } from '../middleware/validateUpdateBusinessMiddleware.js'
-import { validateScheduleWorkspaceDeletionMiddleware } from '../middleware/validateDataRequestMiddleware.js'
+import {
+  validateRetentionPreviewMiddleware,
+  validateScheduleWorkspaceDeletionMiddleware,
+  validateSetRetentionMiddleware,
+} from '../middleware/validateDataRequestMiddleware.js'
 import { rateLimit, RATE_LIMIT_RULES } from '../rateLimiting/rateLimitMiddleware.js'
 import { OWNER_ROLE, STAFF_MANAGER_ROLES } from '../utils/userRoles.js'
 import {
@@ -10,6 +14,7 @@ import {
   getWorkspaceDeletion,
   scheduleWorkspaceDeletionHandler,
 } from '../controllers/dataRequestsController.js'
+import { getRetention, getRetentionPreview, putRetention } from '../controllers/retentionController.js'
 import { getBusiness, updateBusiness, rotateBusinessWidgetKey } from '../controllers/businessController.js'
 
 // Mounted at /api/business in app.js: the caller's own business (#199). Owners and admins only.
@@ -32,3 +37,8 @@ businessRoutes.post(
   scheduleWorkspaceDeletionHandler,
 )
 businessRoutes.delete('/deletion', ownerOnly, cancelWorkspaceDeletionHandler)
+
+// How long resolved conversations are kept (#210). A shorter time deletes data, so only the owner changes it.
+businessRoutes.get('/retention', getRetention)
+businessRoutes.get('/retention/preview', validateRetentionPreviewMiddleware, getRetentionPreview)
+businessRoutes.put('/retention', ownerOnly, validateSetRetentionMiddleware, putRetention)

@@ -6,7 +6,6 @@ import { isValidUuid } from '../utils/inputValidation.js'
 import { logger as applicationLogger } from '../observability/logger.js'
 import { DATA_REQUEST_AUDIT_RETENTION_SECONDS } from '../services/dataRequestsService.js'
 import { UNVERIFIED_SIGN_UP_LIFETIME_SECONDS } from '../services/emailVerificationService.js'
-import { deleteExpiredUnusedWidgetSessions } from '../repositories/widgetSessionsRepository.js'
 import { findBusinessIdsWithStaleUnverifiedOwner } from '../repositories/usersRepository.js'
 import {
   countBusinessData,
@@ -105,10 +104,6 @@ export function createWorkspaceDeletionQueue({ databaseExecutor = pool, logger =
     })
     if (purgedCount > 0) {
       logger.info('Old data request audit rows deleted', { purgedCount })
-    }
-    const expiredSessionCount = await deleteExpiredUnusedWidgetSessions(databaseExecutor)
-    if (expiredSessionCount > 0) {
-      logger.info('Expired unused widget sessions deleted', { expiredSessionCount })
     }
   }
 

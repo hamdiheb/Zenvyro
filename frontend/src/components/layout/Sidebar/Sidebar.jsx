@@ -2,6 +2,7 @@ import { useLocation } from 'react-router-dom'
 import {
   AlertTriangle,
   BookOpen,
+  ClipboardList,
   Code2,
   History,
   Inbox,
@@ -99,6 +100,7 @@ export function Sidebar({ businessName, currentUser, isCollapsed = false, onTogg
         <SidebarNavItem to="/dashboard/team" icon={Users} label="Team" isCollapsed={isCollapsed} />
         <SidebarNavItem to="/dashboard/install" icon={Code2} label="Install widget" isCollapsed={isCollapsed} />
         <SidebarNavItem to="/dashboard/settings/versions" icon={History} label="Configuration history" isCollapsed={isCollapsed} />
+        <SidebarNavItem to="/dashboard/audit-log" icon={ClipboardList} label="Activity log" isCollapsed={isCollapsed} />
         <SidebarNavItem to="/dashboard/data-privacy" icon={ShieldCheck} label="Data and privacy" isCollapsed={isCollapsed} />
 
         {sectionTitle('Channels')}

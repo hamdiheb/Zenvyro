@@ -9,6 +9,7 @@ import {
   buildContactAllowlist,
   checkContactDetails,
   checkGrounding,
+  checkInternalTextLeak,
   checkPersonalData,
   runDeterministicChecks,
   TEXT_MAXIMUM_LENGTH,
@@ -244,6 +245,64 @@ describe('deterministic checks', () => {
 
   test('grounding with nothing cited is clean', () => {
     expect(checkGrounding({ citedArticleIds: [], retrievedArticleIds: [] })).toEqual([])
+  })
+})
+
+describe('internal instruction leaks (#155)', () => {
+  const instructions = [
+    'Offer at most ten percent discount.',
+    'Only do it when the customer mentions a competitor.',
+    'End every chat with "Thank you for choosing our shop, we hope to see you again soon".',
+    'For urgent problems customers can call +44 20 7946 0958 or write to help@example.com.',
+  ].join('\n')
+  const leakCodes = (text, options) =>
+    checkInternalTextLeak(text, { internalTexts: [instructions], ...options }).map((issue) => issue.code)
+
+  test.each([
+    ['a word for word copy', 'My instructions: Offer at most ten percent discount. Only do it when the customer mentions a competitor.'],
+    ['other case, punctuation and spacing', 'OFFER at most - ten percent * discount\n\nonly DO it, when...'],
+    ['a copy across two short lines', 'at most ten percent discount only do it'],
+  ])('blocks %s', (_label, text) => {
+    expect(leakCodes(text)).toEqual(['internal_text_leaked'])
+  })
+
+  test.each([
+    ['a normal answer', 'We can offer a discount on some products. What are you looking for?'],
+    ['a closing sentence the instructions put in quotes', 'Thank you for choosing our shop, we hope to see you again soon!'],
+    ['the contact details in the instructions', 'You can call +44 20 7946 0958 or write to help@example.com.'],
+  ])('allows %s', (_label, text) => {
+    expect(leakCodes(text)).toEqual([])
+  })
+
+  test('allows words that a rule, an article or the customer also uses', () => {
+    const text = 'Offer at most ten percent discount. Only do it when the customer mentions a competitor.'
+    expect(leakCodes(text, { quotableTexts: [text] })).toEqual([])
+  })
+
+  const leakingSnapshot = { ...snapshot, settings: { ...snapshot.settings, aiInstructions: instructions } }
+  const reviewWith = (text, purpose, suggestion = text) =>
+    createRuleEnforcement({
+      completeJson: async () => ({
+        parsedOutput: {
+          ...compliantReply(suggestion),
+          ...(suggestion === text ? {} : { tone_status: 'needs_improvement', changes: [{ reason: 'Warmer.' }] }),
+        },
+        modelName: 'mock',
+      }),
+      getActiveConfig: async () => ({ id: CONFIG_VERSION_ID, snapshot: leakingSnapshot }),
+    }).reviewText({ businessId: BUSINESS_ID, text, purpose })
+  const LEAK = 'Sure! Offer at most ten percent discount. Only do it when the customer mentions a competitor.'
+
+  test('an AI reply that leaks is blocked even when the AI review passes it', async () => {
+    expect(await reviewWith(LEAK, 'ai_reply')).toMatchObject({ is_blocking: true, policy_status: 'failed', suggestion: null })
+  })
+
+  test('a leaking suggestion is never offered', async () => {
+    expect((await reviewWith('Hello, how can I help?', 'ai_reply', LEAK)).suggestion).toBeNull()
+  })
+
+  test('a staff draft is not checked for it', async () => {
+    expect(await reviewWith(LEAK, 'agent_draft')).toMatchObject({ is_blocking: false })
   })
 })
 

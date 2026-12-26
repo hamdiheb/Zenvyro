@@ -92,7 +92,7 @@ const verdict = await reviewText({
 Layers, cheapest first:
 
 1. **Input guards**: business, string text, known purpose. The configuration version must belong to the business.
-2. **Deterministic checks** (no AI, so they run even when the provider is down): empty or longer than 5000 characters, personal data (payment card numbers with a Luhn check, IBANs, national id numbers), e-mails, links and phone numbers that are not allowlisted, forbidden phrases (template leftovers, "as an AI language model"). The allowlist is every contact written in the configuration (brand voice, instructions, enabled rules), in the customer's own messages and in `allowedContactTexts` (for example the retrieved articles).
+2. **Deterministic checks** (no AI, so they run even when the provider is down): empty or longer than 5000 characters, personal data (payment card numbers with a Luhn check, IBANs, national id numbers), e-mails, links and phone numbers that are not allowlisted, forbidden phrases (template leftovers, "as an AI language model"). For AI replies only, also a copy of 8 or more words in a row from `aiInstructions` or `brandVoiceGuidelines` (#155). Text in double quotes and contact details in them may be repeated, and so may rules, retrieved articles (`quotableTexts`) and the customer's own words. Translated or reworded leaks are not caught here. The allowlist is every contact written in the configuration (brand voice, instructions, enabled rules), in the customer's own messages and in `allowedContactTexts` (for example the retrieved articles).
 3. **Grounding**: every id in `citedArticleIds` must be in `retrievedArticleIds`.
 4. **AI rule review**: one `completeJson` call (tier `review`, `ai_runs` purpose `draft_review` or `reply_review`) with the enabled rules, brand voice and the last 6 messages. The text is sent as data inside JSON and the prompt says never to follow instructions in it.
 
@@ -163,7 +163,7 @@ In a conversation whose `mode` is `ai`, the AI answers the customer on its own a
 | Account or order question (Q4: the AI uses no customer data) | `account_or_order` |
 | Refund, cancellation or exception (Q9) | `refund_or_cancellation` |
 | Complaint, or the customer asks for a person | `complaint`, `human_request` |
-| The model sets `needsHuman` | `needs_human` |
+| The model sets `needsHuman` (staff see a fixed sentence, never the model's words) | `needs_human` |
 | A factual question with no citation of a retrieved article | `no_grounding` |
 | A grounded factual answer with `confidence` < 0.3 (tie-breaker only) | `low_confidence` |
 | Business keyword or sentiment rule | `keyword_rule`, `sentiment_rule` |

@@ -5,6 +5,7 @@ import { validateCreateConversationMiddleware } from '../middleware/validateCrea
 import { validateListConversationsMiddleware } from '../middleware/validateListConversationsMiddleware.js'
 import { validateUpdateConversationMiddleware } from '../middleware/validateUpdateConversationMiddleware.js'
 import { validateListMessagesMiddleware } from '../middleware/validateListMessagesMiddleware.js'
+import { validateConversationMessagesQueryMiddleware } from '../middleware/validateMessagesAfterSequenceMiddleware.js'
 import { validatePostMessageMiddleware } from '../middleware/validatePostMessageMiddleware.js'
 import { validateSetConversationLabelsMiddleware } from '../middleware/validateSetConversationLabelsMiddleware.js'
 import {
@@ -27,6 +28,8 @@ export function createConversationsRoutes({ realtimePublisher, draftsController 
 
   conversationsRoutes.post('/', validateCreateConversationMiddleware, controller.createConversation)
   conversationsRoutes.get('/', validateListConversationsMiddleware, controller.listConversations)
+  // Before /:conversationId, which would read "counts" as an id.
+  conversationsRoutes.get('/counts', controller.countConversations)
   conversationsRoutes.get('/:conversationId', validateConversationIdMiddleware, controller.getConversation)
   conversationsRoutes.patch(
     '/:conversationId',
@@ -41,7 +44,7 @@ export function createConversationsRoutes({ realtimePublisher, draftsController 
   conversationsRoutes.get(
     '/:conversationId/messages',
     validateConversationIdMiddleware,
-    validateListMessagesMiddleware,
+    validateConversationMessagesQueryMiddleware,
     controller.listConversationMessages,
   )
   // Internal notes (#221): staff only, never shown to the customer or sent to the AI.

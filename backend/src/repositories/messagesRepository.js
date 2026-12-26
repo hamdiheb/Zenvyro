@@ -34,7 +34,7 @@ export async function insertMessage(
        (business_id, conversation_id, sender_type, sender_customer_id, sender_user_id, body, client_message_id,
         source_draft_revision_id, ai_run_id, created_at)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, clock_timestamp())
-     RETURNING id, conversation_id, sender_type, ${SENDER_ID_SQL}, body, created_at`,
+     RETURNING id, conversation_id, sender_type, ${SENDER_ID_SQL}, body, sequence_number, created_at`,
     [
       businessId,
       conversationId,
@@ -53,7 +53,7 @@ export async function insertMessage(
 // The message a draft revision was sent as, or undefined. Used to answer a repeated approve with the first send.
 export async function findMessageBySourceDraftRevisionId(databaseExecutor, { businessId, sourceDraftRevisionId }) {
   const result = await databaseExecutor.query(
-    `SELECT id, conversation_id, sender_type, ${SENDER_ID_SQL}, body, created_at
+    `SELECT id, conversation_id, sender_type, ${SENDER_ID_SQL}, body, sequence_number, created_at
      FROM messages
      WHERE business_id = $1 AND source_draft_revision_id = $2`,
     [businessId, sourceDraftRevisionId],
@@ -64,7 +64,7 @@ export async function findMessageBySourceDraftRevisionId(databaseExecutor, { bus
 // The newest messageCount messages of a conversation, oldest first. Context for an AI review.
 export async function findRecentMessagesForConversation(databaseExecutor, { businessId, conversationId, messageCount }) {
   const result = await databaseExecutor.query(
-    `SELECT id, conversation_id, sender_type, ${SENDER_ID_SQL}, body, created_at
+    `SELECT id, conversation_id, sender_type, ${SENDER_ID_SQL}, body, sequence_number, created_at
      FROM (
        SELECT * FROM messages
        WHERE business_id = $1 AND conversation_id = $2
@@ -81,7 +81,7 @@ export async function findRecentMessagesForConversation(databaseExecutor, { busi
 // Used to answer a retry with the original message instead of inserting a second one.
 export async function findMessageByClientMessageId(databaseExecutor, { businessId, conversationId, clientMessageId }) {
   const result = await databaseExecutor.query(
-    `SELECT id, conversation_id, sender_type, ${SENDER_ID_SQL}, body, created_at
+    `SELECT id, conversation_id, sender_type, ${SENDER_ID_SQL}, body, sequence_number, created_at
      FROM messages
      WHERE business_id = $1 AND conversation_id = $2 AND client_message_id = $3`,
     [businessId, conversationId, clientMessageId],
@@ -103,7 +103,7 @@ export async function findMessagesPageForConversation(
   parameters.push(fetchCount)
 
   const result = await databaseExecutor.query(
-    `SELECT id, conversation_id, sender_type, ${SENDER_ID_SQL}, body, created_at,
+    `SELECT id, conversation_id, sender_type, ${SENDER_ID_SQL}, body, sequence_number, created_at,
             created_at::text AS sort_value
      FROM messages
      WHERE business_id = $1 AND conversation_id = $2
@@ -111,6 +111,23 @@ export async function findMessagesPageForConversation(
      ORDER BY created_at DESC, id DESC
      LIMIT $${parameters.length}`,
     parameters,
+  )
+  return result.rows
+}
+
+// Up to fetchCount messages written after a sequence number, oldest first (#193). Used to catch up after a dropped
+// connection.
+export async function findMessagesAfterSequence(
+  databaseExecutor,
+  { businessId, conversationId, afterSequence, fetchCount },
+) {
+  const result = await databaseExecutor.query(
+    `SELECT id, conversation_id, sender_type, ${SENDER_ID_SQL}, body, sequence_number, created_at
+     FROM messages
+     WHERE business_id = $1 AND conversation_id = $2 AND sequence_number > $3
+     ORDER BY sequence_number
+     LIMIT $4`,
+    [businessId, conversationId, afterSequence, fetchCount],
   )
   return result.rows
 }

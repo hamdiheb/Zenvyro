@@ -318,9 +318,11 @@ Colours show the auth type: **green** is public, **blue** needs the staff cookie
 | POST | `/api/authentication/sign-out` | cookie | none | 204, deletes the session |
 | POST | `/api/conversations` | cookie | `{customerId}` or `{customer{name, email?, externalId?}}`, `firstMessageText?` | 201 `{conversation}` |
 | GET | `/api/conversations` | cookie | `?view=all\|mine\|unassigned&status&mode&customerId&limit&cursor` | 200 `{conversations, nextCursor}` |
+| GET | `/api/conversations/counts` | cookie | none | 200 `{counts: {open, pending, resolved, escalated}}` |
 | GET | `/api/conversations/:id` | cookie | none | 200 `{conversation}` · 404 |
 | PATCH | `/api/conversations/:id` | cookie | `{status?, mode?, assignedAgentId?}` | 200 `{conversation}` |
 | GET | `/api/conversations/:id/messages` | cookie | `?limit&cursor` (pages toward older messages) | 200 `{messages, nextCursor}` |
+| GET | `/api/conversations/:id/messages` | cookie | `?afterSequence&limit` (newer messages, after a dropped connection) | 200 `{messages, nextAfterSequence}` |
 | POST | `/api/conversations/:id/messages` | cookie | `{body}` (1–5000 characters) | 201 `{message}` · 409 if resolved |
 | PUT | `/api/conversations/:id/labels` | cookie | `{labelIds}` (up to 20) | 200 `{conversation}` |
 | GET | `/api/labels` | cookie | none | 200 `{labels}` |
@@ -328,6 +330,7 @@ Colours show the auth type: **green** is public, **blue** needs the staff cookie
 | GET | `/api/users` | cookie | none | 200 `{users}` |
 | POST | `/api/widget/sessions` | public (`widgetKey`) | `{widgetKey, name?, email?}` | 201 `{sessionToken, business, customer, conversation}` |
 | GET | `/api/widget/session` | Bearer | none | 200 `{business, conversation, messages}` · 401 |
+| GET | `/api/widget/messages` | Bearer | `?afterSequence&limit` (what the visitor missed) | 200 `{messages, nextAfterSequence}` · 401 |
 | POST | `/api/widget/messages` | Bearer | `{body}` | 201 `{message}` |
 | POST | `/api/conversations/:id/draft-verifications` | cookie | `{body}` | **Planned:** `{grammar, policy, tone, issues[], suggestion, verificationId}` |
 | GET · POST · PATCH · DELETE | `/api/business-rules` | cookie | `{title, description, severity, isEnabled}` | **Planned** |
@@ -370,6 +373,7 @@ sequenceDiagram
 | server → client | `message:created` | `conversation:{id}` | `{conversationId, message}` |
 | server → client | `conversation:created` | `business:{id}` | `{conversation}` |
 | server → client | `conversation:updated` | `business:{id}` | `{conversation}` |
+| server → client | `conversation:deleted` | `business:{id}` | `{conversationId}`: the customer was deleted |
 
 ---
 

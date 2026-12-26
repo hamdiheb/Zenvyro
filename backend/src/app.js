@@ -13,7 +13,7 @@ import { cannedResponsesRoutes } from './routes/cannedResponsesRoutes.js'
 import { createUsersRoutes } from './routes/usersRoutes.js'
 import { createAccountRoutes } from './routes/accountRoutes.js'
 import { businessRoutes } from './routes/businessRoutes.js'
-import { customersRoutes, dataRequestsRoutes } from './routes/dataRequestsRoutes.js'
+import { createCustomersRoutes, dataRequestsRoutes } from './routes/dataRequestsRoutes.js'
 import { businessRulesRoutes } from './routes/businessRulesRoutes.js'
 import { knowledgeArticlesRoutes } from './routes/knowledgeArticlesRoutes.js'
 import { businessSettingsRoutes } from './routes/businessSettingsRoutes.js'
@@ -81,7 +81,7 @@ export function createApp({ realtimePublisher, readiness }) {
   app.use('/api/users', createUsersRoutes({ realtimePublisher }))
   app.use('/api/account', createAccountRoutes({ realtimePublisher }))
   app.use('/api/business', businessRoutes)
-  app.use('/api/customers', customersRoutes)
+  app.use('/api/customers', createCustomersRoutes({ realtimePublisher }))
   app.use('/api/data-requests', dataRequestsRoutes)
   app.use('/api/business-rules', businessRulesRoutes)
   app.use('/api/knowledge-articles', knowledgeArticlesRoutes)

@@ -1,8 +1,10 @@
 import { pool } from '../db/databasePool.js'
 import { ApplicationError } from '../utils/applicationError.js'
+import { CONVERSATION_STATUSES } from '../utils/conversationValues.js'
 import { encodePaginationCursor } from '../utils/paginationCursor.js'
 import { toStaffMessage } from './messageViews.js'
 import { toPublicConversation } from './conversationViews.js'
+import { listMessagesAfterSequence } from './messageCatchUpService.js'
 import { appendMessageInTransaction, runConversationCommand } from './conversationMessagesService.js'
 import {
   findCustomerForBusiness,
@@ -12,6 +14,7 @@ import {
   upsertCustomerByExternalId,
 } from '../repositories/customersRepository.js'
 import {
+  countConversationsByStatus,
   insertConversation,
   findConversationForBusiness,
   findConversationsPageForBusiness,
@@ -120,6 +123,13 @@ export async function listConversationsForBusiness({ businessId, staffUserId, fi
       ? encodePaginationCursor({ sortValue: lastPageRow.sort_value, id: lastPageRow.id })
       : null,
   }
+}
+
+// How many conversations the business has in each status, for example { open: 3, pending: 0, ... } (#193).
+export async function countConversationsForBusiness({ businessId }) {
+  const countRows = await countConversationsByStatus(pool, { businessId })
+  const countByStatus = new Map(countRows.map((row) => [row.status, row.conversation_count]))
+  return Object.fromEntries(CONVERSATION_STATUSES.map((status) => [status, countByStatus.get(status) ?? 0]))
 }
 
 export async function getConversationForBusiness({ businessId, conversationId }) {
@@ -293,6 +303,9 @@ export async function replaceConversationLabelsForBusiness({ businessId, convers
 // Returns one page of messages, oldest first within the page. nextCursor leads to older messages.
 export async function listMessagesForConversation({ businessId, conversationId, filters }) {
   await getConversationForBusiness({ businessId, conversationId })
+  if (filters.afterSequence !== undefined) {
+    return listMessagesAfterSequence({ businessId, conversationId, ...filters, toView: toStaffMessage })
+  }
 
   const fetchCount = filters.limit + 1
   const messageRows = await findMessagesPageForConversation(pool, {

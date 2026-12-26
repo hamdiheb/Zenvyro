@@ -1,6 +1,7 @@
 import {
   startWidgetSessionForWidgetKey,
   getWidgetConversationWithRecentMessages,
+  listWidgetMessagesAfterSequence,
   postVisitorMessageToWidgetConversation,
 } from '../services/widgetSessionService.js'
 
@@ -25,6 +26,14 @@ export function createWidgetController({ realtimePublisher }) {
         widgetSession: request.widgetSession,
       })
       response.status(200).json(conversationWithMessages)
+    },
+
+    async listWidgetMessages(request, response) {
+      const page = await listWidgetMessagesAfterSequence({
+        widgetSession: request.widgetSession,
+        filters: request.validatedQuery,
+      })
+      response.status(200).json(page)
     },
 
     async postWidgetMessage(request, response) {

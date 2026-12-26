@@ -1,6 +1,7 @@
 import {
   createConversationForBusiness,
   listConversationsForBusiness,
+  countConversationsForBusiness,
   getConversationForBusiness,
   updateConversationForBusiness,
   takeOverConversationForBusiness,
@@ -31,6 +32,11 @@ export function createConversationsController({ realtimePublisher }) {
         filters: request.validatedQuery,
       })
       response.status(200).json(page)
+    },
+
+    async countConversations(request, response) {
+      const counts = await countConversationsForBusiness({ businessId: request.authenticatedUser.businessId })
+      response.status(200).json({ counts })
     },
 
     async getConversation(request, response) {

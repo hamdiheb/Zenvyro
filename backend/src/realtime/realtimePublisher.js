@@ -11,6 +11,7 @@ import {
   NOTE_CREATED_EVENT,
   CONVERSATION_CREATED_EVENT,
   CONVERSATION_UPDATED_EVENT,
+  CONVERSATION_DELETED_EVENT,
   DRAFT_REVIEW_COMPLETED_EVENT,
   DRAFT_REVIEW_FAILED_EVENT,
   CONVERSATION_AI_TYPING_EVENT,
@@ -26,6 +27,7 @@ import { logger } from '../observability/logger.js'
 //   { type: 'note.created',         businessId, conversationId, note }      an internal note (#221), staff room only
 //   { type: 'conversation.created', businessId, conversation }              conversation is the public shape
 //   { type: 'conversation.updated', businessId, conversation }              conversation is the public shape
+//   { type: 'conversation.deleted', businessId, conversationId }            the customer was deleted (#193)
 //   { type: 'draft.review_completed', businessId, userId, draft }            draft is the draft view (#42)
 //   { type: 'draft.review_failed',    businessId, userId, draft }            sent to the author's user room
 //   { type: 'conversation.ai_typing', businessId, conversationId, isTyping } the autopilot is writing (#44)
@@ -77,6 +79,11 @@ function publishSocketEvent(socketServer, event) {
       socketServer
         .to(buildBusinessRoomName(event.businessId))
         .emit(CONVERSATION_UPDATED_EVENT, { conversation: event.conversation })
+      return
+    case 'conversation.deleted':
+      socketServer
+        .to(buildBusinessRoomName(event.businessId))
+        .emit(CONVERSATION_DELETED_EVENT, { conversationId: event.conversationId })
       return
     case 'draft.review_completed':
     case 'draft.review_failed':

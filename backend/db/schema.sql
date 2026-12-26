@@ -103,6 +103,8 @@ CREATE TABLE conversations (
   escalated_at timestamptz,
   escalation_reason text CHECK (char_length(escalation_reason) <= 500),
   mode_changed_at timestamptz,
+  -- The number of the newest message (#193). Written only by the trigger on messages.
+  last_message_sequence integer NOT NULL DEFAULT 0,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT conversations_business_id_id_key UNIQUE (business_id, id),
@@ -133,8 +135,11 @@ CREATE TABLE messages (
   client_message_id uuid,
   source_draft_revision_id uuid,
   ai_run_id uuid,
+  -- 1, 2, 3 inside each conversation (#193), set by the trigger below.
+  sequence_number integer NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT messages_business_id_id_key UNIQUE (business_id, id),
+  CONSTRAINT messages_conversation_sequence_key UNIQUE (conversation_id, sequence_number),
   CONSTRAINT messages_source_draft_revision_id_key UNIQUE (source_draft_revision_id),
   CONSTRAINT messages_ai_run_id_key UNIQUE (ai_run_id),
   CONSTRAINT messages_business_conversation_fkey
@@ -154,6 +159,24 @@ CREATE INDEX messages_conversation_created_idx ON messages (conversation_id, cre
 CREATE UNIQUE INDEX messages_conversation_client_message_id_key
   ON messages (conversation_id, client_message_id)
   WHERE client_message_id IS NOT NULL;
+
+-- The database numbers every message, so no writer can forget it. The update locks the conversation row, so two
+-- messages never get the same number and a message is never visible before one with a lower number.
+-- An unknown conversation gets 0 here and is then refused by the foreign key.
+CREATE FUNCTION assign_message_sequence_number() RETURNS trigger AS $$
+BEGIN
+  UPDATE conversations SET last_message_sequence = last_message_sequence + 1
+  WHERE id = NEW.conversation_id AND business_id = NEW.business_id
+  RETURNING last_message_sequence INTO NEW.sequence_number;
+  IF NOT FOUND THEN
+    NEW.sequence_number := 0;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+CREATE TRIGGER messages_assign_sequence_number
+  BEFORE INSERT ON messages
+  FOR EACH ROW EXECUTE FUNCTION assign_message_sequence_number();
 
 CREATE TABLE business_rules (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

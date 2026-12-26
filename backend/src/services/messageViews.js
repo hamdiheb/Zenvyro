@@ -10,6 +10,7 @@ export function toStaffMessage(messageRow) {
     senderType: messageRow.sender_type,
     senderId: messageRow.sender_id,
     body: messageRow.body,
+    sequenceNumber: messageRow.sequence_number,
     createdAt: messageRow.created_at,
   }
 }
@@ -22,6 +23,7 @@ export function toVisitorMessage(messageRow) {
     conversationId: messageRow.conversation_id,
     senderType: messageRow.sender_type,
     body: messageRow.body,
+    sequenceNumber: messageRow.sequence_number,
     createdAt: messageRow.created_at,
   }
 }

@@ -6,7 +6,8 @@ import { jest } from '@jest/globals'
 import { app } from './helpers/testApp.js'
 import { pool } from '../src/db/databasePool.js'
 import { ApplicationError } from '../src/utils/applicationError.js'
-import { createWorkspaceDeletionQueue } from '../src/jobs/workspaceDeletionJob.js'
+import { createMaintenanceQueue } from '../src/jobs/maintenanceJob.js'
+import { noopRealtimePublisher } from '../src/realtime/realtimePublisher.js'
 import { getWidgetConversationWithRecentMessages } from '../src/services/widgetSessionService.js'
 import {
   prepareTestDatabase,
@@ -393,10 +394,12 @@ describe('the first visitor message (#167)', () => {
       [[hashToken(expiredToken), hashToken(wrote.sessionToken)]],
     )
 
-    await createWorkspaceDeletionQueue({ logger: { info() {} } }).sweep()
+    await createMaintenanceQueue({ realtimePublisher: noopRealtimePublisher, logger: { info() {} } }).handle({})
 
     const left = await pool.query('SELECT token_hash FROM widget_sessions')
-    expect(left.rows.map((row) => row.token_hash).sort()).toEqual([hashToken(liveToken), hashToken(wrote.sessionToken)].sort())
+    expect(left.rows.map((row) => row.token_hash)).toEqual([hashToken(liveToken)])
+    // The visitor who wrote is a customer now: only their expired session is gone.
+    expect((await pool.query('SELECT count(*)::int AS count FROM conversations')).rows[0].count).toBe(1)
   })
 })
 

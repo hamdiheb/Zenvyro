@@ -312,7 +312,7 @@ export function createAutopilotReplyQueue({
       const targetState = escalation.action === SWITCH_TO_HUMAN_ACTION
         ? { mode: HUMAN_MODE }
         : { mode: HUMAN_MODE, status: ESCALATED_STATUS }
-      await applyConversationTransition(client, {
+      const { notices } = await applyConversationTransition(client, {
         businessId,
         lockedConversationRow,
         target: targetState,
@@ -335,6 +335,7 @@ export function createAutopilotReplyQueue({
       return [
         { type: 'message.created', businessId, conversationId, message: holdingMessageRow },
         { type: 'conversation.updated', businessId, conversation },
+        ...notices,
       ]
     })
     if (events.length > 0) {

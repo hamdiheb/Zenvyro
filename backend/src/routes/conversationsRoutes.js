@@ -6,6 +6,7 @@ import { validateListConversationsMiddleware } from '../middleware/validateListC
 import { validateUpdateConversationMiddleware } from '../middleware/validateUpdateConversationMiddleware.js'
 import { validateListMessagesMiddleware } from '../middleware/validateListMessagesMiddleware.js'
 import { validateConversationMessagesQueryMiddleware } from '../middleware/validateMessagesAfterSequenceMiddleware.js'
+import { validateMarkReadMiddleware } from '../middleware/validateMarkReadMiddleware.js'
 import { validatePostMessageMiddleware } from '../middleware/validatePostMessageMiddleware.js'
 import { validateSetConversationLabelsMiddleware } from '../middleware/validateSetConversationLabelsMiddleware.js'
 import {
@@ -28,8 +29,16 @@ export function createConversationsRoutes({ realtimePublisher, draftsController 
 
   conversationsRoutes.post('/', validateCreateConversationMiddleware, controller.createConversation)
   conversationsRoutes.get('/', validateListConversationsMiddleware, controller.listConversations)
-  // Before /:conversationId, which would read "counts" as an id.
+  // Before /:conversationId, which would read "counts" and "unread" as an id.
   conversationsRoutes.get('/counts', controller.countConversations)
+  // Unread customer messages of the signed-in person (#224).
+  conversationsRoutes.get('/unread', controller.countUnreadMessages)
+  conversationsRoutes.put(
+    '/:conversationId/read',
+    validateConversationIdMiddleware,
+    validateMarkReadMiddleware,
+    controller.markConversationRead,
+  )
   conversationsRoutes.get('/:conversationId', validateConversationIdMiddleware, controller.getConversation)
   conversationsRoutes.patch(
     '/:conversationId',

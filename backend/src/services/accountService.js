@@ -25,6 +25,7 @@ import {
   findPendingEmailChangeForUser,
   insertEmailChangeToken,
 } from '../repositories/emailChangeTokensRepository.js'
+import { findNotificationSettings, updateNotificationSettings } from '../repositories/notificationSettingsRepository.js'
 import { deleteOpenPasswordResetTokenForUser } from '../repositories/passwordResetTokensRepository.js'
 import { generateSessionToken, hashSessionToken } from './sessionTokenService.js'
 
@@ -232,4 +233,13 @@ export async function endSession({ userId, currentSessionId, sessionId }) {
 // Returns the ids of the sessions it ended.
 export async function endOtherSessions({ userId, currentSessionId }) {
   return deleteOtherSessionsOfUser(pool, { userId, keptSessionId: currentSessionId })
+}
+
+// Which live notices this person wants (#224): { newConversations, needsPerson, assignments }.
+export async function getNotificationSettings({ businessId, userId }) {
+  return findNotificationSettings(pool, { businessId, userId })
+}
+
+export async function changeNotificationSettings({ businessId, userId, changes }) {
+  return updateNotificationSettings(pool, { businessId, userId, changes })
 }

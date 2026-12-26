@@ -7,6 +7,7 @@ import { discardActiveDrafts } from '../repositories/messageDraftsRepository.js'
 import { insertConversationEvent } from '../repositories/conversationEventsRepository.js'
 import { cancelQueuedJobs } from '../jobs/jobQueue.js'
 import { toPublicConversation } from './conversationViews.js'
+import { buildTransitionNotices } from './staffNotifications.js'
 import {
   AI_MODE,
   AI_REPLY_QUEUE_NAMES,
@@ -42,7 +43,8 @@ export async function readConversationPolicies(client, { businessId }) {
 // escalationReason        free text kept on the conversation when it becomes escalated.
 // shouldCancelAiJobs      cancel queued AI jobs even if the mode does not change (takeover asks for it).
 //
-// Returns { isChanged, conversation, events } where events are the realtime events to publish after COMMIT.
+// Returns { isChanged, conversation, notices, events } where events are the realtime events to publish after COMMIT, with
+// the notices for staff (#224) among them. A caller that builds its own events adds the notices.
 // When nothing changes nothing is written and no event is recorded.
 export async function applyConversationTransition(
   client,
@@ -83,7 +85,7 @@ export async function applyConversationTransition(
   }
 
   if (!isStatusChanged && !isModeChanged && !isAssigneeChanged) {
-    return { isChanged: false, conversation: null, events: [] }
+    return { isChanged: false, conversation: null, notices: [], events: [] }
   }
 
   await updateConversationState(client, {
@@ -141,7 +143,21 @@ export async function applyConversationTransition(
 
   const conversationRow = await findConversationForBusiness(client, { businessId, conversationId })
   const conversation = toPublicConversation(conversationRow)
-  return { isChanged: true, conversation, events: [{ type: 'conversation.updated', businessId, conversation }] }
+  const notices = buildTransitionNotices({
+    businessId,
+    conversation,
+    actorUserId: actor.userId ?? null,
+    isAssigneeChanged,
+    needsPerson:
+      (isStatusChanged && after.status === ESCALATED_STATUS) ||
+      (isModeChanged && after.mode === HUMAN_MODE && actor.type === 'ai'),
+  })
+  return {
+    isChanged: true,
+    conversation,
+    notices,
+    events: [{ type: 'conversation.updated', businessId, conversation }, ...notices],
+  }
 }
 
 export function assertConversationFound(lockedConversationRow) {

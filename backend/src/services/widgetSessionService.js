@@ -11,6 +11,7 @@ import {
 } from '../repositories/conversationsRepository.js'
 import { findMessagesPageForConversation } from '../repositories/messagesRepository.js'
 import { buildOriginForCountryCode, normalizeCountryCode } from './geoOriginService.js'
+import { buildNewConversationNotices } from './staffNotifications.js'
 import { toPublicConversation, toVisitorConversationState } from './conversationViews.js'
 import { toVisitorMessage } from './messageViews.js'
 import { appendMessageInTransaction, runConversationCommand } from './conversationMessagesService.js'
@@ -205,6 +206,7 @@ export async function postVisitorMessageToWidgetConversation({
           { type: 'widget_session.conversation_started', widgetSessionId: widgetSession.id, conversationId },
           { type: 'conversation.created', businessId, conversation: result.conversation },
           ...result.events,
+          ...buildNewConversationNotices({ businessId, conversation: result.conversation }),
         ],
       }
     },

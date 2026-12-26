@@ -47,7 +47,7 @@ vi.mock('../api/accountApi.js', () => ({
 vi.mock('../hooks/useCurrentUser.jsx', () => ({ useCurrentUser: () => ({ currentUser: USER, updateCurrentUser }) }))
 vi.mock('../hooks/useToast.jsx', () => ({ useToast: () => ({ showToast }) }))
 vi.mock('../hooks/useDocumentTitle.js', () => ({ useDocumentTitle: () => {} }))
-vi.mock('../components/layout/AppShell', () => ({ AppShell: ({ children }) => <div>{children}</div> }))
+vi.mock('../components/layout/StaffPage', () => ({ StaffPage: ({ children }) => <div>{children}</div> }))
 
 function typeInto(label, value) {
   fireEvent.change(screen.getByLabelText(label), { target: { value } })

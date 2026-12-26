@@ -7,6 +7,7 @@ import { AUTOPILOT_REPLY_QUEUE_NAME } from '../services/conversationStateMachine
 import { createDraftReviewQueue } from './draftReviewJob.js'
 import { createAutopilotReplyQueue } from './autopilotReplyJob.js'
 import { EMAIL_DELIVERY_QUEUE_NAME, createEmailDeliveryQueue } from '../email/emailDeliveryJob.js'
+import { HANDOFF_SUMMARY_QUEUE_NAME, createHandoffSummaryQueue } from './handoffSummaryJob.js'
 import { MAINTENANCE_QUEUE_NAME, createMaintenanceQueue } from './maintenanceJob.js'
 import { WORKSPACE_DELETION_QUEUE_NAME, createWorkspaceDeletionQueue } from './workspaceDeletionJob.js'
 
@@ -15,7 +16,7 @@ import { WORKSPACE_DELETION_QUEUE_NAME, createWorkspaceDeletionQueue } from './w
 //   retryMaximumDelayMilliseconds }.
 //
 // A worker only claims jobs of the queues listed here; jobs of other queues wait for a worker that has them.
-// Planned queues (review §18.3): handoff_summary, geo_enrichment (#55).
+// Planned queue (review §18.3): geo_enrichment (#55).
 //
 // realtimePublisher: how jobs tell clients about their results. The API process passes its Socket.IO publisher
 // when it runs the worker in-process. A separate worker passes one that reaches the API's sockets through
@@ -28,6 +29,11 @@ export function createJobHandlers({ realtimePublisher }) {
       reviewText,
       getActiveConfig: getActiveConfigForBusiness,
       retrieveKnowledge: retrieveKnowledgeArticles,
+      realtimePublisher,
+    }),
+    [HANDOFF_SUMMARY_QUEUE_NAME]: createHandoffSummaryQueue({
+      completeJson,
+      getActiveConfig: getActiveConfigForBusiness,
       realtimePublisher,
     }),
     [EMAIL_DELIVERY_QUEUE_NAME]: createEmailDeliveryQueue(),

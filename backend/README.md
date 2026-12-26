@@ -180,6 +180,10 @@ In a conversation whose `mode` is `ai`, the AI answers the customer on its own a
 
 Not yet: the `handoff_summary` job (an internal note for the agent who takes over) and per-tenant AI quotas (#48).
 
+**Signals (#212).** The generation call also says what the customer wants and in what mood. They are stored on the conversation as `category` and `sentiment`, together with the reply or the hand-over. A greeting or "other" never replaces a category that is already there.
+
+**Hand-over summary (#213).** The hand-over queues a `handoff_summary` job. It writes at most 3 sentences for the agent (`handoffSummary` on the conversation) and publishes `conversation:updated`. No note when the conversation is short, the AI budget is used up, or the AI stays down for 4 attempts. The hand-over itself never waits.
+
 Tests: `tests/autopilot.test.js` (pipeline, races, escalation, injection, real wiring with the mock provider), `tests/unit/autopilotPolicy.test.js` (pure policy).
 
 ## Business AI configuration (#40)

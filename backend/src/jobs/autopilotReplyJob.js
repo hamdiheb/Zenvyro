@@ -2,6 +2,7 @@ import { pool } from '../db/databasePool.js'
 import { runInTransaction } from '../db/runInTransaction.js'
 import { isValidUuid } from '../utils/inputValidation.js'
 import { PermanentJobError } from '../shared/errors.js'
+import { enqueueHandoffSummary } from './handoffSummaryJob.js'
 import { findBusinessById } from '../repositories/businessesRepository.js'
 import {
   findConversationForBusiness,
@@ -9,6 +10,7 @@ import {
   lockConversationForBusiness,
   touchConversationLastMessageAt,
   updateConversationSignals,
+  updateHandoffSummary,
 } from '../repositories/conversationsRepository.js'
 import { findRecentMessagesForConversation, insertMessage } from '../repositories/messagesRepository.js'
 import { appendMessageInTransaction } from '../services/conversationMessagesService.js'
@@ -48,7 +50,8 @@ import { logger as applicationLogger } from '../observability/logger.js'
 //   5. Escalation policy over the signals (a factual reply must follow an enabled business rule or a retrieved
 //      article), then the shared Rule Enforcement review (#41) of the reply.
 //   6. Under the conversation's row lock, re-check step 1 (I-A2) and insert the reply (unique ai_run_id, I-A3),
-//      or escalate: mode human, status escalated, event, and a fixed holding message to the customer.
+//      or escalate: mode human, status escalated, event, and a fixed holding message to the customer. A separate
+//      job then writes a summary for the agent (handoffSummaryJob.js).
 //
 // Exactly once: a retried job finds its message answered (step 1 or 6) and stops. A takeover cancels the queued
 // job (#43) and a running job finds mode human at step 6. A customer message that arrives mid-generation makes
@@ -305,6 +308,7 @@ export function createAutopilotReplyQueue({
         return []
       }
       await storeSignals(client, { businessId, conversationId, signals })
+      await updateHandoffSummary(client, { businessId, conversationId, summary: null })
       const targetState = escalation.action === SWITCH_TO_HUMAN_ACTION
         ? { mode: HUMAN_MODE }
         : { mode: HUMAN_MODE, status: ESCALATED_STATUS }
@@ -326,6 +330,7 @@ export function createAutopilotReplyQueue({
         body: HOLDING_MESSAGE,
       })
       await touchConversationLastMessageAt(client, { businessId, conversationId })
+      await enqueueHandoffSummary(client, { businessId, conversationId, customerMessageId })
       const conversation = toPublicConversation(await findConversationForBusiness(client, { businessId, conversationId }))
       return [
         { type: 'message.created', businessId, conversationId, message: holdingMessageRow },

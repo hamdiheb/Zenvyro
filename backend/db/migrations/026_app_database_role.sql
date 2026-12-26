@@ -4,7 +4,7 @@
 --                 tables, switch off triggers, create roles or read server files.
 --
 -- Migrations keep running as the owner (POSTGRES_USER). The role is created NOLOGIN, so no password lives in the
--- repository: db/migrate.sh gives it APP_DATABASE_PASSWORD on every run.
+-- repository: the migration runner gives it APP_DATABASE_PASSWORD on every run.
 -- Roles belong to the whole Postgres server, so a second database on it reuses the role and only needs the grants.
 
 DO $$

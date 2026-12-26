@@ -87,6 +87,10 @@ gcloud compute ssh <instance> --zone <zone> --tunnel-through-iap -- -L 3333:loca
 
 New tables get the right grants by themselves when a migration creates them as the owner. The backend tests run as `zenvyro_app`, so a missing grant fails in CI. The deploy log shows which role the API is connected as.
 
+## Migrations
+
+The deploy runs the `migrate` service with the new image, after the backup and before it switches the API. How to write one, and why a deploy must never need the new API at the same moment: [migrations.md](migrations.md).
+
 ## Job worker
 
 AI replies, draft reviews, emails and clean-up run as background jobs. By default the API process runs them. To run them in their own container, so heavy AI work cannot slow the website down (#179):

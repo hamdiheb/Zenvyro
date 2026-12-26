@@ -1,0 +1,26 @@
+.banner {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-5);
+  background: var(--color-ai-soft);
+  border-bottom: 1px solid color-mix(in srgb, var(--color-ai-start) 25%, transparent);
+  color: var(--color-text);
+}
+
+.icon {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--color-ai-start);
+}
+
+.text {
+  font-size: var(--font-size-small);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 639px) {
+  .banner {
+    padding: var(--space-3);
+  }
+}

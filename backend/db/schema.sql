@@ -798,6 +798,33 @@ CREATE TABLE public.widget_sessions (
 );
 
 --
+-- Name: widget_settings; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.widget_settings (
+    business_id uuid NOT NULL,
+    brand_color text,
+    "position" text DEFAULT 'right'::text NOT NULL,
+    greeting text,
+    launcher_text text,
+    reply_time_text text,
+    require_name boolean DEFAULT false NOT NULL,
+    require_email boolean DEFAULT false NOT NULL,
+    offline_message text,
+    timezone text DEFAULT 'UTC'::text NOT NULL,
+    business_hours jsonb,
+    show_online_status boolean DEFAULT true NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT widget_settings_brand_color_check CHECK ((brand_color ~ '^#[0-9a-f]{6}$'::text)),
+    CONSTRAINT widget_settings_greeting_check CHECK (((char_length(greeting) >= 1) AND (char_length(greeting) <= 300))),
+    CONSTRAINT widget_settings_launcher_text_check CHECK (((char_length(launcher_text) >= 1) AND (char_length(launcher_text) <= 40))),
+    CONSTRAINT widget_settings_offline_message_check CHECK (((char_length(offline_message) >= 1) AND (char_length(offline_message) <= 500))),
+    CONSTRAINT widget_settings_position_check CHECK (("position" = ANY (ARRAY['left'::text, 'right'::text]))),
+    CONSTRAINT widget_settings_reply_time_text_check CHECK (((char_length(reply_time_text) >= 1) AND (char_length(reply_time_text) <= 80))),
+    CONSTRAINT widget_settings_timezone_check CHECK (((char_length(timezone) >= 1) AND (char_length(timezone) <= 64)))
+);
+
+--
 -- Name: conversation_events id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -1219,6 +1246,13 @@ ALTER TABLE ONLY public.widget_sessions
 
 ALTER TABLE ONLY public.widget_sessions
     ADD CONSTRAINT widget_sessions_token_hash_key UNIQUE (token_hash);
+
+--
+-- Name: widget_settings widget_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.widget_settings
+    ADD CONSTRAINT widget_settings_pkey PRIMARY KEY (business_id);
 
 --
 -- Name: ai_runs_business_created_at_idx; Type: INDEX; Schema: public; Owner: -
@@ -1943,6 +1977,13 @@ ALTER TABLE ONLY public.widget_sessions
     ADD CONSTRAINT widget_sessions_business_id_fkey FOREIGN KEY (business_id) REFERENCES public.businesses(id) ON DELETE CASCADE;
 
 --
+-- Name: widget_settings widget_settings_business_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.widget_settings
+    ADD CONSTRAINT widget_settings_business_id_fkey FOREIGN KEY (business_id) REFERENCES public.businesses(id) ON DELETE CASCADE;
+
+--
 -- Name: SCHEMA public; Type: ACL; Schema: -; Owner: -
 --
 
@@ -2154,6 +2195,12 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.users TO zenvyro_app;
 --
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.widget_sessions TO zenvyro_app;
+
+--
+-- Name: TABLE widget_settings; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.widget_settings TO zenvyro_app;
 
 --
 -- Name: DEFAULT PRIVILEGES FOR SEQUENCES; Type: DEFAULT ACL; Schema: public; Owner: -

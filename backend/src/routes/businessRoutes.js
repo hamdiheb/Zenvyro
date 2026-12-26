@@ -15,7 +15,14 @@ import {
   scheduleWorkspaceDeletionHandler,
 } from '../controllers/dataRequestsController.js'
 import { getRetention, getRetentionPreview, putRetention } from '../controllers/retentionController.js'
-import { getBusiness, updateBusiness, rotateBusinessWidgetKey } from '../controllers/businessController.js'
+import { validateWidgetAppearanceMiddleware } from '../middleware/validateWidgetAppearanceMiddleware.js'
+import {
+  getBusiness,
+  getWidgetAppearance,
+  putWidgetAppearance,
+  rotateBusinessWidgetKey,
+  updateBusiness,
+} from '../controllers/businessController.js'
 
 // Mounted at /api/business in app.js: the caller's own business (#199). Owners and admins only.
 export const businessRoutes = Router()
@@ -25,6 +32,9 @@ businessRoutes.get('/', getBusiness)
 businessRoutes.patch('/', validateUpdateBusinessMiddleware, updateBusiness)
 // New widget key; the old one keeps working for 7 days (#202).
 businessRoutes.post('/widget-key/rotate', rotateBusinessWidgetKey)
+// How the chat widget looks and behaves (#208).
+businessRoutes.get('/widget-settings', getWidgetAppearance)
+businessRoutes.put('/widget-settings', validateWidgetAppearanceMiddleware, putWidgetAppearance)
 
 // Workspace deletion (#203): scheduled by the owner, carried out 14 days later unless the owner cancels.
 const ownerOnly = requireRoleMiddleware([OWNER_ROLE])

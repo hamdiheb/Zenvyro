@@ -196,14 +196,14 @@ describe('privacy notice in the chat (#209)', () => {
   it('is saved, shown to visitors before a session, and removed again', async () => {
     const { businessId, admin } = await createBusinessWithStaff('privacy')
     const widgetKey = await readWidgetKey(businessId)
-    expect((await readWidgetSettings({ widgetKey })).body).toEqual({ business: { name: 'privacy Shop', privacyNoticeUrl: null } })
+    expect((await readWidgetSettings({ widgetKey })).body).toMatchObject({ business: { name: 'privacy Shop', privacyNoticeUrl: null } })
 
     const saved = await patchBusiness(admin, { privacyNoticeUrl: ' https://Shop.example/privacy?lang=es ' })
     expect(saved.status).toBe(200)
     expect(saved.body.business.privacyNoticeUrl).toBe('https://shop.example/privacy?lang=es')
     // Another change leaves it alone.
     await patchBusiness(admin, { name: 'Renamed Shop' })
-    expect((await readWidgetSettings({ widgetKey })).body).toEqual({
+    expect((await readWidgetSettings({ widgetKey })).body).toMatchObject({
       business: { name: 'Renamed Shop', privacyNoticeUrl: 'https://shop.example/privacy?lang=es' },
     })
 

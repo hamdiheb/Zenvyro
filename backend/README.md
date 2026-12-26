@@ -316,9 +316,11 @@ Side effects: moving to human mode or resolving cancels queued AI jobs; moving t
 |---|---|
 | `GET /api/conversations/unread` | `{ unreadCounts: { [conversationId]: number } }`: customer messages the signed-in person has not seen, without resolved conversations. Messages from before they joined never count. |
 | `PUT /api/conversations/:id/read` `{ lastReadSequence }` | 204. The `sequenceNumber` of the newest message seen. An older number changes nothing. The person's other tabs get `conversation:read`. |
-| `GET` / `PATCH /api/account/notifications` | `{ notifications: { newConversations, needsPerson, assignments } }`, each true or false. Applied by the browser. |
+| `GET` / `PATCH /api/account/notifications` | `{ notifications: { newConversations, needsPerson, assignments, escalationEmails } }`, each true or false. The first three are applied by the browser. |
 
 Staff sockets get `notification:created` `{ kind, conversationId, customerName }` (`services/staffNotifications.js`): `conversation_started` (a visitor started a conversation in human mode), `needs_person` (escalated, or handed over by the AI: to the assignee, or to everyone) and `assigned` (to the new assignee). Never to the person who caused it, and never to visitors.
+
+**Emails** (`jobs/escalationEmailJob.js`): 2 minutes after a conversation needs a person, the assignee gets an email, or everyone who wants them when nobody is assigned. Nothing is sent when a colleague has already done something with the conversation. At most one email per person every 10 minutes, with nothing about the customer in it. On for owners and admins, off for agents, until they choose. Needs `EMAIL_PROVIDER`.
 
 ## Agent inbox: assignment and labels
 

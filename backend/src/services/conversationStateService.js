@@ -5,6 +5,7 @@ import { findConversationForBusiness, updateConversationState } from '../reposit
 import { findAiSettingsForBusiness } from '../repositories/businessConfigRepository.js'
 import { discardActiveDrafts } from '../repositories/messageDraftsRepository.js'
 import { insertConversationEvent } from '../repositories/conversationEventsRepository.js'
+import { enqueueEscalationEmail } from '../jobs/escalationEmailJob.js'
 import { cancelQueuedJobs } from '../jobs/jobQueue.js'
 import { toPublicConversation } from './conversationViews.js'
 import { buildTransitionNotices } from './staffNotifications.js'
@@ -143,14 +144,18 @@ export async function applyConversationTransition(
 
   const conversationRow = await findConversationForBusiness(client, { businessId, conversationId })
   const conversation = toPublicConversation(conversationRow)
+  const needsPerson =
+    (isStatusChanged && after.status === ESCALATED_STATUS) ||
+    (isModeChanged && after.mode === HUMAN_MODE && actor.type === 'ai')
+  if (needsPerson) {
+    await enqueueEscalationEmail(client, { businessId, conversationId, actorUserId: actor.userId ?? null })
+  }
   const notices = buildTransitionNotices({
     businessId,
     conversation,
     actorUserId: actor.userId ?? null,
     isAssigneeChanged,
-    needsPerson:
-      (isStatusChanged && after.status === ESCALATED_STATUS) ||
-      (isModeChanged && after.mode === HUMAN_MODE && actor.type === 'ai'),
+    needsPerson,
   })
   return {
     isChanged: true,

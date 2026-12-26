@@ -20,6 +20,8 @@ const SELECT_CONVERSATION_WITH_CUSTOMER = `
          conversations.escalated_at,
          conversations.escalation_reason,
          conversations.mode_changed_at,
+         conversations.category,
+         conversations.sentiment,
          conversations.created_at,
          conversations.updated_at,
          conversations.last_message_at::text AS sort_value,
@@ -162,6 +164,17 @@ export async function updateConversationState(
     [conversationId, businessId, status, mode, assignedAgentId, escalationReason],
   )
   return result.rowCount > 0
+}
+
+// Stores what the AI read in the customer's latest message (#212). isCategoryKept keeps a category that is already there.
+export async function updateConversationSignals(databaseExecutor, { businessId, conversationId, category, sentiment, isCategoryKept }) {
+  await databaseExecutor.query(
+    `UPDATE conversations
+     SET category = CASE WHEN $5 THEN COALESCE(category, $3) ELSE $3 END,
+         sentiment = $4
+     WHERE id = $1 AND business_id = $2`,
+    [conversationId, businessId, category, sentiment, isCategoryKept],
+  )
 }
 
 // Stores the detected visitor origin on the conversation. Done once per conversation, when the chat starts.

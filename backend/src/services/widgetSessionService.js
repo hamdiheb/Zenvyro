@@ -1,6 +1,6 @@
 import { pool } from '../db/databasePool.js'
 import { environmentConfig } from '../config/environmentConfig.js'
-import { ForbiddenError, NotFoundError, OperationFailedError, UnauthenticatedError } from '../shared/errors.js'
+import { ForbiddenError, NotFoundError, OperationFailedError, UnauthenticatedError, ValidationError } from '../shared/errors.js'
 import { findBusinessByWidgetKey } from '../repositories/businessesRepository.js'
 import { isEmbedOriginAllowed } from '../utils/widgetOrigins.js'
 import { insertCustomer } from '../repositories/customersRepository.js'
@@ -22,6 +22,7 @@ import {
   linkWidgetSessionToConversation,
   lockWidgetSession,
 } from '../repositories/widgetSessionsRepository.js'
+import { readPublicWidgetConfiguration, readWidgetSettings } from './widgetSettingsService.js'
 import { generateSessionToken, hashSessionToken } from './sessionTokenService.js'
 
 const INVALID_WIDGET_KEY_MESSAGE = 'The widget key is not valid.'
@@ -53,7 +54,10 @@ async function requireBusinessForWidget({ widgetKey, embedOrigin }) {
 // What the chat form shows before a session exists (#209).
 export async function getWidgetSettings({ widgetKey, embedOrigin }) {
   const businessRow = await requireBusinessForWidget({ widgetKey, embedOrigin })
-  return { business: { name: businessRow.name, privacyNoticeUrl: businessRow.privacy_notice_url } }
+  return {
+    business: { name: businessRow.name, privacyNoticeUrl: businessRow.privacy_notice_url },
+    widget: await readPublicWidgetConfiguration({ businessId: businessRow.id }),
+  }
 }
 
 // Starts a visitor's chat: only a widget session token. The customer and the conversation are created by the
@@ -67,6 +71,11 @@ export async function startWidgetSessionForWidgetKey({
   visitorCountryCode,
 }) {
   const businessRow = await requireBusinessForWidget({ widgetKey, embedOrigin })
+  // The form asks for these, but the form is only a page: the server holds the rule too (#208).
+  const { requireName, requireEmail } = await readWidgetSettings({ businessId: businessRow.id })
+  if ((requireName && !visitorName) || (requireEmail && !visitorEmail)) {
+    throw new ValidationError(`Please enter your ${requireName && !visitorName ? 'name' : 'email'} to start the chat.`)
+  }
   const sessionToken = generateSessionToken()
   try {
     await insertWidgetSession(pool, {

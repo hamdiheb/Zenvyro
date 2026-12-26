@@ -250,6 +250,7 @@ export function createAutopilotReplyQueue({
         citedArticleIds: output.citedArticleIds,
         // Contact details written in the knowledge articles may be repeated to the customer.
         allowedContactTexts: articles.map((article) => article.body),
+        quotableTexts: articles.flatMap((article) => [article.title, article.body]),
       },
     })
 

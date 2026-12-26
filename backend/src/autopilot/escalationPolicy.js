@@ -3,7 +3,8 @@
 //
 // A decision is null (the AI may answer) or { code, reason, action }:
 //   code     a stable snake_case code, for tests and logs
-//   reason   one sentence for the team, stored as the conversation's escalation reason (at most 500 characters)
+//   reason   one sentence for the team, always platform text and never written by the model (a customer could
+//            steer it, #155; the model's own words stay in ai_runs), stored as the conversation's escalation reason (at most 500 characters)
 //   action   'escalate_conversation' (mode human, status escalated) or 'switch_to_human' (mode human only),
 //            from the business's escalation rules. The platform's own reasons always escalate.
 
@@ -39,6 +40,7 @@ export const ESCALATION_REASONS = Object.freeze({
   aiFailed: 'The AI could not reply because of an internal error.',
   tooSlow: 'The AI took too long to reply.',
   noGrounding: UNGROUNDED_INTENT_REASONS.business_question,
+  needsHuman: 'The AI could not answer this itself and asked for a person.',
   lowConfidence: 'The AI was not sure its answer was correct.',
   reviewFailed: 'The AI reply broke a business rule, so it was not sent.',
   reviewUnavailable: 'The AI reply could not be checked against the business rules, so it was not sent.',
@@ -102,8 +104,7 @@ export function decideAfterGeneration({ output, retrievedArticleIds, enabledRule
     return decision(output.intent, ALWAYS_HUMAN_INTENT_REASONS[output.intent])
   }
   if (output.needsHuman) {
-    const modelReason = String(output.needsHumanReason ?? '').trim()
-    return decision('needs_human', modelReason ? `The AI asked for a person: ${modelReason}` : 'The AI asked for a person.')
+    return decision('needs_human', ESCALATION_REASONS.needsHuman)
   }
   for (const rule of escalationRules ?? []) {
     if (rule.condition === 'sentiment' && rule.value === output.sentiment) {

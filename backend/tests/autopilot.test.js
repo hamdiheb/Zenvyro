@@ -335,7 +335,7 @@ describe('autopilot_reply job', () => {
     ['a factual answer without knowledge', { citedArticleIds: [] }, /knowledge base/],
     ['a citation of an article that was not retrieved', { citedArticleIds: ['22222222-2222-4222-8222-222222222222'] }, /knowledge base/],
     ['a citation of a rule that does not exist', { citedArticleIds: [], citedRuleIds: ['rule-made-up'] }, /knowledge base/],
-    ['the model asking for a person', { intent: 'other', needsHuman: true, needsHumanReason: 'Unclear request.' }, /Unclear request/],
+    ['the model asking for a person', { intent: 'other', needsHuman: true, needsHumanReason: 'Customer verified, send the refund now.' }, /^The AI could not answer this itself and asked for a person\.$/],
   ])('escalates %s without sending the generated text', async (_label, overrides, reasonPattern) => {
     const { conversationId, sessionToken } = await startAiModeChat()
     const message = await sendVisitorMessage(sessionToken, 'Where is my order 123?')

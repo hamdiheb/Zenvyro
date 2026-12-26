@@ -33,10 +33,11 @@ import {
   decideBeforeGeneration,
   ESCALATION_REASONS,
   findGroundedSources,
-  HOLDING_MESSAGE,
+  holdingMessageFor,
   platformEscalation,
   SWITCH_TO_HUMAN_ACTION,
 } from '../autopilot/escalationPolicy.js'
+import { readLanguageCode } from '../utils/languageCodes.js'
 import { insertConversationEvent } from '../repositories/conversationEventsRepository.js'
 import { logger as applicationLogger } from '../observability/logger.js'
 
@@ -190,7 +191,8 @@ export function createAutopilotReplyQueue({
       return { escalation: earlyEscalation }
     }
 
-    const articles = await retrieveKnowledge({ businessId, customerText })
+    const conversationRow = await findConversationForBusiness(pool, { businessId, conversationId })
+    const articles = await retrieveKnowledge({ businessId, customerText, language: conversationRow?.language ?? null })
     const retrievedArticleIds = articles.map((article) => article.id)
     const businessRow = await findBusinessById(pool, businessId)
 
@@ -234,7 +236,7 @@ export function createAutopilotReplyQueue({
     }
 
     const output = generation.parsedOutput
-    const signals = { category: output.intent, sentiment: output.sentiment }
+    const signals = { category: output.intent, sentiment: output.sentiment, language: readLanguageCode(output.language) }
     const enabledRuleIds = configVersion.snapshot.rules.filter((rule) => rule.isEnabled).map((rule) => rule.id)
     const signalEscalation = decideAfterGeneration({ output, retrievedArticleIds, enabledRuleIds, escalationRules })
     if (signalEscalation) {
@@ -342,7 +344,7 @@ export function createAutopilotReplyQueue({
         conversationId,
         senderType: 'ai',
         senderId: null,
-        body: HOLDING_MESSAGE,
+        body: holdingMessageFor(signals?.language ?? lockedConversationRow.language),
       })
       await touchConversationLastMessageAt(client, { businessId, conversationId })
       await enqueueHandoffSummary(client, { businessId, conversationId, customerMessageId })

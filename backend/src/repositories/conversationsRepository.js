@@ -29,6 +29,7 @@ const SELECT_CONVERSATION_WITH_CUSTOMER = `
          conversations.csat_comment,
          conversations.csat_rated_at,
          conversations.is_customer_verified,
+         conversations.language,
          customers.external_id AS customer_external_id,
          conversations.created_at,
          conversations.updated_at,
@@ -67,12 +68,12 @@ const SELECT_CONVERSATION_WITH_CUSTOMER = `
 
 // A new conversation starts in the business's default mode (business_ai_settings, #40). A business that has
 // not saved settings yet starts in human mode, as before.
-export async function insertConversation(databaseExecutor, { businessId, customerId, isCustomerVerified = false }) {
+export async function insertConversation(databaseExecutor, { businessId, customerId, isCustomerVerified = false, language = null }) {
   const result = await databaseExecutor.query(
-    `INSERT INTO conversations (business_id, customer_id, mode, last_message_at, is_customer_verified)
-     VALUES ($1, $2, COALESCE((SELECT default_mode FROM business_ai_settings WHERE business_id = $1), 'human'), now(), $3)
+    `INSERT INTO conversations (business_id, customer_id, mode, last_message_at, is_customer_verified, language)
+     VALUES ($1, $2, COALESCE((SELECT default_mode FROM business_ai_settings WHERE business_id = $1), 'human'), now(), $3, $4)
      RETURNING id`,
-    [businessId, customerId, isCustomerVerified],
+    [businessId, customerId, isCustomerVerified, language],
   )
   return result.rows[0]
 }
@@ -90,7 +91,7 @@ export async function findConversationForBusiness(databaseExecutor, { businessId
 // Returns the fields the write rules check under the lock (status, mode, assignee).
 export async function lockConversationForBusiness(databaseExecutor, { businessId, conversationId }) {
   const result = await databaseExecutor.query(
-    `SELECT id, status, mode, assigned_agent_id
+    `SELECT id, status, mode, assigned_agent_id, language
      FROM conversations
      WHERE id = $1 AND business_id = $2
      FOR UPDATE`,
@@ -225,13 +226,18 @@ export async function updateConversationState(
 }
 
 // Stores what the AI read in the customer's latest message (#212). isCategoryKept keeps a category that is already there.
-export async function updateConversationSignals(databaseExecutor, { businessId, conversationId, category, sentiment, isCategoryKept }) {
+// language: the two-letter code the AI read in the customer's message (#219), or null to keep what is known.
+export async function updateConversationSignals(
+  databaseExecutor,
+  { businessId, conversationId, category, sentiment, isCategoryKept, language = null },
+) {
   await databaseExecutor.query(
     `UPDATE conversations
      SET category = CASE WHEN $5 THEN COALESCE(category, $3) ELSE $3 END,
-         sentiment = $4
+         sentiment = $4,
+         language = COALESCE($6::text, language)
      WHERE id = $1 AND business_id = $2`,
-    [conversationId, businessId, category, sentiment, isCategoryKept],
+    [conversationId, businessId, category, sentiment, isCategoryKept, language],
   )
 }
 

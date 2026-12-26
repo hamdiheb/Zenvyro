@@ -29,7 +29,9 @@ export const autopilotReplyJsonSchema = {
     citedRuleIds: { type: 'array', items: { type: 'string' } },
     sentiment: { type: 'string', enum: REPLY_SENTIMENTS },
     confidence: { type: 'number', minimum: 0, maximum: 1 },
+    // The language of the customer's latest message, as a two-letter code (#219).
+    language: { type: 'string', maxLength: 5 },
   },
-  required: ['reply', 'intent', 'needsHuman', 'needsHumanReason', 'citedArticleIds', 'citedRuleIds', 'sentiment', 'confidence'],
+  required: ['reply', 'intent', 'needsHuman', 'needsHumanReason', 'citedArticleIds', 'citedRuleIds', 'sentiment', 'confidence', 'language'],
   additionalProperties: false,
 }

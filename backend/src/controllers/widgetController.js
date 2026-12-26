@@ -23,6 +23,8 @@ export function createWidgetController({ realtimePublisher }) {
         visitorEmail: request.validatedBody.visitorEmail,
         userId: request.validatedBody.userId,
         userHash: request.validatedBody.userHash,
+        // The visitor's browser language (#219): only used to pick the language of the first hand-over message.
+        browserLanguageHeader: request.get('accept-language'),
         // Added by the website's rewrite (frontend/vercel.json), not by the widget. Checked in the service.
         visitorCountryCode: request.query.country,
       })

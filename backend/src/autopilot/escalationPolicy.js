@@ -17,6 +17,28 @@ export const SWITCH_TO_HUMAN_ACTION = 'switch_to_human'
 export const HOLDING_MESSAGE =
   "Thanks for your message. I'm passing this to a member of our team, who will reply here as soon as possible."
 
+// The same text in the languages customers write in most (#219), by two-letter code. Any other language gets the
+// English text. Fixed platform text: it needs no review, and none of it is written by a model.
+const HOLDING_MESSAGES = Object.freeze({
+  'en': HOLDING_MESSAGE,
+  'es': 'Gracias por tu mensaje. Se lo paso a una persona de nuestro equipo, que te responderá aquí lo antes posible.',
+  'ca': 'Gràcies pel teu missatge. Ho passo a una persona del nostre equip, que et respondrà aquí tan aviat com pugui.',
+  'fr': "Merci pour votre message. Je le transmets à un membre de notre équipe, qui vous répondra ici dès que possible.",
+  'de': 'Danke für Ihre Nachricht. Ich gebe sie an ein Teammitglied weiter, das Ihnen hier so schnell wie möglich antwortet.',
+  'it': 'Grazie per il tuo messaggio. Lo passo a un membro del nostro team, che ti risponderà qui il prima possibile.',
+  'pt': 'Obrigado pela sua mensagem. Vou passá-la a um membro da nossa equipa, que lhe responderá aqui o mais depressa possível.',
+})
+
+// The hand-over text in the customer's language, English when it is not known or not one of the above.
+export function holdingMessageFor(language) {
+  return HOLDING_MESSAGES[language] ?? HOLDING_MESSAGE
+}
+
+// Whether a message body is one of the hand-over texts, in any language.
+export function isHoldingMessageText(body) {
+  return Object.values(HOLDING_MESSAGES).includes(body)
+}
+
 // Intents the AI never handles alone: the customer asked for a person.
 const ALWAYS_HUMAN_INTENT_REASONS = {
   human_request: 'The customer asked to talk to a person.',

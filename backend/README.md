@@ -461,6 +461,14 @@ Handlers may run a job more than once (a worker can die after the work but befor
 
 Layout: `jobs/jobQueue.js` (enqueue and cancel API), `jobs/jobWorker.js` (worker), `jobs/jobHandlers.js` (queue registry), `repositories/jobsRepository.js` (SQL), `worker.js` (entry point). Tests: `tests/jobs.test.js`, including a real `SIGKILL` of a worker process in the middle of a job.
 
+## Languages (#219)
+
+**Knowledge search** follows each article's `language` (two letters). The stored search vector uses the text search configuration of that language (migration 042, function `knowledge_search_config`, mirrored in `src/utils/textSearchConfig.js`: `ca da de el en es fi fr hu id it nl no pt ro ru sv tr`), and `simple` (exact words, no stemming) for any other language. A query is read once per language, so the index is still used, for the staff search and for the AI. When the customer's language is known, an article in it ranks half as high again; articles in other languages can still be found.
+
+**The customer's language** is kept on the conversation (`conversations.language`, two letters, or `null`). It starts from the browser (`Accept-Language` when the chat starts) and is updated from the `language` the AI returns with each reply (prompt `autopilotReply.v3`: reply in the language of the customer's latest message, translating rules and articles). A value that is not a two-letter code is dropped, so model text never reaches the column.
+
+**The hand-over message** the customer gets when the AI passes the conversation to a person is fixed platform text in `en es ca fr de it pt` (`holdingMessageFor` in `src/autopilot/escalationPolicy.js`), English for any other language or when none is known. It is chosen with the language the AI just read, otherwise the one on the conversation.
+
 ## Signed customer identity (#217)
 
 A business can make a secret (owners and admins): `POST /api/business/identity-verification/secret` returns it once (`{ identityVerification: { secret, createdAt, rotatedAt } }`); posting again replaces it and the old signatures stop working. `GET /api/business/identity-verification` returns only `{ isEnabled, createdAt, rotatedAt }`, and `DELETE .../secret` turns it off. Creating, replacing and removing it are written to the audit log, without the secret.

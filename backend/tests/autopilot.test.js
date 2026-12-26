@@ -213,6 +213,34 @@ describe('autopilot_reply job', () => {
     expect(calls.generation[0]).toMatchObject({ purpose: 'autopilot_reply', task: 'reply', modelTier: 'premium' })
   })
 
+  it('stores the category and the sentiment, and "thanks" does not replace the category (#212)', async () => {
+    const { staff, conversationId, sessionToken } = await startAiModeChat()
+    const readSignals = async () => {
+      const response = await request(app).get(`/api/conversations/${conversationId}`).set('Cookie', staff.agent.cookieHeader)
+      return [response.body.conversation.category, response.body.conversation.sentiment]
+    }
+    expect(await readSignals()).toEqual([null, null])
+
+    const question = await sendVisitorMessage(sessionToken, 'Do you ship to Spain?')
+    realtimePublisher.publishedEvents.length = 0
+    await runJobFor(buildQueue({ generate: buildGeneration({ sentiment: 'negative' }) }).queue, question.id)
+    expect(await readSignals()).toEqual(['business_question', 'negative'])
+    const updateEvent = realtimePublisher.publishedEvents.find((event) => event.type === 'conversation.updated')
+    expect(updateEvent.conversation).toMatchObject({ category: 'business_question', sentiment: 'negative' })
+
+    const thanks = await sendVisitorMessage(sessionToken, 'Thanks!')
+    await runJobFor(buildQueue({ generate: buildGeneration({ intent: 'greeting', sentiment: 'positive' }) }).queue, thanks.id)
+    expect(await readSignals()).toEqual(['business_question', 'positive'])
+
+    const complaint = await sendVisitorMessage(sessionToken, 'It arrived broken, I want my money back')
+    const complaintQueue = buildQueue({ generate: buildGeneration({ intent: 'complaint', needsHuman: true, sentiment: 'negative' }) }).queue
+    await runJobFor(complaintQueue, complaint.id)
+    expect(await readSignals()).toEqual(['complaint', 'negative'])
+    const widgetResponse = await request(app).get('/api/widget/session').set('Authorization', `Bearer ${sessionToken}`)
+    expect(widgetResponse.status).toBe(200)
+    expect(widgetResponse.text).not.toContain('complaint')
+  })
+
   it('never sends a second reply when the job runs again after its commit', async () => {
     const { conversationId, sessionToken } = await startAiModeChat()
     const message = await sendVisitorMessage(sessionToken, 'Do you ship to Spain?')

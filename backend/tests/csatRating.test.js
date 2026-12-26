@@ -35,6 +35,7 @@ describe('POST /api/widget/rating', () => {
 
     expect((await setStatus(chat, 'resolved')).status).toBe(200)
     expect(await readVisitorState(chat.sessionToken)).toMatchObject({ status: 'resolved', isRated: false })
+    const { updatedAt } = (await asOwner(chat.staff, 'get', `/${chat.conversationId}`)).body.conversation
     const rated = await rate(chat.sessionToken, { score: 4, comment: '  Quick and friendly  ' })
     expect(rated.status).toBe(200)
     expect(rated.body).toEqual({ conversation: { status: 'resolved', isRated: true } })
@@ -42,6 +43,8 @@ describe('POST /api/widget/rating', () => {
 
     const { conversation } = (await asOwner(chat.staff, 'get', `/${chat.conversationId}`)).body
     expect(conversation).toMatchObject({ csatScore: 4, csatComment: 'Quick and friendly', csatRatedAt: expect.any(String) })
+    // The inbox reloads the activity list when this changes.
+    expect(new Date(conversation.updatedAt) > new Date(updatedAt)).toBe(true)
     const { events } = (await asOwner(chat.staff, 'get', `/${chat.conversationId}/events`)).body
     expect(events.at(-1)).toMatchObject({ type: 'csat_rated', actorType: 'customer', details: { score: 4 } })
   })

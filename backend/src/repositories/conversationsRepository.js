@@ -197,7 +197,7 @@ export async function updateHandoffSummary(databaseExecutor, { businessId, conve
 export async function updateConversationRating(databaseExecutor, { businessId, conversationId, score, comment }) {
   const result = await databaseExecutor.query(
     `UPDATE conversations
-     SET csat_score = $3, csat_comment = $4, csat_rated_at = now()
+     SET csat_score = $3, csat_comment = $4, csat_rated_at = now(), updated_at = now()
      WHERE id = $1 AND business_id = $2 AND (csat_rated_at IS NULL OR csat_rated_at < resolved_at)`,
     [conversationId, businessId, score, comment],
   )

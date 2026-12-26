@@ -5,6 +5,12 @@
 // It adds one fixed iframe at the bottom-right. The chat runs inside the iframe, so the host
 // site's CSS cannot change it. The iframe tells this script when it opens or closes, and the
 // script resizes the iframe to fit. No other build is needed.
+//
+// Signed-in customers (optional): your server signs the customer's id with the secret from the Install widget page,
+// hex(HMAC-SHA256(secret, userId)), and the page tells the widget before or after it loads:
+//   window.zenvyroIdentity = { userId: '42', userHash: '<hex>', name: 'Ana', email: 'ana@example.com' }
+//   ZenvyroWidget.identify({ userId, userHash, name, email })   // after sign-in, or identify(null) after sign-out
+// The signature is checked on the Zenvyro server. Never put the secret in the page.
 ;(function loadZenvyroWidget() {
   if (window.ZenvyroWidget) {
     return
@@ -71,6 +77,29 @@
     }
   }
 
+  // The customer the page says is signed in, or null. The widget always gets an answer, so it knows when to stop
+  // waiting. Sent to the widget's own origin only.
+  function sendIdentity(identity) {
+    if (!widgetFrame.contentWindow) {
+      return
+    }
+    var isIdentity = identity && typeof identity === 'object' && identity.userId && identity.userHash
+    widgetFrame.contentWindow.postMessage(
+      {
+        type: 'zenvyro:identity',
+        identity: isIdentity
+          ? {
+              userId: String(identity.userId),
+              userHash: String(identity.userHash),
+              name: identity.name ? String(identity.name) : '',
+              email: identity.email ? String(identity.email) : '',
+            }
+          : null,
+      },
+      widgetOrigin,
+    )
+  }
+
   var isWidgetOpen = false
   function handleWidgetMessage(messageEvent) {
     var isFromWidget = messageEvent.origin === widgetOrigin && messageEvent.source === widgetFrame.contentWindow
@@ -79,6 +108,7 @@
     }
     if (messageEvent.data.type === 'zenvyro:widget-ready') {
       sendHostViewport()
+      sendIdentity(window.zenvyroIdentity)
     }
     if (messageEvent.data.type === 'zenvyro:widget-state') {
       isWidgetOpen = Boolean(messageEvent.data.isOpen)
@@ -103,6 +133,10 @@
 
   // destroy() lets single-page apps remove the widget when they leave the page.
   window.ZenvyroWidget = {
+    identify: function identifyCustomer(identity) {
+      window.zenvyroIdentity = identity || undefined
+      sendIdentity(identity)
+    },
     destroy: function destroyWidget() {
       window.removeEventListener('message', handleWidgetMessage)
       window.removeEventListener('resize', handleWindowResize)

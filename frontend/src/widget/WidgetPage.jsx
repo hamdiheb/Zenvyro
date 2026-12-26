@@ -3,9 +3,11 @@ import { useSearchParams } from 'react-router-dom'
 import { ChatLauncherButton } from '../components/widget/ChatLauncherButton'
 import { ChatWindow } from '../components/widget/ChatWindow'
 import { useWidgetChat } from '../hooks/useWidgetChat.js'
+import { readHostIdentity } from '../utils/widgetIdentity.js'
 import { useWidgetSettings } from '../hooks/useWidgetSettings.js'
 import { buildBrandStyle } from '../utils/brandColor.js'
 import {
+  HOST_IDENTITY_MESSAGE_TYPE,
   HOST_VIEWPORT_MESSAGE_TYPE,
   isEmbedded,
   makePageTransparent,
@@ -15,6 +17,8 @@ import {
 import styles from './WidgetPage.module.css'
 
 const COMPACT_LAYOUT_MAXIMUM_WIDTH = 480
+// An older copy of the loader never answers with an identity: after this the chat goes on without one.
+const IDENTITY_WAIT_MILLISECONDS = 1500
 
 function isOwnViewportCompact() {
   return window.innerWidth <= COMPACT_LAYOUT_MAXIMUM_WIDTH
@@ -24,14 +28,14 @@ function isOwnViewportCompact() {
 // only a fallback until the widget session returns the business's own name. The iframe keeps the host
 // site's CSS out. The open state is sent to the parent page, which sizes the iframe to fit.
 // The iframe is always narrow, so when embedded the host page decides the phone layout.
-export function WidgetPage() {
+function WidgetChatPage({ hostIdentity }) {
   const [searchParameters] = useSearchParams()
   const widgetKey = searchParameters.get('key') || ''
   const embedBusinessName = searchParameters.get('name') || ''
   const [isOpen, setIsOpen] = useState(searchParameters.get('open') === '1')
   const [hasUnread, setHasUnread] = useState(false)
   const [isCompactLayout, setIsCompactLayout] = useState(() => !isEmbedded && isOwnViewportCompact())
-  const chat = useWidgetChat(widgetKey)
+  const chat = useWidgetChat(widgetKey, hostIdentity ?? null, { isIdentityPending: hostIdentity === undefined })
   const { settings, refreshSettings } = useWidgetSettings(widgetKey)
   const isOnLeft = settings.position === 'left'
   const hasLauncherText = Boolean(settings.launcherText)
@@ -107,4 +111,31 @@ export function WidgetPage() {
       </div>
     </div>
   )
+}
+
+// Who the host website says is signed in (#217): undefined until the page has answered, then null or { userId, userHash,
+// name, email }. The chat below is keyed by the customer id, so a chat never carries over from one customer to another.
+export function WidgetPage() {
+  const [hostIdentity, setHostIdentity] = useState(isEmbedded ? undefined : null)
+  useEffect(() => {
+    if (!isEmbedded) {
+      return undefined
+    }
+    const handleHostMessage = (messageEvent) => {
+      if (messageEvent.source === window.parent && messageEvent.data?.type === HOST_IDENTITY_MESSAGE_TYPE) {
+        setHostIdentity(readHostIdentity(messageEvent.data.identity))
+      }
+    }
+    window.addEventListener('message', handleHostMessage)
+    const identityTimeoutId = setTimeout(
+      () => setHostIdentity((current) => (current === undefined ? null : current)),
+      IDENTITY_WAIT_MILLISECONDS,
+    )
+    return () => {
+      clearTimeout(identityTimeoutId)
+      window.removeEventListener('message', handleHostMessage)
+    }
+  }, [])
+  const identityKey = hostIdentity === undefined ? 'waiting' : `user:${hostIdentity?.userId ?? ''}`
+  return <WidgetChatPage key={identityKey} hostIdentity={hostIdentity} />
 }

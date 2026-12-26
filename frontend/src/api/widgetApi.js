@@ -34,11 +34,13 @@ export function getWidgetSettings(widgetKey) {
   })
 }
 
-export function startWidgetSession({ widgetKey, name, email }) {
+// userId and userHash are the website's signed customer id (#217). A wrong signature does not fail: the chat just
+// starts unverified. The answer says which one it was (isIdentityVerified).
+export function startWidgetSession({ widgetKey, name, email, userId, userHash }) {
   return requestJson(`${WIDGET_BASE_PATH}/sessions`, {
     method: 'POST',
     credentials: 'omit',
-    body: { widgetKey, name, email, embedOrigin: readEmbedOrigin() },
+    body: { widgetKey, name, email, userId, userHash, embedOrigin: readEmbedOrigin() },
   })
 }
 

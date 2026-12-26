@@ -14,3 +14,12 @@ export function startOfDay(day, daysLater = 0) {
   start.setDate(start.getDate() + daysLater)
   return start.toISOString()
 }
+
+const pad = (number) => String(number).padStart(2, '0')
+const dayText = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+
+// The last `days` days including today, as { from, to } day texts.
+export function readPresetRange(days, today = new Date()) {
+  const first = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (days - 1))
+  return { from: dayText(first), to: dayText(today) }
+}

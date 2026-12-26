@@ -18,6 +18,7 @@ import {
 } from './helpers/databaseTestHelper.js'
 import { sendApprovedStaffReply } from './helpers/draftTestHelper.js'
 import { insertStaffMemberWithSession } from './helpers/staffTestHelper.js'
+import { postVisitorMessage, startVisitorConversation } from './helpers/widgetTestHelper.js'
 
 // Short, so the test of an expired session does not wait the production 60 s (#147).
 const TEST_SESSION_CHECK_INTERVAL_MILLISECONDS = 200
@@ -266,9 +267,8 @@ function connectVisitorSocketClient(serverPort, widgetSessionToken, cookieHeader
   })
 }
 
-async function startVisitorSession(widgetKey) {
-  const response = await request(app).post('/api/widget/sessions').send({ widgetKey })
-  return response.body
+function startVisitorSession(widgetKey) {
+  return startVisitorConversation(app, { widgetKey })
 }
 
 async function widgetKeyForBusiness(businessId) {
@@ -303,6 +303,36 @@ describe('website visitor sockets', () => {
     expect(receivedEvent.conversationId).toBe(conversation.id)
     expect(receivedEvent.message.body).toBe('Thanks for waiting, here is your answer')
     visitorSocketClient.close()
+  })
+
+  it('moves an open visitor socket into the conversation its first message creates (#167)', async () => {
+    const { cookieHeader: staffCookieHeader, businessId } = await signUpBusinessOwner({
+      businessName: 'First Message Shop',
+      email: 'owner@first-message-shop.test',
+    })
+    const startResponse = await request(app)
+      .post('/api/widget/sessions')
+      .send({ widgetKey: await widgetKeyForBusiness(businessId) })
+    const { sessionToken } = startResponse.body
+    const staffSocketClient = await connectSocketClient(serverPort, staffCookieHeader)
+    const visitorSocketClient = await connectVisitorSocketClient(serverPort, sessionToken)
+    try {
+      const inboxEventPromise = new Promise((resolve) => staffSocketClient.once('conversation:created', resolve))
+      const ownMessagePromise = new Promise((resolve) => visitorSocketClient.once(MESSAGE_CREATED_EVENT, resolve))
+      const { message } = (await postVisitorMessage(app, { sessionToken, body: 'Do you ship to Spain?' })).body
+
+      const inboxEvent = await inboxEventPromise
+      expect(inboxEvent.conversation.id).toBe(message.conversationId)
+      expect(inboxEvent.conversation.lastMessage.preview).toBe('Do you ship to Spain?')
+      expect((await ownMessagePromise).message.id).toBe(message.id)
+
+      const replyPromise = new Promise((resolve) => visitorSocketClient.once(MESSAGE_CREATED_EVENT, resolve))
+      await sendApprovedStaffReply(app, { cookieHeader: staffCookieHeader, conversationId: message.conversationId, body: 'Yes, we do' })
+      expect((await replyPromise).message.body).toBe('Yes, we do')
+    } finally {
+      visitorSocketClient.close()
+      staffSocketClient.close()
+    }
   })
 
   it('hides the agent sender id from the visitor who receives an agent reply', async () => {
@@ -652,8 +682,8 @@ describe('ending sessions closes live sockets (#147)', () => {
     })
     await new Promise((resolve) => visitorSocket.once('connect', resolve))
 
-    await pool.query(`UPDATE widget_sessions SET created_at = now() - interval '1 hour', expires_at = now() - interval '1 second' WHERE conversation_id = $1`, [
-      startResponse.body.conversation.id,
+    await pool.query(`UPDATE widget_sessions SET created_at = now() - interval '1 hour', expires_at = now() - interval '1 second' WHERE business_id = $1`, [
+      owner.businessId,
     ])
     expect(await waitForDisconnect(visitorSocket, TEST_SESSION_CHECK_INTERVAL_MILLISECONDS * 5)).toBe('io server disconnect')
   })

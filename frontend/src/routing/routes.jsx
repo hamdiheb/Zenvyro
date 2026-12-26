@@ -50,6 +50,7 @@ const staffRoutes = [
   },
   { path: '/dashboard/team', lazy: loadPage(() => import('../dashboard/TeamPage.jsx'), 'TeamPage') },
   { path: '/dashboard/install', lazy: loadPage(() => import('../dashboard/InstallWidgetPage.jsx'), 'InstallWidgetPage') },
+  { path: '/dashboard/audit-log', lazy: loadPage(() => import('../dashboard/AuditLogPage.jsx'), 'AuditLogPage') },
   { path: '/dashboard/data-privacy', lazy: loadPage(() => import('../dashboard/DataPrivacyPage.jsx'), 'DataPrivacyPage') },
 ]
 

@@ -8,13 +8,14 @@ import { recordAiCall } from '../observability/metrics.js'
 
 // Builds completeJson, the AI provider port:
 //
-//   completeJson({ purpose, messages, jsonSchema, modelTier, timeoutInMilliseconds, audit, signal })
-//     -> { parsedOutput, usage: { inputTokens, outputTokens }, modelName, latency, aiRunId }
+//   completeJson({ purpose, task, modelTier, messages, jsonSchema, timeoutInMilliseconds, audit, signal })
+//     -> { parsedOutput, usage: { inputTokens, outputTokens, costInUsd }, modelName, latency, aiRunId }
 //
 // aiRunId is the id of the ai_runs row written for the call (null when no recordRun is given, or when writing
 // the row failed), so a caller can link its own result to the audit row.
 //
-// For each model of the tier, in order: skip it if its circuit is open, else call it with a timeout and
+// task ('review', 'reply' or 'summary') and modelTier (the business's setting: economy, standard or premium, #214;
+// standard when a config snapshot has none) pick the chain of models. For each model of the chain, in order: skip it if its circuit is open, else call it with a timeout and
 // retries (429, 5xx, network only). If the reply is not valid JSON for the schema, ask the same model once
 // to repair it, then fail that model. A failed model hands over to the next one in the chain.
 // When every model failed, throws an AiProviderError.
@@ -33,8 +34,8 @@ const PURPOSE_TO_ERROR_PREFIX = 'AI call'
 
 export function createAiClient({
   adapter,
-  modelsByTier,
-  timeoutInMillisecondsByTier,
+  modelsByTask,
+  timeoutInMillisecondsByTask,
   retry = {},
   circuitBreaker = {},
   recordRun,
@@ -74,23 +75,25 @@ export function createAiClient({
     return secondResult.parsedOutput
   }
 
-  async function completeJson({ purpose, messages, jsonSchema, modelTier, timeoutInMilliseconds, audit, signal }) {
-    const modelNames = modelsByTier[modelTier]
-    if (!modelNames) throw new TypeError(`Unknown model tier: ${modelTier}`)
+  async function completeJson({
+    purpose, task, modelTier = 'standard', messages, jsonSchema, timeoutInMilliseconds, audit, signal,
+  }) {
+    const modelNames = modelsByTask[task]?.[modelTier]
+    if (!modelNames) throw new TypeError(`No models for task "${task}" and model tier "${modelTier}"`)
     if (recordRun && !audit?.businessId) throw new TypeError(`${PURPOSE_TO_ERROR_PREFIX} "${purpose}" needs audit.businessId`)
     if (recordRun && !audit?.promptVersion) throw new TypeError(`${PURPOSE_TO_ERROR_PREFIX} "${purpose}" needs audit.promptVersion`)
 
     if (checkBudget && audit?.businessId) {
       const refusal = await checkBudget({ businessId: audit.businessId })
       if (refusal) {
-        recordAiCall({ purpose, modelTier, modelName: 'none', status: 'refused', errorCode: AI_ERROR_CODES.budgetExceeded, latencyMilliseconds: 0 })
+        recordAiCall({ purpose, task, modelTier, modelName: 'none', status: 'refused', errorCode: AI_ERROR_CODES.budgetExceeded, latencyMilliseconds: 0 })
         logger.warn(`AI call refused for business ${audit.businessId}: ${refusal.scope}`)
         throw new AiProviderError(AI_ERROR_CODES.budgetExceeded, refusal.message, { budgetScope: refusal.scope })
       }
     }
 
-    const effectiveTimeout = timeoutInMilliseconds ?? timeoutInMillisecondsByTier[modelTier]
-    const counters = { attempts: 0, inputTokens: null, outputTokens: null }
+    const effectiveTimeout = timeoutInMilliseconds ?? timeoutInMillisecondsByTask[task]
+    const counters = { attempts: 0, inputTokens: null, outputTokens: null, costInUsd: null }
     const startedAt = now()
     let lastError = null
     let lastModelName = modelNames[0] ?? 'none'
@@ -109,7 +112,7 @@ export function createAiClient({
         const parsedOutput = await callModelWithRepair({ modelName, messages, jsonSchema, timeoutInMilliseconds: effectiveTimeout, counters, signal })
         breaker.recordSuccess(modelName)
         const latency = now() - startedAt
-        const usage = { inputTokens: counters.inputTokens, outputTokens: counters.outputTokens }
+        const usage = { inputTokens: counters.inputTokens, outputTokens: counters.outputTokens, costInUsd: counters.costInUsd }
         const aiRunId = await writeRun({ status: 'succeeded', modelName, latency, counters, responsePayload: parsedOutput })
         return { parsedOutput, usage, modelName, latency, aiRunId }
       } catch (error) {
@@ -131,13 +134,14 @@ export function createAiClient({
       }
     }
 
-    const failure = lastError ?? new AiProviderError(AI_ERROR_CODES.notConfigured, `No model is configured for tier ${modelTier}`)
+    const failure = lastError ?? new AiProviderError(AI_ERROR_CODES.notConfigured, `No model is configured for task ${task}, tier ${modelTier}`)
     await writeRun({ status: 'failed', modelName: lastModelName, latency: now() - startedAt, counters, errorCode: failure.code })
     throw failure
 
     async function writeRun({ status, modelName, latency, counters: runCounters, errorCode = null, responsePayload = null }) {
       recordAiCall({
         purpose,
+        task,
         modelTier,
         modelName,
         status,
@@ -145,6 +149,7 @@ export function createAiClient({
         latencyMilliseconds: latency,
         inputTokens: runCounters.inputTokens,
         outputTokens: runCounters.outputTokens,
+        costInUsd: runCounters.costInUsd,
       })
       if (!recordRun) return null
       try {
@@ -152,6 +157,7 @@ export function createAiClient({
           businessId: audit.businessId,
           conversationId: audit.conversationId ?? null,
           purpose,
+          modelTier,
           status,
           provider: adapter.providerName,
           model: modelName,
@@ -160,6 +166,7 @@ export function createAiClient({
           retrievedArticleIds: audit.retrievedArticleIds ?? [],
           inputTokens: runCounters.inputTokens,
           outputTokens: runCounters.outputTokens,
+          costInUsd: runCounters.costInUsd,
           latencyInMilliseconds: latency,
           attempts: Math.max(1, runCounters.attempts),
           errorCode,
@@ -181,4 +188,5 @@ export function createAiClient({
 function addUsage(counters, usage) {
   if (typeof usage?.inputTokens === 'number') counters.inputTokens = (counters.inputTokens ?? 0) + usage.inputTokens
   if (typeof usage?.outputTokens === 'number') counters.outputTokens = (counters.outputTokens ?? 0) + usage.outputTokens
+  if (typeof usage?.costInUsd === 'number') counters.costInUsd = (counters.costInUsd ?? 0) + usage.costInUsd
 }

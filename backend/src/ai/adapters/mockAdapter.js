@@ -9,6 +9,7 @@ import { AiProviderError } from '../aiProviderError.js'
 //   { error: new AiProviderError(...) } fail
 //   { delayInMilliseconds: 50, ... } wait first (aborts with the signal)
 //   a function (call) => one of the above
+// Add costInUsd to a step to report a cost.
 // When the script is used up, the default answer is given. Every call is recorded in `calls`.
 
 export function buildValueFromSchema(schema) {
@@ -54,7 +55,7 @@ export function createMockAdapter({ script = [] } = {}) {
       if (step?.error) throw step.error instanceof Error ? step.error : new AiProviderError('provider_error', 'mock failure')
 
       const rawText = step?.text ?? JSON.stringify(step?.value ?? buildValueFromSchema(jsonSchema))
-      return { rawText, usage: { inputTokens: 10, outputTokens: 5 } }
+      return { rawText, usage: { inputTokens: 10, outputTokens: 5, costInUsd: step?.costInUsd ?? null } }
     },
   }
 }

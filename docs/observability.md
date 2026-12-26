@@ -23,6 +23,7 @@ Postgres (db:5432) ─────────────> Alloy ────�
   - Realtime: `zenvyro_realtime_connections` (staff, visitor).
   - Chat visitors: `zenvyro_chat_conversations_started_total` (channel, country: two-letter code or `unknown`), `zenvyro_chat_messages_total` (sender: customer, ai, agent), `zenvyro_autopilot_outcomes_total` (outcome: answered, escalated; code: the escalation policy's code or `none`). Counted from committed events (`withEventMetrics` around the realtime publisher).
   - VM: CPU, memory, disk, network (`node_*`). Postgres: connections, transactions, locks, size (`pg_*`).
+  - AI cost: `zenvyro_ai_cost_usd_total` (purpose, tier, model), in US dollars as OpenRouter reports it.
   - No metric carries a business, user, customer or conversation id: per-tenant AI cost comes from the `ai_runs` table.
 - **Logs**: the API writes one JSON object per line (`level`, `message`, `trace_id`, `span_id`, error name, message and stack). Alloy reads every container's logs and sends them over OTLP like the rest: in Loki, `service_name` (the compose service) is a label, and `level` is structured metadata, so filter it after the selector: `{service_name="application"} | level="error"`. Postgres error `detail` (which can hold row values) is never logged, nor are request bodies, cookies, tokens or message text. In Grafana, a log line with a `trace_id` links to its trace.
 

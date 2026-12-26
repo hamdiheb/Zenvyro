@@ -47,8 +47,8 @@ function buildEnforcement({ script, completeJson } = {}) {
   const recordedRuns = []
   const client = createAiClient({
     adapter,
-    modelsByTier: { review: ['mock-review'] },
-    timeoutInMillisecondsByTier: { review: 1000 },
+    modelsByTask: { review: { standard: ['mock-review'] } },
+    timeoutInMillisecondsByTask: { review: 1000 },
     retry: { maximumAttemptCount: 1 },
     recordRun: async (run) => { recordedRuns.push(run) },
   })

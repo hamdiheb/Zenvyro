@@ -91,7 +91,7 @@ New tables get the right grants by themselves when a migration creates them as t
 
 AI replies, draft reviews, emails and clean-up run as background jobs. By default the API process runs them. To run them in their own container, so heavy AI work cannot slow the website down (#179):
 
-1. Check the free memory on the VM (`free -m`). The worker needs about 100 MB more.
+1. Check the free memory on the VM (`free -m`). The worker needs about 150 MB more, plus room for work in progress.
 2. Add `SEPARATE_WORKER=true` to `.env` on the VM and run the deploy again.
 
 The API then stops running jobs, and live updates from the worker reach the browser through Postgres (`LISTEN/NOTIFY`). To go back, delete the line and deploy again. In Grafana the worker's traces and metrics have the service name `zenvyro-worker`.

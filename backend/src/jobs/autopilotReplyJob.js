@@ -1,7 +1,7 @@
 import { pool } from '../db/databasePool.js'
 import { runInTransaction } from '../db/runInTransaction.js'
 import { isValidUuid } from '../utils/inputValidation.js'
-import { PermanentJobError } from './jobWorker.js'
+import { PermanentJobError } from '../shared/errors.js'
 import { findBusinessById } from '../repositories/businessesRepository.js'
 import {
   findConversationForBusiness,
@@ -22,7 +22,7 @@ import {
   RESOLVED_STATUS,
 } from '../services/conversationStateMachine.js'
 import { autopilotReplyJsonSchema } from '../autopilot/replySchema.js'
-import { AI_ERROR_CODES } from '../ai/aiProviderError.js'
+import { AI_ERROR_CODES, AiProviderError } from '../ai/aiProviderError.js'
 import { AUTOPILOT_REPLY_PROMPT_VERSION, buildReplyPromptMessages } from '../autopilot/buildReplyPrompt.js'
 import {
   decideAfterGeneration,
@@ -219,7 +219,7 @@ export function createAutopilotReplyQueue({
         return { escalation: platformEscalation('quota_exceeded', ESCALATION_REASONS.quotaExceeded) }
       }
       // The client already tried every model of the chain with retries. Waiting longer leaves the customer alone.
-      if (error?.name === 'AiProviderError') {
+      if (error instanceof AiProviderError) {
         return { escalation: platformEscalation('ai_unavailable', ESCALATION_REASONS.aiUnavailable) }
       }
       throw error

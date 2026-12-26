@@ -1,4 +1,4 @@
-import { ApplicationError } from '../utils/applicationError.js'
+import { ForbiddenError } from '../shared/errors.js'
 
 export const FORBIDDEN_MESSAGE = 'You do not have permission to do this.'
 
@@ -9,7 +9,7 @@ export function requireRoleMiddleware(allowedRoles) {
   return function checkRole(request, _response, nextFunction) {
     const role = request.authenticatedUser?.role
     if (!allowedRoles.includes(role)) {
-      return nextFunction(new ApplicationError(403, FORBIDDEN_MESSAGE))
+      return nextFunction(new ForbiddenError(FORBIDDEN_MESSAGE))
     }
     return nextFunction()
   }

@@ -1,4 +1,4 @@
-import { ApplicationError } from '../utils/applicationError.js'
+import { ValidationError } from '../shared/errors.js'
 import { isValidUuid, readBodyText } from '../utils/inputValidation.js'
 import { MESSAGE_BODY_MAXIMUM_LENGTH } from '../utils/conversationValues.js'
 
@@ -9,7 +9,7 @@ export function validatePostMessageMiddleware(request, _response, nextFunction) 
 
   if (messageBodyText.length === 0 || messageBodyText.length > MESSAGE_BODY_MAXIMUM_LENGTH) {
     return nextFunction(
-      new ApplicationError(400, `body is required and must be 1 to ${MESSAGE_BODY_MAXIMUM_LENGTH} characters.`),
+      new ValidationError(`body is required and must be 1 to ${MESSAGE_BODY_MAXIMUM_LENGTH} characters.`),
     )
   }
 
@@ -17,7 +17,7 @@ export function validatePostMessageMiddleware(request, _response, nextFunction) 
   let clientMessageId = null
   if (rawClientMessageId !== undefined && rawClientMessageId !== null) {
     if (typeof rawClientMessageId !== 'string' || !isValidUuid(rawClientMessageId)) {
-      return nextFunction(new ApplicationError(400, 'clientMessageId must be a UUID.'))
+      return nextFunction(new ValidationError('clientMessageId must be a UUID.'))
     }
     // Postgres stores uuids in lower case; the same id must match however the client spelled it.
     clientMessageId = rawClientMessageId.toLowerCase()

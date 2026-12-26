@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto'
 import { pool } from '../db/databasePool.js'
 import { runInTransaction } from '../db/runInTransaction.js'
 import { environmentConfig } from '../config/environmentConfig.js'
-import { ApplicationError } from '../utils/applicationError.js'
+import { ConflictError, UnauthenticatedError, ValidationError } from '../shared/errors.js'
 import { insertBusiness, findBusinessById } from '../repositories/businessesRepository.js'
 import { createInitialConfigForBusiness } from './businessConfigService.js'
 import { isVerifiedWithoutEmail, queueVerificationEmail } from './emailVerificationService.js'
@@ -105,7 +105,7 @@ export async function signUpBusinessOwner({ businessName, name, email, password,
     })
   } catch (error) {
     if (error.code === UNIQUE_VIOLATION_CODE && error.constraint === EMAIL_UNIQUE_CONSTRAINT_NAME) {
-      throw new ApplicationError(409, 'An account with this email already exists.')
+      throw new ConflictError('An account with this email already exists.')
     }
     throw error
   }
@@ -118,7 +118,7 @@ export async function signInUser({ email, password, userAgent = null }) {
   const isPasswordValid = await bcrypt.compare(password, passwordHashToCheck)
 
   if (!userRow || !isPasswordValid) {
-    throw new ApplicationError(401, INVALID_CREDENTIALS_MESSAGE)
+    throw new UnauthenticatedError(INVALID_CREDENTIALS_MESSAGE)
   }
 
   const sessionToken = await createSessionForUser(pool, userRow.id, userAgent)
@@ -139,7 +139,7 @@ export async function signInUser({ email, password, userAgent = null }) {
 export async function previewStaffInvitation({ token }) {
   const previewRow = await findInvitationPreviewByTokenHash(pool, hashSessionToken(token))
   if (!previewRow) {
-    throw new ApplicationError(400, INVALID_INVITATION_MESSAGE)
+    throw new ValidationError(INVALID_INVITATION_MESSAGE)
   }
   return {
     businessName: previewRow.business_name,
@@ -156,7 +156,7 @@ export async function acceptStaffInvitation({ token, name, password, userAgent =
 
   // Checked before the slow password hash, so random tokens cannot make the server do bcrypt work.
   if (!(await findOpenInvitationByTokenHash(pool, invitationTokenHash))) {
-    throw new ApplicationError(400, INVALID_INVITATION_MESSAGE)
+    throw new ValidationError(INVALID_INVITATION_MESSAGE)
   }
   const passwordHash = await bcrypt.hash(password, PASSWORD_HASH_COST)
 
@@ -165,7 +165,7 @@ export async function acceptStaffInvitation({ token, name, password, userAgent =
       // The claim is the single-use guard: of two requests with the same token, only one gets a row.
       const invitationRow = await claimOpenInvitation(client, invitationTokenHash)
       if (!invitationRow) {
-        throw new ApplicationError(400, INVALID_INVITATION_MESSAGE)
+        throw new ValidationError(INVALID_INVITATION_MESSAGE)
       }
       const userRow = await insertUser(client, {
         businessId: invitationRow.business_id,
@@ -193,7 +193,7 @@ export async function acceptStaffInvitation({ token, name, password, userAgent =
   } catch (error) {
     // The email signed up on its own after the invitation was sent.
     if (error.code === UNIQUE_VIOLATION_CODE && error.constraint === EMAIL_UNIQUE_CONSTRAINT_NAME) {
-      throw new ApplicationError(409, 'An account with this email already exists.')
+      throw new ConflictError('An account with this email already exists.')
     }
     throw error
   }

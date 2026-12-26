@@ -1,4 +1,4 @@
-import { ApplicationError } from '../utils/applicationError.js'
+import { ValidationError } from '../shared/errors.js'
 import { readBodyText } from '../utils/inputValidation.js'
 import { ASSIGNABLE_ROLES } from '../utils/userRoles.js'
 
@@ -6,7 +6,7 @@ import { ASSIGNABLE_ROLES } from '../utils/userRoles.js'
 export function validateUpdateUserRoleMiddleware(request, _response, nextFunction) {
   const role = readBodyText(request.body, 'role')
   if (!ASSIGNABLE_ROLES.includes(role)) {
-    return nextFunction(new ApplicationError(400, `role must be one of: ${ASSIGNABLE_ROLES.join(', ')}.`))
+    return nextFunction(new ValidationError(`role must be one of: ${ASSIGNABLE_ROLES.join(', ')}.`))
   }
   request.validatedBody = { role }
   return nextFunction()

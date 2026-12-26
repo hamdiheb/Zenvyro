@@ -1,7 +1,7 @@
 import { pool } from '../src/db/databasePool.js'
 import { runInTransaction } from '../src/db/runInTransaction.js'
 import { toJob } from '../src/jobs/jobQueue.js'
-import { PermanentJobError } from '../src/jobs/jobWorker.js'
+import { PermanentJobError } from '../src/shared/errors.js'
 import { renderEmail, EMAIL_TEMPLATE_NAMES } from '../src/email/emailTemplates.js'
 import {
   createResendEmailTransport,

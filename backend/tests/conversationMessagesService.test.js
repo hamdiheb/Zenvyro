@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { pool } from '../src/db/databasePool.js'
-import { ApplicationError } from '../src/utils/applicationError.js'
+import { ConflictError, NotFoundError, OperationFailedError } from '../src/shared/errors.js'
 import {
   appendMessageInTransaction,
   runConversationCommand,
@@ -127,7 +127,7 @@ describe('appendMessageInTransaction', () => {
       }),
     )
 
-    await expect(attempt).rejects.toMatchObject({ statusCode: 409, message: expect.stringMatching(/resolved/) })
+    await expect(attempt).rejects.toMatchObject({ code: 'conflict', message: expect.stringMatching(/resolved/) })
     expect(await countMessages(conversationId)).toBe(0)
     expect(await readConversationRow(conversationId)).toEqual(expect.objectContaining({ status: 'resolved' }))
     expect(realtimePublisher.publishedEvents).toEqual([])
@@ -147,7 +147,7 @@ describe('appendMessageInTransaction', () => {
       }),
     )
 
-    await expect(attempt).rejects.toMatchObject({ statusCode: 409, message: 'Replies must be approved through drafts.' })
+    await expect(attempt).rejects.toMatchObject({ code: 'conflict', message: 'Replies must be approved through drafts.' })
     expect(await countMessages(conversationId)).toBe(0)
     expect(realtimePublisher.publishedEvents).toEqual([])
   })
@@ -181,8 +181,7 @@ describe('appendMessageInTransaction', () => {
     )
 
     const failure = await attempt.catch((error) => error)
-    expect(failure).toBeInstanceOf(ApplicationError)
-    expect(failure.statusCode).toBe(404)
+    expect(failure).toBeInstanceOf(NotFoundError)
     expect(realtimePublisher.publishedEvents).toEqual([])
   })
 
@@ -203,8 +202,7 @@ describe('appendMessageInTransaction', () => {
     })
 
     const failure = await attempt.catch((error) => error)
-    expect(failure).toBeInstanceOf(ApplicationError)
-    expect(failure.statusCode).toBe(500)
+    expect(failure).toBeInstanceOf(OperationFailedError)
     expect(failure.message).toBe(FAILURE_MESSAGE)
     expect(await countMessages(conversationId)).toBe(0)
     expect(realtimePublisher.publishedEvents).toEqual([])
@@ -326,8 +324,7 @@ describe('appendMessageInTransaction with a clientMessageId (#34)', () => {
       body: 'Different text',
     }).catch((error) => error)
 
-    expect(failure).toBeInstanceOf(ApplicationError)
-    expect(failure.statusCode).toBe(409)
+    expect(failure).toBeInstanceOf(ConflictError)
     expect(failure.message).not.toContain('Original text')
     expect(await countMessages(conversationId)).toBe(1)
   })
@@ -354,7 +351,7 @@ describe('appendMessageInTransaction with a clientMessageId (#34)', () => {
       clientMessageId,
     })
 
-    await expect(attempt).rejects.toMatchObject({ statusCode: 409 })
+    await expect(attempt).rejects.toMatchObject({ code: 'conflict' })
     expect(await countMessages(conversationId)).toBe(1)
   })
 

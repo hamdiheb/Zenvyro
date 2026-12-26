@@ -1,4 +1,4 @@
-import { ApplicationError } from '../utils/applicationError.js'
+import { ValidationError } from '../shared/errors.js'
 import { isValidUuid, readBodyText, readQueryText } from '../utils/inputValidation.js'
 import { MESSAGE_BODY_MAXIMUM_LENGTH } from '../utils/conversationValues.js'
 import { validateUuidParamMiddleware } from './validateUuidParamMiddleware.js'
@@ -25,7 +25,7 @@ function readUuidField(requestBody, fieldName) {
 export function validateCreateDraftMiddleware(request, _response, nextFunction) {
   const { body, error } = readDraftBodyOrError(request.body)
   if (error) {
-    return nextFunction(new ApplicationError(400, error))
+    return nextFunction(new ValidationError(error))
   }
   request.validatedBody = { body }
   return nextFunction()
@@ -35,11 +35,11 @@ export function validateCreateDraftMiddleware(request, _response, nextFunction) 
 export function validateSubmitDraftRevisionMiddleware(request, _response, nextFunction) {
   const { body, error } = readDraftBodyOrError(request.body)
   if (error) {
-    return nextFunction(new ApplicationError(400, error))
+    return nextFunction(new ValidationError(error))
   }
   const baseRevisionId = readUuidField(request.body, 'baseRevisionId')
   if (!baseRevisionId) {
-    return nextFunction(new ApplicationError(400, 'baseRevisionId must be the id of the revision you edited.'))
+    return nextFunction(new ValidationError('baseRevisionId must be the id of the revision you edited.'))
   }
   request.validatedBody = { body, baseRevisionId }
   return nextFunction()
@@ -51,7 +51,7 @@ export function validateSubmitDraftRevisionMiddleware(request, _response, nextFu
 export function validateSendDraftRevisionMiddleware(request, _response, nextFunction) {
   const revisionId = readUuidField(request.body, 'revisionId')
   if (!revisionId) {
-    return nextFunction(new ApplicationError(400, 'revisionId must be the id of the revision to send.'))
+    return nextFunction(new ValidationError('revisionId must be the id of the revision to send.'))
   }
   request.validatedBody = { revisionId }
   return nextFunction()
@@ -61,7 +61,7 @@ export function validateSendDraftRevisionMiddleware(request, _response, nextFunc
 export function validateListDraftsMiddleware(request, _response, nextFunction) {
   const mineText = readQueryText(request.query, 'mine')
   if (mineText === null || (mineText !== undefined && !['true', 'false'].includes(mineText))) {
-    return nextFunction(new ApplicationError(400, 'mine must be true or false.'))
+    return nextFunction(new ValidationError('mine must be true or false.'))
   }
   request.validatedQuery = { isMineOnly: mineText === 'true' }
   return nextFunction()

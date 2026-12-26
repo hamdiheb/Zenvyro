@@ -1,4 +1,4 @@
-import { ApplicationError } from '../utils/applicationError.js'
+import { ValidationError } from '../shared/errors.js'
 import { readBodyText, isValidUuid } from '../utils/inputValidation.js'
 import { CONVERSATION_STATUSES, ESCALATION_REASON_MAXIMUM_LENGTH } from '../utils/conversationValues.js'
 
@@ -13,28 +13,28 @@ export function validateUpdateConversationMiddleware(request, _response, nextFun
   const changes = {}
 
   if (requestBody.mode !== undefined) {
-    return nextFunction(new ApplicationError(400, MODE_NOT_PATCHABLE_MESSAGE))
+    return nextFunction(new ValidationError(MODE_NOT_PATCHABLE_MESSAGE))
   }
 
   if (requestBody.status !== undefined) {
     const statusText = readBodyText(requestBody, 'status')
     if (!CONVERSATION_STATUSES.includes(statusText)) {
-      return nextFunction(new ApplicationError(400, `status must be one of: ${CONVERSATION_STATUSES.join(', ')}.`))
+      return nextFunction(new ValidationError(`status must be one of: ${CONVERSATION_STATUSES.join(', ')}.`))
     }
     changes.status = statusText
   }
 
   if (requestBody.escalationReason !== undefined && requestBody.escalationReason !== null) {
     if (changes.status !== 'escalated') {
-      return nextFunction(new ApplicationError(400, 'escalationReason can only be given with status escalated.'))
+      return nextFunction(new ValidationError('escalationReason can only be given with status escalated.'))
     }
     if (typeof requestBody.escalationReason !== 'string') {
-      return nextFunction(new ApplicationError(400, 'escalationReason must be text.'))
+      return nextFunction(new ValidationError('escalationReason must be text.'))
     }
     const reasonText = requestBody.escalationReason.trim()
     if (reasonText.length > ESCALATION_REASON_MAXIMUM_LENGTH) {
       return nextFunction(
-        new ApplicationError(400, `escalationReason must be at most ${ESCALATION_REASON_MAXIMUM_LENGTH} characters.`),
+        new ValidationError(`escalationReason must be at most ${ESCALATION_REASON_MAXIMUM_LENGTH} characters.`),
       )
     }
     changes.escalationReason = reasonText === '' ? null : reasonText
@@ -46,12 +46,12 @@ export function validateUpdateConversationMiddleware(request, _response, nextFun
     } else if (typeof requestBody.assignedAgentId === 'string' && isValidUuid(requestBody.assignedAgentId)) {
       changes.assignedAgentId = requestBody.assignedAgentId
     } else {
-      return nextFunction(new ApplicationError(400, 'assignedAgentId must be a staff id or null.'))
+      return nextFunction(new ValidationError('assignedAgentId must be a staff id or null.'))
     }
   }
 
   if (changes.status === undefined && changes.assignedAgentId === undefined) {
-    return nextFunction(new ApplicationError(400, 'Give status or assignedAgentId to change.'))
+    return nextFunction(new ValidationError('Give status or assignedAgentId to change.'))
   }
 
   request.validatedBody = changes

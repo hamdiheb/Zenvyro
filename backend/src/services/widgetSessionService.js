@@ -1,6 +1,6 @@
 import { pool } from '../db/databasePool.js'
 import { environmentConfig } from '../config/environmentConfig.js'
-import { ApplicationError } from '../utils/applicationError.js'
+import { ForbiddenError, NotFoundError, OperationFailedError, UnauthenticatedError } from '../shared/errors.js'
 import { findBusinessByWidgetKey } from '../repositories/businessesRepository.js'
 import { isEmbedOriginAllowed } from '../utils/widgetOrigins.js'
 import { insertCustomer } from '../repositories/customersRepository.js'
@@ -44,14 +44,14 @@ export async function startWidgetSessionForWidgetKey({
 }) {
   const businessRow = await findBusinessByWidgetKey(pool, { widgetKey })
   if (!businessRow) {
-    throw new ApplicationError(401, INVALID_WIDGET_KEY_MESSAGE)
+    throw new UnauthenticatedError(INVALID_WIDGET_KEY_MESSAGE)
   }
   // A workspace waiting to be deleted (#203), or whose owner has not confirmed their email (#205), takes no new chats.
   if (businessRow.deletion_due_at || !businessRow.is_owner_email_verified) {
-    throw new ApplicationError(403, BUSINESS_CLOSING_MESSAGE)
+    throw new ForbiddenError(BUSINESS_CLOSING_MESSAGE)
   }
   if (!isEmbedOriginAllowed({ allowedOrigins: businessRow.allowed_widget_origins, embedOrigin })) {
-    throw new ApplicationError(403, ORIGIN_NOT_ALLOWED_MESSAGE)
+    throw new ForbiddenError(ORIGIN_NOT_ALLOWED_MESSAGE)
   }
 
   const sessionToken = generateSessionToken()
@@ -65,7 +65,7 @@ export async function startWidgetSessionForWidgetKey({
       durationSeconds: environmentConfig.widgetSessionDurationSeconds,
     })
   } catch (error) {
-    throw new ApplicationError(500, SESSION_NOT_STARTED_MESSAGE, { cause: error })
+    throw new OperationFailedError(SESSION_NOT_STARTED_MESSAGE, { cause: error })
   }
   return { sessionToken, business: { name: businessRow.name } }
 }
@@ -79,7 +79,7 @@ async function findOrCreateWidgetConversation(client, { widgetSession }) {
   const businessId = widgetSession.business_id
   const lockedSessionRow = await lockWidgetSession(client, { businessId, widgetSessionId: widgetSession.id })
   if (!lockedSessionRow) {
-    throw new ApplicationError(404, CONVERSATION_NOT_FOUND_MESSAGE)
+    throw new NotFoundError(CONVERSATION_NOT_FOUND_MESSAGE)
   }
   // Another message of the same visitor was first.
   if (lockedSessionRow.conversation_id) {
@@ -129,7 +129,7 @@ export async function getWidgetConversationWithRecentMessages({ widgetSession })
     conversationId: widgetSession.conversation_id,
   })
   if (!conversationRow) {
-    throw new ApplicationError(404, CONVERSATION_NOT_FOUND_MESSAGE)
+    throw new NotFoundError(CONVERSATION_NOT_FOUND_MESSAGE)
   }
   const messageRowsNewestFirst = await findMessagesPageForConversation(pool, {
     businessId: widgetSession.business_id,

@@ -1,7 +1,7 @@
 import { pool } from '../db/databasePool.js'
 import { runInTransaction } from '../db/runInTransaction.js'
 import { environmentConfig } from '../config/environmentConfig.js'
-import { ApplicationError } from '../utils/applicationError.js'
+import { ConflictError, ForbiddenError, NotFoundError } from '../shared/errors.js'
 import { OWNER_ROLE } from '../utils/userRoles.js'
 import {
   findUsersForBusiness,
@@ -66,11 +66,10 @@ export async function listStaffForBusiness({ businessId }) {
 export async function inviteStaffMember({ business, inviter, email, role }) {
   const existingUserRow = await findUserByEmail(pool, email)
   if (existingUserRow?.business_id === business.id) {
-    throw new ApplicationError(409, 'This person is already a staff member of your business.')
+    throw new ConflictError('This person is already a staff member of your business.')
   }
   if (existingUserRow) {
-    throw new ApplicationError(
-      409,
+    throw new ConflictError(
       'This email already belongs to a staff member of another business. A person can belong to one business only, so ask them for a different email.',
     )
   }
@@ -106,7 +105,7 @@ export async function inviteStaffMember({ business, inviter, email, role }) {
   } catch (error) {
     // Two invitations for the same email at the same moment: the unique index lets only one through.
     if (error.code === UNIQUE_VIOLATION_CODE) {
-      throw new ApplicationError(409, 'An invitation for this email was just created. Please try again.')
+      throw new ConflictError('An invitation for this email was just created. Please try again.')
     }
     throw error
   }
@@ -123,16 +122,16 @@ export async function inviteStaffMember({ business, inviter, email, role }) {
 // Returns { user, hasEndedSessions }: the caller closes the user's live sockets when sessions ended (#147).
 export async function changeStaffMemberRole({ businessId, actingUserId, userId, role }) {
   if (userId === actingUserId) {
-    throw new ApplicationError(403, 'You cannot change your own role.')
+    throw new ForbiddenError('You cannot change your own role.')
   }
 
   return runInTransaction(async (client) => {
     const targetUserRow = await findUserInBusiness(client, { businessId, userId })
     if (!targetUserRow) {
-      throw new ApplicationError(404, STAFF_MEMBER_NOT_FOUND_MESSAGE)
+      throw new NotFoundError(STAFF_MEMBER_NOT_FOUND_MESSAGE)
     }
     if (targetUserRow.role === OWNER_ROLE) {
-      throw new ApplicationError(403, "The owner's role cannot be changed.")
+      throw new ForbiddenError("The owner's role cannot be changed.")
     }
     if (targetUserRow.role === role) {
       return { user: toPublicStaffMember(targetUserRow), hasEndedSessions: false }
@@ -141,7 +140,7 @@ export async function changeStaffMemberRole({ businessId, actingUserId, userId, 
     // The WHERE clause also refuses the owner, in case the role changed since the read above.
     const updatedUserRow = await updateUserRoleInBusiness(client, { businessId, userId, role })
     if (!updatedUserRow) {
-      throw new ApplicationError(404, STAFF_MEMBER_NOT_FOUND_MESSAGE)
+      throw new NotFoundError(STAFF_MEMBER_NOT_FOUND_MESSAGE)
     }
     await deleteSessionsForUser(client, userId)
     await deleteOpenInvitationsSentByUser(client, { businessId, userId })
@@ -155,21 +154,21 @@ export async function changeStaffMemberRole({ businessId, actingUserId, userId, 
 // The owner and yourself cannot be removed.
 export async function removeStaffMember({ businessId, actingUserId, userId }) {
   if (userId === actingUserId) {
-    throw new ApplicationError(403, 'You cannot remove yourself.')
+    throw new ForbiddenError('You cannot remove yourself.')
   }
 
   const targetUserRow = await findUserInBusiness(pool, { businessId, userId })
   if (!targetUserRow) {
-    throw new ApplicationError(404, STAFF_MEMBER_NOT_FOUND_MESSAGE)
+    throw new NotFoundError(STAFF_MEMBER_NOT_FOUND_MESSAGE)
   }
   if (targetUserRow.role === OWNER_ROLE) {
-    throw new ApplicationError(403, 'The owner cannot be removed.')
+    throw new ForbiddenError('The owner cannot be removed.')
   }
 
   await runInTransaction(async (client) => {
     const deactivatedCount = await deactivateUserInBusiness(client, { businessId, userId })
     if (deactivatedCount === 0) {
-      throw new ApplicationError(404, STAFF_MEMBER_NOT_FOUND_MESSAGE)
+      throw new NotFoundError(STAFF_MEMBER_NOT_FOUND_MESSAGE)
     }
     await deleteSessionsForUser(client, userId)
     await unassignConversationsFromUser(client, { businessId, userId })
@@ -188,7 +187,7 @@ export async function listOpenInvitations({ businessId }) {
 export async function cancelInvitation({ businessId, invitationId }) {
   const isDeleted = await deleteOpenInvitationInBusiness(pool, { businessId, invitationId })
   if (!isDeleted) {
-    throw new ApplicationError(404, INVITATION_NOT_FOUND_MESSAGE)
+    throw new NotFoundError(INVITATION_NOT_FOUND_MESSAGE)
   }
 }
 
@@ -196,7 +195,7 @@ export async function cancelInvitation({ businessId, invitationId }) {
 export async function resendInvitation({ business, inviter, invitationId }) {
   const invitationRow = await findOpenInvitationInBusiness(pool, { businessId: business.id, invitationId })
   if (!invitationRow) {
-    throw new ApplicationError(404, INVITATION_NOT_FOUND_MESSAGE)
+    throw new NotFoundError(INVITATION_NOT_FOUND_MESSAGE)
   }
   return inviteStaffMember({ business, inviter, email: invitationRow.email, role: invitationRow.role })
 }

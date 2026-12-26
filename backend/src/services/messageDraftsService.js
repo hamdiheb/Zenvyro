@@ -1,5 +1,5 @@
 import { pool } from '../db/databasePool.js'
-import { ApplicationError } from '../utils/applicationError.js'
+import { ConflictError, ForbiddenError, NotFoundError, RuleViolationError } from '../shared/errors.js'
 import { RESOLVED_CONVERSATION_STATUS } from '../utils/conversationValues.js'
 import { STAFF_MANAGER_ROLES } from '../utils/userRoles.js'
 import { DEFAULT_AI_SETTINGS } from '../utils/businessConfigValues.js'
@@ -96,19 +96,19 @@ function canReplyInConversation(user, lockedConversationRow) {
 
 function assertConversationTakesStaffReplies(user, lockedConversationRow) {
   if (lockedConversationRow.mode !== HUMAN_MODE) {
-    throw new ApplicationError(409, NOT_HUMAN_MODE_MESSAGE)
+    throw new ConflictError(NOT_HUMAN_MODE_MESSAGE)
   }
   if (lockedConversationRow.status === RESOLVED_CONVERSATION_STATUS) {
-    throw new ApplicationError(409, CONVERSATION_RESOLVED_MESSAGE)
+    throw new ConflictError(CONVERSATION_RESOLVED_MESSAGE)
   }
   if (!canReplyInConversation(user, lockedConversationRow)) {
-    throw new ApplicationError(403, NOT_ALLOWED_TO_REPLY_MESSAGE)
+    throw new ForbiddenError(NOT_ALLOWED_TO_REPLY_MESSAGE)
   }
 }
 
 function assertDraftIsActive(draftRow) {
   if (!ACTIVE_DRAFT_STATUSES.includes(draftRow.status)) {
-    throw new ApplicationError(409, DRAFT_CLOSED_MESSAGES[draftRow.status])
+    throw new ConflictError(DRAFT_CLOSED_MESSAGES[draftRow.status])
   }
 }
 
@@ -116,10 +116,10 @@ function assertDraftIsActive(draftRow) {
 async function lockAuthorsDraft(client, { businessId, user, draftId }) {
   const unlockedDraftRow = await findDraftForBusiness(client, { businessId, draftId })
   if (!unlockedDraftRow) {
-    throw new ApplicationError(404, DRAFT_NOT_FOUND_MESSAGE)
+    throw new NotFoundError(DRAFT_NOT_FOUND_MESSAGE)
   }
   if (unlockedDraftRow.author_user_id !== user.id) {
-    throw new ApplicationError(403, NOT_DRAFT_AUTHOR_MESSAGE)
+    throw new ForbiddenError(NOT_DRAFT_AUTHOR_MESSAGE)
   }
   const lockedConversationRow = await lockConversationForBusiness(client, {
     businessId,
@@ -127,7 +127,7 @@ async function lockAuthorsDraft(client, { businessId, user, draftId }) {
   })
   const lockedDraftRow = await lockDraftForBusiness(client, { businessId, draftId })
   if (!lockedConversationRow || !lockedDraftRow) {
-    throw new ApplicationError(404, DRAFT_NOT_FOUND_MESSAGE)
+    throw new NotFoundError(DRAFT_NOT_FOUND_MESSAGE)
   }
   return { lockedConversationRow, lockedDraftRow }
 }
@@ -153,7 +153,7 @@ export async function createDraftForConversation({ businessId, user, conversatio
   const { draft } = await runConversationCommand({ realtimePublisher, failureMessage: DRAFT_NOT_SAVED_MESSAGE }, async (client) => {
     const lockedConversationRow = await lockConversationForBusiness(client, { businessId, conversationId })
     if (!lockedConversationRow) {
-      throw new ApplicationError(404, CONVERSATION_NOT_FOUND_MESSAGE)
+      throw new NotFoundError(CONVERSATION_NOT_FOUND_MESSAGE)
     }
     assertConversationTakesStaffReplies(user, lockedConversationRow)
 
@@ -165,7 +165,7 @@ export async function createDraftForConversation({ businessId, user, conversatio
       isActiveOnly: true,
     })
     if (openDraftRows.length > 0) {
-      throw new ApplicationError(409, OPEN_DRAFT_EXISTS_MESSAGE)
+      throw new ConflictError(OPEN_DRAFT_EXISTS_MESSAGE)
     }
 
     const { id: draftId } = await insertDraft(client, { businessId, conversationId, authorUserId: user.id })
@@ -189,7 +189,7 @@ export async function createDraftForConversation({ businessId, user, conversatio
 export async function listOpenDraftsForConversation({ businessId, user, conversationId, isMineOnly }) {
   const conversationRow = await findConversationForBusiness(pool, { businessId, conversationId })
   if (!conversationRow) {
-    throw new ApplicationError(404, CONVERSATION_NOT_FOUND_MESSAGE)
+    throw new NotFoundError(CONVERSATION_NOT_FOUND_MESSAGE)
   }
   const isOwnDraftsOnly = isMineOnly || !isStaffManager(user)
   const draftRows = await findDraftsForConversation(pool, {
@@ -205,7 +205,7 @@ export async function listOpenDraftsForConversation({ businessId, user, conversa
 export async function getDraftForBusiness({ businessId, user, draftId }) {
   const draftRow = await findDraftForBusiness(pool, { businessId, draftId })
   if (!draftRow || (draftRow.author_user_id !== user.id && !isStaffManager(user))) {
-    throw new ApplicationError(404, DRAFT_NOT_FOUND_MESSAGE)
+    throw new NotFoundError(DRAFT_NOT_FOUND_MESSAGE)
   }
   return toDraftView(draftRow)
 }
@@ -217,7 +217,7 @@ export async function submitDraftRevision({ businessId, user, draftId, body, bas
     const { lockedConversationRow, lockedDraftRow } = await lockAuthorsDraft(client, { businessId, user, draftId })
     assertDraftIsActive(lockedDraftRow)
     if (lockedDraftRow.current_revision_id !== baseRevisionId) {
-      throw new ApplicationError(409, DRAFT_CHANGED_MESSAGE)
+      throw new ConflictError(DRAFT_CHANGED_MESSAGE)
     }
     assertConversationTakesStaffReplies(user, lockedConversationRow)
 
@@ -304,7 +304,7 @@ async function sendDraftRevision({ businessId, user, draftId, revisionId, realti
       assertDraftIsActive(lockedDraftRow)
       // I-H3
       if (lockedDraftRow.current_revision_id !== revisionId) {
-        throw new ApplicationError(409, NOT_CURRENT_REVISION_MESSAGE)
+        throw new ConflictError(NOT_CURRENT_REVISION_MESSAGE)
       }
       const revisionRow = await findRevisionForBusiness(client, { businessId, revisionId })
       const textToSend = isUnreviewed
@@ -362,16 +362,16 @@ async function sendDraftRevision({ businessId, user, draftId, revisionId, realti
 // Approve: the review completed, it is not blocking (I-H4), and it left a text to send. Returns that text.
 function checkApprovedSend({ lockedDraftRow, revisionRow }) {
   if (lockedDraftRow.status === 'in_review' || revisionRow.review_status === 'queued') {
-    throw new ApplicationError(409, REVIEW_NOT_FINISHED_MESSAGE)
+    throw new ConflictError(REVIEW_NOT_FINISHED_MESSAGE)
   }
   if (revisionRow.review_status !== 'completed') {
-    throw new ApplicationError(409, REVIEW_FAILED_USE_UNREVIEWED_MESSAGE)
+    throw new ConflictError(REVIEW_FAILED_USE_UNREVIEWED_MESSAGE)
   }
   if (revisionRow.is_blocking) {
-    throw new ApplicationError(422, BLOCKING_REVISION_MESSAGE)
+    throw new RuleViolationError(BLOCKING_REVISION_MESSAGE)
   }
   if (revisionRow.suggested_body === null) {
-    throw new ApplicationError(409, NO_SUGGESTION_MESSAGE)
+    throw new ConflictError(NO_SUGGESTION_MESSAGE)
   }
   return revisionRow.suggested_body
 }
@@ -380,16 +380,16 @@ function checkApprovedSend({ lockedDraftRow, revisionRow }) {
 // on it anyway, and a blocking result from them still stops the send. Returns the agent's own text.
 async function checkUnreviewedSend(client, { businessId, user, lockedDraftRow, revisionRow }) {
   if (lockedDraftRow.status !== 'review_failed' || revisionRow.review_status !== 'failed') {
-    throw new ApplicationError(409, UNREVIEWED_ONLY_AFTER_FAILURE_MESSAGE)
+    throw new ConflictError(UNREVIEWED_ONLY_AFTER_FAILURE_MESSAGE)
   }
   if (revisionRow.is_blocking) {
-    throw new ApplicationError(422, BLOCKING_REVISION_MESSAGE)
+    throw new RuleViolationError(BLOCKING_REVISION_MESSAGE)
   }
   const settingsRow = await findAiSettingsForBusiness(client, { businessId })
   const bypassPolicy = settingsRow?.copilot_bypass_policy ?? DEFAULT_AI_SETTINGS.copilotBypassPolicy
   const isAllowed = bypassPolicy === 'all_staff' || (bypassPolicy === 'managers_only' && isStaffManager(user))
   if (!isAllowed) {
-    throw new ApplicationError(403, BYPASS_NOT_ALLOWED_MESSAGE)
+    throw new ForbiddenError(BYPASS_NOT_ALLOWED_MESSAGE)
   }
   return revisionRow.input_body
 }

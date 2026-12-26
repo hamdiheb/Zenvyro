@@ -418,7 +418,7 @@ The job commits or rolls back with the message. `NOTIFY` wakes the workers, and 
 | Claiming | `FOR UPDATE SKIP LOCKED`, by `priority` (lower first), then `run_at`. |
 | Wake-up | `LISTEN jobs_queued`, plus a poll every 5 s for delayed jobs and missed notifications. |
 | Retries | Exponential backoff with jitter (per queue: base 1 s, max 5 min). `maximumAttemptCount` per job (default 5). |
-| Poison jobs | After the last attempt, or on a `PermanentJobError`: `failed`, kept with `last_error`. |
+| Poison jobs | After the last attempt, or on a `PermanentJobError` or `NotFoundError`: `failed`, kept with `last_error`. |
 | Dead workers | Each claim takes a lease (`locked_until`, the queue's `timeoutMilliseconds`). A reaper puts back running jobs whose lease ended. A new `lease_token` per claim stops a late worker from overwriting the result. |
 | Dedupe | `dedupeKey`: at most one queued or running job per (queue, business, key). A second enqueue returns the existing job with `isDuplicate: true`. |
 | Delays | `runAt`. |

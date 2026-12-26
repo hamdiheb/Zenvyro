@@ -1,7 +1,7 @@
 import { pool } from '../db/databasePool.js'
 import { runInTransaction } from '../db/runInTransaction.js'
 import { enqueueJob } from './jobQueue.js'
-import { PermanentJobError } from './jobWorker.js'
+import { PermanentJobError } from '../shared/errors.js'
 import { isValidUuid } from '../utils/inputValidation.js'
 import { logger as applicationLogger } from '../observability/logger.js'
 import { DATA_REQUEST_AUDIT_RETENTION_SECONDS } from '../services/dataRequestsService.js'

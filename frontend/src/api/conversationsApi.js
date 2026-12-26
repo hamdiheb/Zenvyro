@@ -12,6 +12,15 @@ export function countConversations() {
   return requestJson(`${CONVERSATIONS_BASE_PATH}/counts`)
 }
 
+// { unreadCounts: { [conversationId]: number } }: customer messages the signed-in person has not seen (#224).
+export function getUnreadCounts() {
+  return requestJson(`${CONVERSATIONS_BASE_PATH}/unread`)
+}
+
+export function markConversationRead(conversationId, lastReadSequence) {
+  return requestJson(`${CONVERSATIONS_BASE_PATH}/${conversationId}/read`, { method: 'PUT', body: { lastReadSequence } })
+}
+
 export function getConversation(conversationId) {
   return requestJson(`${CONVERSATIONS_BASE_PATH}/${conversationId}`)
 }

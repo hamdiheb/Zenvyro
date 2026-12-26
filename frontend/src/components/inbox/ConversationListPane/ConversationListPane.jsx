@@ -41,6 +41,7 @@ export function ConversationListPane({
   labels,
   staffMembers,
   conversations,
+  unreadCounts,
   isLoading,
   isLoadingMore,
   hasMore,
@@ -128,6 +129,7 @@ export function ConversationListPane({
               <ConversationListItem
                 key={conversation.id}
                 conversation={conversation}
+                unreadCount={unreadCounts[conversation.id]}
                 isSelected={conversation.id === selectedConversationId}
                 onSelect={onSelectConversation}
               />

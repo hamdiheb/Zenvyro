@@ -17,6 +17,8 @@ import {
 import { ModeControls } from '../components/inbox/ModeControls'
 import { EscalateDialog } from '../components/inbox/EscalateDialog'
 import { useConversationEvents } from '../hooks/useConversationEvents.js'
+import { useMarkConversationRead } from '../hooks/useMarkConversationRead.js'
+import { useStaffNotifications } from '../hooks/useStaffNotifications.jsx'
 import { useStaffMembers } from '../hooks/useStaffMembers.js'
 import { useAiSettings } from '../hooks/useAiSettings.js'
 import { readDay, startOfDay } from '../utils/dayBounds.js'
@@ -111,6 +113,8 @@ export function AgentInboxPage() {
   )
   const selectedConversation = useConversation(conversationId)
   const conversationMessages = useConversationMessages(conversationId)
+  useMarkConversationRead(conversationId, conversationMessages.messages)
+  const { unreadCounts } = useStaffNotifications()
   const internalNotes = useInternalNotes(conversationId)
   const { cannedResponses } = useCannedResponses()
   const { storeConversation, dropConversation, refresh: refreshConversationList } = conversationList
@@ -397,6 +401,7 @@ export function AgentInboxPage() {
             labels={allLabels}
             staffMembers={staffMembers}
             conversations={conversationList.conversations}
+            unreadCounts={unreadCounts}
             isLoading={conversationList.isLoading}
             isLoadingMore={conversationList.isLoadingMore}
             hasMore={conversationList.hasMore}

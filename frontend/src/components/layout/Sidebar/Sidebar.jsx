@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react'
 import { useEscalatedCount } from '../../../hooks/useEscalatedCount.js'
+import { useStaffNotifications } from '../../../hooks/useStaffNotifications.jsx'
 import { BrandLogo } from '../../ui/BrandLogo'
 import { IconButton } from '../../ui/IconButton'
 import { SidebarNavItem } from '../SidebarNavItem'
@@ -29,6 +30,8 @@ import styles from './Sidebar.module.css'
 export function Sidebar({ businessName, currentUser, isCollapsed = false, onToggleCollapsed, onClose = null, onSignOut }) {
   const { pathname, search } = useLocation()
   const { escalatedCount } = useEscalatedCount()
+  const { unreadCounts } = useStaffNotifications()
+  const unreadConversationCount = Object.keys(unreadCounts).length
   const isInboxRoute = pathname.startsWith('/agent')
   const inboxFilters = new URLSearchParams(search)
   const isAssignedToMeView = isInboxRoute && inboxFilters.get('view') === 'mine'
@@ -65,6 +68,9 @@ export function Sidebar({ businessName, currentUser, isCollapsed = false, onTogg
           label="Inbox"
           isCollapsed={isCollapsed}
           isActive={isInboxRoute && !isAssignedToMeView && !isEscalatedView}
+          badgeCount={unreadConversationCount}
+          badgeDescription={unreadConversationCount === 1 ? 'unread conversation' : 'unread conversations'}
+          badgeTone="info"
         />
         <SidebarNavItem
           to="/agent?view=mine"

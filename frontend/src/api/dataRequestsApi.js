@@ -1,4 +1,4 @@
-import { requestJson } from './apiClient.js'
+import { buildQueryString, requestJson } from './apiClient.js'
 
 // Data subject requests (#203). Customer export and deletion: owners and admins. Workspace deletion: the owner.
 
@@ -31,4 +31,19 @@ export function scheduleWorkspaceDeletion({ businessName, password }) {
 // Owner only. Returns { deletion } with both dates null.
 export function cancelWorkspaceDeletion() {
   return requestJson('/api/business/deletion', { method: 'DELETE' })
+}
+
+// How long resolved conversations are kept (#210): { retention: { conversationRetentionMonths } }.
+export function getConversationRetention() {
+  return requestJson('/api/business/retention')
+}
+
+// How many conversations a keeping time would delete: { conversationCount }.
+export function previewConversationRetention(months) {
+  return requestJson(`/api/business/retention/preview${buildQueryString({ months })}`)
+}
+
+// Owner only. Returns { retention }.
+export function setConversationRetention(months) {
+  return requestJson('/api/business/retention', { method: 'PUT', body: { conversationRetentionMonths: months } })
 }

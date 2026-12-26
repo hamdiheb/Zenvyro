@@ -8,11 +8,11 @@ Express 5 API for the support platform. Raw SQL on PostgreSQL through `pg`, no O
 2. Start Postgres from `saas/`: `docker compose up -d postgres`. Wait until `docker compose ps` shows the container as `healthy`.
    - The compose file publishes Postgres on host port 5433 (container port 5432). Make sure nothing else uses 5433.
    - The `saad_test` database is created only when the data volume is first created. If it is missing, run `docker compose down -v` and then `docker compose up -d postgres` again. That deletes the volume's data.
-3. Run tests from `backend/`: `npm test`. Tests run against `TEST_DATABASE_URL` (the `saad_test` database). That URL is the database owner; the app under test runs with the rights of `zenvyro_app`, as in production (#168). Use `ownerPool` from `tests/helpers/databaseTestHelper.js` for the rare step that needs the owner. The test setup applies `db/migrations/*.sql` itself, the same way `db/migrate.sh` does: in filename order, each in a transaction, recorded in `schema_migrations`. A test database built earlier from `db/schema.sql` is treated as already having `001_initial_schema.sql`.
+3. Run tests from `backend/`: `npm test`. Tests run against `TEST_DATABASE_URL` (the `saad_test` database). That URL is the database owner; the app under test runs with the rights of `zenvyro_app`, as in production (#168). Use `ownerPool` from `tests/helpers/databaseTestHelper.js` for the rare step that needs the owner. The test setup brings that database up to date with the same migration runner as a deploy (`src/db/migrationRunner.js`, see [docs/migrations.md](../docs/migrations.md)).
 
 `src/config/loadProjectEnvironmentFile.js` loads `saas/.env` whatever folder the command runs from. Values already set in the environment (for example by docker compose) take priority over the file.
 
-The full `docker compose up` (backend + postgres) is not usable yet: the backend command runs `src/db/databaseCommands.js`, which is the Week 1 item 2 migration runner and not written yet.
+`docker compose up` from `saas/` starts Postgres, applies the migrations and then starts the API.
 
 ## Authentication
 
@@ -280,7 +280,7 @@ A socket that sends a `widgetSessionToken` is always authenticated as a visitor,
 - `services/widgetSessionService.js`: start session, read conversation, post visitor message, token lookup
 - `middleware/requireWidgetSessionMiddleware.js`, `validateStartWidgetSessionMiddleware.js`
 - `repositories/widgetSessionsRepository.js`
-- `db/migrations/002_widget_sessions.sql`, `027_lazy_widget_conversations.sql` (also in `db/schema.sql`)
+- `db/migrations/002_widget_sessions.sql`, `027_lazy_widget_conversations.sql`
 
 ## Conversation state machine (#43)
 
@@ -376,7 +376,7 @@ Live Socket.IO connections of a removed or re-roled user are not cut yet (#50). 
 - `services/usersService.js`, `services/ownershipTransferService.js`, `repositories/userInvitationsRepository.js`
 - `middleware/validateInvitationIdMiddleware.js`, `validateTransferOwnershipMiddleware.js`
 - `db/migrations/021_single_owner.sql`: one owner per business
-- `db/migrations/002_user_invitations.sql` (also in `db/schema.sql`)
+- `db/migrations/002_user_invitations.sql`
 
 ## Visitor origin (geo detection)
 

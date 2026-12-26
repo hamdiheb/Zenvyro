@@ -6,6 +6,9 @@
 #   BACKEND_IMAGE=$(cat .deploy/current-image) docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d application
 services:
   migrate:
+    # The image that is being deployed, so its migrations and its code always belong together.
+    image: ${BACKEND_IMAGE:?set BACKEND_IMAGE to the image to run (see .deploy/current-image)}
+    pull_policy: missing
     environment:
       # The deploy creates this password in .env when it is missing. No default in production (#168).
       APP_DATABASE_PASSWORD: ${APP_DATABASE_PASSWORD:?missing in .env, see scripts/deploy/remote-deploy.sh}

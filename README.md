@@ -175,7 +175,7 @@ Zenvyro is multi-tenant. Each business has its own users, customers, conversatio
 
 ## Data model
 
-The full schema is in [backend/db/schema.sql](backend/db/schema.sql). Main tables:
+The full schema is in [backend/db/schema.sql](backend/db/schema.sql), generated from the migrations. Main tables:
 
 | Table | Purpose |
 |---|---|
@@ -292,14 +292,14 @@ Postgres is published on host port 5433 (container port 5432). Port 5433 must be
 
 ### 3. Create the development schema and seed data
 
-The migration runner (`npm run db:migrate` / `npm run db:seed`) is not written yet, so load the SQL files by hand. Run this once on a fresh database, from `saas/`:
+Run this from `saas/`. Both commands can be run again safely:
 
 ```bash
-docker compose exec -T postgres psql -U saad -d saad < backend/db/schema.sql
-docker compose exec -T postgres psql -U saad -d saad < backend/db/seed.sql
+docker compose run --rm migrate
+docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < backend/db/seed.sql
 ```
 
-Use the `POSTGRES_USER` and `POSTGRES_DB` values from your `.env` if you changed them. `schema.sql` is not idempotent; `seed.sql` is. The seed creates the **Acme Shoes** demo business with the widget key `wk_ace5ace5ace5ace5ace5ace5ace5ace5`.
+The first one applies every file in `backend/db/migrations/` that the database does not have yet ([docs/migrations.md](docs/migrations.md)). The seed creates the **Acme Shoes** demo business with the widget key `wk_ace5ace5ace5ace5ace5ace5ace5ace5`.
 
 ### 4. Run the backend tests
 
@@ -309,7 +309,7 @@ npm install
 npm test
 ```
 
-The tests run against the `saad_test` database and apply `backend/db/schema.sql` if the tables are missing.
+The tests run against the `saad_test` database and apply the missing migrations themselves.
 
 ### 5. Start the API
 
@@ -338,7 +338,7 @@ Open `http://localhost:5173`. Vite proxies `/api` and `/socket.io` to the backen
 3. To see the widget's conversation in the inbox, sign in as staff of the business that owns the widget key. The demo store uses the Acme Shoes key, so either seed a staff user for Acme Shoes or set `VITE_DEMO_WIDGET_KEY` to the `widget_key` of the business you signed up with (`SELECT widget_key FROM businesses;`).
 4. Reply from the inbox. The reply appears in the widget in real time.
 
-> The full `docker compose up` (backend and database together) is not usable yet. Its backend command calls `src/db/databaseCommands.js`, the migration runner that is planned for the next step in the roadmap.
+> `docker compose up` starts the database, applies the migrations and then starts the API.
 
 ---
 

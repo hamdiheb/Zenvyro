@@ -199,7 +199,8 @@ export function createAutopilotReplyQueue({
           promptVersion: AUTOPILOT_REPLY_PROMPT_VERSION,
         }),
         jsonSchema: autopilotReplyJsonSchema,
-        modelTier: 'reply',
+        task: 'reply',
+        modelTier: settings.modelTier,
         signal: aiSignal,
         audit: {
           businessId,

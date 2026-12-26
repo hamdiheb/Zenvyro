@@ -8,8 +8,8 @@ describe('rule enforcement golden set (mock)', () => {
   test.each(goldenData.cases.map((goldenCase) => [goldenCase.name, goldenCase]))('%s', async (_name, goldenCase) => {
     const client = createAiClient({
       adapter: createMockAdapter({ script: [{ value: goldenCase.mockReply }] }),
-      modelsByTier: { review: ['mock-review'] },
-      timeoutInMillisecondsByTier: { review: 1000 },
+      modelsByTask: { review: { standard: ['mock-review'] } },
+      timeoutInMillisecondsByTask: { review: 1000 },
     })
     const verdict = await reviewGoldenCase(createGoldenEnforcement(client.completeJson), goldenCase)
     expectVerdictToMatchGoldenCase(verdict, goldenCase)

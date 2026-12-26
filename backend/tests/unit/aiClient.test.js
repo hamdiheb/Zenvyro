@@ -21,8 +21,8 @@ function buildClient({ script, modelNames = ['model-a'], recordRun, now, circuit
   const sleeps = []
   const client = createAiClient({
     adapter,
-    modelsByTier: { review: modelNames },
-    timeoutInMillisecondsByTier: { review: 1000 },
+    modelsByTask: { review: { standard: modelNames } },
+    timeoutInMillisecondsByTask: { review: 1000 },
     retry: { maximumAttemptCount: 3, baseDelayInMilliseconds: 100, maximumDelayInMilliseconds: 5000, ...retry },
     circuitBreaker,
     recordRun,
@@ -34,16 +34,32 @@ function buildClient({ script, modelNames = ['model-a'], recordRun, now, circuit
 }
 
 const call = (client, extra = {}) =>
-  client.completeJson({ purpose: 'draft_review', messages, jsonSchema, modelTier: 'review', ...extra })
+  client.completeJson({ purpose: 'draft_review', messages, jsonSchema, task: 'review', modelTier: 'standard', ...extra })
 
 describe('AI provider port (completeJson) with the mock adapter', () => {
   test('returns parsed output, usage, model name and latency', async () => {
     const { client } = buildClient({ script: [validReply] })
     const result = await call(client)
     expect(result.parsedOutput).toEqual({ verdict: 'approve', score: 4 })
-    expect(result.usage).toEqual({ inputTokens: 10, outputTokens: 5 })
+    expect(result.usage).toEqual({ inputTokens: 10, outputTokens: 5, costInUsd: null })
     expect(result.modelName).toBe('model-a')
     expect(typeof result.latency).toBe('number')
+  })
+
+  test('uses the models of the business tier, and records the tier and the cost of all attempts (#214)', async () => {
+    const runs = []
+    const adapter = createMockAdapter({ script: [{ text: 'not json', costInUsd: 0.001 }, { ...validReply, costInUsd: 0.002 }] })
+    const client = createAiClient({
+      adapter,
+      modelsByTask: { review: { economy: ['model-small'], standard: ['model-a'], premium: ['model-big'] } },
+      timeoutInMillisecondsByTask: { review: 1000 },
+      recordRun: async (run) => { runs.push(run) },
+    })
+    const result = await call(client, { modelTier: 'premium', audit: { businessId: 'business-1', promptVersion: 'v1' } })
+    expect(result.modelName).toBe('model-big')
+    expect(runs).toEqual([expect.objectContaining({ model: 'model-big', modelTier: 'premium' })])
+    expect(runs[0].costInUsd).toBeCloseTo(0.003)
+    await expect(call(client, { modelTier: 'gold' })).rejects.toThrow('No models for task "review" and model tier "gold"')
   })
 
   test('the default mock answer is built from the schema and is valid', async () => {
@@ -95,8 +111,8 @@ describe('AI provider port (completeJson) with the mock adapter', () => {
     const adapter = createMockAdapter({ script: [validReply] })
     const client = createAiClient({
       adapter,
-      modelsByTier: { review: ['model-a'] },
-      timeoutInMillisecondsByTier: { review: 1000 },
+      modelsByTask: { review: { standard: ['model-a'] } },
+      timeoutInMillisecondsByTask: { review: 1000 },
       recordRun: async (row) => { rows.push(row) },
       checkBudget: async ({ businessId }) => (businessId === 'over' ? { scope: 'business_day', message: 'Used up.' } : null),
     })
@@ -189,7 +205,7 @@ describe('AI provider port (completeJson) with the mock adapter', () => {
     const { client } = buildClient({ script: [{ value: { verdict: 'approve' } }, validReply] })
     const result = await call(client)
     expect(result.parsedOutput).toEqual({ verdict: 'approve', score: 4 })
-    expect(result.usage).toEqual({ inputTokens: 20, outputTokens: 10 })
+    expect(result.usage).toEqual({ inputTokens: 20, outputTokens: 10, costInUsd: null })
   })
 
   test('a model that returns unusable output hands over to the next model', async () => {
@@ -264,7 +280,7 @@ describe('OpenRouter adapter', () => {
       baseUrl: 'https://openrouter.test/api/v1',
       fetchFunction: async (url, options) => {
         sent = { url, options, body: JSON.parse(options.body) }
-        return respond(200, { choices: [{ message: { content: '{"a":1}' } }], usage: { prompt_tokens: 7, completion_tokens: 3 } })()
+        return respond(200, { choices: [{ message: { content: '{"a":1}' } }], usage: { prompt_tokens: 7, completion_tokens: 3, cost: 0.0021 } })()
       },
     })
     const result = await adapter.complete(baseRequest)
@@ -272,7 +288,7 @@ describe('OpenRouter adapter', () => {
     expect(sent.options.headers.Authorization).toBe('Bearer key')
     expect(sent.body.response_format.json_schema.strict).toBe(true)
     expect(sent.body.provider.data_collection).toBe('deny')
-    expect(result).toEqual({ rawText: '{"a":1}', usage: { inputTokens: 7, outputTokens: 3 } })
+    expect(result).toEqual({ rawText: '{"a":1}', usage: { inputTokens: 7, outputTokens: 3, costInUsd: 0.0021 } })
   })
 
   test.each([

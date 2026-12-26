@@ -18,8 +18,8 @@ const adapter = aiConfig.provider === 'openrouter'
 
 export const aiClient = createAiClient({
   adapter,
-  modelsByTier: aiConfig.modelsByTier,
-  timeoutInMillisecondsByTier: aiConfig.timeoutInMillisecondsByTier,
+  modelsByTask: aiConfig.modelsByTask,
+  timeoutInMillisecondsByTask: aiConfig.timeoutInMillisecondsByTask,
   retry: aiConfig.retry,
   circuitBreaker: aiConfig.circuitBreaker,
   recordRun: (run) => insertAiRun(pool, run),

@@ -38,6 +38,7 @@ describe('GET /api/business', () => {
         slug: expect.any(String),
         widgetKey,
         allowedWidgetOrigins: [],
+        privacyNoticeUrl: null,
         previousWidgetKeyExpiresAt: null,
         isOwnerEmailVerified: true,
       })
@@ -186,5 +187,52 @@ describe('POST /api/business/widget-key/rotate (#202)', () => {
   it('is refused to agents', async () => {
     const { agent } = await createBusinessWithStaff('agentrotate')
     expect((await request(app).post('/api/business/widget-key/rotate').set('Cookie', agent.cookieHeader)).status).toBe(403)
+  })
+})
+
+describe('privacy notice in the chat (#209)', () => {
+  const readWidgetSettings = (query) => request(app).get('/api/widget/settings').query(query)
+
+  it('is saved, shown to visitors before a session, and removed again', async () => {
+    const { businessId, admin } = await createBusinessWithStaff('privacy')
+    const widgetKey = await readWidgetKey(businessId)
+    expect((await readWidgetSettings({ widgetKey })).body).toEqual({ business: { name: 'privacy Shop', privacyNoticeUrl: null } })
+
+    const saved = await patchBusiness(admin, { privacyNoticeUrl: ' https://Shop.example/privacy?lang=es ' })
+    expect(saved.status).toBe(200)
+    expect(saved.body.business.privacyNoticeUrl).toBe('https://shop.example/privacy?lang=es')
+    // Another change leaves it alone.
+    await patchBusiness(admin, { name: 'Renamed Shop' })
+    expect((await readWidgetSettings({ widgetKey })).body).toEqual({
+      business: { name: 'Renamed Shop', privacyNoticeUrl: 'https://shop.example/privacy?lang=es' },
+    })
+
+    expect((await patchBusiness(admin, { privacyNoticeUrl: '' })).body.business.privacyNoticeUrl).toBeNull()
+    await patchBusiness(admin, { privacyNoticeUrl: 'https://shop.example/privacy' })
+    expect((await patchBusiness(admin, { privacyNoticeUrl: null })).body.business.privacyNoticeUrl).toBeNull()
+  })
+
+  it.each([
+    'http://shop.example/privacy',
+    'javascript:alert(1)',
+    'shop.example/privacy',
+    'https://user:secret@shop.example/',
+    `https://shop.example/${'x'.repeat(500)}`,
+    42,
+  ])('refuses %p', async (privacyNoticeUrl) => {
+    const { owner } = await createBusinessWithStaff('badprivacy')
+    expect((await patchBusiness(owner, { privacyNoticeUrl })).status).toBe(400)
+  })
+
+  it('is refused to agents, and the settings follow the same rules as a new chat', async () => {
+    const { businessId, admin, agent } = await createBusinessWithStaff('privacyrules')
+    const widgetKey = await readWidgetKey(businessId)
+    expect((await patchBusiness(agent, { privacyNoticeUrl: 'https://shop.example/privacy' })).status).toBe(403)
+
+    await patchBusiness(admin, { allowedWidgetOrigins: ['https://shop.example'] })
+    expect((await readWidgetSettings({ widgetKey, embedOrigin: 'https://shop.example' })).status).toBe(200)
+    expect((await readWidgetSettings({ widgetKey, embedOrigin: 'https://other.example' })).status).toBe(403)
+    expect((await readWidgetSettings({ widgetKey: `wk_${'0'.repeat(32)}` })).status).toBe(401)
+    expect((await readWidgetSettings({ widgetKey: 'nope' })).status).toBe(400)
   })
 })

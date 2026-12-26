@@ -2,7 +2,7 @@
 
 // The business as its owners and admins see it in the workspace settings (#199, #202). The previous widget key
 // itself is never returned, only until when it still works.
-const BUSINESS_PROFILE_COLUMNS_SQL = `id, name, slug, widget_key, allowed_widget_origins,
+const BUSINESS_PROFILE_COLUMNS_SQL = `id, name, slug, widget_key, allowed_widget_origins, privacy_notice_url,
   CASE WHEN previous_widget_key_expires_at > now() THEN previous_widget_key_expires_at END
     AS previous_widget_key_expires_at,
   NOT EXISTS (
@@ -32,7 +32,7 @@ export async function findBusinessById(databaseExecutor, businessId) {
 // The key before the last rotation still matches until its grace period ends (#202).
 export async function findBusinessByWidgetKey(databaseExecutor, { widgetKey }) {
   const result = await databaseExecutor.query(
-    `SELECT id, name, slug, widget_key, allowed_widget_origins, deletion_due_at,
+    `SELECT id, name, slug, widget_key, allowed_widget_origins, privacy_notice_url, deletion_due_at,
        NOT EXISTS (
          SELECT 1 FROM users
          WHERE users.business_id = businesses.id AND users.role = 'owner' AND users.email_verified_at IS NULL
@@ -54,17 +54,22 @@ export async function findBusinessProfile(databaseExecutor, businessId) {
   return result.rows[0] ?? null
 }
 
-// Changes the name and/or the allowed widget origins; a null value leaves that field as it is.
+// Changes the name, the allowed widget origins and/or the privacy notice. A null name or list leaves that field as it is;
+// the privacy notice stays when it is undefined, and null removes it (#209).
 // The slug and the widget key stay, so installed widgets keep working.
-export async function updateBusinessSettings(databaseExecutor, { businessId, name = null, allowedWidgetOrigins = null }) {
+export async function updateBusinessSettings(
+  databaseExecutor,
+  { businessId, name = null, allowedWidgetOrigins = null, privacyNoticeUrl },
+) {
   const result = await databaseExecutor.query(
     `UPDATE businesses
      SET name = COALESCE($2, name),
          allowed_widget_origins = COALESCE($3::text[], allowed_widget_origins),
+         privacy_notice_url = CASE WHEN $4::boolean THEN $5::text ELSE privacy_notice_url END,
          updated_at = now()
      WHERE id = $1
      RETURNING ${BUSINESS_PROFILE_COLUMNS_SQL}`,
-    [businessId, name, allowedWidgetOrigins],
+    [businessId, name, allowedWidgetOrigins, privacyNoticeUrl !== undefined, privacyNoticeUrl ?? null],
   )
   return result.rows[0] ?? null
 }

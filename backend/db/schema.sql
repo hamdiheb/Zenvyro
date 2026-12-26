@@ -232,9 +232,11 @@ CREATE TABLE public.businesses (
     deletion_requested_at timestamp with time zone,
     deletion_due_at timestamp with time zone,
     conversation_retention_months integer DEFAULT 24 NOT NULL,
+    privacy_notice_url text,
     CONSTRAINT businesses_conversation_retention_months_check CHECK (((conversation_retention_months >= 1) AND (conversation_retention_months <= 120))),
     CONSTRAINT businesses_deletion_pair CHECK (((deletion_requested_at IS NULL) = (deletion_due_at IS NULL))),
-    CONSTRAINT businesses_previous_widget_key_pair CHECK (((previous_widget_key IS NULL) = (previous_widget_key_expires_at IS NULL)))
+    CONSTRAINT businesses_previous_widget_key_pair CHECK (((previous_widget_key IS NULL) = (previous_widget_key_expires_at IS NULL))),
+    CONSTRAINT businesses_privacy_notice_url_check CHECK (((privacy_notice_url ~~ 'https://%'::text) AND (length(privacy_notice_url) <= 500)))
 );
 
 --

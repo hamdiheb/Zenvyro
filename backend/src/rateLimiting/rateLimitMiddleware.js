@@ -91,6 +91,8 @@ export const RATE_LIMIT_RULES = Object.freeze({
   resendVerificationEmail: [
     { name: 'verification-email:user', limit: 3, windowMilliseconds: 60 * MINUTE, key: (request) => request.authenticatedUser?.id },
   ],
+  // Read when a visitor opens the chat for the first time (#209).
+  getWidgetSettings: [{ name: 'widget-settings:ip', limit: 120, windowMilliseconds: 10 * MINUTE, key: (request) => request.ip }],
   startWidgetSession: [
     { name: 'widget-session:ip', limit: 30, windowMilliseconds: 10 * MINUTE, key: (request) => request.ip },
     { name: 'widget-session:widget-key', limit: 600, windowMilliseconds: 10 * MINUTE, key: (request) => request.body?.widgetKey },

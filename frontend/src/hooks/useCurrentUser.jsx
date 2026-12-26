@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { disconnectStaffSocket } from './useRealtimeSocket.js'
 import {
   acceptStaffInvitation,
@@ -11,11 +11,39 @@ import { endStaffSession, listenForStaffSessionExpiry, startStaffSession } from 
 
 const SessionContext = createContext(null)
 
-// Loads the signed-in staff user and their business once (GET /me) and shares them with every staff page.
+// Remembers that someone signed in on this browser (never who). Without it the public pages do not ask the API
+// who is visiting: most visitors have no account (#195). It decides nothing about access.
+const HAS_SIGNED_IN_STORAGE_KEY = 'zenvyro.hasSignedIn'
+const UNAUTHENTICATED_STATUS_CODE = 401
+
+function readHasSignedIn() {
+  try {
+    return localStorage.getItem(HAS_SIGNED_IN_STORAGE_KEY) === 'true'
+  } catch {
+    return false
+  }
+}
+
+function storeHasSignedIn(hasSignedIn) {
+  try {
+    if (hasSignedIn) {
+      localStorage.setItem(HAS_SIGNED_IN_STORAGE_KEY, 'true')
+    } else {
+      localStorage.removeItem(HAS_SIGNED_IN_STORAGE_KEY)
+    }
+  } catch {
+    // Blocked storage: the home page then shows Sign in until a staff page is opened.
+  }
+}
+
+// Loads the signed-in staff user and their business once (GET /me) and shares them with every staff page. Pages that
+// need the answer call checkSession(); the public pages get it only on a browser where someone has signed in.
 // Sign-up, sign-in and /me all return { user, business }.
 export function SessionProvider({ children }) {
   const [currentUser, setCurrentUser] = useState(null)
-  const [isSessionLoading, setIsSessionLoading] = useState(true)
+  const [isSessionChecked, setIsSessionChecked] = useState(false)
+  const [isCheckedAtStart] = useState(readHasSignedIn)
+  const hasStartedCheck = useRef(false)
   const [currentBusiness, setCurrentBusiness] = useState(null)
   // True after the session ended by itself (#161), so the sign-in page can say why the person is there.
   const [hasSessionExpired, setHasSessionExpired] = useState(false)
@@ -23,6 +51,8 @@ export function SessionProvider({ children }) {
   // Every sign-in path ends here. The API client watches for 401s from now on (api/staffSession.js).
   const openSession = useCallback((sessionResponse) => {
     startStaffSession()
+    storeHasSignedIn(true)
+    setIsSessionChecked(true)
     setHasSessionExpired(false)
     setCurrentUser(sessionResponse.user)
     setCurrentBusiness(sessionResponse.business)
@@ -33,6 +63,7 @@ export function SessionProvider({ children }) {
   const clearSession = useCallback(() => {
     endStaffSession()
     disconnectStaffSocket()
+    storeHasSignedIn(false)
     setCurrentUser(null)
     setCurrentBusiness(null)
   }, [])
@@ -46,28 +77,27 @@ export function SessionProvider({ children }) {
     [clearSession],
   )
 
-  useEffect(() => {
-    let isCancelled = false
-    fetchCurrentUser()
-      .then((sessionResponse) => {
-        if (!isCancelled) {
-          openSession(sessionResponse)
-        }
-      })
-      .catch(() => {
-        if (!isCancelled) {
-          setCurrentUser(null)
-        }
-      })
-      .finally(() => {
-        if (!isCancelled) {
-          setIsSessionLoading(false)
-        }
-      })
-    return () => {
-      isCancelled = true
+  // Asks at most once, also when several pages call it.
+  const checkSession = useCallback(() => {
+    if (hasStartedCheck.current) {
+      return
     }
+    hasStartedCheck.current = true
+    fetchCurrentUser()
+      .then(openSession)
+      .catch((error) => {
+        if (error.statusCode === UNAUTHENTICATED_STATUS_CODE) {
+          storeHasSignedIn(false)
+        }
+      })
+      .finally(() => setIsSessionChecked(true))
   }, [openSession])
+
+  useEffect(() => {
+    if (isCheckedAtStart) {
+      checkSession()
+    }
+  }, [isCheckedAtStart, checkSession])
 
   const signIn = useCallback(async (credentials) => openSession(await signInStaffUser(credentials)), [openSession])
 
@@ -111,6 +141,8 @@ export function SessionProvider({ children }) {
     setCurrentBusiness((business) => (business ? { ...business, deletionDueAt } : business))
   }, [])
 
+  // True while a public page waits for the answer, so it does not flash the wrong buttons.
+  const isSessionLoading = isCheckedAtStart && !isSessionChecked
   const businessName = currentBusiness?.name || ''
   // Set while the workspace waits to be deleted (#203): an ISO date, else null.
   const workspaceDeletionDueAt = currentBusiness?.deletionDueAt || null
@@ -118,6 +150,8 @@ export function SessionProvider({ children }) {
     () => ({
       currentUser,
       isSessionLoading,
+      isSessionChecked,
+      checkSession,
       hasSessionExpired,
       businessName,
       setBusinessName,
@@ -135,6 +169,8 @@ export function SessionProvider({ children }) {
     [
       currentUser,
       isSessionLoading,
+      isSessionChecked,
+      checkSession,
       hasSessionExpired,
       businessName,
       setBusinessName,

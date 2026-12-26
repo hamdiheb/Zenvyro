@@ -7,7 +7,7 @@ import { useKnowledgeArticles } from '../hooks/useKnowledgeArticles.js'
 import { useToast } from '../hooks/useToast.jsx'
 import { isStaffManager } from '../utils/staffRoles.js'
 import { formatEuropeanDate } from '../utils/dateFormatting.js'
-import { AppShell } from '../components/layout/AppShell'
+import { StaffPage } from '../components/layout/StaffPage'
 import { ArticleFormDrawer } from '../components/knowledge/ArticleFormDrawer'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
@@ -117,7 +117,7 @@ export function KnowledgePage() {
   ) : null
 
   return (
-    <AppShell
+    <StaffPage
       title="Knowledge base"
       subtitle={
         canManage
@@ -187,6 +187,6 @@ export function KnowledgePage() {
         onCancel={() => setIsDeleteConfirmOpen(false)}
         isWorking={isDeleting}
       />
-    </AppShell>
+    </StaffPage>
   )
 }

@@ -3,14 +3,16 @@ import { useSearchParams } from 'react-router-dom'
 import { ChatLauncherButton } from '../components/widget/ChatLauncherButton'
 import { ChatWindow } from '../components/widget/ChatWindow'
 import { useWidgetChat } from '../hooks/useWidgetChat.js'
+import {
+  HOST_VIEWPORT_MESSAGE_TYPE,
+  isEmbedded,
+  makePageTransparent,
+  reportWidgetState,
+  WIDGET_READY_MESSAGE_TYPE,
+} from './embedMessages.js'
 import styles from './WidgetPage.module.css'
 
-// Messages shared with the embed loader (public/zenvyro-widget.js).
-const WIDGET_READY_MESSAGE_TYPE = 'zenvyro:widget-ready'
-const WIDGET_STATE_MESSAGE_TYPE = 'zenvyro:widget-state'
-const HOST_VIEWPORT_MESSAGE_TYPE = 'zenvyro:host-viewport'
 const COMPACT_LAYOUT_MAXIMUM_WIDTH = 480
-const isEmbedded = window.parent !== window
 
 function isOwnViewportCompact() {
   return window.innerWidth <= COMPACT_LAYOUT_MAXIMUM_WIDTH
@@ -31,11 +33,7 @@ export function WidgetPage() {
   const businessName = chat.sessionBusinessName || embedBusinessName || 'Support'
   const newestMessage = chat.messages[chat.messages.length - 1]
 
-  // The iframe must be see-through around the launcher and the window.
-  useEffect(() => {
-    document.documentElement.style.background = 'transparent'
-    document.body.style.background = 'transparent'
-  }, [])
+  useEffect(makePageTransparent, [])
 
   useEffect(() => {
     if (!isEmbedded) {
@@ -53,12 +51,7 @@ export function WidgetPage() {
     return () => window.removeEventListener('message', handleHostMessage)
   }, [])
 
-  // Only the open state is shared, never chat content, so any host origin may receive it.
-  useEffect(() => {
-    if (isEmbedded) {
-      window.parent.postMessage({ type: WIDGET_STATE_MESSAGE_TYPE, isOpen }, '*')
-    }
-  }, [isOpen])
+  useEffect(() => reportWidgetState(isOpen), [isOpen])
 
   // A new reply from the business while the window is closed shows a dot on the launcher.
   useEffect(() => {

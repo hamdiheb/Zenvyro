@@ -6,7 +6,7 @@ import styles from './LegalPlaceholderPage.module.css'
 
 // The legal text comes from the founders and is never invented (DESIGN_GUIDELINES.md §3, [TO CONFIRM]).
 // Until it is supplied, the page says so plainly instead of showing made-up terms.
-export function LegalPlaceholderPage({ title }) {
+function LegalPlaceholderPage({ title }) {
   useDocumentTitle(title)
   return (
     <div className={styles.page}>
@@ -21,4 +21,12 @@ export function LegalPlaceholderPage({ title }) {
       <PublicFooter />
     </div>
   )
+}
+
+export function PrivacyPage() {
+  return <LegalPlaceholderPage title="Privacy policy" />
+}
+
+export function TermsPage() {
+  return <LegalPlaceholderPage title="Terms of use" />
 }

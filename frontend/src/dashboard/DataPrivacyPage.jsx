@@ -12,7 +12,7 @@ import { useToast } from '../hooks/useToast.jsx'
 import { isStaffManager } from '../utils/staffRoles.js'
 import { formatEuropeanDate, formatEuropeanDateTime } from '../utils/dateFormatting.js'
 import { formatMonths } from '../utils/formatMonths.js'
-import { AppShell } from '../components/layout/AppShell'
+import { StaffPage } from '../components/layout/StaffPage'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
@@ -78,7 +78,7 @@ export function DataPrivacyPage() {
   const isOwner = currentUser?.role === 'owner'
 
   return (
-    <AppShell title="Data and privacy" subtitle="Answer data requests and see who exported or deleted what.">
+    <StaffPage title="Data and privacy" subtitle="Answer data requests and see who exported or deleted what.">
       {isStaffManager(currentUser) ? (
         <div className={styles.layout}>
           <Card title="When a customer asks about their data">
@@ -108,7 +108,7 @@ export function DataPrivacyPage() {
           />
         </Card>
       )}
-    </AppShell>
+    </StaffPage>
   )
 }
 

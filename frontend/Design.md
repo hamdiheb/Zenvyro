@@ -50,7 +50,7 @@ src/components/
     ChatMessageBubble, ChatComposer, PreChatForm
 ```
 - The demo storefront page is built from `Navbar`, `HeroSection`, `ProductGridSection` and `Footer`.
-- Staff pages are built from `AppShell`, which combines `Sidebar` and `Navbar`.
+- Every staff page is a `StaffPage` (top bar, notices, body) inside `AppShell` (sidebar), which stays mounted between pages.
 - Icons come from `lucide-react` at a pinned version.
 
 ## 2. App structure and data layer

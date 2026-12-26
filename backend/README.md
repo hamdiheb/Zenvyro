@@ -8,7 +8,7 @@ Express 5 API for the support platform. Raw SQL on PostgreSQL through `pg`, no O
 2. Start Postgres from `saas/`: `docker compose up -d postgres`. Wait until `docker compose ps` shows the container as `healthy`.
    - The compose file publishes Postgres on host port 5433 (container port 5432). Make sure nothing else uses 5433.
    - The `saad_test` database is created only when the data volume is first created. If it is missing, run `docker compose down -v` and then `docker compose up -d postgres` again. That deletes the volume's data.
-3. Run tests from `backend/`: `npm test`. Tests run against `TEST_DATABASE_URL` (the `saad_test` database). The test setup applies `db/migrations/*.sql` itself, the same way `db/migrate.sh` does: in filename order, each in a transaction, recorded in `schema_migrations`. A test database built earlier from `db/schema.sql` is treated as already having `001_initial_schema.sql`.
+3. Run tests from `backend/`: `npm test`. Tests run against `TEST_DATABASE_URL` (the `saad_test` database). That URL is the database owner; the app under test runs with the rights of `zenvyro_app`, as in production (#168). Use `ownerPool` from `tests/helpers/databaseTestHelper.js` for the rare step that needs the owner. The test setup applies `db/migrations/*.sql` itself, the same way `db/migrate.sh` does: in filename order, each in a transaction, recorded in `schema_migrations`. A test database built earlier from `db/schema.sql` is treated as already having `001_initial_schema.sql`.
 
 `src/config/loadProjectEnvironmentFile.js` loads `saas/.env` whatever folder the command runs from. Values already set in the environment (for example by docker compose) take priority over the file.
 

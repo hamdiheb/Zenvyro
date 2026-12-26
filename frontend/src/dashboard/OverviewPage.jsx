@@ -39,7 +39,7 @@ export function OverviewPage() {
   const canDismiss = isStaffManager(currentUser)
   const [isDismissed, setIsDismissed] = useState(readDismissed)
   const onboardingProgress = useOnboardingProgress()
-  const { counts, isLoading: isLoadingCounts } = useConversationCounts()
+  const { counts, escalatedConversations, isLoading: isLoadingCounts } = useConversationCounts()
   const navigate = useNavigate()
 
   const steps = CHECKLIST_STEPS.map((step) => ({ ...step, isDone: onboardingProgress.steps[step.key] ?? null }))
@@ -56,17 +56,17 @@ export function OverviewPage() {
   }
 
   const countCards = [
-    { key: 'open', label: 'Open conversations', to: '/agent?status=open', count: counts.open ?? null },
-    { key: 'pending', label: 'Pending', to: '/agent?status=pending', count: counts.pending ?? null },
-    { key: 'escalated', label: 'Escalated now', to: '/agent?status=escalated', count: counts.escalated ?? null },
+    { key: 'open', label: 'Open conversations', to: '/agent?status=open', count: counts?.open ?? null },
+    { key: 'pending', label: 'Pending', to: '/agent?status=pending', count: counts?.pending ?? null },
+    { key: 'escalated', label: 'Escalated now', to: '/agent?status=escalated', count: counts?.escalated ?? null },
   ]
 
   return (
     <AppShell title={`${readGreeting()}, ${firstName}`} subtitle="Here's what's happening with your support team today.">
       <div className={styles.page}>
         <EscalatedConversations
-          conversations={counts.escalated?.conversations ?? null}
-          isCapped={counts.escalated?.isCapped}
+          conversations={escalatedConversations}
+          totalCount={counts?.escalated ?? null}
           isLoading={isLoadingCounts}
           onSelect={(conversationId) => navigate(`/agent/conversations/${conversationId}`)}
         />

@@ -5,6 +5,7 @@ import { AppShell } from '../components/layout/AppShell'
 import { ConversationListPane } from '../components/inbox/ConversationListPane'
 import { ConversationThreadPane } from '../components/inbox/ConversationThreadPane'
 import { ConversationDetailsPane } from '../components/inbox/ConversationDetailsPane'
+import { ReconnectingBanner } from '../components/ui/ReconnectingBanner'
 import { EmptyState } from '../components/ui/EmptyState'
 import { Spinner } from '../components/ui/Spinner'
 import {
@@ -19,11 +20,17 @@ import { useConversationEvents } from '../hooks/useConversationEvents.js'
 import { useStaffMembers } from '../hooks/useStaffMembers.js'
 import { useAiSettings } from '../hooks/useAiSettings.js'
 import { canHandBackToAi, canSendUnreviewed, isStaffManager } from '../utils/staffRoles.js'
-import { CONVERSATION_UPDATED_EVENT, NOTE_CREATED_EVENT } from '../hooks/realtimeEventNames.js'
+import {
+  CONVERSATION_CREATED_EVENT,
+  CONVERSATION_DELETED_EVENT,
+  CONVERSATION_UPDATED_EVENT,
+  NOTE_CREATED_EVENT,
+} from '../hooks/realtimeEventNames.js'
 import { useConversation } from '../hooks/useConversation.js'
 import { useConversationList } from '../hooks/useConversationList.js'
 import { useConversationMessages } from '../hooks/useConversationMessages.js'
 import { useCannedResponses } from '../hooks/useCannedResponses.js'
+import { useIsReconnecting } from '../hooks/useIsReconnecting.js'
 import { useInternalNotes } from '../hooks/useInternalNotes.js'
 import { useLabels } from '../hooks/useLabels.js'
 import { useCurrentUser } from '../hooks/useCurrentUser.jsx'
@@ -73,27 +80,18 @@ export function AgentInboxPage() {
   const view = LIST_VIEWS.includes(requestedView) ? requestedView : 'all'
   const status = LIST_STATUSES.includes(requestedStatus) ? requestedStatus : ''
 
-  const conversationList = useConversationList(view, status)
+  const conversationList = useConversationList(view, status, currentUser?.id)
   const selectedConversation = useConversation(conversationId)
   const conversationMessages = useConversationMessages(conversationId)
   const internalNotes = useInternalNotes(conversationId)
   const { cannedResponses } = useCannedResponses()
-  const { replaceConversation, refresh: refreshConversationList } = conversationList
+  const { storeConversation, dropConversation, refresh: refreshConversationList } = conversationList
   const { setConversation, reloadConversation } = selectedConversation
   const { appendMessage } = conversationMessages
 
   const realtimeSocket = useRealtimeSocket()
-  useConversationRoom(realtimeSocket, conversationId)
+  const isReconnecting = useIsReconnecting(realtimeSocket)
   const isAiTyping = useAiTyping(realtimeSocket, conversationId)
-  // The reply an agent approved (or sent unreviewed) joins the thread; the list moves it to the top.
-  const handleMessageSent = useCallback(
-    (sentMessage) => {
-      appendMessage(sentMessage)
-      refreshConversationList()
-    },
-    [appendMessage, refreshConversationList],
-  )
-
   const handleCopilotError = useCallback(
     (error) => {
       // The server's message explains blocking (422), stale (409) and permission (403) problems.
@@ -107,26 +105,43 @@ export function AgentInboxPage() {
     mode: selectedConversation.conversation?.mode,
     status: selectedConversation.conversation?.status,
     realtimeSocket,
-    onMessageSent: handleMessageSent,
+    onMessageSent: appendMessage,
     onError: handleCopilotError,
   })
 
+  // Live messages arrive from the moment the room is joined, so ask for the ones before that. After a reconnect the
+  // conversation, its notes and the open draft may have changed too.
+  useConversationRoom(realtimeSocket, conversationId, ({ isRejoin }) => {
+    conversationMessages.catchUp()
+    if (isRejoin) {
+      reloadConversation()
+      internalNotes.reloadNotes()
+      copilot.reloadDraft()
+    }
+  })
+  useRealtimeEventListener(realtimeSocket, 'connect', refreshConversationList)
   useMessageCreatedListener(realtimeSocket, (realtimeEvent) => {
     appendMessage(realtimeEvent.message)
-    // A visitor message can reopen a resolved conversation, so refresh what the agent sees.
     if (realtimeEvent.conversationId === conversationId && realtimeEvent.message.senderType === 'customer') {
-      reloadConversation()
       // The open review then shows its "the customer wrote again" warning.
       copilot.reloadDraft()
     }
-    refreshConversationList()
   })
   useRealtimeEventListener(realtimeSocket, NOTE_CREATED_EVENT, (realtimeEvent) => internalNotes.appendNote(realtimeEvent.note))
-  // Another agent's takeover, hand-back or status change arrives on the business room.
+  // New conversations, and every change to one (a message, a takeover, a status), arrive on the business room.
+  useRealtimeEventListener(realtimeSocket, CONVERSATION_CREATED_EVENT, (realtimeEvent) =>
+    storeConversation(realtimeEvent.conversation),
+  )
+  useRealtimeEventListener(realtimeSocket, CONVERSATION_DELETED_EVENT, (realtimeEvent) => {
+    dropConversation(realtimeEvent.conversationId)
+    if (realtimeEvent.conversationId === conversationId) {
+      reloadConversation()
+    }
+  })
   useRealtimeEventListener(realtimeSocket, CONVERSATION_UPDATED_EVENT, (realtimeEvent) => {
     if (realtimeEvent?.conversation) {
       setConversation(realtimeEvent.conversation)
-      replaceConversation(realtimeEvent.conversation)
+      storeConversation(realtimeEvent.conversation)
     }
   })
 
@@ -156,9 +171,9 @@ export function AgentInboxPage() {
   const storeUpdatedConversation = useCallback(
     (updatedConversation) => {
       setConversation(updatedConversation)
-      replaceConversation(updatedConversation)
+      storeConversation(updatedConversation)
     },
-    [setConversation, replaceConversation],
+    [setConversation, storeConversation],
   )
 
   // Returns true when the change was saved. A 409 (a move the state machine refuses, or a conversation that
@@ -213,7 +228,6 @@ export function AgentInboxPage() {
       if (successMessage) {
         showToast({ tone: 'success', message: successMessage })
       }
-      refreshConversationList()
     } catch (error) {
       showToast({ tone: 'error', message: error.message })
     } finally {
@@ -228,7 +242,6 @@ export function AgentInboxPage() {
       const modeResponse = await requestModeChange(conversationId)
       storeUpdatedConversation(modeResponse.conversation)
       showToast({ tone: 'success', message: successMessage })
-      refreshConversationList()
     } catch (error) {
       if (error.statusCode === CONFLICT_STATUS_CODE) {
         reloadConversation()
@@ -330,42 +343,45 @@ export function AgentInboxPage() {
 
   return (
     <AppShell title="Inbox" isBodyFlush>
-      <div className={`${styles.inbox} ${conversationId ? styles.hasSelection : ''}`}>
-        <ConversationListPane
-          view={view}
-          status={status}
-          onViewChange={(nextView) => updateFilter('view', nextView)}
-          onStatusChange={(nextStatus) => updateFilter('status', nextStatus)}
-          conversations={conversationList.conversations}
-          isLoading={conversationList.isLoading}
-          isLoadingMore={conversationList.isLoadingMore}
-          hasMore={conversationList.hasMore}
-          errorMessage={conversationList.errorMessage}
-          onLoadMore={conversationList.loadMore}
-          selectedConversationId={conversationId}
-          onSelectConversation={selectConversation}
-        />
-        <div className={`${styles.threadArea} ${hasOpenThread ? styles.threadAreaFilled : ''}`}>{renderThreadArea()}</div>
-        {hasOpenThread && isDetailsOpen && (
-          <ConversationDetailsPane
-            conversation={selectedConversation.conversation}
-            currentUser={currentUser}
-            nameFor={nameFor}
-            activity={conversationActivity}
-            allLabels={allLabels}
-            isSaving={isSavingActions}
-            onAssignToMe={assignToMe}
-            onUnassign={unassign}
-            onSetLabels={setLabels}
-            onCreateLabel={createLabelForPicker}
-            canManageCustomerData={isStaffManager(currentUser)}
-            onCustomerDeleted={() => {
-              navigate({ pathname: '/agent', search: searchParameters.toString() })
-              refreshConversationList()
-            }}
-            onClose={() => setIsDetailsOpen(false)}
+      <div className={styles.page}>
+        <ReconnectingBanner isReconnecting={isReconnecting} />
+        <div className={`${styles.inbox} ${conversationId ? styles.hasSelection : ''}`}>
+          <ConversationListPane
+            view={view}
+            status={status}
+            onViewChange={(nextView) => updateFilter('view', nextView)}
+            onStatusChange={(nextStatus) => updateFilter('status', nextStatus)}
+            conversations={conversationList.conversations}
+            isLoading={conversationList.isLoading}
+            isLoadingMore={conversationList.isLoadingMore}
+            hasMore={conversationList.hasMore}
+            errorMessage={conversationList.errorMessage}
+            onLoadMore={conversationList.loadMore}
+            selectedConversationId={conversationId}
+            onSelectConversation={selectConversation}
           />
-        )}
+          <div className={`${styles.threadArea} ${hasOpenThread ? styles.threadAreaFilled : ''}`}>{renderThreadArea()}</div>
+          {hasOpenThread && isDetailsOpen && (
+            <ConversationDetailsPane
+              conversation={selectedConversation.conversation}
+              currentUser={currentUser}
+              nameFor={nameFor}
+              activity={conversationActivity}
+              allLabels={allLabels}
+              isSaving={isSavingActions}
+              onAssignToMe={assignToMe}
+              onUnassign={unassign}
+              onSetLabels={setLabels}
+              onCreateLabel={createLabelForPicker}
+              canManageCustomerData={isStaffManager(currentUser)}
+              onCustomerDeleted={() => {
+                dropConversation(conversationId)
+                navigate({ pathname: '/agent', search: searchParameters.toString() })
+              }}
+              onClose={() => setIsDetailsOpen(false)}
+            />
+          )}
+        </div>
       </div>
       <EscalateDialog
         isOpen={isEscalateDialogOpen}

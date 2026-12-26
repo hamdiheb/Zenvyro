@@ -1,6 +1,7 @@
 import { PackageSearch, X } from 'lucide-react'
 import { Card } from '../../ui/Card'
 import { IconButton } from '../../ui/IconButton'
+import { AiSignalsCard } from '../AiSignalsCard'
 import { ConversationActionsCard } from '../ConversationActionsCard'
 import { ConversationActivityCard } from '../ConversationActivityCard'
 import { CustomerOriginCard } from '../CustomerOriginCard'
@@ -28,6 +29,7 @@ export function ConversationDetailsPane({
       </div>
       <div className={styles.cards}>
         <ConversationActionsCard conversation={conversation} nameFor={nameFor} {...actionsCardProperties} />
+        <AiSignalsCard category={conversation.category} sentiment={conversation.sentiment} />
         <CustomerOriginCard origin={conversation.origin} />
         <ConversationActivityCard
           events={activity.events}

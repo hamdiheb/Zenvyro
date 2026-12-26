@@ -4,6 +4,7 @@ import {
   buildBusinessRoomName,
   buildUserRoomName,
   buildSessionRoomName,
+  buildWidgetSessionRoomName,
 } from './conversationRoomNames.js'
 import {
   MESSAGE_CREATED_EVENT,
@@ -28,6 +29,8 @@ import { logger } from '../observability/logger.js'
 //   { type: 'draft.review_completed', businessId, userId, draft }            draft is the draft view (#42)
 //   { type: 'draft.review_failed',    businessId, userId, draft }            sent to the author's user room
 //   { type: 'conversation.ai_typing', businessId, conversationId, isTyping } the autopilot is writing (#44)
+//   { type: 'widget_session.conversation_started', widgetSessionId, conversationId }  the visitor's first message
+//                                                                           created it: their sockets join it (#167)
 //   { type: 'session.ended',       sessionId }                              sign-out: that session's sockets close
 //   { type: 'user.sessions_ended', userId }                                 role change or removal: all the user's
 //                                                                           sockets close (#147)
@@ -93,6 +96,11 @@ function publishSocketEvent(socketServer, event) {
       socketServer.to(buildConversationVisitorRoomName(event.conversationId)).emit(CONVERSATION_AI_TYPING_EVENT, typingPayload)
       return
     }
+    case 'widget_session.conversation_started':
+      socketServer
+        .in(buildWidgetSessionRoomName(event.widgetSessionId))
+        .socketsJoin(buildConversationVisitorRoomName(event.conversationId))
+      return
     // Live sockets keep their rooms until they are closed, so ending a session must close them (#147).
     // The client reconnects, and its handshake is refused while it has no live session.
     case 'session.ended':

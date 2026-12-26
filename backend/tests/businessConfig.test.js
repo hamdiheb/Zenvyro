@@ -9,6 +9,7 @@ import {
   clearTestDatabase,
   closeTestDatabase,
 } from './helpers/databaseTestHelper.js'
+import { startVisitorConversation } from './helpers/widgetTestHelper.js'
 
 const RULES_PATH = '/api/business-rules'
 const ARTICLES_PATH = '/api/knowledge-articles'
@@ -280,9 +281,8 @@ describe('default mode', () => {
     const { owner, businessId } = await createBusinessWithStaff('config-widget-mode')
     await request(app).put(SETTINGS_PATH).set('Cookie', owner.cookieHeader).send(VALID_SETTINGS)
     const widgetKey = (await pool.query('SELECT widget_key FROM businesses WHERE id = $1', [businessId])).rows[0].widget_key
-    const response = await request(app).post('/api/widget/sessions').send({ widgetKey })
-    expect(response.status).toBe(201)
-    const modeResult = await pool.query('SELECT mode FROM conversations WHERE id = $1', [response.body.conversation.id])
+    const { conversation } = await startVisitorConversation(app, { widgetKey })
+    const modeResult = await pool.query('SELECT mode FROM conversations WHERE id = $1', [conversation.id])
     expect(modeResult.rows[0].mode).toBe('ai')
   })
 

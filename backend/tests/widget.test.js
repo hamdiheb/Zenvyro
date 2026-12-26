@@ -6,6 +6,7 @@ import { jest } from '@jest/globals'
 import { app } from './helpers/testApp.js'
 import { pool } from '../src/db/databasePool.js'
 import { ApplicationError } from '../src/utils/applicationError.js'
+import { createWorkspaceDeletionQueue } from '../src/jobs/workspaceDeletionJob.js'
 import { getWidgetConversationWithRecentMessages } from '../src/services/widgetSessionService.js'
 import {
   prepareTestDatabase,
@@ -13,6 +14,7 @@ import {
   closeTestDatabase,
 } from './helpers/databaseTestHelper.js'
 import { sendApprovedStaffReply } from './helpers/draftTestHelper.js'
+import { FIRST_VISITOR_MESSAGE, postVisitorMessage, startVisitorConversation } from './helpers/widgetTestHelper.js'
 
 const WIDGET_SESSIONS_PATH = '/api/widget/sessions'
 const UNKNOWN_WIDGET_KEY = 'wk_00000000000000000000000000000000'
@@ -44,8 +46,8 @@ afterAll(async () => {
 })
 
 describe('POST /api/widget/sessions', () => {
-  it('starts a visitor session with a customer, a conversation and a bearer token', async () => {
-    const { businessId, widgetKey } = await signUpBusinessAndReadWidgetKey({
+  it('starts a session without creating a customer or a conversation (#167)', async () => {
+    const { widgetKey } = await signUpBusinessAndReadWidgetKey({
       businessName: 'Widget Shop',
       email: 'owner@widget-shop.test',
     })
@@ -55,23 +57,11 @@ describe('POST /api/widget/sessions', () => {
       .send({ widgetKey, name: 'Visitor Ada', email: 'Ada@Example.com' })
 
     expect(response.status).toBe(201)
-    expect(response.body.sessionToken).toEqual(expect.any(String))
-    expect(response.body.business).toEqual({ name: 'Widget Shop' })
-    expect(response.body.businessId).toBeUndefined()
-    expect(response.body.customer.name).toBe('Visitor Ada')
-    expect(response.body.conversation.id).toEqual(expect.any(String))
-
-    const conversationResult = await pool.query(
-      `SELECT business_id, customer_id FROM conversations WHERE id = $1`,
-      [response.body.conversation.id],
+    expect(response.body).toEqual({ sessionToken: expect.any(String), business: { name: 'Widget Shop' } })
+    const counts = await pool.query(
+      'SELECT (SELECT count(*)::int FROM customers) AS customers, (SELECT count(*)::int FROM conversations) AS conversations',
     )
-    expect(conversationResult.rows[0].business_id).toBe(businessId)
-    expect(conversationResult.rows[0].customer_id).toBe(response.body.customer.id)
-
-    const customerResult = await pool.query('SELECT email FROM customers WHERE id = $1', [
-      response.body.customer.id,
-    ])
-    expect(customerResult.rows[0].email).toBe('ada@example.com')
+    expect(counts.rows[0]).toEqual({ customers: 0, conversations: 0 })
   })
 
   it('stores only the SHA-256 hash of the token, never the raw token', async () => {
@@ -97,23 +87,11 @@ describe('POST /api/widget/sessions', () => {
       email: 'owner@same-email-shop.test',
     })
 
-    const firstResponse = await request(app).post(WIDGET_SESSIONS_PATH).send({ widgetKey, email: 'ada@example.com' })
-    const secondResponse = await request(app).post(WIDGET_SESSIONS_PATH).send({ widgetKey, email: 'ada@example.com' })
+    await startVisitorConversation(app, { widgetKey, email: 'ada@example.com' })
+    await startVisitorConversation(app, { widgetKey, email: 'ada@example.com' })
 
-    expect(firstResponse.status).toBe(201)
-    expect(secondResponse.status).toBe(201)
-    expect(secondResponse.body.customer.id).not.toBe(firstResponse.body.customer.id)
-  })
-
-  it('uses a default visitor name when none is given', async () => {
-    const { widgetKey } = await signUpBusinessAndReadWidgetKey({
-      businessName: 'Default Name Shop',
-      email: 'owner@default-name-shop.test',
-    })
-
-    const response = await request(app).post(WIDGET_SESSIONS_PATH).send({ widgetKey })
-    expect(response.status).toBe(201)
-    expect(response.body.customer.name).toBe('Website visitor')
+    const customers = await pool.query('SELECT DISTINCT id FROM customers WHERE email = $1', ['ada@example.com'])
+    expect(customers.rows).toHaveLength(2)
   })
 
   it('returns 401 for a well-formed widget key that matches no business', async () => {
@@ -183,13 +161,25 @@ async function signUpStaffCookieAndWidgetKey({ businessName, email }) {
 }
 
 describe('GET /api/widget/session', () => {
+  it('returns no conversation and no messages before the first message', async () => {
+    const { widgetKey } = await signUpStaffCookieAndWidgetKey({
+      businessName: 'Quiet Shop',
+      email: 'owner@quiet-shop.test',
+    })
+    const { sessionToken } = (await request(app).post(WIDGET_SESSIONS_PATH).send({ widgetKey })).body
+
+    const response = await request(app).get('/api/widget/session').set('Authorization', `Bearer ${sessionToken}`)
+
+    expect(response.status).toBe(200)
+    expect(response.body).toEqual({ business: { name: 'Quiet Shop' }, conversation: null, messages: [] })
+  })
+
   it('returns the visitor conversation and messages, without agent or sender ids', async () => {
     const { staffCookieHeader, widgetKey } = await signUpStaffCookieAndWidgetKey({
       businessName: 'Read Session Shop',
       email: 'owner@read-session-shop.test',
     })
-    const startResponse = await request(app).post(WIDGET_SESSIONS_PATH).send({ widgetKey })
-    const { sessionToken, conversation } = startResponse.body
+    const { sessionToken, conversation } = await startVisitorConversation(app, { widgetKey })
 
     await sendApprovedStaffReply(app, { cookieHeader: staffCookieHeader, conversationId: conversation.id, body: 'Hi, how can I help?' })
 
@@ -204,8 +194,8 @@ describe('GET /api/widget/session', () => {
       status: 'open',
       createdAt: expect.any(String),
     })
-    expect(response.body.messages).toHaveLength(1)
-    expect(response.body.messages[0]).toEqual({
+    expect(response.body.messages).toHaveLength(2)
+    expect(response.body.messages[1]).toEqual({
       id: expect.any(String),
       conversationId: conversation.id,
       senderType: 'agent',
@@ -213,7 +203,7 @@ describe('GET /api/widget/session', () => {
       createdAt: expect.any(String),
     })
     expect(response.body.conversation.assignedAgentId).toBeUndefined()
-    expect(response.body.messages[0].senderId).toBeUndefined()
+    expect(response.body.messages[1].senderId).toBeUndefined()
   })
 
   it('returns 401 without a bearer token', async () => {
@@ -251,7 +241,7 @@ describe('GET /api/widget/session', () => {
       businessName: 'Vanished Shop',
       email: 'owner@vanished-shop.test',
     })
-    const startResponse = await request(app).post(WIDGET_SESSIONS_PATH).send({ widgetKey })
+    const { conversation } = await startVisitorConversation(app, { widgetKey })
     const sessionResult = await pool.query(
       `SELECT widget_sessions.business_id, widget_sessions.customer_id, widget_sessions.conversation_id,
               businesses.name AS business_name
@@ -260,7 +250,7 @@ describe('GET /api/widget/session', () => {
       [businessId],
     )
     const widgetSession = sessionResult.rows[0]
-    await pool.query('DELETE FROM conversations WHERE id = $1', [startResponse.body.conversation.id])
+    await pool.query('DELETE FROM conversations WHERE id = $1', [conversation.id])
 
     const failure = await getWidgetConversationWithRecentMessages({ widgetSession }).catch((error) => error)
     expect(failure).toBeInstanceOf(ApplicationError)
@@ -278,14 +268,109 @@ describe('GET /api/widget/session', () => {
   })
 })
 
+describe('the first visitor message (#167)', () => {
+  it('creates the customer and the conversation with what the visitor gave in the form', async () => {
+    const { staffCookieHeader, widgetKey } = await signUpStaffCookieAndWidgetKey({
+      businessName: 'First Message Shop',
+      email: 'owner@first-message-shop.test',
+    })
+    const { conversation } = await startVisitorConversation(app, { widgetKey, name: 'Visitor Ada', email: 'Ada@Example.com' })
+
+    const inbox = await request(app).get('/api/conversations').set('Cookie', staffCookieHeader)
+    expect(inbox.body.conversations).toHaveLength(1)
+    expect(inbox.body.conversations[0]).toMatchObject({
+      id: conversation.id,
+      customerName: 'Visitor Ada',
+      customerEmail: 'ada@example.com',
+    })
+    const session = (await pool.query('SELECT * FROM widget_sessions')).rows[0]
+    expect(session).toMatchObject({ conversation_id: conversation.id, visitor_name: null, visitor_email: null })
+  })
+
+  it('uses a default visitor name when none is given', async () => {
+    const { widgetKey } = await signUpBusinessAndReadWidgetKey({
+      businessName: 'Default Name Shop',
+      email: 'owner@default-name-shop.test',
+    })
+    await startVisitorConversation(app, { widgetKey })
+    expect((await pool.query('SELECT name FROM customers')).rows).toEqual([{ name: 'Website visitor' }])
+  })
+
+  it('creates one conversation when several first messages arrive together', async () => {
+    const { widgetKey } = await signUpBusinessAndReadWidgetKey({
+      businessName: 'Double Click Shop',
+      email: 'owner@double-click-shop.test',
+    })
+    const { sessionToken } = (await request(app).post(WIDGET_SESSIONS_PATH).send({ widgetKey })).body
+
+    const responses = await Promise.all(
+      ['One', 'Two', 'Three'].map((body) => postVisitorMessage(app, { sessionToken, body })),
+    )
+
+    expect(responses.map((response) => response.status)).toEqual([201, 201, 201])
+    expect(new Set(responses.map((response) => response.body.message.conversationId)).size).toBe(1)
+    const counts = await pool.query(
+      `SELECT (SELECT count(*)::int FROM customers) AS customers, (SELECT count(*)::int FROM conversations) AS conversations,
+              (SELECT count(*)::int FROM messages) AS messages`,
+    )
+    expect(counts.rows[0]).toEqual({ customers: 1, conversations: 1, messages: 3 })
+  })
+
+  it('saves a retried first message once', async () => {
+    const { widgetKey } = await signUpBusinessAndReadWidgetKey({
+      businessName: 'First Retry Shop',
+      email: 'owner@first-retry-shop.test',
+    })
+    const { sessionToken } = (await request(app).post(WIDGET_SESSIONS_PATH).send({ widgetKey })).body
+    const message = { sessionToken, body: 'Hello', clientMessageId: '7c9e6679-7425-40de-944b-e07fc1f90ae7' }
+
+    const responses = await Promise.all([postVisitorMessage(app, message), postVisitorMessage(app, message)])
+
+    expect(responses.map((response) => response.status).sort()).toEqual([200, 201])
+    expect(responses[0].body.message).toEqual(responses[1].body.message)
+    expect((await pool.query('SELECT id FROM messages')).rows).toHaveLength(1)
+  })
+
+  it('creates nothing when the message is not valid', async () => {
+    const { widgetKey } = await signUpBusinessAndReadWidgetKey({
+      businessName: 'Blank Shop',
+      email: 'owner@blank-shop.test',
+    })
+    const { sessionToken } = (await request(app).post(WIDGET_SESSIONS_PATH).send({ widgetKey })).body
+    expect((await postVisitorMessage(app, { sessionToken, body: '   ' })).status).toBe(400)
+    expect((await pool.query('SELECT id FROM conversations')).rows).toHaveLength(0)
+  })
+
+  it('deletes expired sessions of visitors who never wrote, and keeps the others', async () => {
+    const { widgetKey } = await signUpBusinessAndReadWidgetKey({
+      businessName: 'Clean Up Shop',
+      email: 'owner@clean-up-shop.test',
+    })
+    const start = async (name) =>
+      (await request(app).post(WIDGET_SESSIONS_PATH).send({ widgetKey, name })).body.sessionToken
+    const expiredToken = await start('Never Wrote')
+    const liveToken = await start('Still Reading')
+    const wrote = await startVisitorConversation(app, { widgetKey })
+    await pool.query(
+      `UPDATE widget_sessions SET created_at = now() - interval '2 days', expires_at = now() - interval '1 day'
+       WHERE token_hash = ANY($1)`,
+      [[hashToken(expiredToken), hashToken(wrote.sessionToken)]],
+    )
+
+    await createWorkspaceDeletionQueue({ logger: { info() {} } }).sweep()
+
+    const left = await pool.query('SELECT token_hash FROM widget_sessions')
+    expect(left.rows.map((row) => row.token_hash).sort()).toEqual([hashToken(liveToken), hashToken(wrote.sessionToken)].sort())
+  })
+})
+
 describe('POST /api/widget/messages', () => {
   it('saves a visitor message as a customer message that staff can read', async () => {
     const { staffCookieHeader, widgetKey } = await signUpStaffCookieAndWidgetKey({
       businessName: 'Visitor Message Shop',
       email: 'owner@visitor-message-shop.test',
     })
-    const startResponse = await request(app).post(WIDGET_SESSIONS_PATH).send({ widgetKey })
-    const { sessionToken, conversation } = startResponse.body
+    const { sessionToken, conversation } = await startVisitorConversation(app, { widgetKey })
 
     const postResponse = await request(app)
       .post('/api/widget/messages')
@@ -300,8 +385,8 @@ describe('POST /api/widget/messages', () => {
     const staffListResponse = await request(app)
       .get(`/api/conversations/${conversation.id}/messages`)
       .set('Cookie', staffCookieHeader)
-    expect(staffListResponse.body.messages.map((message) => message.body)).toEqual(['Where is my order?'])
-    expect(staffListResponse.body.messages[0].senderType).toBe('customer')
+    expect(staffListResponse.body.messages.map((message) => message.body)).toEqual([FIRST_VISITOR_MESSAGE, 'Where is my order?'])
+    expect(staffListResponse.body.messages[1].senderType).toBe('customer')
   })
 
   it('reopens a resolved conversation when the visitor writes again', async () => {
@@ -309,8 +394,7 @@ describe('POST /api/widget/messages', () => {
       businessName: 'Reopen Shop',
       email: 'owner@reopen-shop.test',
     })
-    const startResponse = await request(app).post(WIDGET_SESSIONS_PATH).send({ widgetKey })
-    const { sessionToken, conversation } = startResponse.body
+    const { sessionToken, conversation } = await startVisitorConversation(app, { widgetKey })
 
     await request(app)
       .patch(`/api/conversations/${conversation.id}`)
@@ -349,8 +433,7 @@ describe('POST /api/widget/messages', () => {
       businessName: 'Retry Widget Shop',
       email: 'owner@retry-widget-shop.test',
     })
-    const startResponse = await request(app).post(WIDGET_SESSIONS_PATH).send({ widgetKey })
-    const { sessionToken, conversation } = startResponse.body
+    const { sessionToken, conversation } = await startVisitorConversation(app, { widgetKey })
     // Upper case on purpose: the same id must match however the client spells it.
     const payload = { body: 'Is my order late?', clientMessageId: '7C9E6679-7425-40DE-944B-E07FC1F90AE7' }
     const postOnce = () =>
@@ -365,7 +448,7 @@ describe('POST /api/widget/messages', () => {
     const staffListResponse = await request(app)
       .get(`/api/conversations/${conversation.id}/messages`)
       .set('Cookie', staffCookieHeader)
-    expect(staffListResponse.body.messages).toHaveLength(1)
+    expect(staffListResponse.body.messages).toHaveLength(2)
   })
 
   it('returns 401 without a bearer token', async () => {
@@ -379,89 +462,35 @@ describe('visitor origin on the conversation', () => {
     jest.restoreAllMocks()
   })
 
-  it('records private_address for a visitor on a loopback address, with no lookup', async () => {
+  async function readOriginFor(country) {
     const { staffCookieHeader, widgetKey } = await signUpStaffCookieAndWidgetKey({
-      businessName: 'Local Visitor Shop',
-      email: 'owner@local-visitor-shop.test',
+      businessName: 'Origin Shop',
+      email: 'owner@origin-shop.test',
     })
+    const { conversation } = await startVisitorConversation(app, { widgetKey, country })
+    const response = await request(app).get(`/api/conversations/${conversation.id}`).set('Cookie', staffCookieHeader)
+    return response.body.conversation.origin
+  }
+
+  it('stores the country the website passes on, without any network call (#154)', async () => {
     const fetchSpy = jest.spyOn(globalThis, 'fetch')
-
-    const startResponse = await request(app).post(WIDGET_SESSIONS_PATH).send({ widgetKey })
-    expect(startResponse.status).toBe(201)
-
-    const conversationResponse = await request(app)
-      .get(`/api/conversations/${startResponse.body.conversation.id}`)
-      .set('Cookie', staffCookieHeader)
-    expect(conversationResponse.body.conversation.origin).toMatchObject({
-      status: 'private_address',
-      countryCode: null,
-      countryName: null,
-      languages: [],
-      currencies: [],
-    })
-    expect(fetchSpy).not.toHaveBeenCalled()
-  })
-
-  it('stores the detected country and its REST Countries details for a public visitor', async () => {
-    const { staffCookieHeader, widgetKey } = await signUpStaffCookieAndWidgetKey({
-      businessName: 'Public Visitor Shop',
-      email: 'owner@public-visitor-shop.test',
-    })
-    jest.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
-      if (String(url).startsWith('https://geo-lookup.test/')) {
-        return new Response(JSON.stringify({ success: true, country_code: 'FR' }), { status: 200 })
-      }
-      return new Response(
-        JSON.stringify([
-          {
-            name: { common: 'France' },
-            region: 'Europe',
-            flags: { png: 'https://flagcdn.test/fr.png' },
-            languages: { fra: 'French' },
-            currencies: { EUR: { name: 'Euro', symbol: '€' } },
-          },
-        ]),
-        { status: 200 },
-      )
-    })
-
-    const startResponse = await request(app)
-      .post(WIDGET_SESSIONS_PATH)
-      .set('X-Forwarded-For', '203.0.113.7')
-      .send({ widgetKey })
-    expect(startResponse.status).toBe(201)
-
-    const conversationResponse = await request(app)
-      .get(`/api/conversations/${startResponse.body.conversation.id}`)
-      .set('Cookie', staffCookieHeader)
-    expect(conversationResponse.body.conversation.origin).toMatchObject({
+    expect(await readOriginFor('FR')).toMatchObject({
       status: 'detected',
       countryCode: 'FR',
       countryName: 'France',
       region: 'Europe',
-      flagImageUrl: 'https://flagcdn.test/fr.png',
+      flagImageUrl: 'https://flagcdn.com/w320/fr.png',
       languages: ['French'],
       currencies: [{ code: 'EUR', name: 'Euro', symbol: '€' }],
     })
+    expect(fetchSpy).not.toHaveBeenCalled()
   })
 
-  it('still starts the chat when the geo lookup is down, and records unavailable', async () => {
-    const { staffCookieHeader, widgetKey } = await signUpStaffCookieAndWidgetKey({
-      businessName: 'Geo Down Shop',
-      email: 'owner@geo-down-shop.test',
-    })
-    jest.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('network unreachable'))
-    jest.spyOn(console, 'error').mockImplementation(() => {})
+  it('records unavailable when there is no country, and still opens the chat', async () => {
+    expect(await readOriginFor(undefined)).toMatchObject({ status: 'unavailable', countryCode: null, flagImageUrl: null })
+  })
 
-    const startResponse = await request(app)
-      .post(WIDGET_SESSIONS_PATH)
-      .set('X-Forwarded-For', '203.0.113.7')
-      .send({ widgetKey })
-    expect(startResponse.status).toBe(201)
-
-    const conversationResponse = await request(app)
-      .get(`/api/conversations/${startResponse.body.conversation.id}`)
-      .set('Cookie', staffCookieHeader)
-    expect(conversationResponse.body.conversation.origin.status).toBe('unavailable')
+  it('records unavailable for a value that is not a country', async () => {
+    expect(await readOriginFor('../evil')).toMatchObject({ status: 'unavailable', countryCode: null, flagImageUrl: null })
   })
 })

@@ -9,6 +9,7 @@ import { buildConversationRoomName } from '../src/realtime/conversationRoomNames
 import { createRecordingRealtimePublisher } from './helpers/recordingRealtimePublisher.js'
 import { clearTestDatabase, closeTestDatabase, prepareTestDatabase } from './helpers/databaseTestHelper.js'
 import { createBusinessWithStaff } from './helpers/staffTestHelper.js'
+import { startVisitorConversation } from './helpers/widgetTestHelper.js'
 
 // #221: internal notes. Staff only: never shown to the customer, never sent to the AI.
 
@@ -26,9 +27,8 @@ afterAll(closeTestDatabase)
 
 async function startVisitorChat(businessId) {
   const keyResult = await pool.query('SELECT widget_key FROM businesses WHERE id = $1', [businessId])
-  const response = await request(app).post('/api/widget/sessions').send({ widgetKey: keyResult.rows[0].widget_key })
-  expect(response.status).toBe(201)
-  return { conversationId: response.body.conversation.id, sessionToken: response.body.sessionToken }
+  const { conversation, sessionToken } = await startVisitorConversation(app, { widgetKey: keyResult.rows[0].widget_key })
+  return { conversationId: conversation.id, sessionToken }
 }
 
 function postNote(staff, conversationId, body) {

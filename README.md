@@ -128,7 +128,7 @@ The agent reviews this suggestion and can approve it, edit it, or reject it. The
 | **Conversation router** | Decides whether a conversation is handled by AI or by a human, and handles escalation. |
 | **AI pipeline** | Intent classification, knowledge retrieval, rules check, reply generation, and a confidence gate. |
 | **Verification service** | Checks an agent's draft and returns strict JSON verdicts plus a suggested rewrite. |
-| **Geo-origin service** | Detects the customer's country from the IP address, with graceful fallback when lookup fails. |
+| **Geo-origin service** | Shows the customer's country from the code the website's host adds, with no IP lookup. |
 | **PostgreSQL** | System of record. Raw SQL only, with no ORM. |
 
 ### Core AI services
@@ -221,7 +221,7 @@ The full schema is in [backend/db/schema.sql](backend/db/schema.sql). Main table
 | Local infrastructure | Docker Compose |
 | Testing | Jest and Supertest against a real PostgreSQL test database |
 | API testing | Postman |
-| External data | DummyJSON (mock e-commerce data) and REST Countries |
+| External data | DummyJSON (mock e-commerce data) |
 | AI | OpenRouter (free models) |
 
 ---
@@ -368,7 +368,7 @@ Human-to-human chat works end to end: a visitor writes from the embedded widget 
 
 - REST API for authentication, conversations, messages, assignment, labels, staff users, and the widget.
 - Socket.IO gateway with a room per conversation and a room per business. Staff sockets authenticate with the session cookie, visitor sockets with the widget token. A socket that carries a widget token is always treated as a visitor, even when the browser also has a staff cookie.
-- Visitor geo-origin from the IP address (ipwho.is), enriched with REST Countries, with graceful fallback.
+- Visitor country from the website's host, with languages and currencies from a list in the app. No IP lookup.
 - Jest and Supertest suites against a real PostgreSQL test database.
 
 ### Backend features the frontend does not use yet

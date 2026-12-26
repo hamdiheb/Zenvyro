@@ -10,6 +10,7 @@ import { createRecordingRealtimePublisher } from './helpers/recordingRealtimePub
 import { buildCompliantVerdict } from './helpers/draftTestHelper.js'
 import { createBusinessWithStaff } from './helpers/staffTestHelper.js'
 import { prepareTestDatabase, clearTestDatabase, closeTestDatabase } from './helpers/databaseTestHelper.js'
+import { startVisitorConversation } from './helpers/widgetTestHelper.js'
 
 // AI Mode autopilot (#44): a customer message in AI mode queues a reply job; the job writes, checks and sends one
 // reply, or hands the conversation to a person. The job's handler is called directly with scripted AI calls, so
@@ -102,14 +103,16 @@ async function setDefaultMode(businessId, defaultMode) {
   )
 }
 
-// A business in AI mode by default, and a visitor chat on its widget.
+// A business in AI mode by default, and a visitor chat on its widget. The message that creates the conversation is
+// removed with its job, so each test starts from an empty chat.
 async function startAiModeChat(slug = 'auto') {
   const staff = await createBusinessWithStaff(slug)
   await setDefaultMode(staff.owner.businessId, 'ai')
   const keyResult = await pool.query('SELECT widget_key FROM businesses WHERE id = $1', [staff.owner.businessId])
-  const startResponse = await request(app).post('/api/widget/sessions').send({ widgetKey: keyResult.rows[0].widget_key })
-  expect(startResponse.status).toBe(201)
-  return { staff, businessId: staff.owner.businessId, sessionToken: startResponse.body.sessionToken, conversationId: startResponse.body.conversation.id }
+  const { sessionToken, conversation, message } = await startVisitorConversation(app, { widgetKey: keyResult.rows[0].widget_key })
+  await pool.query('DELETE FROM jobs WHERE queue_name = $1 AND dedupe_key = $2', [AUTOPILOT_REPLY_QUEUE_NAME, message.id])
+  await pool.query('DELETE FROM messages WHERE id = $1', [message.id])
+  return { staff, businessId: staff.owner.businessId, sessionToken, conversationId: conversation.id }
 }
 
 async function sendVisitorMessage(sessionToken, body) {

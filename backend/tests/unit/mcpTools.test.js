@@ -1,8 +1,8 @@
 import { jest } from '@jest/globals'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
-import { findBusinessesByName } from '../src/mcp/businessRulesQueries.js'
-import { createMcpServer } from '../src/mcp/createMcpServer.js'
+import { findBusinessesByName } from '../../src/mcp/businessRulesQueries.js'
+import { createMcpServer } from '../../src/mcp/createMcpServer.js'
 
 // Mocked database: these tests cover filtering, output shape and the messages. Matching and the cap of 5
 // run in SQL, so tests/mcpBusinessLookup.test.js covers them against the real test database.

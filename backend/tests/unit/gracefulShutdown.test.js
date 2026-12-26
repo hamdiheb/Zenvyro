@@ -1,8 +1,8 @@
 import { createServer, request as httpRequest } from 'node:http'
 import { EventEmitter } from 'node:events'
 import express from 'express'
-import { createGracefulShutdown, createReadiness } from '../src/lifecycle/gracefulShutdown.js'
-import { createHealthRoutes } from '../src/routes/healthRoutes.js'
+import { createGracefulShutdown, createReadiness } from '../../src/lifecycle/gracefulShutdown.js'
+import { createHealthRoutes } from '../../src/routes/healthRoutes.js'
 
 // Graceful shutdown (#177): readiness first, in-flight requests finish, jobs are given back, then exit.
 

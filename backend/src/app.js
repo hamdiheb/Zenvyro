@@ -12,6 +12,7 @@ import { labelsRoutes } from './routes/labelsRoutes.js'
 import { cannedResponsesRoutes } from './routes/cannedResponsesRoutes.js'
 import { createUsersRoutes } from './routes/usersRoutes.js'
 import { auditLogRoutes } from './routes/auditLogRoutes.js'
+import { analyticsRoutes } from './routes/analyticsRoutes.js'
 import { createAccountRoutes } from './routes/accountRoutes.js'
 import { businessRoutes } from './routes/businessRoutes.js'
 import { createCustomersRoutes, dataRequestsRoutes } from './routes/dataRequestsRoutes.js'
@@ -83,6 +84,7 @@ export function createApp({ realtimePublisher, readiness }) {
   app.use('/api/account', createAccountRoutes({ realtimePublisher }))
   app.use('/api/business', businessRoutes)
   app.use('/api/audit-log', auditLogRoutes)
+  app.use('/api/analytics', analyticsRoutes)
   app.use('/api/customers', createCustomersRoutes({ realtimePublisher }))
   app.use('/api/data-requests', dataRequestsRoutes)
   app.use('/api/business-rules', businessRulesRoutes)

@@ -32,10 +32,12 @@ import {
   decideAfterReview,
   decideBeforeGeneration,
   ESCALATION_REASONS,
+  findGroundedSources,
   HOLDING_MESSAGE,
   platformEscalation,
   SWITCH_TO_HUMAN_ACTION,
 } from '../autopilot/escalationPolicy.js'
+import { insertConversationEvent } from '../repositories/conversationEventsRepository.js'
 import { logger as applicationLogger } from '../observability/logger.js'
 
 // The autopilot_reply queue (#44): writes, checks and sends one AI reply to a customer message, or hands the
@@ -273,11 +275,12 @@ export function createAutopilotReplyQueue({
     if (now() - startedAt > replyBudgetMilliseconds) {
       return { escalation: platformEscalation('too_slow', ESCALATION_REASONS.tooSlow), signals }
     }
-    return { body: reviewDecision.send, aiRunId: generation.aiRunId ?? null, signals }
+    const { ruleIds } = findGroundedSources({ output, retrievedArticleIds, enabledRuleIds })
+    return { body: reviewDecision.send, aiRunId: generation.aiRunId ?? null, signals, ruleIds }
   }
 
   // Step 6, send: under the row lock, only if the job's message is still the one to answer (I-A2).
-  async function sendReply({ businessId, conversationId, customerMessageId }, { body, aiRunId, signals }) {
+  async function sendReply({ businessId, conversationId, customerMessageId }, { body, aiRunId, signals, ruleIds = [] }) {
     const events = await runInTransaction(async (client) => {
       const lockedConversationRow = await lockConversationForBusiness(client, { businessId, conversationId })
       if (!(await isStillToAnswerUnderLock(client, { businessId, conversationId, customerMessageId, lockedConversationRow }))) {
@@ -292,6 +295,16 @@ export function createAutopilotReplyQueue({
         body,
         aiRunId,
       })
+      // Which business rules the reply followed, for the analytics (#215).
+      if (ruleIds.length > 0) {
+        await insertConversationEvent(client, {
+          businessId,
+          conversationId,
+          eventType: 'rule_used',
+          actorType: 'ai',
+          details: { ruleIds },
+        })
+      }
       return result.events
     })
     if (events.length > 0) {
@@ -319,6 +332,8 @@ export function createAutopilotReplyQueue({
         actor: { type: 'ai' },
         reason: 'ai_handoff',
         escalationReason: escalation.reason,
+        escalationCode: escalation.code,
+        escalationKeyword: escalation.keyword ?? null,
       })
       // Written directly: the conversation is in human mode now, so the AI sender policy would refuse it.
       // The text is fixed platform text, so it needs no review.

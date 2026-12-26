@@ -461,6 +461,12 @@ Handlers may run a job more than once (a worker can die after the work but befor
 
 Layout: `jobs/jobQueue.js` (enqueue and cancel API), `jobs/jobWorker.js` (worker), `jobs/jobHandlers.js` (queue registry), `repositories/jobsRepository.js` (SQL), `worker.js` (entry point). Tests: `tests/jobs.test.js`, including a real `SIGKILL` of a worker process in the middle of a job.
 
+## Analytics (#215)
+
+`GET /api/analytics?from=2027-03-01&to=2027-03-31` (owners and admins; UTC days, both included; default the last 30 days, at most 366) returns exact counts for that range: `volume` (`created`, `resolved`, and a row per day), `firstReplySeconds` and `resolutionSeconds` (`measured`, `median`, `p90`; the first reply is the first message of the AI or a person, system messages do not count), `resolvedBy` (`aiOnly`, `withPerson`, by whether a person wrote in the conversation), `escalations` (total and `reasons` by the autopilot's code, with a plain label; hand-overs by a team member are `staff`, older ones `unknown`), `rules` (`followed`: replies that followed each business rule, `keywordsMatched`), `reviewBypasses`, `csat` (ratings given in the range, average, count per score) and `aiUsage` (calls, failed calls, tokens, per day). The cost in dollars is what the platform pays and is not shown to the business.
+
+Two facts are recorded since migration 040, so older ranges have no rule counts and their hand-overs show as `unknown`: a `rule_used` event (`{ ruleIds }`) when an AI reply followed business rules, and `escalationCode` (and `escalationKeyword` for a keyword rule) in the details of the hand-over event.
+
 ## Audit log (#211)
 
 `GET /api/audit-log` (owners and admins) lists what happened in the workspace, newest first: `{ events: [{ id, action, actor: { id, name } | null, targetType, targetId, details, createdAt }], nextCursor }`. Filters: `action` (exact, such as `team.role_changed`, or the kind before the dot, such as `team`), `actorUserId`, `from` and `to` (dates), `cursor` and `limit` (1 to 100, default 50).

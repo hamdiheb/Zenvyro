@@ -5,6 +5,7 @@
 //   code     a stable snake_case code, for tests and logs
 //   reason   one sentence for the team, always platform text and never written by the model (a customer could
 //            steer it, #155; the model's own words stay in ai_runs), stored as the conversation's escalation reason (at most 500 characters)
+//   keyword  the business's keyword of a keyword rule (#215), otherwise null
 //   action   'escalate_conversation' (mode human, status escalated) or 'switch_to_human' (mode human only),
 //            from the business's escalation rules. The platform's own reasons always escalate.
 
@@ -49,8 +50,8 @@ export const ESCALATION_REASONS = Object.freeze({
   quotaExceeded: 'The AI usage limit was reached, so a person must reply.',
 })
 
-function decision(code, reason, action = ESCALATE_ACTION) {
-  return { code, reason: reason.slice(0, REASON_MAXIMUM_LENGTH), action }
+function decision(code, reason, action = ESCALATE_ACTION, keyword = null) {
+  return { code, reason: reason.slice(0, REASON_MAXIMUM_LENGTH), action, ...(keyword ? { keyword } : {}) }
 }
 
 function normalizeText(text) {
@@ -65,7 +66,7 @@ export function matchKeywordRule({ customerText, escalationRules }) {
     if (rule.condition !== 'keyword') continue
     const keyword = normalizeText(rule.value)
     if (keyword && normalizedText.includes(keyword)) {
-      return decision('keyword_rule', `Escalation rule: the customer wrote "${rule.value}".`, rule.action)
+      return decision('keyword_rule', `Escalation rule: the customer wrote "${rule.value}".`, rule.action, rule.value)
     }
   }
   return null

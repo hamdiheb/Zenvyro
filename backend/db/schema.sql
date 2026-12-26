@@ -17,6 +17,9 @@ CREATE TABLE businesses (
   -- The latest business_config_versions row (#40). Foreign key added below, once that table exists.
   active_config_version_id uuid,
   created_at timestamptz NOT NULL DEFAULT now(),
+  -- Months a resolved conversation is kept (#210).
+  conversation_retention_months integer NOT NULL DEFAULT 24
+    CONSTRAINT businesses_conversation_retention_months_check CHECK (conversation_retention_months BETWEEN 1 AND 120),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
@@ -119,6 +122,7 @@ CREATE INDEX conversations_business_status_idx ON conversations (business_id, st
 CREATE INDEX conversations_business_assigned_agent_idx ON conversations (business_id, assigned_agent_id);
 CREATE INDEX conversations_customer_id_idx ON conversations (customer_id);
 CREATE INDEX conversations_business_last_message_idx ON conversations (business_id, last_message_at DESC, id DESC);
+CREATE INDEX conversations_resolved_at_idx ON conversations (resolved_at) WHERE status = 'resolved';
 
 -- Sender: a customer message sets sender_customer_id, an agent message sets sender_user_id, and ai or system
 -- messages set neither. Deleting a staff member clears sender_user_id and keeps the message.
@@ -279,6 +283,7 @@ CREATE TABLE ai_runs (
 );
 CREATE INDEX ai_runs_business_created_at_idx ON ai_runs (business_id, created_at);
 CREATE INDEX ai_runs_conversation_idx ON ai_runs (business_id, conversation_id, created_at);
+CREATE INDEX ai_runs_unpurged_created_at_idx ON ai_runs (created_at) WHERE payloads_purged_at IS NULL;
 
 -- Copilot drafts and the conversation audit (#42). See db/migrations/010_message_drafts.sql.
 CREATE TABLE message_drafts (
@@ -545,6 +550,7 @@ CREATE TABLE jobs (
 CREATE INDEX jobs_ready_idx ON jobs (queue_name, priority, run_at) WHERE status = 'queued';
 CREATE INDEX jobs_running_locked_until_idx ON jobs (locked_until) WHERE status = 'running';
 CREATE INDEX jobs_running_business_idx ON jobs (queue_name, business_id) WHERE status = 'running';
+CREATE INDEX jobs_finished_at_idx ON jobs (finished_at) WHERE finished_at IS NOT NULL;
 CREATE UNIQUE INDEX jobs_active_dedupe_key ON jobs (queue_name, business_id, dedupe_key) NULLS NOT DISTINCT
   WHERE status IN ('queued', 'running') AND dedupe_key IS NOT NULL;
 

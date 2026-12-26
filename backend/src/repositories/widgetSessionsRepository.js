@@ -58,11 +58,3 @@ export async function linkWidgetSessionToConversation(
     [widgetSessionId, businessId, customerId, conversationId],
   )
 }
-
-// Visitors who opened the chat and never wrote: nothing else points to them, so their details go with the session.
-export async function deleteExpiredUnusedWidgetSessions(databaseExecutor) {
-  const result = await databaseExecutor.query(
-    `DELETE FROM widget_sessions WHERE conversation_id IS NULL AND expires_at <= now()`,
-  )
-  return result.rowCount
-}

@@ -71,7 +71,13 @@ export function WidgetPage() {
     <div className={`${styles.widgetFrame} ${isOpen ? styles.isOpen : ''} ${isCompactLayout ? styles.compact : ''}`}>
       {isOpen && (
         <div className={styles.windowSlot}>
-          <ChatWindow businessName={businessName} chat={chat} onMinimize={toggleOpen} isFullScreen={isCompactLayout} />
+          <ChatWindow
+            widgetKey={widgetKey}
+            businessName={businessName}
+            chat={chat}
+            onMinimize={toggleOpen}
+            isFullScreen={isCompactLayout}
+          />
         </div>
       )}
       <div className={styles.launcherSlot}>

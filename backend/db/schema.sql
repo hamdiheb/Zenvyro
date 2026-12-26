@@ -20,6 +20,18 @@ SET client_min_messages = warning;
 SET row_security = off;
 
 --
+-- Name: btree_gin; Type: EXTENSION; Schema: -; Owner: -
+--
+
+CREATE EXTENSION IF NOT EXISTS btree_gin WITH SCHEMA public;
+
+--
+-- Name: EXTENSION btree_gin; Type: COMMENT; Schema: -; Owner: -
+--
+
+COMMENT ON EXTENSION btree_gin IS 'support for indexing common datatypes in GIN';
+
+--
 -- Name: pg_trgm; Type: EXTENSION; Schema: -; Owner: -
 --
 
@@ -1403,6 +1415,12 @@ CREATE UNIQUE INDEX messages_conversation_client_message_id_key ON public.messag
 --
 
 CREATE INDEX messages_conversation_created_idx ON public.messages USING btree (conversation_id, created_at);
+
+--
+-- Name: messages_search_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX messages_search_idx ON public.messages USING gin (business_id, to_tsvector('simple'::regconfig, body));
 
 --
 -- Name: password_reset_tokens_open_user_idx; Type: INDEX; Schema: public; Owner: -

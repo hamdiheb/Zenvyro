@@ -2,6 +2,7 @@ import { createServer } from 'node:http'
 import { createApp } from './app.js'
 import { environmentConfig } from './config/environmentConfig.js'
 import { createSocketGateway } from './realtime/socketGateway.js'
+import { createRealtimeCluster } from './realtime/realtimeCluster.js'
 import { createSocketRealtimePublisher } from './realtime/realtimePublisher.js'
 import { pool } from './db/databasePool.js'
 import { createJobWorker } from './jobs/jobWorker.js'
@@ -14,7 +15,9 @@ import { registerDatabasePoolGauges, registerJobQueueGauges, withEventMetrics } 
 // attaches to it, so the listener forwards to the app, which is built once the gateway exists.
 // The listener only runs on a request, which is after app is initialised, so the forward reference is safe.
 const httpServer = createServer((request, response) => app(request, response))
-const socketServer = createSocketGateway(httpServer)
+// Set when a separate worker or another API instance also publishes events (#179).
+const realtimeCluster = environmentConfig.isRealtimeShared ? createRealtimeCluster() : null
+const socketServer = createSocketGateway(httpServer, { adapter: realtimeCluster?.adapter })
 // Every committed event is also counted for Grafana (conversations started, messages by sender).
 const realtimePublisher = withEventMetrics(createSocketRealtimePublisher(socketServer))
 const readiness = createReadiness()
@@ -46,6 +49,13 @@ if (environmentConfig.isJobWorkerInProcess) {
 }
 
 // SIGTERM on every deploy: drain requests, disconnect sockets, give back running jobs, close the pool (#177).
-createGracefulShutdown({ readiness, httpServer: server, socketServer, jobWorker, pool }).listenForSignals()
+createGracefulShutdown({
+  readiness,
+  httpServer: server,
+  socketServer,
+  jobWorker,
+  closeRealtime: realtimeCluster ? () => realtimeCluster.close(socketServer) : undefined,
+  pool,
+}).listenForSignals()
 
 export { server }

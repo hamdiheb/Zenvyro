@@ -255,8 +255,9 @@ describe('tenant isolation in the database', () => {
 
   describe('schema rules for every table', () => {
     // Tables with no business_id on purpose: the root table, the login sessions (reached through
-    // their user), the MCP request log (no business data) and the migration log.
-    const TABLES_WITHOUT_BUSINESS_ID = ['businesses', 'mcp_requests', 'rate_limit_counters', 'schema_migrations', 'sessions']
+    // their user), the MCP request log (no business data), the migration log and long live events, which only the
+    // Socket.IO adapter reads and which are deleted after 30 seconds (#179).
+    const TABLES_WITHOUT_BUSINESS_ID = ['businesses', 'mcp_requests', 'rate_limit_counters', 'schema_migrations', 'sessions', 'socket_io_attachments']
 
     it('gives every other table a business_id column', async () => {
       const result = await ownerPool.query(

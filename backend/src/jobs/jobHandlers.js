@@ -17,9 +17,8 @@ import { WORKSPACE_DELETION_QUEUE_NAME, createWorkspaceDeletionQueue } from './w
 // Planned queues (review §18.3): handoff_summary, geo_enrichment (#55), cleanup jobs (#56).
 //
 // realtimePublisher: how jobs tell clients about their results. The API process passes its Socket.IO publisher
-// when it runs the worker in-process. A separate worker process has no sockets yet (R24), so it passes the
-// no-op publisher: draft reviews fall back to polling (GET /api/drafts/:id), and AI replies reach an open
-// widget only when it reloads. Run the worker in-process (the development default) until #58.
+// when it runs the worker in-process. A separate worker passes one that reaches the API's sockets through
+// Postgres (realtime/realtimeCluster.js, #179).
 export function createJobHandlers({ realtimePublisher }) {
   return {
     [DRAFT_REVIEW_QUEUE_NAME]: createDraftReviewQueue({ reviewText, realtimePublisher }),

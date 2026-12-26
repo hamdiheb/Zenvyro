@@ -8,7 +8,8 @@ import { logger as applicationLogger } from '../observability/logger.js'
 //   3. Socket.IO clients are disconnected, so they reconnect to the new container instead of waiting on a dead one;
 //   4. at the same time the job worker finishes or gives back its running jobs (jobGraceMilliseconds), so another
 //      worker runs them at once instead of after the lease ends;
-//   5. telemetry is flushed and the database pool closed, then the process exits 0.
+//   5. events for other processes are sent and that connection closed (closeRealtime, #179);
+//   6. telemetry is flushed and the database pool closed, then the process exits 0.
 // A hard deadline (forceExitMilliseconds, under Docker's stop_grace_period of 30 s) exits 1 if a step hangs.
 // Every part is optional: the separate worker process has no HTTP server or sockets.
 
@@ -35,6 +36,7 @@ export function createGracefulShutdown({
   httpServer,
   socketServer,
   jobWorker,
+  closeRealtime,
   pool,
   timings = DEFAULT_SHUTDOWN_TIMINGS,
   flushTelemetry = flushGlobalTelemetry,
@@ -72,11 +74,13 @@ export function createGracefulShutdown({
 
     readiness?.markNotReady()
     // Sockets are upgraded connections: the HTTP server does not wait for them, so close them explicitly.
-    socketServer?.disconnectSockets(true)
+    // Only this process's sockets: other API instances keep theirs (#179).
+    socketServer?.local.disconnectSockets(true)
     await Promise.allSettled([
       closeHttpServer(),
       jobWorker?.stop({ graceMilliseconds: jobGraceMilliseconds }),
     ]).then(logRejections('stopping HTTP or jobs'))
+    await Promise.allSettled([closeRealtime?.()]).then(logRejections('closing live events'))
     await Promise.allSettled([flushTelemetry()]).then(logRejections('flushing telemetry'))
     await Promise.allSettled([pool?.end()]).then(logRejections('closing the database pool'))
 

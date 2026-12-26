@@ -137,7 +137,7 @@ Rules checked in the transaction that inserts the message, under the conversatio
 
 **Send unreviewed (Q3)** follows the business's `copilotBypassPolicy` (`PUT /api/business-settings/ai`): `not_allowed` (the default), `managers_only` or `all_staff`. A blocking result from the deterministic checks still stops it.
 
-**Realtime**: every staff socket joins `user:<userId>`. Results are pushed there when the worker runs inside the API process (`JOB_WORKER_IN_PROCESS=true`, the default). A separate `npm run worker` cannot reach sockets yet (R24), so the UI also polls `GET /api/drafts/:draftId` while a draft is `in_review`.
+**Realtime**: every staff socket joins `user:<userId>`. Results are pushed there, from the API process or from a separate worker (#179). As a fallback the UI also polls `GET /api/drafts/:draftId` while a draft is `in_review`.
 
 ## AI Autopilot: AI replies in AI mode (#44)
 
@@ -175,7 +175,7 @@ In a conversation whose `mode` is `ai`, the AI answers the customer on its own a
 
 **Races.** A customer message during generation makes the reply stale: it is discarded under the lock and the new message's job answers both. A takeover cancels the queued job (#43), and a running job finds `mode = human` under the lock and inserts nothing. A retried job finds its message answered and stops.
 
-**Running it.** The worker must run: `JOB_WORKER_IN_PROCESS=true` (the default) or `npm run worker`. A separate worker has no sockets yet (R24, #58), so its replies reach an open widget only after a reload. Set `AI_PROVIDER=openrouter` with a chat model in `OPENROUTER_MODEL` or `AI_MODELS_REPLY` / `AI_MODELS_REVIEW` for real answers. With `AI_PROVIDER=mock` every reply is the text `mock`.
+**Running it.** The worker must run: `JOB_WORKER_IN_PROCESS=true` (the default) or `npm run worker`. A separate worker's replies reach open widgets live through Postgres (#179). Set `AI_PROVIDER=openrouter` with a chat model in `OPENROUTER_MODEL` or `AI_MODELS_REPLY` / `AI_MODELS_REVIEW` for real answers. With `AI_PROVIDER=mock` every reply is the text `mock`.
 
 Not yet: the `handoff_summary` job (an internal note for the agent who takes over) and per-tenant AI quotas (#48).
 
@@ -428,7 +428,7 @@ The job commits or rolls back with the message. `NOTIFY` wakes the workers, and 
 
 Handlers may run a job more than once (a worker can die after the work but before recording it). Make each one idempotent, for example with a unique key on what it writes (`messages.ai_run_id`).
 
-**Running the worker:** `JOB_WORKER_IN_PROCESS=true` runs it inside the API process (Phase 1, one instance; the default when the variable is unset), or `npm run worker` (`src/worker.js`, the worker role). Without a worker no Copilot review finishes and the AI never replies. Queues are registered in `src/jobs/jobHandlers.js`: `draft_review` (#42) and `autopilot_reply` (#44).
+**Running the worker:** `JOB_WORKER_IN_PROCESS=true` runs it inside the API process (Phase 1, one instance; the default when the variable is unset), or `npm run worker` (`src/worker.js`, the worker role) with `JOB_WORKER_IN_PROCESS=false` in the API. Live events then travel through Postgres `LISTEN/NOTIFY` (`realtime/realtimeCluster.js`, `@socket.io/postgres-adapter`); each process uses two extra database connections for it. Several API instances need `REALTIME_SHARED=true`, and sticky sessions if clients use long-polling. Without a worker no Copilot review finishes and the AI never replies. Queues are registered in `src/jobs/jobHandlers.js`: `draft_review` (#42) and `autopilot_reply` (#44).
 
 **Why not a library:** graphile-worker and pg-boss both enqueue inside a transaction, but neither has a per-tenant in-flight cap. Neither can cancel or supersede by business or conversation without querying its own internal tables. Both also manage their own schema outside `db/migrations`. One table fits the raw-SQL style and the tenant rules. Switching later stays possible: callers only use `enqueueJob`, `cancelQueuedJobs` and `supersedeQueuedJobs`.
 

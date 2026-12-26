@@ -186,9 +186,14 @@ async function joinVisitorRooms(socket) {
 }
 
 // Attaches Socket.IO to the HTTP server. Only signed-in staff sessions can connect.
+// adapter: shares events with other processes (realtimeCluster.js). Without it, only this process's sockets get them.
 // sessionCheckIntervalMilliseconds: how often live sockets are checked against their session (#147).
-export function createSocketGateway(httpServer, { sessionCheckIntervalMilliseconds = SOCKET_SESSION_CHECK_INTERVAL_MILLISECONDS } = {}) {
+export function createSocketGateway(
+  httpServer,
+  { sessionCheckIntervalMilliseconds = SOCKET_SESSION_CHECK_INTERVAL_MILLISECONDS, adapter } = {},
+) {
   const socketServer = new SocketIoServer(httpServer, {
+    ...(adapter ? { adapter } : {}),
     // Serve /socket.io without a trailing slash. Vercel's rewrite drops that slash when it proxies
     // the handshake, which made it 404. The match is by prefix, so /socket.io/ clients still work.
     addTrailingSlash: false,

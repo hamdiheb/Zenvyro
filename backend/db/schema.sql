@@ -550,6 +550,14 @@ GRANT USAGE ON SCHEMA public TO zenvyro_mcp;
 GRANT SELECT ON businesses, business_config_versions TO zenvyro_mcp;
 GRANT INSERT ON mcp_requests TO zenvyro_mcp;
 
+-- Live events too long for NOTIFY, kept for 30 seconds (see db/migrations/028_realtime_attachments.sql).
+CREATE TABLE socket_io_attachments (
+  id bigserial PRIMARY KEY,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  payload bytea NOT NULL
+);
+CREATE INDEX socket_io_attachments_created_at_idx ON socket_io_attachments (created_at);
+
 -- The role the API and the worker connect as (migration 026, issue #168): rows only, no changes to the schema.
 -- NOLOGIN until db/migrate.sh, or you by hand, gives it a password.
 DO $$

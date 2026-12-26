@@ -87,6 +87,15 @@ gcloud compute ssh <instance> --zone <zone> --tunnel-through-iap -- -L 3333:loca
 
 New tables get the right grants by themselves when a migration creates them as the owner. The backend tests run as `zenvyro_app`, so a missing grant fails in CI. The deploy log shows which role the API is connected as.
 
+## Job worker
+
+AI replies, draft reviews, emails and clean-up run as background jobs. By default the API process runs them. To run them in their own container, so heavy AI work cannot slow the website down (#179):
+
+1. Check the free memory on the VM (`free -m`). The worker needs about 150 MB more, plus room for work in progress.
+2. Add `SEPARATE_WORKER=true` to `.env` on the VM and run the deploy again.
+
+The API then stops running jobs, and live updates from the worker reach the browser through Postgres (`LISTEN/NOTIFY`). To go back, delete the line and deploy again. In Grafana the worker's traces and metrics have the service name `zenvyro-worker`.
+
 ## MCP server (off)
 
 The MCP server is switched off since 26/12/2026 and will be redesigned. Its compose service has the `mcp` profile, so deploys and a plain `docker compose up` do not start it, and `/mcp/` answers 502.

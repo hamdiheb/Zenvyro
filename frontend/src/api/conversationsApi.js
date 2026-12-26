@@ -2,8 +2,9 @@ import { requestJson, buildQueryString } from './apiClient.js'
 
 const CONVERSATIONS_BASE_PATH = '/api/conversations'
 
-export function listConversations({ view, status, cursor, limit, signal }) {
-  return requestJson(`${CONVERSATIONS_BASE_PATH}${buildQueryString({ view, status, cursor, limit })}`, { signal })
+// filters: view, status, search, labelId, assignedAgentId, activeFrom, activeTo, cursor and limit, each optional (#223).
+export function listConversations({ signal, ...filters }) {
+  return requestJson(`${CONVERSATIONS_BASE_PATH}${buildQueryString(filters)}`, { signal })
 }
 
 // { counts: { open, pending, resolved, escalated }, rating: { averageScore, ratingCount, days } } for the whole business.

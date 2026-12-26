@@ -75,6 +75,18 @@ Reach Postgres from your laptop (it only listens on the VM's localhost now):
 gcloud compute ssh <instance> --zone <zone> --tunnel-through-iap -- -L 3333:localhost:3333
 ```
 
+## Database roles
+
+| Role | Used by | May |
+|---|---|---|
+| `POSTGRES_USER` (superuser) | migrations, backups, Grafana Alloy | everything |
+| `zenvyro_app` | the API and its worker | read and write rows; not the schema, `schema_migrations` or `mcp_requests` |
+| `zenvyro_mcp` | the MCP server | read two tables, write its request log |
+
+`zenvyro_app` comes from migration 026. Its password is `APP_DATABASE_PASSWORD` in `.env`: the first deploy creates it, and the `migrate` service sets it on every run. To rotate it, delete that line from `.env` on the VM and redeploy.
+
+New tables get the right grants by themselves when a migration creates them as the owner. The backend tests run as `zenvyro_app`, so a missing grant fails in CI. The deploy log shows which role the API is connected as.
+
 ## HTTPS
 
 Request path: browser -> Vercel (rewrites in `frontend/vercel.json`) -> Cloudflare -> `proxy` container on the VM (port 8443) -> `application` or `mcp`.

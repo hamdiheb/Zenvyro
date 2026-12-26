@@ -26,4 +26,14 @@ for file in "$MIGRATIONS_DIR"/*.sql; do
     | psql -X -q -v ON_ERROR_STOP=1
 done
 
+# The API's role (migration 026, #168) gets its password here, on every run, so changing APP_DATABASE_PASSWORD is
+# enough to rotate it. psql reads the variable itself: the password never shows in the process list.
+if [ -n "${APP_DATABASE_PASSWORD:-}" ]; then
+  psql -X -q -v ON_ERROR_STOP=1 <<'SQL'
+\set app_password `printf '%s' "$APP_DATABASE_PASSWORD"`
+ALTER ROLE zenvyro_app WITH LOGIN PASSWORD :'app_password';
+SQL
+  echo "zenvyro_app can log in"
+fi
+
 echo "migrations up to date"

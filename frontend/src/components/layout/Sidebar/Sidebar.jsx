@@ -28,7 +28,7 @@ import styles from './Sidebar.module.css'
 // Email and WhatsApp are post-MVP channels, so only Website Chat is listed.
 export function Sidebar({ businessName, currentUser, isCollapsed = false, onToggleCollapsed, onClose = null, onSignOut }) {
   const { pathname, search } = useLocation()
-  const { escalatedCount, isCountCapped } = useEscalatedCount()
+  const { escalatedCount } = useEscalatedCount()
   const isInboxRoute = pathname.startsWith('/agent')
   const inboxFilters = new URLSearchParams(search)
   const isAssignedToMeView = isInboxRoute && inboxFilters.get('view') === 'mine'
@@ -80,7 +80,6 @@ export function Sidebar({ businessName, currentUser, isCollapsed = false, onTogg
           isCollapsed={isCollapsed}
           isActive={isEscalatedView}
           badgeCount={escalatedCount}
-          badgeLabel={isCountCapped ? `${escalatedCount}+` : ''}
           badgeDescription="escalated conversations"
         />
 

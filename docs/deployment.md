@@ -96,6 +96,10 @@ AI replies, draft reviews, emails and clean-up run as background jobs. By defaul
 
 The API then stops running jobs, and live updates from the worker reach the browser through Postgres (`LISTEN/NOTIFY`). To go back, delete the line and deploy again. In Grafana the worker's traces and metrics have the service name `zenvyro-worker`.
 
+## MCP server (off)
+
+The MCP server is switched off since 26/12/2026 and will be redesigned. Its compose service has the `mcp` profile, so deploys and a plain `docker compose up` do not start it, and `/mcp/` answers 502.
+
 ## HTTPS
 
 Request path: browser -> Vercel (rewrites in `frontend/vercel.json`) -> Cloudflare -> `proxy` container on the VM (port 8443) -> `application` or `mcp`.

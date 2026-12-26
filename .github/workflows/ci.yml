@@ -48,6 +48,8 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
+      - name: db/schema.sql matches the migrations
+        run: npm run db:schema -- --check
 
   frontend:
     name: Frontend lint and build
@@ -79,8 +81,21 @@ jobs:
         with:
           context: backend
           push: false
+          load: true
+          tags: zenvyro-backend:ci
           cache-from: type=gha,scope=backend
           cache-to: type=gha,mode=max,scope=backend
+      # The same command as a deploy (scripts/deploy/remote-deploy.sh), twice: the second run finds nothing to do.
+      - name: Migrations run from the image, with the production compose files
+        env:
+          BACKEND_IMAGE: zenvyro-backend:ci
+        run: |
+          printf '%s\n' POSTGRES_USER=ci POSTGRES_PASSWORD=ci POSTGRES_DB=ci APP_DATABASE_PASSWORD=ci MCP_DATABASE_PASSWORD=ci > .env
+          compose="docker compose -f docker-compose.yml -f docker-compose.prod.yml"
+          $compose up --detach --wait db
+          $compose run --rm --no-deps migrate
+          $compose run --rm --no-deps migrate | tee second-run.log
+          grep -q 'migrations up to date (0 applied' second-run.log
 
   dependency-audit:
     name: Dependency audit

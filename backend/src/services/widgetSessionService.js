@@ -31,17 +31,9 @@ const MESSAGE_NOT_SENT_MESSAGE = 'Your message could not be sent. Please try aga
 const CONVERSATION_NOT_FOUND_MESSAGE = 'Conversation not found.'
 const VISITOR_SENDER_TYPE = 'customer'
 
-// Starts a visitor's chat: only a widget session token. The customer and the conversation are created by the
-// visitor's first message (#167), so opening the chat adds nothing to the inbox.
-// The widget key identifies the business. It is public, so it grants only this one-visitor session.
+// The business a widget key belongs to, if its chat may be used on this website.
 // embedOrigin: the website the widget runs on, checked against the business's allowed list (#202).
-export async function startWidgetSessionForWidgetKey({
-  widgetKey,
-  embedOrigin = null,
-  visitorName,
-  visitorEmail,
-  visitorCountryCode,
-}) {
+async function requireBusinessForWidget({ widgetKey, embedOrigin }) {
   const businessRow = await findBusinessByWidgetKey(pool, { widgetKey })
   if (!businessRow) {
     throw new UnauthenticatedError(INVALID_WIDGET_KEY_MESSAGE)
@@ -53,7 +45,26 @@ export async function startWidgetSessionForWidgetKey({
   if (!isEmbedOriginAllowed({ allowedOrigins: businessRow.allowed_widget_origins, embedOrigin })) {
     throw new ForbiddenError(ORIGIN_NOT_ALLOWED_MESSAGE)
   }
+  return businessRow
+}
 
+// What the chat form shows before a session exists (#209).
+export async function getWidgetSettings({ widgetKey, embedOrigin }) {
+  const businessRow = await requireBusinessForWidget({ widgetKey, embedOrigin })
+  return { business: { name: businessRow.name, privacyNoticeUrl: businessRow.privacy_notice_url } }
+}
+
+// Starts a visitor's chat: only a widget session token. The customer and the conversation are created by the
+// visitor's first message (#167), so opening the chat adds nothing to the inbox.
+// The widget key identifies the business. It is public, so it grants only this one-visitor session.
+export async function startWidgetSessionForWidgetKey({
+  widgetKey,
+  embedOrigin = null,
+  visitorName,
+  visitorEmail,
+  visitorCountryCode,
+}) {
+  const businessRow = await requireBusinessForWidget({ widgetKey, embedOrigin })
   const sessionToken = generateSessionToken()
   try {
     await insertWidgetSession(pool, {

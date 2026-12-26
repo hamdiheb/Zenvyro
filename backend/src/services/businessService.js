@@ -20,6 +20,7 @@ function toPublicBusiness(businessRow) {
     slug: businessRow.slug,
     widgetKey: businessRow.widget_key,
     allowedWidgetOrigins: businessRow.allowed_widget_origins,
+    privacyNoticeUrl: businessRow.privacy_notice_url,
     previousWidgetKeyExpiresAt: businessRow.previous_widget_key_expires_at,
     // False until the owner confirms their email (#205): the widget and AI mode stay off until then.
     isOwnerEmailVerified: businessRow.is_owner_email_verified,
@@ -37,9 +38,11 @@ export async function getBusinessProfile({ businessId }) {
   return requireBusinessRow(await findBusinessProfile(pool, businessId))
 }
 
-// Changes the name and/or the allowed widget origins. A field left out stays as it is.
-export async function updateBusinessProfile({ businessId, name, allowedWidgetOrigins }) {
-  return requireBusinessRow(await updateBusinessSettings(pool, { businessId, name, allowedWidgetOrigins }))
+// Changes the name, the allowed widget origins and/or the privacy notice. A field left out stays as it is.
+export async function updateBusinessProfile({ businessId, name, allowedWidgetOrigins, privacyNoticeUrl }) {
+  return requireBusinessRow(
+    await updateBusinessSettings(pool, { businessId, name, allowedWidgetOrigins, privacyNoticeUrl }),
+  )
 }
 
 // Gives the business a new widget key. The old one keeps working for WIDGET_KEY_GRACE_SECONDS.

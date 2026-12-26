@@ -1,4 +1,5 @@
 import {
+  getWidgetSettings,
   startWidgetSessionForWidgetKey,
   getWidgetConversationWithRecentMessages,
   listWidgetMessagesAfterSequence,
@@ -9,6 +10,10 @@ import {
 // The publisher is passed to the services, which publish after their commit. Controllers never publish.
 export function createWidgetController({ realtimePublisher }) {
   return {
+    async getWidgetSettings(request, response) {
+      response.status(200).json(await getWidgetSettings(request.validatedQuery))
+    },
+
     async startWidgetSession(request, response) {
       const widgetSession = await startWidgetSessionForWidgetKey({
         widgetKey: request.validatedBody.widgetKey,

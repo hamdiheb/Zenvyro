@@ -26,7 +26,7 @@ vi.mock('../api/dataRequestsApi.js', () => ({
 vi.mock('../hooks/useCurrentUser.jsx', () => ({ useCurrentUser: () => session }))
 vi.mock('../hooks/useToast.jsx', () => ({ useToast: () => ({ showToast }) }))
 vi.mock('../hooks/useDocumentTitle.js', () => ({ useDocumentTitle: () => {} }))
-vi.mock('../components/layout/AppShell', () => ({ AppShell: ({ children }) => <div>{children}</div> }))
+vi.mock('../components/layout/StaffPage', () => ({ StaffPage: ({ children }) => <div>{children}</div> }))
 
 beforeEach(() => {
   session.currentUser = { role: 'owner' }

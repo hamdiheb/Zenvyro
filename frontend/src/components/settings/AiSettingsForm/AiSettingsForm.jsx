@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Gauge, Sparkles, UserRound } from 'lucide-react'
 import {
   COPILOT_BYPASS_POLICY_LABELS,
@@ -6,6 +6,7 @@ import {
   toOptions,
 } from '../../../utils/aiSettingsLabels.js'
 import { useFocusFirstInvalidField } from '../../../hooks/useFocusFirstInvalidField.js'
+import { UnsavedChangesPrompt } from '../../layout/UnsavedChangesPrompt'
 import { Card } from '../../ui/Card'
 import { CharacterCounter } from '../../ui/CharacterCounter'
 import { SelectableCardGroup } from '../../ui/SelectableCard'
@@ -99,16 +100,6 @@ export function AiSettingsForm({ settings, canEdit, onSave }) {
 
   const isDirty = JSON.stringify(draft) !== JSON.stringify(baseline)
 
-  // Closing the tab with unsaved changes asks first.
-  useEffect(() => {
-    if (!isDirty) {
-      return undefined
-    }
-    const warnBeforeLeaving = (event) => event.preventDefault()
-    window.addEventListener('beforeunload', warnBeforeLeaving)
-    return () => window.removeEventListener('beforeunload', warnBeforeLeaving)
-  }, [isDirty])
-
   const changeField = (fieldName, value) => {
     setDraft((currentDraft) => ({ ...currentDraft, [fieldName]: value }))
     setFieldErrors({})
@@ -139,6 +130,7 @@ export function AiSettingsForm({ settings, canEdit, onSave }) {
 
   return (
     <form ref={formReference} className={styles.form} onSubmit={(event) => event.preventDefault()} noValidate>
+      <UnsavedChangesPrompt hasUnsavedChanges={canEdit && isDirty} />
       <fieldset className={styles.fieldset} disabled={!canEdit}>
         <Card title="Brand voice" subtitle="How the AI and the review should sound. Plain language is fine.">
           <div className={styles.cardBody}>

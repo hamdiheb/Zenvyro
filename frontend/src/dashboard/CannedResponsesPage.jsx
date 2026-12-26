@@ -7,7 +7,7 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import { useToast } from '../hooks/useToast.jsx'
 import { formatEuropeanDate } from '../utils/dateFormatting.js'
 import { isStaffManager } from '../utils/staffRoles.js'
-import { AppShell } from '../components/layout/AppShell'
+import { StaffPage } from '../components/layout/StaffPage'
 import { CannedResponseFormDrawer } from '../components/cannedResponses/CannedResponseFormDrawer'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
@@ -83,7 +83,7 @@ export function CannedResponsesPage() {
   ) : null
 
   return (
-    <AppShell
+    <StaffPage
       title="Canned responses"
       subtitle={
         canManage
@@ -133,6 +133,6 @@ export function CannedResponsesPage() {
         onCancel={() => setIsDeleteConfirmOpen(false)}
         isWorking={isDeleting}
       />
-    </AppShell>
+    </StaffPage>
   )
 }

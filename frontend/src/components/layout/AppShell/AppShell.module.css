@@ -11,46 +11,8 @@
   height: 100%;
 }
 
-.mainColumn .menuButton {
-  display: none;
-}
-
-.mainColumn {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  flex-direction: column;
-}
-
-.body {
-  flex: 1;
-  min-height: 0;
-  padding: 0 var(--space-8) var(--space-8);
-  overflow-y: auto;
-}
-
-.flush {
-  display: flex;
-  padding: 0 var(--space-4) var(--space-4);
-  overflow: hidden;
-}
-
 @media (max-width: 1023px) {
   .sidebarColumn {
     display: none;
-  }
-
-  .mainColumn .menuButton {
-    display: inline-flex;
-  }
-}
-
-@media (max-width: 767px) {
-  .body {
-    padding: 0 var(--space-4) var(--space-4);
-  }
-
-  .flush {
-    padding: 0;
   }
 }

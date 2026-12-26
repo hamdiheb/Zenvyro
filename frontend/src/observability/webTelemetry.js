@@ -19,6 +19,7 @@ const LONG_TOKEN_PATTERN = /^[A-Za-z0-9_-]{20,}$/
 
 let faroApi = null
 let pendingPagePath = null
+let pendingError = null
 
 function isIdSegment(segment) {
   return UUID_PATTERN.test(segment) || NUMBER_PATTERN.test(segment) || LONG_TOKEN_PATTERN.test(segment)
@@ -100,8 +101,24 @@ export async function startWebTelemetry() {
       sendPageView(pendingPagePath)
       pendingPagePath = null
     }
+    if (pendingError) {
+      faroApi.pushError(pendingError)
+      pendingError = null
+    }
   } catch {
     // Telemetry must never break the page.
+  }
+}
+
+// Errors that an error page caught: the browser does not report those as uncaught, so Faro would miss them (#195).
+export function trackError(error) {
+  if (!(error instanceof Error) || !isTrackedPath(window.location.pathname)) {
+    return
+  }
+  if (faroApi) {
+    faroApi.pushError(error)
+  } else {
+    pendingError = error
   }
 }
 

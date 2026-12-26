@@ -6,7 +6,7 @@ import { useBusinessRules } from '../hooks/useBusinessRules.js'
 import { useToast } from '../hooks/useToast.jsx'
 import { isStaffManager } from '../utils/staffRoles.js'
 import { formatEuropeanDate } from '../utils/dateFormatting.js'
-import { AppShell } from '../components/layout/AppShell'
+import { StaffPage } from '../components/layout/StaffPage'
 import { RuleFormDrawer } from '../components/rules/RuleFormDrawer'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
@@ -123,7 +123,7 @@ export function RulesPage() {
   ) : null
 
   return (
-    <AppShell
+    <StaffPage
       title="Business rules"
       subtitle={`Plain-language policies that every reply is checked against.${canManage ? '' : ' Only owners and admins can change them.'}`}
       navbarActions={addRuleButton}
@@ -174,6 +174,6 @@ export function RulesPage() {
         onCancel={() => setIsDeleteConfirmOpen(false)}
         isWorking={isDeleting}
       />
-    </AppShell>
+    </StaffPage>
   )
 }

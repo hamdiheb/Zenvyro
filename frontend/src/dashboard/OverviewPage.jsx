@@ -6,7 +6,7 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import { useOnboardingProgress } from '../hooks/useOnboardingProgress.js'
 import { readGreeting } from '../utils/dateFormatting.js'
 import { isStaffManager } from '../utils/staffRoles.js'
-import { AppShell } from '../components/layout/AppShell'
+import { StaffPage } from '../components/layout/StaffPage'
 import { ConversationCountCards } from '../components/overview/ConversationCountCards'
 import { EscalatedConversations } from '../components/overview/EscalatedConversations'
 import { OnboardingChecklist } from '../components/overview/OnboardingChecklist'
@@ -62,7 +62,7 @@ export function OverviewPage() {
   ]
 
   return (
-    <AppShell title={`${readGreeting()}, ${firstName}`} subtitle="Here's what's happening with your support team today.">
+    <StaffPage title={`${readGreeting()}, ${firstName}`} subtitle="Here's what's happening with your support team today.">
       <div className={styles.page}>
         <EscalatedConversations
           conversations={escalatedConversations}
@@ -73,6 +73,6 @@ export function OverviewPage() {
         <ConversationCountCards cards={countCards} />
         {showChecklist && <OnboardingChecklist steps={steps} onDismiss={canDismiss ? dismissChecklist : null} />}
       </div>
-    </AppShell>
+    </StaffPage>
   )
 }

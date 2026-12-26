@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ToastProvider } from '../../../hooks/useToast.jsx'
 import { AppShell } from '../AppShell'
+import { StaffPage } from '../StaffPage'
 
 vi.mock('../../../hooks/useEscalatedCount.js', () => ({ useEscalatedCount: () => ({ escalatedCount: 0 }) }))
 vi.mock('../../../hooks/useCurrentUser.jsx', () => ({
@@ -17,8 +18,10 @@ function openMenu() {
   render(
     <MemoryRouter initialEntries={['/agent']}>
       <ToastProvider>
-        <AppShell title="Inbox">
-          <p>Page</p>
+        <AppShell>
+          <StaffPage title="Inbox">
+            <p>Page</p>
+          </StaffPage>
         </AppShell>
       </ToastProvider>
     </MemoryRouter>,

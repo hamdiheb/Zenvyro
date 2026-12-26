@@ -25,6 +25,7 @@ import {
 import { readPublicWidgetConfiguration, readWidgetSettings } from './widgetSettingsService.js'
 import { generateSessionToken, hashSessionToken } from './sessionTokenService.js'
 import { readVerifiedUserId } from './identityVerificationService.js'
+import { readPrimaryLanguage } from '../utils/languageCodes.js'
 
 const INVALID_WIDGET_KEY_MESSAGE = 'The widget key is not valid.'
 const ORIGIN_NOT_ALLOWED_MESSAGE = 'This chat is not available on this website.'
@@ -72,6 +73,7 @@ export async function startWidgetSessionForWidgetKey({
   visitorCountryCode,
   userId = null,
   userHash = null,
+  browserLanguageHeader = null,
 }) {
   const businessRow = await requireBusinessForWidget({ widgetKey, embedOrigin })
   // The form asks for these, but the form is only a page: the server holds the rule too (#208).
@@ -85,6 +87,7 @@ export async function startWidgetSessionForWidgetKey({
   try {
     await insertWidgetSession(pool, {
       verifiedUserId,
+      visitorLanguage: readPrimaryLanguage(browserLanguageHeader),
       businessId: businessRow.id,
       visitorName: visitorName ?? null,
       visitorEmail: visitorEmail ?? null,
@@ -128,6 +131,7 @@ async function findOrCreateWidgetConversation(client, { widgetSession }) {
     businessId,
     customerId: customerRow.id,
     isCustomerVerified: lockedSessionRow.is_identity_verified,
+    language: lockedSessionRow.visitor_language,
   })
   await updateConversationOrigin(client, {
     businessId,

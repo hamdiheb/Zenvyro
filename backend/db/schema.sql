@@ -91,6 +91,36 @@ END;
 $$;
 
 --
+-- Name: knowledge_search_config(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.knowledge_search_config(language text) RETURNS regconfig
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE
+    AS $$
+    SELECT CASE language
+      WHEN 'ca' THEN 'catalan'::regconfig
+      WHEN 'da' THEN 'danish'::regconfig
+      WHEN 'de' THEN 'german'::regconfig
+      WHEN 'el' THEN 'greek'::regconfig
+      WHEN 'en' THEN 'english'::regconfig
+      WHEN 'es' THEN 'spanish'::regconfig
+      WHEN 'fi' THEN 'finnish'::regconfig
+      WHEN 'fr' THEN 'french'::regconfig
+      WHEN 'hu' THEN 'hungarian'::regconfig
+      WHEN 'id' THEN 'indonesian'::regconfig
+      WHEN 'it' THEN 'italian'::regconfig
+      WHEN 'nl' THEN 'dutch'::regconfig
+      WHEN 'no' THEN 'norwegian'::regconfig
+      WHEN 'pt' THEN 'portuguese'::regconfig
+      WHEN 'ro' THEN 'romanian'::regconfig
+      WHEN 'ru' THEN 'russian'::regconfig
+      WHEN 'sv' THEN 'swedish'::regconfig
+      WHEN 'tr' THEN 'turkish'::regconfig
+      ELSE 'simple'::regconfig
+    END
+  $$;
+
+--
 -- Name: reject_audit_log_update(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -421,11 +451,13 @@ CREATE TABLE public.conversations (
     csat_comment text,
     csat_rated_at timestamp with time zone,
     is_customer_verified boolean DEFAULT false NOT NULL,
+    language text,
     CONSTRAINT conversations_channel_check CHECK ((channel = 'web_widget'::text)),
     CONSTRAINT conversations_csat_comment_check CHECK ((char_length(csat_comment) <= 1000)),
     CONSTRAINT conversations_csat_score_check CHECK (((csat_score >= 1) AND (csat_score <= 5))),
     CONSTRAINT conversations_escalation_reason_check CHECK ((char_length(escalation_reason) <= 500)),
     CONSTRAINT conversations_handoff_summary_check CHECK ((char_length(handoff_summary) <= 1000)),
+    CONSTRAINT conversations_language_check CHECK ((language ~ '^[a-z]{2}$'::text)),
     CONSTRAINT conversations_mode_check CHECK ((mode = ANY (ARRAY['ai'::text, 'human'::text]))),
     CONSTRAINT conversations_origin_detection_status_check CHECK ((origin_detection_status = ANY (ARRAY['not_attempted'::text, 'detected'::text, 'unavailable'::text, 'private_address'::text]))),
     CONSTRAINT conversations_sentiment_check CHECK ((sentiment = ANY (ARRAY['positive'::text, 'neutral'::text, 'negative'::text]))),
@@ -581,10 +613,10 @@ CREATE TABLE public.knowledge_articles (
     title text NOT NULL,
     body text NOT NULL,
     tags text[] DEFAULT '{}'::text[] NOT NULL,
-    search_vector tsvector GENERATED ALWAYS AS ((setweight(to_tsvector('english'::regconfig, COALESCE(title, ''::text)), 'A'::"char") || setweight(to_tsvector('english'::regconfig, COALESCE(body, ''::text)), 'B'::"char"))) STORED,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     language text DEFAULT 'en'::text NOT NULL,
+    search_vector tsvector GENERATED ALWAYS AS ((setweight(to_tsvector(public.knowledge_search_config(language), COALESCE(title, ''::text)), 'A'::"char") || setweight(to_tsvector(public.knowledge_search_config(language), COALESCE(body, ''::text)), 'B'::"char"))) STORED,
     CONSTRAINT knowledge_articles_language_check CHECK ((language ~ '^[a-z]{2}$'::text))
 );
 
@@ -853,12 +885,14 @@ CREATE TABLE public.widget_sessions (
     visitor_country_code text,
     external_user_id text,
     is_identity_verified boolean DEFAULT false NOT NULL,
+    visitor_language text,
     CONSTRAINT widget_sessions_check CHECK ((expires_at > created_at)),
     CONSTRAINT widget_sessions_customer_with_conversation_check CHECK (((customer_id IS NULL) = (conversation_id IS NULL))),
     CONSTRAINT widget_sessions_external_user_id_check CHECK (((char_length(external_user_id) >= 1) AND (char_length(external_user_id) <= 200))),
     CONSTRAINT widget_sessions_token_hash_check CHECK ((token_hash ~ '^[0-9a-f]{64}$'::text)),
     CONSTRAINT widget_sessions_verified_has_id_check CHECK (((NOT is_identity_verified) OR (external_user_id IS NOT NULL))),
-    CONSTRAINT widget_sessions_visitor_country_code_check CHECK ((visitor_country_code ~ '^[A-Z]{2}$'::text))
+    CONSTRAINT widget_sessions_visitor_country_code_check CHECK ((visitor_country_code ~ '^[A-Z]{2}$'::text)),
+    CONSTRAINT widget_sessions_visitor_language_check CHECK ((visitor_language ~ '^[a-z]{2}$'::text))
 );
 
 --

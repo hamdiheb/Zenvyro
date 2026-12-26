@@ -1,8 +1,8 @@
 import { jest } from '@jest/globals'
-import { createAiClient } from '../src/ai/createAiClient.js'
-import { createMockAdapter } from '../src/ai/adapters/mockAdapter.js'
-import { createOpenRouterAdapter } from '../src/ai/adapters/openRouterAdapter.js'
-import { AiProviderError, AI_ERROR_CODES } from '../src/ai/aiProviderError.js'
+import { createAiClient } from '../../src/ai/createAiClient.js'
+import { createMockAdapter } from '../../src/ai/adapters/mockAdapter.js'
+import { createOpenRouterAdapter } from '../../src/ai/adapters/openRouterAdapter.js'
+import { AiProviderError, AI_ERROR_CODES } from '../../src/ai/aiProviderError.js'
 
 const jsonSchema = {
   type: 'object',

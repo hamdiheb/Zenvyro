@@ -8,7 +8,7 @@ Express 5 API for the support platform. Raw SQL on PostgreSQL through `pg`, no O
 2. Start Postgres from `saas/`: `docker compose up -d postgres`. Wait until `docker compose ps` shows the container as `healthy`.
    - The compose file publishes Postgres on host port 5433 (container port 5432). Make sure nothing else uses 5433.
    - The `saad_test` database is created only when the data volume is first created. If it is missing, run `docker compose down -v` and then `docker compose up -d postgres` again. That deletes the volume's data.
-3. Run tests from `backend/`: `npm test`. Tests run against `TEST_DATABASE_URL` (the `saad_test` database). That URL is the database owner; the app under test runs with the rights of `zenvyro_app`, as in production (#168). Use `ownerPool` from `tests/helpers/databaseTestHelper.js` for the rare step that needs the owner. The test setup brings that database up to date with the same migration runner as a deploy (`src/db/migrationRunner.js`, see [docs/migrations.md](../docs/migrations.md)).
+3. Run tests from `backend/`: `npm test`. `npm run test:unit` runs only `tests/unit/`, in seconds and without Postgres; put a test there when the code it tests needs no database. `npm run test:coverage` also checks the coverage threshold in `jest.config.js`, as CI does. Tests run against `TEST_DATABASE_URL` (the `saad_test` database). That URL is the database owner; the app under test runs with the rights of `zenvyro_app`, as in production (#168). Use `ownerPool` from `tests/helpers/databaseTestHelper.js` for the rare step that needs the owner. The test setup brings that database up to date with the same migration runner as a deploy (`src/db/migrationRunner.js`, see [docs/migrations.md](../docs/migrations.md)).
 
 `src/config/loadProjectEnvironmentFile.js` loads `saas/.env` whatever folder the command runs from. Values already set in the environment (for example by docker compose) take priority over the file.
 
@@ -50,7 +50,7 @@ Every response has an `X-Request-Id` header (a safe incoming value is kept, othe
 
 ## AI provider port
 
-Business code calls one function: `completeJson` from `src/ai/aiClient.js`. It never imports an adapter (`tests/aiBoundary.test.js` checks this).
+Business code calls one function: `completeJson` from `src/ai/aiClient.js`. It never imports an adapter (`tests/unit/aiBoundary.test.js` checks this).
 
 ```js
 const { parsedOutput, usage, modelName, latency } = await completeJson({
@@ -179,7 +179,7 @@ In a conversation whose `mode` is `ai`, the AI answers the customer on its own a
 
 Not yet: the `handoff_summary` job (an internal note for the agent who takes over) and per-tenant AI quotas (#48).
 
-Tests: `tests/autopilot.test.js` (pipeline, races, escalation, injection, real wiring with the mock provider), `tests/autopilotPolicy.test.js` (pure policy).
+Tests: `tests/autopilot.test.js` (pipeline, races, escalation, injection, real wiring with the mock provider), `tests/unit/autopilotPolicy.test.js` (pure policy).
 
 ## Business AI configuration (#40)
 

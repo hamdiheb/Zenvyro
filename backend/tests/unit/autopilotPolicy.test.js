@@ -5,9 +5,9 @@ import {
   detectRepeatedMessage,
   HOLDING_MESSAGE,
   matchKeywordRule,
-} from '../src/autopilot/escalationPolicy.js'
-import { buildKnowledgeSearchQuery } from '../src/autopilot/knowledgeRetrieval.js'
-import { trimConversationHistory } from '../src/autopilot/buildReplyPrompt.js'
+} from '../../src/autopilot/escalationPolicy.js'
+import { buildKnowledgeSearchQuery } from '../../src/autopilot/knowledgeRetrieval.js'
+import { trimConversationHistory } from '../../src/autopilot/buildReplyPrompt.js'
 
 // The pure parts of the autopilot (#44): escalation decisions, the knowledge query and the history budget.
 

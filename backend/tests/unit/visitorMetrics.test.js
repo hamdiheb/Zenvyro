@@ -11,7 +11,7 @@ const exporter = new InMemoryMetricExporter(AggregationTemporality.CUMULATIVE)
 const reader = new PeriodicExportingMetricReader({ exporter, exportIntervalMillis: 60_000 })
 const meterProvider = new MeterProvider({ readers: [reader] })
 metrics.setGlobalMeterProvider(meterProvider)
-const { recordAutopilotOutcome, withEventMetrics } = await import('../src/observability/metrics.js')
+const { recordAutopilotOutcome, withEventMetrics } = await import('../../src/observability/metrics.js')
 
 async function collectPoints(metricName) {
   exporter.reset()

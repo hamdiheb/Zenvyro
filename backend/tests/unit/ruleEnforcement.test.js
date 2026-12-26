@@ -1,10 +1,10 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { jest } from '@jest/globals'
-import { createRuleEnforcement } from '../src/enforcement/createRuleEnforcement.js'
-import { createAiClient } from '../src/ai/createAiClient.js'
-import { createMockAdapter } from '../src/ai/adapters/mockAdapter.js'
-import { AiProviderError, AI_ERROR_CODES } from '../src/ai/aiProviderError.js'
+import { createRuleEnforcement } from '../../src/enforcement/createRuleEnforcement.js'
+import { createAiClient } from '../../src/ai/createAiClient.js'
+import { createMockAdapter } from '../../src/ai/adapters/mockAdapter.js'
+import { AiProviderError, AI_ERROR_CODES } from '../../src/ai/aiProviderError.js'
 import {
   buildContactAllowlist,
   checkContactDetails,
@@ -13,7 +13,7 @@ import {
   checkPersonalData,
   runDeterministicChecks,
   TEXT_MAXIMUM_LENGTH,
-} from '../src/enforcement/deterministicChecks.js'
+} from '../../src/enforcement/deterministicChecks.js'
 
 // Rule enforcement unit tests: no database, the AI is the mock adapter or a stub.
 const BUSINESS_ID = 'b2000000-0000-4000-8000-000000000001'
@@ -307,7 +307,7 @@ describe('internal instruction leaks (#155)', () => {
 })
 
 test('the enforcement module imports nothing about drafts or autopilot', () => {
-  const enforcementDirectory = join(import.meta.dirname, '..', 'src', 'enforcement')
+  const enforcementDirectory = join(import.meta.dirname, '..', '..', 'src', 'enforcement')
   const importLines = readdirSync(enforcementDirectory)
     .filter((name) => name.endsWith('.js'))
     .flatMap((name) => readFileSync(join(enforcementDirectory, name), 'utf8').split('\n'))

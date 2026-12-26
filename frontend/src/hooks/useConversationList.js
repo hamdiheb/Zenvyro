@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { listConversations } from '../api/conversationsApi.js'
 import { isAbortError } from '../api/apiClient.js'
 import { applyConversation, removeConversation } from './conversationListUpdates.js'
@@ -8,25 +8,28 @@ const CONVERSATION_PAGE_SIZE = 25
 const EMPTY_LIST_STATE = { listKey: null, conversations: [], nextCursor: null, errorMessage: '' }
 
 // Loads the first pageCount pages of a list.
-async function loadPages({ view, status, pageCount }) {
+async function loadPages({ filters, pageCount }) {
   let conversations = []
   let nextCursor
   for (let pageNumber = 1; pageNumber === 1 || (nextCursor && pageNumber <= pageCount); pageNumber += 1) {
-    const page = await listConversations({ view, status, cursor: nextCursor, limit: CONVERSATION_PAGE_SIZE })
+    const page = await listConversations({ ...filters, cursor: nextCursor, limit: CONVERSATION_PAGE_SIZE })
     conversations = [...conversations, ...page.conversations]
     nextCursor = page.nextCursor
   }
   return { conversations, nextCursor }
 }
 
-// Loads the inbox list for a view (mine | unassigned | all) and an optional status, with cursor
-// pagination. The list is "loading" until a response for the current view and status arrives.
+// Loads the inbox list, with cursor pagination. givenFilters: view (mine | unassigned | all) and, optionally, status,
+// search, labelId, assignedAgentId, activeFrom and activeTo (#223). The list is "loading" until a response for the current
+// filters arrives.
 // Live events keep it up to date (#193): the page passes them to storeConversation and dropConversation, and calls
 // refresh when the connection comes back. There is no polling.
-// A "Load more" page is applied only to the list it was asked for (#192): changing the view or status aborts the
+// A "Load more" page is applied only to the list it was asked for (#192): changing a filter aborts the
 // request, and a late answer for the old filters is dropped.
-export function useConversationList(view, status, currentUserId) {
-  const listKey = `${view}|${status || ''}`
+export function useConversationList(givenFilters, currentUserId) {
+  const listKey = JSON.stringify(givenFilters)
+  // The same object until a filter changes, whatever object the caller builds on each render.
+  const filters = useMemo(() => JSON.parse(listKey), [listKey])
   const [listState, setListState] = useState(EMPTY_LIST_STATE)
   // The list key whose next page is loading, or null.
   const [loadingMoreListKey, setLoadingMoreListKey] = useState(null)
@@ -73,7 +76,7 @@ export function useConversationList(view, status, currentUserId) {
     const pageCount = Math.ceil(loadedCountReference.current / CONVERSATION_PAGE_SIZE)
     try {
       const { conversations, nextCursor, applyChanges } = await requestWithLiveChanges(() =>
-        loadPages({ view, status, pageCount }),
+        loadPages({ filters, pageCount }),
       )
       if (requestedListKey !== latestListKeyReference.current) {
         return
@@ -93,7 +96,7 @@ export function useConversationList(view, status, currentUserId) {
         }))
       }
     }
-  }, [listKey, view, status, requestWithLiveChanges])
+  }, [listKey, filters, requestWithLiveChanges])
 
   useEffect(() => {
     const firstFetchId = setTimeout(refresh, 0)
@@ -114,8 +117,7 @@ export function useConversationList(view, status, currentUserId) {
     try {
       const conversationPage = await requestWithLiveChanges(() =>
         listConversations({
-          view,
-          status,
+          ...filters,
           cursor: nextCursor,
           limit: CONVERSATION_PAGE_SIZE,
           signal: abortController.signal,
@@ -148,7 +150,7 @@ export function useConversationList(view, status, currentUserId) {
       }
       setLoadingMoreListKey((loadingKey) => (loadingKey === requestedListKey ? null : loadingKey))
     }
-  }, [listKey, view, status, nextCursor, isLoadingMore, requestWithLiveChanges])
+  }, [listKey, filters, nextCursor, isLoadingMore, requestWithLiveChanges])
 
   const changeList = useCallback(
     (change) => {
@@ -166,9 +168,9 @@ export function useConversationList(view, status, currentUserId) {
   const storeConversation = useCallback(
     (conversation) =>
       changeList((conversations, hasMore) =>
-        applyConversation(conversations, conversation, { view, status, currentUserId }, hasMore),
+        applyConversation(conversations, conversation, { ...filters, currentUserId }, hasMore),
       ),
-    [changeList, view, status, currentUserId],
+    [changeList, filters, currentUserId],
   )
 
   const dropConversation = useCallback(

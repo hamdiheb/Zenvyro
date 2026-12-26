@@ -771,6 +771,8 @@ CREATE TABLE public.users (
     notify_needs_person boolean DEFAULT true NOT NULL,
     notify_assignments boolean DEFAULT true NOT NULL,
     unread_since timestamp with time zone DEFAULT now() NOT NULL,
+    notify_by_email boolean,
+    escalation_email_sent_at timestamp with time zone,
     CONSTRAINT users_role_check CHECK ((role = ANY (ARRAY['owner'::text, 'admin'::text, 'agent'::text])))
 );
 

@@ -189,12 +189,12 @@ describe('notification settings', () => {
   it('are on by default and saved per person', async () => {
     const { owner, agent } = await createBusinessWithStaff('settings')
     expect((await requestAs(agent, 'get', PATH)).body).toEqual({
-      notifications: { newConversations: true, needsPerson: true, assignments: true },
+      notifications: { newConversations: true, needsPerson: true, assignments: true, escalationEmails: false },
     })
     const saved = await requestAs(agent, 'patch', PATH).send({ newConversations: false })
-    expect(saved.body.notifications).toEqual({ newConversations: false, needsPerson: true, assignments: true })
+    expect(saved.body.notifications).toEqual({ newConversations: false, needsPerson: true, assignments: true, escalationEmails: false })
     expect((await requestAs(agent, 'get', PATH)).body.notifications.newConversations).toBe(false)
-    expect((await requestAs(owner, 'get', PATH)).body.notifications.newConversations).toBe(true)
+    expect((await requestAs(owner, 'get', PATH)).body.notifications).toMatchObject({ newConversations: true, escalationEmails: true })
   })
 
   it.each([{}, { newConversations: 'no' }, { unknown: true }])('refuses %j', async (body) => {

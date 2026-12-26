@@ -107,15 +107,18 @@ const TEMPLATES = Object.freeze({
       footer: 'If you made this change, you do not need to do anything.',
     }),
   }),
-  // data: { businessName, conversationLink, reason }
-  escalationAlert: ({ businessName, conversationLink, reason }) => ({
-    subject: `A customer needs a person at ${businessName}`,
+  // data: { businessName, conversationLink, settingsLink }. Nothing about the customer or why: that stays in the inbox (#224).
+  escalationAlert: ({ businessName, conversationLink, settingsLink }) => ({
+    subject: `A customer is waiting for a person at ${businessName}`,
     ...renderLayout({
-      heading: 'A conversation needs you',
-      paragraphs: [`The AI handed a conversation to your team at ${businessName}.`, `Reason: ${reason}.`],
+      heading: 'A customer is waiting for you',
+      paragraphs: [
+        `A conversation at ${businessName} needs a person, and nobody has answered yet.`,
+        'Other customers may be waiting too. We send at most one of these emails every 10 minutes.',
+      ],
       buttonLabel: 'Open the conversation',
       buttonLink: conversationLink,
-      footer: `You get this email because you are on the team of ${businessName} in ${PRODUCT_NAME}.`,
+      footer: `You can switch these emails off in your account settings: ${settingsLink}`,
     }),
   }),
   // data: { businessName, deletionDate, settingsLink }. deletionDate is already formatted (15/03/2027).

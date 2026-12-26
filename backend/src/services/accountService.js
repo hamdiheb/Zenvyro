@@ -235,7 +235,7 @@ export async function endOtherSessions({ userId, currentSessionId }) {
   return deleteOtherSessionsOfUser(pool, { userId, keptSessionId: currentSessionId })
 }
 
-// Which live notices this person wants (#224): { newConversations, needsPerson, assignments }.
+// Which live notices this person wants (#224): { newConversations, needsPerson, assignments, escalationEmails }.
 export async function getNotificationSettings({ businessId, userId }) {
   return findNotificationSettings(pool, { businessId, userId })
 }

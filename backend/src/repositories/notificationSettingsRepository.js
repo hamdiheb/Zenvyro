@@ -4,9 +4,14 @@ const COLUMN_BY_SETTING = {
   newConversations: 'notify_new_conversations',
   needsPerson: 'notify_needs_person',
   assignments: 'notify_assignments',
+  escalationEmails: 'notify_by_email',
 }
+// How a setting is read when that is not simply its column: until someone chooses, owners and admins get the emails.
+const READ_SQL_BY_SETTING = { escalationEmails: `COALESCE(notify_by_email, role IN ('owner', 'admin'))` }
 export const NOTIFICATION_SETTING_NAMES = Object.freeze(Object.keys(COLUMN_BY_SETTING))
-const SETTINGS_SQL = NOTIFICATION_SETTING_NAMES.map((name) => `${COLUMN_BY_SETTING[name]} AS "${name}"`).join(', ')
+const SETTINGS_SQL = NOTIFICATION_SETTING_NAMES.map(
+  (name) => `${READ_SQL_BY_SETTING[name] ?? COLUMN_BY_SETTING[name]} AS "${name}"`,
+).join(', ')
 
 export async function findNotificationSettings(databaseExecutor, { businessId, userId }) {
   const result = await databaseExecutor.query(`SELECT ${SETTINGS_SQL} FROM users WHERE id = $1 AND business_id = $2`, [userId, businessId])

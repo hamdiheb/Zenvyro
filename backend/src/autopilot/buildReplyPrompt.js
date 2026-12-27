@@ -11,7 +11,8 @@ import { isHoldingMessageText } from './escalationPolicy.js'
 
 // v2: the business rules are a source of answers (cited by id), not only limits on the reply.
 // v3 (#219): the reply is in the language of the customer's latest message, and the model names that language.
-export const AUTOPILOT_REPLY_PROMPT_VERSION = 'autopilotReply.v3'
+// v4 (#218): a verified customer's latest shop orders may be given as data, and may be used to answer about them.
+export const AUTOPILOT_REPLY_PROMPT_VERSION = 'autopilotReply.v4'
 
 const HISTORY_MESSAGE_LIMIT = 12
 const HISTORY_MESSAGE_MAXIMUM_LENGTH = 1_000
@@ -51,7 +52,7 @@ export function trimConversationHistory(messageRows) {
   return keptMessages.reverse()
 }
 
-export function buildReplyPromptMessages({ businessName, configSnapshot, articles, messageRows, promptVersion }) {
+export function buildReplyPromptMessages({ businessName, configSnapshot, articles, messageRows, promptVersion, customerOrders = [] }) {
   const { settings, rules } = configSnapshot
   const enabledRules = rules
     .filter((rule) => rule.isEnabled)
@@ -66,6 +67,7 @@ export function buildReplyPromptMessages({ businessName, configSnapshot, article
     },
     knowledge: articles.map(({ id, title, body }) => ({ id, title, body })),
     conversation: trimConversationHistory(messageRows),
+    ...(customerOrders.length > 0 ? { customerOrders } : {}),
   }
 
   return [

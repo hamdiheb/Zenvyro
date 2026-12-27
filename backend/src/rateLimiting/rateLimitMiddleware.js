@@ -123,6 +123,14 @@ export const RATE_LIMIT_RULES = Object.freeze({
       key: (request) => request.authenticatedUser?.id,
     },
   ],
+  // Connecting a shop calls the shop's API (#218): a few tries an hour per account.
+  connectShop: [
+    { name: 'connect-shop:user', limit: 10, windowMilliseconds: 60 * MINUTE, key: (request) => request.authenticatedUser?.id },
+  ],
+  // Order lookups for the inbox call the shop's API: a generous limit per account.
+  shopOrders: [
+    { name: 'shop-orders:user', limit: 120, windowMilliseconds: MINUTE, key: (request) => request.authenticatedUser?.id },
+  ],
   // Account settings (#206): wrong current passwords per account, and change-of-email requests per account so
   // nobody floods an inbox. Confirming a link is limited per IP, like the other emailed links.
   changePassword: [

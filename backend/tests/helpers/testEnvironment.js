@@ -18,3 +18,5 @@ process.env.TRUST_PROXY_HOP_COUNT = '1'
 process.env.AI_PROVIDER = 'mock'
 // Fast password hashing in tests; production uses 12.
 process.env.PASSWORD_HASH_COST = '4'
+// A fixed key for the encrypted shop tokens (#218). Not a real secret: it only exists in tests.
+process.env.INTEGRATION_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64')

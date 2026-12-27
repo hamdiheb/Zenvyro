@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Code2, ExternalLink } from 'lucide-react'
-import { getBusiness, renameBusiness, rotateWidgetKey, updateAllowedWidgetOrigins } from '../api/businessApi.js'
+import {
+  getBusiness,
+  renameBusiness,
+  rotateWidgetKey,
+  updateAllowedWidgetOrigins,
+  updatePrivacyNoticeUrl,
+} from '../api/businessApi.js'
 import { useCurrentUser } from '../hooks/useCurrentUser.jsx'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import { useToast } from '../hooks/useToast.jsx'
@@ -16,6 +22,9 @@ import { EmptyState } from '../components/ui/EmptyState'
 import { Skeleton } from '../components/ui/Skeleton'
 import { TagInput } from '../components/ui/TagInput'
 import { TextInput } from '../components/ui/TextInput'
+import { IdentityVerificationCard } from './IdentityVerificationCard.jsx'
+import { ShopConnectionCard } from './ShopConnectionCard.jsx'
+import { WidgetAppearanceCard } from './WidgetAppearanceCard.jsx'
 import settingsStyles from './SettingsPage.module.css'
 import styles from './InstallWidgetPage.module.css'
 
@@ -23,9 +32,10 @@ const BUSINESS_NAME_MINIMUM_LENGTH = 2
 const BUSINESS_NAME_MAXIMUM_LENGTH = 120
 const ALLOWED_WEBSITES_MAXIMUM_COUNT = 20
 const WEBSITE_ADDRESS_MAXIMUM_LENGTH = 200
+const PRIVACY_NOTICE_URL_MAXIMUM_LENGTH = 500
 
 // Install widget (#199): the embed code with this business's widget key, a link to try the chat, and the
-// business name shown in the chat header. Allowed websites and key replacement (#202).
+// business name shown in the chat header. Allowed websites and key replacement (#202), privacy notice (#209).
 // Owners and admins only; the server refuses agents (403) too.
 export function InstallWidgetPage() {
   useDocumentTitle('Install widget')
@@ -127,6 +137,10 @@ function InstallWidgetContent({ onRenamed }) {
           Your widget key is <code>{business.widgetKey}</code>. It is public by design: anyone who visits your site can
           see it, and it only lets visitors start a chat with your business.
         </p>
+        <p className={styles.note}>
+          The chat speaks each visitor&apos;s browser language (English, Spanish or Catalan). To choose one language for
+          everyone, add <code>data-language=&quot;es&quot;</code> (or <code>en</code>, <code>ca</code>) to the code.
+        </p>
       </Card>
 
       <Card title="2. Try it" subtitle="Open the chat as your customers will see it, send a message, and answer it from the inbox.">
@@ -139,15 +153,27 @@ function InstallWidgetContent({ onRenamed }) {
         </p>
       </Card>
 
+      {/* Each key starts with its own word: two empty settings must not share a key. */}
       <AllowedWebsitesCard
-        key={business.allowedWidgetOrigins.join(' ')}
+        key={`websites ${business.allowedWidgetOrigins.join(' ')}`}
         savedOrigins={business.allowedWidgetOrigins}
+        onSaved={setBusiness}
+      />
+
+      <WidgetAppearanceCard />
+
+      <IdentityVerificationCard />
+      <ShopConnectionCard />
+
+      <PrivacyNoticeCard
+        key={`privacy ${business.privacyNoticeUrl ?? ''}`}
+        savedUrl={business.privacyNoticeUrl ?? ''}
         onSaved={setBusiness}
       />
 
       <WidgetKeyCard business={business} onRotated={setBusiness} />
 
-      <BusinessNameCard key={business.name} initialName={business.name} onSave={saveName} />
+      <BusinessNameCard key={`name ${business.name}`} initialName={business.name} onSave={saveName} />
     </div>
   )
 }
@@ -238,6 +264,57 @@ function AllowedWebsitesCard({ savedOrigins, onSaved }) {
         <div>
           <Button type="submit" isLoading={isSaving} disabled={isUnchanged}>
             Save websites
+          </Button>
+        </div>
+      </form>
+    </Card>
+  )
+}
+
+// The link to the business's privacy notice in the chat form (#209). Starts again from the saved address after each save
+// (key).
+function PrivacyNoticeCard({ savedUrl, onSaved }) {
+  const { showToast } = useToast()
+  const [url, setUrl] = useState(savedUrl)
+  const [errorMessage, setErrorMessage] = useState('')
+  const [isSaving, setIsSaving] = useState(false)
+
+  const saveUrl = async (submitEvent) => {
+    submitEvent.preventDefault()
+    setIsSaving(true)
+    try {
+      const updateResponse = await updatePrivacyNoticeUrl(url.trim())
+      onSaved(updateResponse.business)
+      showToast({ tone: 'success', message: url.trim() ? 'Privacy notice saved' : 'Privacy notice removed' })
+    } catch (error) {
+      setErrorMessage(error.message)
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  return (
+    <Card
+      title="Privacy notice"
+      subtitle="Linked in the chat before a visitor gives their name or email. The chat always says that replies may be written by AI."
+    >
+      <form className={styles.nameForm} onSubmit={saveUrl} noValidate>
+        <TextInput
+          label="Address of your privacy notice"
+          type="url"
+          placeholder="https://shop.example/privacy"
+          value={url}
+          maxLength={PRIVACY_NOTICE_URL_MAXIMUM_LENGTH}
+          onChange={(changeEvent) => {
+            setUrl(changeEvent.target.value)
+            setErrorMessage('')
+          }}
+          errorMessage={errorMessage}
+          hint="Leave it empty to show no link."
+        />
+        <div>
+          <Button type="submit" isLoading={isSaving} disabled={url.trim() === savedUrl}>
+            Save privacy notice
           </Button>
         </div>
       </form>

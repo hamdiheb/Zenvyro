@@ -4,6 +4,7 @@ import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 import { ToastProvider } from './hooks/useToast.jsx'
 import { startWebTelemetry, trackError } from './observability/webTelemetry.js'
 import { routes } from './routing/routes.jsx'
+import './i18n/index.js'
 import './styles/globalStyles.css'
 
 const router = createBrowserRouter(routes)

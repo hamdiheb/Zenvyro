@@ -4,9 +4,11 @@ import {
   getWidgetSession,
   listWidgetMessagesAfterSequence,
   postWidgetMessage,
+  rateWidgetConversation,
   startWidgetSession,
 } from '../api/widgetApi.js'
-import { CONVERSATION_AI_TYPING_EVENT, MESSAGE_CREATED_EVENT } from './realtimeEventNames.js'
+import { CONVERSATION_AI_TYPING_EVENT, MESSAGE_CREATED_EVENT, VISITOR_CONVERSATION_STATE_EVENT } from './realtimeEventNames.js'
+import { i18n } from '../i18n/index.js'
 import { fetchMissedMessages } from './messageCatchUp.js'
 import { mergeMessagesById } from './messageListUpdates.js'
 import { usePendingClientMessageId } from './usePendingClientMessageId.js'
@@ -31,12 +33,24 @@ function readStoredSessionToken(widgetKey) {
   }
 }
 
-function storeSessionToken(widgetKey, sessionToken) {
+// The id of the signed-in customer the stored session was started for, '' for an anonymous visitor (#217). A session
+// is only resumed for the same customer: after a sign-out or another sign-in the old chat is not shown.
+function readStoredSessionUserId(widgetKey) {
+  try {
+    return localStorage.getItem(`${buildSessionStorageKey(widgetKey)}.user`) || ''
+  } catch {
+    return ''
+  }
+}
+
+function storeSessionToken(widgetKey, sessionToken, userId = '') {
   try {
     if (sessionToken) {
       localStorage.setItem(buildSessionStorageKey(widgetKey), sessionToken)
+      localStorage.setItem(`${buildSessionStorageKey(widgetKey)}.user`, userId)
     } else {
       localStorage.removeItem(buildSessionStorageKey(widgetKey))
+      localStorage.removeItem(`${buildSessionStorageKey(widgetKey)}.user`)
     }
   } catch {
     // Without storage the chat still works; it just will not resume after a reload.
@@ -46,11 +60,23 @@ function storeSessionToken(widgetKey, sessionToken) {
 // Runs the visitor side of the chat: resume or start a session, load history, send messages,
 // and receive agent replies live over a socket authenticated with the widget session token.
 // phase: invalid-key | loading | pre-chat | ready
-export function useWidgetChat(widgetKey) {
+//
+// identity (#217) is what the host website says about its signed-in customer: null for nobody, or { userId, userHash,
+// name, email } (readHostIdentity). A signed identity starts the chat by itself, with no form. The server decides
+// whether the signature is right. isIdentityPending: the page has not answered yet, so nothing starts or resumes.
+export function useWidgetChat(widgetKey, identity = null, { isIdentityPending = false } = {}) {
   const isWidgetKeyValid = WIDGET_KEY_PATTERN.test(widgetKey || '')
-  const [sessionToken, setSessionToken] = useState(() => (isWidgetKeyValid ? readStoredSessionToken(widgetKey) : null))
+  const identityUserId = isIdentityPending ? undefined : (identity?.userId ?? '')
+  // Only a chat that was started for this same customer is resumed.
+  const [sessionToken, setSessionToken] = useState(() => {
+    const isResumable = isWidgetKeyValid && identityUserId !== undefined && readStoredSessionUserId(widgetKey) === identityUserId
+    return isResumable ? readStoredSessionToken(widgetKey) : null
+  })
+  const autoStartedForReference = useRef(null)
   const [loadedToken, setLoadedToken] = useState(null)
   const [messages, setMessages] = useState([])
+  // { status, isRated } of the conversation, null before the first message (#216).
+  const [conversationState, setConversationState] = useState(null)
   const [sessionBusinessName, setSessionBusinessName] = useState('')
   const [errorMessage, setErrorMessage] = useState('')
   const [isStarting, setIsStarting] = useState(false)
@@ -65,9 +91,11 @@ export function useWidgetChat(widgetKey) {
   const endSession = useCallback(
     (endMessage) => {
       storeSessionToken(widgetKey, null)
+      autoStartedForReference.current = null
       setSessionToken(null)
       setLoadedToken(null)
       setMessages([])
+      setConversationState(null)
       setErrorMessage(endMessage || '')
     },
     [widgetKey],
@@ -83,6 +111,7 @@ export function useWidgetChat(widgetKey) {
       .then((sessionResponse) => {
         if (!isCancelled) {
           setMessages(sessionResponse.messages)
+          setConversationState(sessionResponse.conversation)
           setSessionBusinessName(sessionResponse.business?.name || '')
           setLoadedToken(sessionToken)
         }
@@ -92,7 +121,7 @@ export function useWidgetChat(widgetKey) {
           return
         }
         if (error.statusCode === UNAUTHORIZED_STATUS_CODE) {
-          endSession('Your previous chat has ended. Start a new one below.')
+          endSession(i18n.t('widget.chatEnded'))
         } else {
           setErrorMessage(error.message)
           setLoadedToken(sessionToken)
@@ -130,11 +159,23 @@ export function useWidgetChat(widgetKey) {
         }
       } catch (error) {
         if (!isClosed && error.statusCode === UNAUTHORIZED_STATUS_CODE) {
-          endSession('Your chat session has ended. Start a new chat.')
+          endSession(i18n.t('widget.sessionEnded'))
         }
       }
     }
-    visitorSocket.on('connect', catchUp)
+    let hasConnectedBefore = false
+    visitorSocket.on('connect', () => {
+      catchUp()
+      // The conversation may have been resolved while the visitor was away.
+      if (hasConnectedBefore) {
+        getWidgetSession(loadedToken).then(
+          (sessionResponse) => !isClosed && setConversationState(sessionResponse.conversation),
+          () => {},
+        )
+      }
+      hasConnectedBefore = true
+    })
+    visitorSocket.on(VISITOR_CONVERSATION_STATE_EVENT, ({ status, isRated }) => setConversationState({ status, isRated }))
     // Socket.IO reconnects by itself after a network problem, but not after the server closed the socket (every
     // deploy does) or refused it.
     visitorSocket.on('disconnect', (reason) => {
@@ -179,8 +220,15 @@ export function useWidgetChat(widgetKey) {
       setIsStarting(true)
       setErrorMessage('')
       try {
-        const startResponse = await startWidgetSession({ widgetKey, name, email })
-        storeSessionToken(widgetKey, startResponse.sessionToken)
+        // The name and email the website sent fill what the visitor did not type. They are not signed.
+        const startResponse = await startWidgetSession({
+          widgetKey,
+          name: name || identity?.name || '',
+          email: email || identity?.email || '',
+          userId: identity?.userId,
+          userHash: identity?.userHash,
+        })
+        storeSessionToken(widgetKey, startResponse.sessionToken, identityUserId ?? '')
         setSessionBusinessName(startResponse.business?.name || '')
         setSessionToken(startResponse.sessionToken)
         return true
@@ -191,8 +239,22 @@ export function useWidgetChat(widgetKey) {
         setIsStarting(false)
       }
     },
-    [widgetKey],
+    [widgetKey, identity, identityUserId],
   )
+
+  // A signed identity starts its chat by itself, without the form (#217). Once per customer id: if it fails, the form
+  // shows the error and starts the chat when the visitor asks. Another customer id comes with a new hook (the page
+  // is keyed by it), so a chat that belongs to someone else is never shown.
+  useEffect(() => {
+    if (!isWidgetKeyValid || sessionToken || !identity?.userHash || autoStartedForReference.current === identityUserId) {
+      return undefined
+    }
+    const startTimeoutId = setTimeout(() => {
+      autoStartedForReference.current = identityUserId
+      startChat()
+    }, 0)
+    return () => clearTimeout(startTimeoutId)
+  }, [isWidgetKeyValid, sessionToken, identity, identityUserId, startChat])
 
   const pendingClientMessageId = usePendingClientMessageId()
 
@@ -208,7 +270,7 @@ export function useWidgetChat(widgetKey) {
         return true
       } catch (error) {
         if (error.statusCode === UNAUTHORIZED_STATUS_CODE) {
-          endSession('Your chat session has ended. Start a new chat.')
+          endSession(i18n.t('widget.sessionEnded'))
         } else {
           setErrorMessage(error.message)
         }
@@ -218,9 +280,31 @@ export function useWidgetChat(widgetKey) {
     [loadedToken, endSession, pendingClientMessageId],
   )
 
+  const rateChat = useCallback(
+    async (rating) => {
+      try {
+        const rateResponse = await rateWidgetConversation(loadedToken, rating)
+        setConversationState(rateResponse.conversation)
+        setErrorMessage('')
+        return true
+      } catch (error) {
+        if (error.statusCode === UNAUTHORIZED_STATUS_CODE) {
+          endSession(i18n.t('widget.sessionEnded'))
+        } else {
+          setErrorMessage(error.message)
+        }
+        return false
+      }
+    },
+    [loadedToken, endSession],
+  )
+
   let phase = 'pre-chat'
   if (!isWidgetKeyValid) {
     phase = 'invalid-key'
+  } else if (identityUserId === undefined || (!sessionToken && identity?.userHash && !errorMessage)) {
+    // Waiting for the page to say who is signed in, or for the chat of a signed-in customer to start.
+    phase = 'loading'
   } else if (sessionToken && loadedToken !== sessionToken) {
     phase = 'loading'
   } else if (loadedToken) {
@@ -238,5 +322,8 @@ export function useWidgetChat(widgetKey) {
     isStarting,
     startChat,
     sendMessage,
+    isResolved: conversationState?.status === 'resolved',
+    isRated: Boolean(conversationState?.isRated),
+    rateChat,
   }
 }

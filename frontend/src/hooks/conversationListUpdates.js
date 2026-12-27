@@ -4,8 +4,15 @@ function readTime(dateText) {
   return Date.parse(dateText ?? '') || 0
 }
 
-function belongsInList(conversation, { view, status, currentUserId }) {
-  if (status && conversation.status !== status) {
+function belongsInList(conversation, { view, status, labelId, assignedAgentId, activeFrom, activeTo, currentUserId }) {
+  const lastMessageTime = readTime(conversation.lastMessageAt)
+  if (
+    (status && conversation.status !== status) ||
+    (labelId && !conversation.labels?.some((label) => label.id === labelId)) ||
+    (assignedAgentId && conversation.assignedAgentId !== assignedAgentId) ||
+    (activeFrom && lastMessageTime < readTime(activeFrom)) ||
+    (activeTo && lastMessageTime >= readTime(activeTo))
+  ) {
     return false
   }
   if (view === 'mine') {
@@ -29,6 +36,10 @@ export function removeConversation(conversations, conversationId) {
 export function applyConversation(conversations, conversation, filters, hasMore) {
   const knownConversation = conversations.find((item) => item.id === conversation.id)
   if (knownConversation && readTime(conversation.updatedAt) < readTime(knownConversation.updatedAt)) {
+    return conversations
+  }
+  // Only the server knows whether a conversation matches a search, so an unknown one waits for the next search (#223).
+  if (filters.search && !knownConversation) {
     return conversations
   }
   const otherConversations = removeConversation(conversations, conversation.id)

@@ -26,11 +26,21 @@ function readEmbedOrigin() {
   }
 }
 
-export function startWidgetSession({ widgetKey, name, email }) {
+// What the chat shows before a session exists (#209, #208): { business: { name, privacyNoticeUrl }, widget: { brandColor,
+// position, greeting, launcherText, replyTimeText, requireName, requireEmail, offlineMessage, showOnlineStatus, isOnline } }.
+export function getWidgetSettings(widgetKey) {
+  return requestJson(`${WIDGET_BASE_PATH}/settings${buildQueryString({ widgetKey, embedOrigin: readEmbedOrigin() })}`, {
+    credentials: 'omit',
+  })
+}
+
+// userId and userHash are the website's signed customer id (#217). A wrong signature does not fail: the chat just
+// starts unverified. The answer says which one it was (isIdentityVerified).
+export function startWidgetSession({ widgetKey, name, email, userId, userHash }) {
   return requestJson(`${WIDGET_BASE_PATH}/sessions`, {
     method: 'POST',
     credentials: 'omit',
-    body: { widgetKey, name, email, embedOrigin: readEmbedOrigin() },
+    body: { widgetKey, name, email, userId, userHash, embedOrigin: readEmbedOrigin() },
   })
 }
 
@@ -56,5 +66,15 @@ export function postWidgetMessage(widgetSessionToken, messageBody, clientMessage
     credentials: 'omit',
     headers: buildWidgetAuthorizationHeaders(widgetSessionToken),
     body: clientMessageId ? { body: messageBody, clientMessageId } : { body: messageBody },
+  })
+}
+
+// The visitor's rating of a resolved conversation (#216). Returns { conversation: { status, isRated } }.
+export function rateWidgetConversation(widgetSessionToken, { score, comment }) {
+  return requestJson(`${WIDGET_BASE_PATH}/rating`, {
+    method: 'POST',
+    credentials: 'omit',
+    headers: buildWidgetAuthorizationHeaders(widgetSessionToken),
+    body: { score, comment },
   })
 }

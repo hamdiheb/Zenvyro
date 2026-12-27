@@ -1,13 +1,16 @@
-import { useMemo, useState } from 'react'
-import { Inbox, Search } from 'lucide-react'
+import { useState } from 'react'
+import { Inbox, Search, SlidersHorizontal } from 'lucide-react'
 import { Tabs } from '../../ui/Tabs'
 import { Select } from '../../ui/Select'
 import { TextInput } from '../../ui/TextInput'
 import { Button } from '../../ui/Button'
 import { Spinner } from '../../ui/Spinner'
 import { EmptyState } from '../../ui/EmptyState'
+import { ConversationFilters } from '../ConversationFilters'
 import { ConversationListItem } from '../ConversationListItem'
 import styles from './ConversationListPane.module.css'
+
+const SEARCH_MAXIMUM_LENGTH = 100
 
 const VIEW_TABS = [
   { value: 'mine', label: 'Mine' },
@@ -23,15 +26,22 @@ const STATUS_OPTIONS = [
   { value: 'escalated', label: 'Escalated' },
 ]
 
-// The left inbox pane: search (client-side for the MVP), Mine / Unassigned / All tabs, a status
-// filter and the paginated conversation list. The API has no counts, so only the active tab shows
+// The left inbox pane: search over every conversation, Mine / Unassigned / All tabs, a status filter, more filters
+// (#223) and the paginated conversation list. The API has no counts, so only the active tab shows
 // how many conversations are loaded ("25+" when more pages exist).
 export function ConversationListPane({
   view,
   status,
   onViewChange,
   onStatusChange,
+  searchText,
+  onSearchTextChange,
+  moreFilters,
+  onMoreFiltersChange,
+  labels,
+  staffMembers,
   conversations,
+  unreadCounts,
   isLoading,
   isLoadingMore,
   hasMore,
@@ -40,24 +50,9 @@ export function ConversationListPane({
   selectedConversationId,
   onSelectConversation,
 }) {
-  const [searchText, setSearchText] = useState('')
-
-  const visibleConversations = useMemo(() => {
-    const normalizedSearch = searchText.trim().toLowerCase()
-    if (!normalizedSearch) {
-      return conversations
-    }
-    return conversations.filter((conversation) =>
-      [
-        conversation.customerName,
-        conversation.customerEmail,
-        conversation.origin?.countryName,
-        conversation.lastMessage?.preview,
-      ]
-        .filter(Boolean)
-        .some((searchableText) => searchableText.toLowerCase().includes(normalizedSearch)),
-    )
-  }, [conversations, searchText])
+  const activeFilterCount = Object.values(moreFilters).filter(Boolean).length
+  const [isFiltersOpen, setIsFiltersOpen] = useState(activeFilterCount > 0)
+  const isFiltered = Boolean(searchText.trim()) || activeFilterCount > 0
 
   const viewTabs = VIEW_TABS.map((tab) => ({
     ...tab,
@@ -79,11 +74,32 @@ export function ConversationListPane({
         </div>
         <TextInput
           aria-label="Search conversations"
-          placeholder="Search name, email, country or message"
+          placeholder="Search names and messages"
           leadingIcon={<Search size={16} />}
           value={searchText}
-          onChange={(event) => setSearchText(event.target.value)}
+          maxLength={SEARCH_MAXIMUM_LENGTH}
+          onChange={(event) => onSearchTextChange(event.target.value)}
+          trailingAction={
+            <button
+              type="button"
+              className={styles.filterButton}
+              aria-expanded={isFiltersOpen}
+              onClick={() => setIsFiltersOpen((isOpen) => !isOpen)}
+            >
+              <SlidersHorizontal size={16} aria-hidden="true" />
+              <span className="visuallyHidden">More filters</span>
+              {activeFilterCount > 0 && (
+                <span className={styles.filterCount}>
+                  {activeFilterCount}
+                  <span className="visuallyHidden"> active</span>
+                </span>
+              )}
+            </button>
+          }
         />
+        {isFiltersOpen && (
+          <ConversationFilters filters={moreFilters} labels={labels} staffMembers={staffMembers} onChange={onMoreFiltersChange} />
+        )}
         <Tabs tabs={viewTabs} activeValue={view} onChange={onViewChange} label="Conversation views" />
       </div>
 
@@ -98,21 +114,22 @@ export function ConversationListPane({
             {errorMessage}
           </p>
         )}
-        {!isLoading && !errorMessage && visibleConversations.length === 0 && (
+        {!isLoading && !errorMessage && conversations.length === 0 && (
           <EmptyState
             icon={<Inbox size={24} />}
-            title="No conversations in this view"
+            title={isFiltered ? 'No matching conversations' : 'No conversations in this view'}
             description={
-              searchText ? 'No loaded conversation matches your search.' : 'New chats from your website will show up here.'
+              isFiltered ? 'Try other words, or fewer filters.' : 'New chats from your website will show up here.'
             }
           />
         )}
-        {!isLoading && visibleConversations.length > 0 && (
+        {!isLoading && conversations.length > 0 && (
           <ul>
-            {visibleConversations.map((conversation) => (
+            {conversations.map((conversation) => (
               <ConversationListItem
                 key={conversation.id}
                 conversation={conversation}
+                unreadCount={unreadCounts[conversation.id]}
                 isSelected={conversation.id === selectedConversationId}
                 onSelect={onSelectConversation}
               />

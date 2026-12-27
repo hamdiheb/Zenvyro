@@ -2,9 +2,16 @@
 //   <script src="https://YOUR-ZENVYRO-ORIGIN/zenvyro-widget.js" data-widget-key="wk_…"
 //           data-business-name="Your shop" async></script>
 // data-business-name is optional: it is shown until the chat session returns the business's name.
+// data-language is optional too: en, es or ca. Without it the chat speaks the visitor's browser language.
 // It adds one fixed iframe at the bottom-right. The chat runs inside the iframe, so the host
 // site's CSS cannot change it. The iframe tells this script when it opens or closes, and the
 // script resizes the iframe to fit. No other build is needed.
+//
+// Signed-in customers (optional): your server signs the customer's id with the secret from the Install widget page,
+// hex(HMAC-SHA256(secret, userId)), and the page tells the widget before or after it loads:
+//   window.zenvyroIdentity = { userId: '42', userHash: '<hex>', name: 'Ana', email: 'ana@example.com' }
+//   ZenvyroWidget.identify({ userId, userHash, name, email })   // after sign-in, or identify(null) after sign-out
+// The signature is checked on the Zenvyro server. Never put the secret in the page.
 ;(function loadZenvyroWidget() {
   if (window.ZenvyroWidget) {
     return
@@ -17,9 +24,12 @@
 
   var widgetKey = loaderScript.getAttribute('data-widget-key') || ''
   var businessName = loaderScript.getAttribute('data-business-name') || ''
+  var language = loaderScript.getAttribute('data-language') || ''
   var widgetOrigin = new URL(loaderScript.src, window.location.href).origin
   var MOBILE_MAXIMUM_WIDTH = 480
   var CLOSED_SIZE = { width: '88px', height: '88px' }
+  // With words next to the launcher (#208) the closed frame is wider.
+  var CLOSED_SIZE_WITH_TEXT = { width: '300px', height: '88px' }
   var OPEN_SIZE = { width: '402px', height: '660px' }
 
   var widgetFrame = document.createElement('iframe')
@@ -27,6 +37,9 @@
   frameSource.searchParams.set('key', widgetKey)
   if (businessName) {
     frameSource.searchParams.set('name', businessName)
+  }
+  if (language) {
+    frameSource.searchParams.set('lang', language)
   }
   widgetFrame.src = frameSource.toString()
   widgetFrame.title = 'Chat with us'
@@ -47,9 +60,10 @@
     widgetFrame.style[styleName] = baseFrameStyle[styleName]
   })
 
+  var hasLauncherText = false
   function resizeFrame(isOpen) {
     var isMobileScreen = window.innerWidth <= MOBILE_MAXIMUM_WIDTH
-    var frameSize = CLOSED_SIZE
+    var frameSize = hasLauncherText ? CLOSED_SIZE_WITH_TEXT : CLOSED_SIZE
     if (isOpen) {
       frameSize = isMobileScreen ? { width: '100vw', height: '100vh' } : OPEN_SIZE
     }
@@ -68,6 +82,29 @@
     }
   }
 
+  // The customer the page says is signed in, or null. The widget always gets an answer, so it knows when to stop
+  // waiting. Sent to the widget's own origin only.
+  function sendIdentity(identity) {
+    if (!widgetFrame.contentWindow) {
+      return
+    }
+    var isIdentity = identity && typeof identity === 'object' && identity.userId && identity.userHash
+    widgetFrame.contentWindow.postMessage(
+      {
+        type: 'zenvyro:identity',
+        identity: isIdentity
+          ? {
+              userId: String(identity.userId),
+              userHash: String(identity.userHash),
+              name: identity.name ? String(identity.name) : '',
+              email: identity.email ? String(identity.email) : '',
+            }
+          : null,
+      },
+      widgetOrigin,
+    )
+  }
+
   var isWidgetOpen = false
   function handleWidgetMessage(messageEvent) {
     var isFromWidget = messageEvent.origin === widgetOrigin && messageEvent.source === widgetFrame.contentWindow
@@ -76,9 +113,15 @@
     }
     if (messageEvent.data.type === 'zenvyro:widget-ready') {
       sendHostViewport()
+      sendIdentity(window.zenvyroIdentity)
     }
     if (messageEvent.data.type === 'zenvyro:widget-state') {
       isWidgetOpen = Boolean(messageEvent.data.isOpen)
+      hasLauncherText = Boolean(messageEvent.data.hasLauncherText)
+      // Only these two words are accepted: the chat is the business's own page, but a position is just a side.
+      var isLeft = messageEvent.data.position === 'left'
+      widgetFrame.style.left = isLeft ? '0' : 'auto'
+      widgetFrame.style.right = isLeft ? 'auto' : '0'
       resizeFrame(isWidgetOpen)
     }
   }
@@ -95,6 +138,10 @@
 
   // destroy() lets single-page apps remove the widget when they leave the page.
   window.ZenvyroWidget = {
+    identify: function identifyCustomer(identity) {
+      window.zenvyroIdentity = identity || undefined
+      sendIdentity(identity)
+    },
     destroy: function destroyWidget() {
       window.removeEventListener('message', handleWidgetMessage)
       window.removeEventListener('resize', handleWindowResize)

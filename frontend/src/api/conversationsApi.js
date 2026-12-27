@@ -2,13 +2,28 @@ import { requestJson, buildQueryString } from './apiClient.js'
 
 const CONVERSATIONS_BASE_PATH = '/api/conversations'
 
-export function listConversations({ view, status, cursor, limit, signal }) {
-  return requestJson(`${CONVERSATIONS_BASE_PATH}${buildQueryString({ view, status, cursor, limit })}`, { signal })
+// filters: view, status, search, labelId, assignedAgentId, activeFrom, activeTo, cursor and limit, each optional (#223).
+export function listConversations({ signal, ...filters }) {
+  return requestJson(`${CONVERSATIONS_BASE_PATH}${buildQueryString(filters)}`, { signal })
 }
 
-// { counts: { open, pending, resolved, escalated } } for the whole business.
+// { counts: { open, pending, resolved, escalated }, rating: { averageScore, ratingCount, days } } for the whole business.
 export function countConversations() {
   return requestJson(`${CONVERSATIONS_BASE_PATH}/counts`)
+}
+
+// { unreadCounts: { [conversationId]: number } }: customer messages the signed-in person has not seen (#224).
+export function getUnreadCounts() {
+  return requestJson(`${CONVERSATIONS_BASE_PATH}/unread`)
+}
+
+export function markConversationRead(conversationId, lastReadSequence) {
+  return requestJson(`${CONVERSATIONS_BASE_PATH}/${conversationId}/read`, { method: 'PUT', body: { lastReadSequence } })
+}
+
+// { orders: { state: 'ok' | 'not_connected' | 'not_verified' | 'unavailable', orders: [...] } } (#218).
+export function getConversationOrders(conversationId, { signal } = {}) {
+  return requestJson(`${CONVERSATIONS_BASE_PATH}/${conversationId}/orders`, { signal })
 }
 
 export function getConversation(conversationId) {

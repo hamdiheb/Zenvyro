@@ -76,6 +76,10 @@
   color: var(--color-on-primary);
 }
 
+.badgeInfo {
+  background: var(--color-primary);
+}
+
 .badgeCollapsed {
   position: absolute;
   top: 2px;

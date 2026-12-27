@@ -34,6 +34,8 @@ export function describeConversationEvent(event, nameFor) {
       return `${actorName} approved a draft and sent it`
     case 'review_bypassed':
       return `${actorName} sent a reply without review`
+    case 'csat_rated':
+      return `${actorName} rated the conversation ${details.score} of 5`
     default:
       return `${actorName} updated the conversation`
   }

@@ -110,8 +110,19 @@ describe('live events between processes (#179)', () => {
     const { message } = (await postVisitorMessage(firstApi.app, { sessionToken, body: 'Do you ship to Spain?' })).body
     const visitorSocket = await connect(firstApi, { auth: { widgetSessionToken: sessionToken } })
 
+    // The visitor's own message can still be on its way between the servers, so only the AI's messages count.
+    const nextAiMessage = () =>
+      new Promise((resolve) => {
+        const takeAiMessage = ({ message: received }) => {
+          if (received.senderType !== 'ai') return
+          visitorSocket.off(MESSAGE_CREATED_EVENT, takeAiMessage)
+          resolve(received)
+        }
+        visitorSocket.on(MESSAGE_CREATED_EVENT, takeAiMessage)
+      })
+
     for (const body of ['Yes, we do.', '\u20ac'.repeat(5000)]) {
-      const received = nextEvent(visitorSocket, MESSAGE_CREATED_EVENT)
+      const received = nextAiMessage()
       const row = (
         await pool.query(
           `INSERT INTO messages (business_id, conversation_id, sender_type, body) VALUES ($1, $2, 'ai', $3) RETURNING *`,
@@ -121,7 +132,7 @@ describe('live events between processes (#179)', () => {
       worker.publisher.publish([
         { type: 'message.created', businessId: staff.businessId, conversationId: message.conversationId, message: row },
       ])
-      expect((await received).message.body).toBe(body)
+      expect((await received).body).toBe(body)
     }
   })
 

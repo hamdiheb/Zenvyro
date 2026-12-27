@@ -21,6 +21,11 @@ export function markConversationRead(conversationId, lastReadSequence) {
   return requestJson(`${CONVERSATIONS_BASE_PATH}/${conversationId}/read`, { method: 'PUT', body: { lastReadSequence } })
 }
 
+// { orders: { state: 'ok' | 'not_connected' | 'not_verified' | 'unavailable', orders: [...] } } (#218).
+export function getConversationOrders(conversationId, { signal } = {}) {
+  return requestJson(`${CONVERSATIONS_BASE_PATH}/${conversationId}/orders`, { signal })
+}
+
 export function getConversation(conversationId) {
   return requestJson(`${CONVERSATIONS_BASE_PATH}/${conversationId}`)
 }

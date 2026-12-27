@@ -28,6 +28,9 @@ const SENTENCES = {
     return fields.length > 0 ? `changed ${fields.join(' and ')}` : 'changed the business settings'
   },
   'business.widget_key_rotated': () => 'replaced the widget key',
+  'integration.shop_connected': (event) => `connected the online shop ${event.details.shopDomain ?? ''}`.trim(),
+  'integration.shop_updated': (event) => `updated the online shop connection ${event.details.shopDomain ?? ''}`.trim(),
+  'integration.shop_disconnected': () => 'disconnected the online shop',
   'widget.settings_changed': () => 'changed the look and availability of the chat',
   'ai.settings_changed': () => 'changed the AI settings',
 }

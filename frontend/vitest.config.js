@@ -8,5 +8,7 @@ export default defineConfig({
     environment: 'jsdom',
     include: ['src/**/*.test.{js,jsx}'],
     restoreMocks: true,
+    // The app's texts, in English (the browser language of the test environment).
+    setupFiles: ['src/i18n/index.js'],
   },
 })

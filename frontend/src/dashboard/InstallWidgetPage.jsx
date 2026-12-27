@@ -136,6 +136,10 @@ function InstallWidgetContent({ onRenamed }) {
           Your widget key is <code>{business.widgetKey}</code>. It is public by design: anyone who visits your site can
           see it, and it only lets visitors start a chat with your business.
         </p>
+        <p className={styles.note}>
+          The chat speaks each visitor&apos;s browser language (English, Spanish or Catalan). To choose one language for
+          everyone, add <code>data-language=&quot;es&quot;</code> (or <code>en</code>, <code>ca</code>) to the code.
+        </p>
       </Card>
 
       <Card title="2. Try it" subtitle="Open the chat as your customers will see it, send a message, and answer it from the inbox.">

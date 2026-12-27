@@ -1,0 +1,69 @@
+{
+  "time": {
+    "now": "now",
+    "minutesAgo": "{{count}}m ago",
+    "hoursAgo": "{{count}}h ago",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "goodMorning": "Good morning",
+    "goodAfternoon": "Good afternoon",
+    "goodEvening": "Good evening"
+  },
+  "ui": {
+    "reconnecting": "Reconnecting... New messages will appear when you are back online."
+  },
+  "widget": {
+    "notSetUp": "This chat is not set up correctly. Please contact the website owner.",
+    "welcome": "Hi! Welcome to {{businessName}}. How can we help you today?",
+    "chatWith": "Chat with {{businessName}}",
+    "poweredBy": "Powered by <strong>Zenvyro</strong>",
+    "ratingThanks": "Thank you for your rating.",
+    "chatEnded": "Your previous chat has ended. Start a new one below.",
+    "sessionEnded": "Your chat session has ended. Start a new chat.",
+    "header": {
+      "chatTab": "Chat",
+      "minimize": "Minimize chat",
+      "offline": "We are offline right now"
+    },
+    "preChat": {
+      "title": "Hi there 👋",
+      "descriptionRequired": "Tell {{businessName}} who you are so they can follow up.",
+      "descriptionOptional": "Tell {{businessName}} who you are so they can follow up. Both fields are optional.",
+      "name": "Name",
+      "nameOptional": "Name (optional)",
+      "namePlaceholder": "Your name",
+      "email": "Email",
+      "emailOptional": "Email (optional)",
+      "emailPlaceholder": "you@example.com",
+      "enterName": "Enter your name.",
+      "enterEmail": "Enter your email.",
+      "validEmail": "Enter a valid email.",
+      "validEmailOrEmpty": "Enter a valid email, or leave it empty.",
+      "aiDisclosure": "Replies may be written by AI.",
+      "privacy": "How {{businessName}} uses your data: <policy>privacy notice</policy>.",
+      "start": "Start chat",
+      "skip": "Skip"
+    },
+    "composer": {
+      "placeholder": "Compose your message…",
+      "label": "Message",
+      "send": "Send message"
+    },
+    "launcher": {
+      "open": "Open chat",
+      "openWithText": "Open chat: {{text}}",
+      "close": "Close chat"
+    },
+    "messages": {
+      "typing": "{{businessName}} is typing",
+      "aiTag": "AI"
+    },
+    "rating": {
+      "question": "How was this chat?",
+      "oneStar": "1 star",
+      "stars": "{{count}} stars",
+      "comment": "Anything to add? (optional)",
+      "send": "Send rating"
+    }
+  }
+}

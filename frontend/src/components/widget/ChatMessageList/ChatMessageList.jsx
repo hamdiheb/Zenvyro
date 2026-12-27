@@ -3,12 +3,14 @@ import { groupMessagesByDay } from '../../../utils/dateFormatting.js'
 import { ChatMessageBubble } from '../ChatMessageBubble'
 import { TypingIndicator } from '../../ui/TypingIndicator'
 import styles from './ChatMessageList.module.css'
+import { useTranslation } from 'react-i18next'
 
 // The welcome is the business's first bubble. It is only shown here: it is not a saved message, and the conversation
 // starts when the visitor writes (#167).
 // Scrolls to the newest message and shows a day label above each day's messages. While the AI writes a reply,
 // typing dots sit below the last message.
 export function ChatMessageList({ messages, businessName, welcomeText, isAiTyping = false }) {
+  const { t } = useTranslation()
   const scrollAreaReference = useRef(null)
   const newestMessageId = messages[messages.length - 1]?.id
 
@@ -43,7 +45,7 @@ export function ChatMessageList({ messages, businessName, welcomeText, isAiTypin
       ))}
       {isAiTyping && (
         <div className={styles.typingRow}>
-          <TypingIndicator label={`${businessName} is typing`} />
+          <TypingIndicator label={t('widget.messages.typing', { businessName })} />
         </div>
       )}
     </div>

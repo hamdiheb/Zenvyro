@@ -2,6 +2,7 @@
 //   <script src="https://YOUR-ZENVYRO-ORIGIN/zenvyro-widget.js" data-widget-key="wk_…"
 //           data-business-name="Your shop" async></script>
 // data-business-name is optional: it is shown until the chat session returns the business's name.
+// data-language is optional too: en, es or ca. Without it the chat speaks the visitor's browser language.
 // It adds one fixed iframe at the bottom-right. The chat runs inside the iframe, so the host
 // site's CSS cannot change it. The iframe tells this script when it opens or closes, and the
 // script resizes the iframe to fit. No other build is needed.
@@ -23,6 +24,7 @@
 
   var widgetKey = loaderScript.getAttribute('data-widget-key') || ''
   var businessName = loaderScript.getAttribute('data-business-name') || ''
+  var language = loaderScript.getAttribute('data-language') || ''
   var widgetOrigin = new URL(loaderScript.src, window.location.href).origin
   var MOBILE_MAXIMUM_WIDTH = 480
   var CLOSED_SIZE = { width: '88px', height: '88px' }
@@ -35,6 +37,9 @@
   frameSource.searchParams.set('key', widgetKey)
   if (businessName) {
     frameSource.searchParams.set('name', businessName)
+  }
+  if (language) {
+    frameSource.searchParams.set('lang', language)
   }
   widgetFrame.src = frameSource.toString()
   widgetFrame.title = 'Chat with us'

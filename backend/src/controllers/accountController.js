@@ -1,6 +1,8 @@
 import {
   getAccount,
   updateName,
+  getNotificationSettings,
+  changeNotificationSettings,
   requestEmailChange,
   cancelEmailChange,
   confirmEmailChange,
@@ -38,6 +40,17 @@ export async function updateNameHandler(request, response) {
   const { businessId, userId } = readIdentity(request)
   const user = await updateName({ businessId, userId, name: request.validatedBody.name })
   response.status(200).json({ user })
+}
+
+export async function getNotificationSettingsHandler(request, response) {
+  const { businessId, userId } = readIdentity(request)
+  response.status(200).json({ notifications: await getNotificationSettings({ businessId, userId }) })
+}
+
+export async function updateNotificationSettingsHandler(request, response) {
+  const { businessId, userId } = readIdentity(request)
+  const notifications = await changeNotificationSettings({ businessId, userId, changes: request.validatedBody })
+  response.status(200).json({ notifications })
 }
 
 // 202 when a link went to the new address; 200 with the updated user when the change was made at once.

@@ -401,7 +401,7 @@ describe('GET /api/conversations/counts (#193)', () => {
 
     const response = await request(app).get(`${CONVERSATIONS_PATH}/counts`).set('Cookie', staff.cookieHeader)
     expect(response.status).toBe(200)
-    expect(response.body).toEqual({ counts: { open: 60, pending: 0, resolved: 0, escalated: 3 } })
+    expect(response.body).toEqual({ counts: { open: 60, pending: 0, resolved: 0, escalated: 3 }, rating: { averageScore: null, ratingCount: 0, days: 30 } })
     expect((await request(app).get(`${CONVERSATIONS_PATH}/counts`)).status).toBe(401)
   })
 })

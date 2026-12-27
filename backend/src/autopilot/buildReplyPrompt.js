@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { HOLDING_MESSAGE } from './escalationPolicy.js'
+import { isHoldingMessageText } from './escalationPolicy.js'
 
 // Builds the messages of one autopilot generation call (#44, #45). Sections in precedence order:
 //   1. platform policy (the versioned prompt file): the business cannot override it
@@ -10,7 +10,9 @@ import { HOLDING_MESSAGE } from './escalationPolicy.js'
 // Internal notes are never part of the history: they live in another table and are not read here.
 
 // v2: the business rules are a source of answers (cited by id), not only limits on the reply.
-export const AUTOPILOT_REPLY_PROMPT_VERSION = 'autopilotReply.v2'
+// v3 (#219): the reply is in the language of the customer's latest message, and the model names that language.
+// v4 (#218): a verified customer's latest shop orders may be given as data, and may be used to answer about them.
+export const AUTOPILOT_REPLY_PROMPT_VERSION = 'autopilotReply.v4'
 
 const HISTORY_MESSAGE_LIMIT = 12
 const HISTORY_MESSAGE_MAXIMUM_LENGTH = 1_000
@@ -31,7 +33,7 @@ export function loadAutopilotPrompt(promptVersion = AUTOPILOT_REPLY_PROMPT_VERSI
 // The AI's fixed hand-over text says nothing about the customer's question. Kept in the history, it shows the
 // model a past hand-over and pushes it to hand over again, so it is left out.
 function isHoldingMessage(messageRow) {
-  return messageRow.sender_type === 'ai' && messageRow.body === HOLDING_MESSAGE
+  return messageRow.sender_type === 'ai' && isHoldingMessageText(messageRow.body)
 }
 
 // The newest messages that fit the budget, oldest first. System messages and holding messages are left out.
@@ -50,7 +52,7 @@ export function trimConversationHistory(messageRows) {
   return keptMessages.reverse()
 }
 
-export function buildReplyPromptMessages({ businessName, configSnapshot, articles, messageRows, promptVersion }) {
+export function buildReplyPromptMessages({ businessName, configSnapshot, articles, messageRows, promptVersion, customerOrders = [] }) {
   const { settings, rules } = configSnapshot
   const enabledRules = rules
     .filter((rule) => rule.isEnabled)
@@ -65,6 +67,7 @@ export function buildReplyPromptMessages({ businessName, configSnapshot, article
     },
     knowledge: articles.map(({ id, title, body }) => ({ id, title, body })),
     conversation: trimConversationHistory(messageRows),
+    ...(customerOrders.length > 0 ? { customerOrders } : {}),
   }
 
   return [

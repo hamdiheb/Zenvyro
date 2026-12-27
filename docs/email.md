@@ -18,7 +18,7 @@ Zenvyro sends transactional email through [Resend](https://resend.com) (#200). C
 | Staff invitation | Sent when email is on. The API no longer returns the link to the inviter. |
 | Password reset | Sent by `POST /api/authentication/forgot-password` (#201). The link works once, for one hour. |
 | Email verification | Template ready; flow to come. |
-| Escalation alert | Template ready; who receives it is still to be decided. |
+| Escalation alert | Sent 2 minutes after a conversation needs a person, if no colleague has acted on it (#224). To the assignee, or to everyone who has these emails on. At most one per person every 10 minutes. |
 
 ## Configuration (`.env` on the VM)
 

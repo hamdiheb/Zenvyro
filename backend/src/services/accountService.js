@@ -25,7 +25,9 @@ import {
   findPendingEmailChangeForUser,
   insertEmailChangeToken,
 } from '../repositories/emailChangeTokensRepository.js'
+import { findNotificationSettings, updateNotificationSettings } from '../repositories/notificationSettingsRepository.js'
 import { deleteOpenPasswordResetTokenForUser } from '../repositories/passwordResetTokensRepository.js'
+import { recordAuditEvent } from './auditLogService.js'
 import { generateSessionToken, hashSessionToken } from './sessionTokenService.js'
 
 // Account settings (#206): a signed-in staff member manages their own name, email, password and sessions.
@@ -112,7 +114,11 @@ export async function requestEmailChange({ businessId, userId, newEmail, passwor
   }
 
   if (!isEmailDeliveryEnabled()) {
-    const updatedUserRow = await changeEmailNow({ businessId, userId, email: newEmail })
+    const updatedUserRow = await runInTransaction(async (client) => {
+      const changedRow = await changeEmailNow({ businessId, userId, email: newEmail }, client)
+      await recordAuditEvent(client, { businessId, actorUserId: userId, action: 'auth.email_changed', targetType: 'user', targetId: userId })
+      return changedRow
+    })
     return { user: toPublicUser(updatedUserRow), isPending: false }
   }
 
@@ -178,6 +184,13 @@ export async function confirmEmailChange({ token }) {
       throw new ValidationError(INVALID_EMAIL_CHANGE_MESSAGE)
     }
     const updatedUserRow = await changeEmailNow({ ...identity, email: tokenRow.new_email }, client)
+    await recordAuditEvent(client, {
+      businessId: identity.businessId,
+      actorUserId: identity.userId,
+      action: 'auth.email_changed',
+      targetType: 'user',
+      targetId: identity.userId,
+    })
     // A reset link sent to the old address must not work any more.
     await deleteOpenPasswordResetTokenForUser(client, identity)
     await enqueueEmail(client, {
@@ -202,6 +215,7 @@ export async function changePassword({ businessId, userId, currentSessionId, cur
       throw new NotFoundError(USER_NOT_FOUND_MESSAGE)
     }
     await deleteOpenPasswordResetTokenForUser(client, { businessId, userId })
+    await recordAuditEvent(client, { businessId, actorUserId: userId, action: 'auth.password_changed', targetType: 'user', targetId: userId })
     return deleteOtherSessionsOfUser(client, { userId, keptSessionId: currentSessionId })
   })
 }
@@ -232,4 +246,13 @@ export async function endSession({ userId, currentSessionId, sessionId }) {
 // Returns the ids of the sessions it ended.
 export async function endOtherSessions({ userId, currentSessionId }) {
   return deleteOtherSessionsOfUser(pool, { userId, keptSessionId: currentSessionId })
+}
+
+// Which live notices this person wants (#224): { newConversations, needsPerson, assignments, escalationEmails }.
+export async function getNotificationSettings({ businessId, userId }) {
+  return findNotificationSettings(pool, { businessId, userId })
+}
+
+export async function changeNotificationSettings({ businessId, userId, changes }) {
+  return updateNotificationSettings(pool, { businessId, userId, changes })
 }

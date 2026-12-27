@@ -61,6 +61,7 @@ export function createUsersController({ realtimePublisher }) {
   async function deleteInvitation(request, response) {
     await cancelInvitation({
       businessId: request.authenticatedUser.businessId,
+      actingUserId: request.authenticatedUser.id,
       invitationId: request.params.invitationId,
     })
     response.status(204).end()

@@ -265,17 +265,25 @@ Widget keys are `wk_` followed by 32 lowercase hex characters. For local develop
 
 | Method | Path | Auth | Success | Notes |
 |---|---|---|---|---|
+| GET | `/settings?widgetKey=&embedOrigin=` | the key | 200 `{ business: { name, privacyNoticeUrl }, widget }` | What the chat shows before a session exists (#209, #208). `widget` is `{ brandColor, position, greeting, launcherText, replyTimeText, requireName, requireEmail, offlineMessage, showOnlineStatus, isOnline }`. Same refusals as `/sessions`. |
 | POST | `/sessions` | `widgetKey` in body | 201 `{ sessionToken, business }` | Creates only a session token: nothing appears in the inbox yet (#167). `name` and `email` are optional. Unknown key: 401. |
 | GET | `/session` | `Authorization: Bearer <sessionToken>` | 200 `{ business, conversation, messages }` | The visitor's conversation and newest 50 messages, oldest first. Only visitor-safe fields. Before the first message `conversation` is `null` and `messages` is empty. |
 | POST | `/messages` | `Authorization: Bearer <sessionToken>` | 201 `{ message }`, 200 on a retry | Body `{ body, clientMessageId? }`, body 1 to 5000 characters. Saved as a `customer` message. The first one creates the customer (default name "Website visitor") and the conversation, in the same transaction. A resolved conversation is reopened. See duplicate messages below. |
+| POST | `/rating` | `Authorization: Bearer <sessionToken>` | 200 `{ conversation: { status, isRated } }` | Body `{ score, comment? }`, score 1 to 5, comment at most 1000 characters (#216). Only while the conversation is resolved, and once each time it is resolved: otherwise 409. |
 
 Until the first message, the name and email are kept on the session only. When a session expires without a message, the `workspace_deletion` sweep deletes it with them.
 
-`business` is `{ name }`, the display name the widget shows in its header. No other business data is sent to visitors.
+`business` is `{ name }`, the display name the widget shows in its header, and in `/settings` also `privacyNoticeUrl` (https or null). No other business data is sent to visitors.
+
+### Look and availability of the widget (#208)
+
+Owners and admins set them with `GET` and `PUT /api/business/widget-settings` (the whole set, table `widget_settings`, no row means the defaults): brand colour `#rrggbb`, position `left` or `right`, greeting, launcher text, reply time text, whether the name and the email are required, offline message, time zone, business hours (`{ monday: { open: '09:00', close: '18:00' } | null, ... }`, or `null` for always) and whether to show the online dot.
+
+`isOnline` in the public settings is true when the business hours (if any) are open **and** a staff member used the app in the last 30 minutes. The reply time text is sent only while online, the offline message only while offline, and hours and time zone never leave the server. A required name or email is also enforced by `POST /sessions` (400).
 
 ### Realtime for visitors
 
-A visitor connects to Socket.IO with `io(url, { auth: { widgetSessionToken } })`. The server places the socket in the visitor room of its conversation on connect, so it receives `message:created`. A socket that connects before the first message waits in `widget-session:<sessionId>` and is moved into the conversation when it is created. Joining any other conversation gets `Conversation not found.`
+A visitor connects to Socket.IO with `io(url, { auth: { widgetSessionToken } })`. The server places the socket in the visitor room of its conversation on connect, so it receives `message:created`. A socket that connects before the first message waits in `widget-session:<sessionId>` and is moved into the conversation when it is created. Joining any other conversation gets `Conversation not found.` When the conversation changes it also gets `conversation:state` `{ conversationId, status, isRated }`, so the chat can ask for a rating when it is resolved (#216).
 
 A socket that sends a `widgetSessionToken` is always authenticated as a visitor, even when the browser also sends a staff `zenvyro_session` cookie (for example, a staff member testing the widget on `/demo-store` in the same browser). It never joins the business room.
 
@@ -308,11 +316,25 @@ Side effects: moving to human mode or resolving cancels queued AI jobs; moving t
 
 **Audit** (`conversation_events`, append-only): one row per change. `status_changed { previousStatus, newStatus }`, `escalated { previousStatus, escalationReason }`, `mode_changed { previousMode, newMode, reason, cancelledAiJobCount, discardedDraftIds }`, `assigned { previousAssigneeId, newAssigneeId }`, plus `draft_sent` and `review_bypassed` (#42). `actorType` is `agent` (staff, with `actorUserId`), `customer`, `ai` or `system`. Conversations also carry `escalatedAt`, `escalationReason` (the latest escalation, kept as history) and `modeChangedAt`.
 
+## Notifications and unread messages (#224)
+
+| Endpoint | Notes |
+|---|---|
+| `GET /api/conversations/unread` | `{ unreadCounts: { [conversationId]: number } }`: customer messages the signed-in person has not seen, without resolved conversations and those the AI is answering. Messages from before they joined never count. |
+| `PUT /api/conversations/:id/read` `{ lastReadSequence }` | 204. The `sequenceNumber` of the newest message seen. An older number changes nothing. The person's other tabs get `conversation:read`. |
+| `GET` / `PATCH /api/account/notifications` | `{ notifications: { newConversations, needsPerson, assignments, escalationEmails } }`, each true or false. The first three are applied by the browser. |
+
+Staff sockets get `notification:created` `{ kind, conversationId, customerName }` (`services/staffNotifications.js`): `conversation_started` (a visitor started a conversation in human mode), `needs_person` (escalated, or handed over by the AI: to the assignee, or to everyone) and `assigned` (to the new assignee). Never to the person who caused it, and never to visitors.
+
+**Emails** (`jobs/escalationEmailJob.js`): 2 minutes after a conversation needs a person, the assignee gets an email, or everyone who wants them when nobody is assigned. Nothing is sent when a colleague has already done something with the conversation. At most one email per person every 10 minutes, with nothing about the customer in it. On for owners and admins, off for agents, until they choose. Needs `EMAIL_PROVIDER`.
+
 ## Agent inbox: assignment and labels
 
 ### Assignment
 
 `PATCH /api/conversations/:conversationId` also accepts `assignedAgentId`. Send a staff user's id to assign, or `null` to unassign. Other fields in the same request are unchanged when `assignedAgentId` is absent. The assignee must be a staff member of the same business, otherwise 400. An agent may only assign a conversation to themselves or unassign themselves (403 otherwise); owners and admins may assign anyone. The inbox views are `GET /api/conversations?view=mine` (assigned to the signed-in user), `unassigned`, and `all`.
+
+`GET /api/conversations` also takes these filters (#223), over every conversation of the business and combined with AND: `search` (2 to 100 characters: part of the customer's name, email or country, or the beginnings of words in any message), `labelId`, `assignedAgentId`, and `activeFrom` / `activeTo` (when the last message was written, UTC times such as `2027-03-15T00:00:00Z`, `activeTo` not included).
 
 `GET /api/users` lists the staff of the signed-in user's business for the agent picker: 200 `{ users: [{ id, name, email, role }] }`, sorted by name. It needs a staff session (401 otherwise). It never returns password data or staff from other businesses.
 
@@ -438,3 +460,51 @@ Handlers may run a job more than once (a worker can die after the work but befor
 **Why not a library:** graphile-worker and pg-boss both enqueue inside a transaction, but neither has a per-tenant in-flight cap. Neither can cancel or supersede by business or conversation without querying its own internal tables. Both also manage their own schema outside `db/migrations`. One table fits the raw-SQL style and the tenant rules. Switching later stays possible: callers only use `enqueueJob`, `cancelQueuedJobs` and `supersedeQueuedJobs`.
 
 Layout: `jobs/jobQueue.js` (enqueue and cancel API), `jobs/jobWorker.js` (worker), `jobs/jobHandlers.js` (queue registry), `repositories/jobsRepository.js` (SQL), `worker.js` (entry point). Tests: `tests/jobs.test.js`, including a real `SIGKILL` of a worker process in the middle of a job.
+
+## Languages (#219)
+
+**Knowledge search** follows each article's `language` (two letters). The stored search vector uses the text search configuration of that language (migration 042, function `knowledge_search_config`, mirrored in `src/utils/textSearchConfig.js`: `ca da de el en es fi fr hu id it nl no pt ro ru sv tr`), and `simple` (exact words, no stemming) for any other language. A query is read once per language, so the index is still used, for the staff search and for the AI. When the customer's language is known, an article in it ranks half as high again; articles in other languages can still be found.
+
+**The customer's language** is kept on the conversation (`conversations.language`, two letters, or `null`). It starts from the browser (`Accept-Language` when the chat starts) and is updated from the `language` the AI returns with each reply (prompt `autopilotReply.v3`: reply in the language of the customer's latest message, translating rules and articles). A value that is not a two-letter code is dropped, so model text never reaches the column.
+
+**The hand-over message** the customer gets when the AI passes the conversation to a person is fixed platform text in `en es ca fr de it pt` (`holdingMessageFor` in `src/autopilot/escalationPolicy.js`), English for any other language or when none is known. It is chosen with the language the AI just read, otherwise the one on the conversation.
+
+## Signed customer identity (#217)
+
+A business can make a secret (owners and admins): `POST /api/business/identity-verification/secret` returns it once (`{ identityVerification: { secret, createdAt, rotatedAt } }`); posting again replaces it and the old signatures stop working. `GET /api/business/identity-verification` returns only `{ isEnabled, createdAt, rotatedAt }`, and `DELETE .../secret` turns it off. Creating, replacing and removing it are written to the audit log, without the secret.
+
+The website's server signs the id of the signed-in customer: `userHash = hex(HMAC-SHA256(secret, userId))`. The widget sends `userId` and `userHash` in `POST /api/widget/sessions`. A right signature makes the chat verified (`isIdentityVerified: true` in the answer): the customer is the one with that id (`customers.external_id`) in every chat, and `conversations.is_customer_verified` is set. A missing, wrong or malformed signature is not an error: the visitor chats as before, unverified, and the id is ignored, so nobody can join another customer's history by typing their id. The name and email sent next to the id are not signed, so they only fill a new customer and never change a known one.
+
+Customer data (orders, account) may be used only for verified conversations: `readVerifiedCustomerId({ businessId, conversationId })` in `services/identityVerificationService.js` returns the customer's id in the business's own system, or `null`. The staff conversation view has `isCustomerVerified` and `customerExternalId` (null unless verified). The secret is stored as is, because the server must recompute the signature; it is never returned after it is made, and never exported or logged.
+
+## Analytics (#215)
+
+`GET /api/analytics?from=2027-03-01&to=2027-03-31` (owners and admins; UTC days, both included; default the last 30 days, at most 366) returns exact counts for that range: `volume` (`created`, `resolved`, and a row per day), `firstReplySeconds` and `resolutionSeconds` (`measured`, `median`, `p90`; the first reply is the first message of the AI or a person, system messages do not count), `resolvedBy` (`aiOnly`, `withPerson`, by whether a person wrote in the conversation), `escalations` (total and `reasons` by the autopilot's code, with a plain label; hand-overs by a team member are `staff`, older ones `unknown`), `rules` (`followed`: replies that followed each business rule, `keywordsMatched`), `reviewBypasses`, `csat` (ratings given in the range, average, count per score) and `aiUsage` (calls, failed calls, tokens, per day). The cost in dollars is what the platform pays and is not shown to the business.
+
+Two facts are recorded since migration 040, so older ranges have no rule counts and their hand-overs show as `unknown`: a `rule_used` event (`{ ruleIds }`) when an AI reply followed business rules, and `escalationCode` (and `escalationKeyword` for a keyword rule) in the details of the hand-over event.
+
+## Audit log (#211)
+
+`GET /api/audit-log` (owners and admins) lists what happened in the workspace, newest first: `{ events: [{ id, action, actor: { id, name } | null, targetType, targetId, details, createdAt }], nextCursor }`. Filters: `action` (exact, such as `team.role_changed`, or the kind before the dot, such as `team`), `actorUserId`, `from` and `to` (dates), `cursor` and `limit` (1 to 100, default 50).
+
+| Action | Written when |
+|---|---|
+| `auth.signed_in` | A staff member signs in. Failed attempts are not recorded: they have no person to name. |
+| `auth.password_changed`, `auth.password_reset`, `auth.email_changed` | The person changed it, used a reset link, or changed their sign-in email. |
+| `team.invitation_sent` (`details.role`), `team.invitation_cancelled`, `team.invitation_accepted` | Invitations, including a new link sent again. |
+| `team.role_changed` (`details.previousRole`, `details.newRole`), `team.member_removed`, `team.ownership_transferred` | Team changes. |
+| `business.updated` (`details.fields`: the names, not the values), `business.widget_key_rotated`, `widget.settings_changed`, `ai.settings_changed` | Settings. What changed in the AI settings and rules is in the configuration history. |
+
+The event is written inside the transaction of the action, with `services/auditLogService.js` (`recordAuditEvent`): both exist or neither does. It holds ids and small facts only, never a name, an email, a key or a link. The table is append-only (an `UPDATE` is refused) and rows older than 2 years are deleted by the maintenance sweep, with the data request log. IP addresses are not stored. Data requests (exports, deletions, retention) have their own log, shown on the Data and privacy page.
+
+## Online shop orders (#218)
+
+A business connects its Shopify store with an Admin API access token (scope `read_orders`):
+`PUT /api/business/integrations/ecommerce` with `{ shopDomain, token }` (owners and admins; `GET` shows the state,
+`DELETE` disconnects). The token is checked against the shop, then stored encrypted (AES-256-GCM, key
+`INTEGRATION_ENCRYPTION_KEY`) and never returned. Without the key the feature is off.
+
+`GET /api/conversations/:id/orders` returns the latest orders of the conversation's customer, only when the chat was
+verified by the website (#217): the signed customer id must be the Shopify customer id. The same orders (no address,
+email or phone) are given to the autopilot as data (prompt `autopilotReply.v4`). Other shop platforms are one more
+adapter behind `src/integrations/ecommerce/ecommerceProvider.js`.

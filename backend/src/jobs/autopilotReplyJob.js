@@ -26,16 +26,20 @@ import {
 } from '../services/conversationStateMachine.js'
 import { autopilotReplyJsonSchema, UNSPECIFIC_INTENTS } from '../autopilot/replySchema.js'
 import { AI_ERROR_CODES, AiProviderError } from '../ai/aiProviderError.js'
+import { readOrdersForAi } from '../services/ecommerceService.js'
 import { AUTOPILOT_REPLY_PROMPT_VERSION, buildReplyPromptMessages } from '../autopilot/buildReplyPrompt.js'
 import {
   decideAfterGeneration,
   decideAfterReview,
   decideBeforeGeneration,
   ESCALATION_REASONS,
-  HOLDING_MESSAGE,
+  findGroundedSources,
+  holdingMessageFor,
   platformEscalation,
   SWITCH_TO_HUMAN_ACTION,
 } from '../autopilot/escalationPolicy.js'
+import { readLanguageCode } from '../utils/languageCodes.js'
+import { insertConversationEvent } from '../repositories/conversationEventsRepository.js'
 import { logger as applicationLogger } from '../observability/logger.js'
 
 // The autopilot_reply queue (#44): writes, checks and sends one AI reply to a customer message, or hands the
@@ -188,9 +192,12 @@ export function createAutopilotReplyQueue({
       return { escalation: earlyEscalation }
     }
 
-    const articles = await retrieveKnowledge({ businessId, customerText })
+    const conversationRow = await findConversationForBusiness(pool, { businessId, conversationId })
+    const articles = await retrieveKnowledge({ businessId, customerText, language: conversationRow?.language ?? null })
     const retrievedArticleIds = articles.map((article) => article.id)
     const businessRow = await findBusinessById(pool, businessId)
+    // Only a customer the website verified (#217) has orders here; everyone else gets an empty list.
+    const customerOrders = await readOrdersForAi({ businessId, conversationId })
 
     let generation
     try {
@@ -201,6 +208,7 @@ export function createAutopilotReplyQueue({
           configSnapshot: configVersion.snapshot,
           articles,
           messageRows,
+          customerOrders,
           promptVersion: AUTOPILOT_REPLY_PROMPT_VERSION,
         }),
         jsonSchema: autopilotReplyJsonSchema,
@@ -232,7 +240,7 @@ export function createAutopilotReplyQueue({
     }
 
     const output = generation.parsedOutput
-    const signals = { category: output.intent, sentiment: output.sentiment }
+    const signals = { category: output.intent, sentiment: output.sentiment, language: readLanguageCode(output.language) }
     const enabledRuleIds = configVersion.snapshot.rules.filter((rule) => rule.isEnabled).map((rule) => rule.id)
     const signalEscalation = decideAfterGeneration({ output, retrievedArticleIds, enabledRuleIds, escalationRules })
     if (signalEscalation) {
@@ -257,7 +265,7 @@ export function createAutopilotReplyQueue({
         citedArticleIds: output.citedArticleIds,
         // Contact details written in the knowledge articles may be repeated to the customer.
         allowedContactTexts: articles.map((article) => article.body),
-        quotableTexts: articles.flatMap((article) => [article.title, article.body]),
+        quotableTexts: [...articles.flatMap((article) => [article.title, article.body]), ...(customerOrders.length > 0 ? [JSON.stringify(customerOrders)] : [])],
       },
     })
 
@@ -273,11 +281,12 @@ export function createAutopilotReplyQueue({
     if (now() - startedAt > replyBudgetMilliseconds) {
       return { escalation: platformEscalation('too_slow', ESCALATION_REASONS.tooSlow), signals }
     }
-    return { body: reviewDecision.send, aiRunId: generation.aiRunId ?? null, signals }
+    const { ruleIds } = findGroundedSources({ output, retrievedArticleIds, enabledRuleIds })
+    return { body: reviewDecision.send, aiRunId: generation.aiRunId ?? null, signals, ruleIds }
   }
 
   // Step 6, send: under the row lock, only if the job's message is still the one to answer (I-A2).
-  async function sendReply({ businessId, conversationId, customerMessageId }, { body, aiRunId, signals }) {
+  async function sendReply({ businessId, conversationId, customerMessageId }, { body, aiRunId, signals, ruleIds = [] }) {
     const events = await runInTransaction(async (client) => {
       const lockedConversationRow = await lockConversationForBusiness(client, { businessId, conversationId })
       if (!(await isStillToAnswerUnderLock(client, { businessId, conversationId, customerMessageId, lockedConversationRow }))) {
@@ -292,6 +301,16 @@ export function createAutopilotReplyQueue({
         body,
         aiRunId,
       })
+      // Which business rules the reply followed, for the analytics (#215).
+      if (ruleIds.length > 0) {
+        await insertConversationEvent(client, {
+          businessId,
+          conversationId,
+          eventType: 'rule_used',
+          actorType: 'ai',
+          details: { ruleIds },
+        })
+      }
       return result.events
     })
     if (events.length > 0) {
@@ -312,13 +331,15 @@ export function createAutopilotReplyQueue({
       const targetState = escalation.action === SWITCH_TO_HUMAN_ACTION
         ? { mode: HUMAN_MODE }
         : { mode: HUMAN_MODE, status: ESCALATED_STATUS }
-      await applyConversationTransition(client, {
+      const { notices } = await applyConversationTransition(client, {
         businessId,
         lockedConversationRow,
         target: targetState,
         actor: { type: 'ai' },
         reason: 'ai_handoff',
         escalationReason: escalation.reason,
+        escalationCode: escalation.code,
+        escalationKeyword: escalation.keyword ?? null,
       })
       // Written directly: the conversation is in human mode now, so the AI sender policy would refuse it.
       // The text is fixed platform text, so it needs no review.
@@ -327,7 +348,7 @@ export function createAutopilotReplyQueue({
         conversationId,
         senderType: 'ai',
         senderId: null,
-        body: HOLDING_MESSAGE,
+        body: holdingMessageFor(signals?.language ?? lockedConversationRow.language),
       })
       await touchConversationLastMessageAt(client, { businessId, conversationId })
       await enqueueHandoffSummary(client, { businessId, conversationId, customerMessageId })
@@ -335,6 +356,7 @@ export function createAutopilotReplyQueue({
       return [
         { type: 'message.created', businessId, conversationId, message: holdingMessageRow },
         { type: 'conversation.updated', businessId, conversation },
+        ...notices,
       ]
     })
     if (events.length > 0) {

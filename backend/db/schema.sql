@@ -20,6 +20,18 @@ SET client_min_messages = warning;
 SET row_security = off;
 
 --
+-- Name: btree_gin; Type: EXTENSION; Schema: -; Owner: -
+--
+
+CREATE EXTENSION IF NOT EXISTS btree_gin WITH SCHEMA public;
+
+--
+-- Name: EXTENSION btree_gin; Type: COMMENT; Schema: -; Owner: -
+--
+
+COMMENT ON EXTENSION btree_gin IS 'support for indexing common datatypes in GIN';
+
+--
 -- Name: pg_trgm; Type: EXTENSION; Schema: -; Owner: -
 --
 
@@ -75,6 +87,48 @@ BEGIN
     RAISE EXCEPTION 'message_draft_revisions text and identity are immutable';
   END IF;
   RETURN NEW;
+END;
+$$;
+
+--
+-- Name: knowledge_search_config(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.knowledge_search_config(language text) RETURNS regconfig
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE
+    AS $$
+    SELECT CASE language
+      WHEN 'ca' THEN 'catalan'::regconfig
+      WHEN 'da' THEN 'danish'::regconfig
+      WHEN 'de' THEN 'german'::regconfig
+      WHEN 'el' THEN 'greek'::regconfig
+      WHEN 'en' THEN 'english'::regconfig
+      WHEN 'es' THEN 'spanish'::regconfig
+      WHEN 'fi' THEN 'finnish'::regconfig
+      WHEN 'fr' THEN 'french'::regconfig
+      WHEN 'hu' THEN 'hungarian'::regconfig
+      WHEN 'id' THEN 'indonesian'::regconfig
+      WHEN 'it' THEN 'italian'::regconfig
+      WHEN 'nl' THEN 'dutch'::regconfig
+      WHEN 'no' THEN 'norwegian'::regconfig
+      WHEN 'pt' THEN 'portuguese'::regconfig
+      WHEN 'ro' THEN 'romanian'::regconfig
+      WHEN 'ru' THEN 'russian'::regconfig
+      WHEN 'sv' THEN 'swedish'::regconfig
+      WHEN 'tr' THEN 'turkish'::regconfig
+      ELSE 'simple'::regconfig
+    END
+  $$;
+
+--
+-- Name: reject_audit_log_update(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.reject_audit_log_update() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  RAISE EXCEPTION 'audit_log rows are append-only';
 END;
 $$;
 
@@ -160,6 +214,41 @@ CREATE TABLE public.ai_runs (
 );
 
 --
+-- Name: audit_log; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.audit_log (
+    id bigint NOT NULL,
+    business_id uuid NOT NULL,
+    actor_user_id uuid,
+    action text NOT NULL,
+    target_type text,
+    target_id uuid,
+    details jsonb DEFAULT '{}'::jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT audit_log_action_check CHECK ((action ~ '^[a-z_]+\.[a-z_]+$'::text)),
+    CONSTRAINT audit_log_details_check CHECK ((jsonb_typeof(details) = 'object'::text)),
+    CONSTRAINT audit_log_target_type_check CHECK ((target_type = ANY (ARRAY['user'::text, 'invitation'::text, 'business'::text, 'widget'::text, 'ai_settings'::text])))
+);
+
+--
+-- Name: audit_log_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.audit_log_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: audit_log_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.audit_log_id_seq OWNED BY public.audit_log.id;
+
+--
 -- Name: business_ai_settings; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -199,6 +288,33 @@ CREATE TABLE public.business_config_versions (
 );
 
 --
+-- Name: business_identity_secrets; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.business_identity_secrets (
+    business_id uuid NOT NULL,
+    secret text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    rotated_at timestamp with time zone,
+    CONSTRAINT business_identity_secrets_secret_check CHECK (((char_length(secret) >= 32) AND (char_length(secret) <= 128)))
+);
+
+--
+-- Name: business_integrations; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.business_integrations (
+    business_id uuid NOT NULL,
+    provider text NOT NULL,
+    shop_domain text NOT NULL,
+    encrypted_token text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT business_integrations_provider_check CHECK ((provider = 'shopify'::text)),
+    CONSTRAINT business_integrations_shop_domain_check CHECK (((char_length(shop_domain) >= 4) AND (char_length(shop_domain) <= 255)))
+);
+
+--
 -- Name: business_rules; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -232,9 +348,11 @@ CREATE TABLE public.businesses (
     deletion_requested_at timestamp with time zone,
     deletion_due_at timestamp with time zone,
     conversation_retention_months integer DEFAULT 24 NOT NULL,
+    privacy_notice_url text,
     CONSTRAINT businesses_conversation_retention_months_check CHECK (((conversation_retention_months >= 1) AND (conversation_retention_months <= 120))),
     CONSTRAINT businesses_deletion_pair CHECK (((deletion_requested_at IS NULL) = (deletion_due_at IS NULL))),
-    CONSTRAINT businesses_previous_widget_key_pair CHECK (((previous_widget_key IS NULL) = (previous_widget_key_expires_at IS NULL)))
+    CONSTRAINT businesses_previous_widget_key_pair CHECK (((previous_widget_key IS NULL) = (previous_widget_key_expires_at IS NULL))),
+    CONSTRAINT businesses_privacy_notice_url_check CHECK (((privacy_notice_url ~~ 'https://%'::text) AND (length(privacy_notice_url) <= 500)))
 );
 
 --
@@ -267,7 +385,7 @@ CREATE TABLE public.conversation_events (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT conversation_events_actor_type_check CHECK ((actor_type = ANY (ARRAY['agent'::text, 'ai'::text, 'system'::text, 'customer'::text]))),
     CONSTRAINT conversation_events_details_check CHECK ((jsonb_typeof(details) = 'object'::text)),
-    CONSTRAINT conversation_events_event_type_check CHECK ((event_type = ANY (ARRAY['mode_changed'::text, 'status_changed'::text, 'assigned'::text, 'escalated'::text, 'draft_sent'::text, 'review_bypassed'::text])))
+    CONSTRAINT conversation_events_event_type_check CHECK ((event_type = ANY (ARRAY['mode_changed'::text, 'status_changed'::text, 'assigned'::text, 'escalated'::text, 'draft_sent'::text, 'review_bypassed'::text, 'csat_rated'::text, 'rule_used'::text])))
 );
 
 --
@@ -296,6 +414,19 @@ CREATE TABLE public.conversation_labels (
     label_id uuid NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     business_id uuid NOT NULL
+);
+
+--
+-- Name: conversation_reads; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conversation_reads (
+    business_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    conversation_id uuid NOT NULL,
+    last_read_sequence integer NOT NULL,
+    read_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT conversation_reads_last_read_sequence_check CHECK ((last_read_sequence >= 0))
 );
 
 --
@@ -332,10 +463,16 @@ CREATE TABLE public.conversations (
     last_message_sequence integer DEFAULT 0 NOT NULL,
     handoff_summary text,
     handoff_summary_at timestamp with time zone,
+    csat_comment text,
+    csat_rated_at timestamp with time zone,
+    is_customer_verified boolean DEFAULT false NOT NULL,
+    language text,
     CONSTRAINT conversations_channel_check CHECK ((channel = 'web_widget'::text)),
+    CONSTRAINT conversations_csat_comment_check CHECK ((char_length(csat_comment) <= 1000)),
     CONSTRAINT conversations_csat_score_check CHECK (((csat_score >= 1) AND (csat_score <= 5))),
     CONSTRAINT conversations_escalation_reason_check CHECK ((char_length(escalation_reason) <= 500)),
     CONSTRAINT conversations_handoff_summary_check CHECK ((char_length(handoff_summary) <= 1000)),
+    CONSTRAINT conversations_language_check CHECK ((language ~ '^[a-z]{2}$'::text)),
     CONSTRAINT conversations_mode_check CHECK ((mode = ANY (ARRAY['ai'::text, 'human'::text]))),
     CONSTRAINT conversations_origin_detection_status_check CHECK ((origin_detection_status = ANY (ARRAY['not_attempted'::text, 'detected'::text, 'unavailable'::text, 'private_address'::text]))),
     CONSTRAINT conversations_sentiment_check CHECK ((sentiment = ANY (ARRAY['positive'::text, 'neutral'::text, 'negative'::text]))),
@@ -491,10 +628,10 @@ CREATE TABLE public.knowledge_articles (
     title text NOT NULL,
     body text NOT NULL,
     tags text[] DEFAULT '{}'::text[] NOT NULL,
-    search_vector tsvector GENERATED ALWAYS AS ((setweight(to_tsvector('english'::regconfig, COALESCE(title, ''::text)), 'A'::"char") || setweight(to_tsvector('english'::regconfig, COALESCE(body, ''::text)), 'B'::"char"))) STORED,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     language text DEFAULT 'en'::text NOT NULL,
+    search_vector tsvector GENERATED ALWAYS AS ((setweight(to_tsvector(public.knowledge_search_config(language), COALESCE(title, ''::text)), 'A'::"char") || setweight(to_tsvector(public.knowledge_search_config(language), COALESCE(body, ''::text)), 'B'::"char"))) STORED,
     CONSTRAINT knowledge_articles_language_check CHECK ((language ~ '^[a-z]{2}$'::text))
 );
 
@@ -737,6 +874,12 @@ CREATE TABLE public.users (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     deactivated_at timestamp with time zone,
     email_verified_at timestamp with time zone,
+    notify_new_conversations boolean DEFAULT true NOT NULL,
+    notify_needs_person boolean DEFAULT true NOT NULL,
+    notify_assignments boolean DEFAULT true NOT NULL,
+    unread_since timestamp with time zone DEFAULT now() NOT NULL,
+    notify_by_email boolean,
+    escalation_email_sent_at timestamp with time zone,
     CONSTRAINT users_role_check CHECK ((role = ANY (ARRAY['owner'::text, 'admin'::text, 'agent'::text])))
 );
 
@@ -755,11 +898,50 @@ CREATE TABLE public.widget_sessions (
     visitor_name text,
     visitor_email text,
     visitor_country_code text,
+    external_user_id text,
+    is_identity_verified boolean DEFAULT false NOT NULL,
+    visitor_language text,
     CONSTRAINT widget_sessions_check CHECK ((expires_at > created_at)),
     CONSTRAINT widget_sessions_customer_with_conversation_check CHECK (((customer_id IS NULL) = (conversation_id IS NULL))),
+    CONSTRAINT widget_sessions_external_user_id_check CHECK (((char_length(external_user_id) >= 1) AND (char_length(external_user_id) <= 200))),
     CONSTRAINT widget_sessions_token_hash_check CHECK ((token_hash ~ '^[0-9a-f]{64}$'::text)),
-    CONSTRAINT widget_sessions_visitor_country_code_check CHECK ((visitor_country_code ~ '^[A-Z]{2}$'::text))
+    CONSTRAINT widget_sessions_verified_has_id_check CHECK (((NOT is_identity_verified) OR (external_user_id IS NOT NULL))),
+    CONSTRAINT widget_sessions_visitor_country_code_check CHECK ((visitor_country_code ~ '^[A-Z]{2}$'::text)),
+    CONSTRAINT widget_sessions_visitor_language_check CHECK ((visitor_language ~ '^[a-z]{2}$'::text))
 );
+
+--
+-- Name: widget_settings; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.widget_settings (
+    business_id uuid NOT NULL,
+    brand_color text,
+    "position" text DEFAULT 'right'::text NOT NULL,
+    greeting text,
+    launcher_text text,
+    reply_time_text text,
+    require_name boolean DEFAULT false NOT NULL,
+    require_email boolean DEFAULT false NOT NULL,
+    offline_message text,
+    timezone text DEFAULT 'UTC'::text NOT NULL,
+    business_hours jsonb,
+    show_online_status boolean DEFAULT true NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT widget_settings_brand_color_check CHECK ((brand_color ~ '^#[0-9a-f]{6}$'::text)),
+    CONSTRAINT widget_settings_greeting_check CHECK (((char_length(greeting) >= 1) AND (char_length(greeting) <= 300))),
+    CONSTRAINT widget_settings_launcher_text_check CHECK (((char_length(launcher_text) >= 1) AND (char_length(launcher_text) <= 40))),
+    CONSTRAINT widget_settings_offline_message_check CHECK (((char_length(offline_message) >= 1) AND (char_length(offline_message) <= 500))),
+    CONSTRAINT widget_settings_position_check CHECK (("position" = ANY (ARRAY['left'::text, 'right'::text]))),
+    CONSTRAINT widget_settings_reply_time_text_check CHECK (((char_length(reply_time_text) >= 1) AND (char_length(reply_time_text) <= 80))),
+    CONSTRAINT widget_settings_timezone_check CHECK (((char_length(timezone) >= 1) AND (char_length(timezone) <= 64)))
+);
+
+--
+-- Name: audit_log id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.audit_log ALTER COLUMN id SET DEFAULT nextval('public.audit_log_id_seq'::regclass);
 
 --
 -- Name: conversation_events id; Type: DEFAULT; Schema: public; Owner: -
@@ -800,6 +982,13 @@ ALTER TABLE ONLY public.ai_runs
     ADD CONSTRAINT ai_runs_pkey PRIMARY KEY (id);
 
 --
+-- Name: audit_log audit_log_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.audit_log
+    ADD CONSTRAINT audit_log_pkey PRIMARY KEY (id);
+
+--
 -- Name: business_ai_settings business_ai_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -826,6 +1015,20 @@ ALTER TABLE ONLY public.business_config_versions
 
 ALTER TABLE ONLY public.business_config_versions
     ADD CONSTRAINT business_config_versions_pkey PRIMARY KEY (id);
+
+--
+-- Name: business_identity_secrets business_identity_secrets_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.business_identity_secrets
+    ADD CONSTRAINT business_identity_secrets_pkey PRIMARY KEY (business_id);
+
+--
+-- Name: business_integrations business_integrations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.business_integrations
+    ADD CONSTRAINT business_integrations_pkey PRIMARY KEY (business_id, provider);
 
 --
 -- Name: business_rules business_rules_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -882,6 +1085,13 @@ ALTER TABLE ONLY public.conversation_events
 
 ALTER TABLE ONLY public.conversation_labels
     ADD CONSTRAINT conversation_labels_pkey PRIMARY KEY (conversation_id, label_id);
+
+--
+-- Name: conversation_reads conversation_reads_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conversation_reads
+    ADD CONSTRAINT conversation_reads_pkey PRIMARY KEY (user_id, conversation_id);
 
 --
 -- Name: conversations conversations_business_id_id_key; Type: CONSTRAINT; Schema: public; Owner: -
@@ -1178,6 +1388,13 @@ ALTER TABLE ONLY public.widget_sessions
     ADD CONSTRAINT widget_sessions_token_hash_key UNIQUE (token_hash);
 
 --
+-- Name: widget_settings widget_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.widget_settings
+    ADD CONSTRAINT widget_settings_pkey PRIMARY KEY (business_id);
+
+--
 -- Name: ai_runs_business_created_at_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1200,6 +1417,24 @@ CREATE INDEX ai_runs_created_at_idx ON public.ai_runs USING btree (created_at);
 --
 
 CREATE INDEX ai_runs_unpurged_created_at_idx ON public.ai_runs USING btree (created_at) WHERE (payloads_purged_at IS NULL);
+
+--
+-- Name: audit_log_business_action_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX audit_log_business_action_idx ON public.audit_log USING btree (business_id, action, id DESC);
+
+--
+-- Name: audit_log_business_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX audit_log_business_idx ON public.audit_log USING btree (business_id, id DESC);
+
+--
+-- Name: audit_log_created_at_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX audit_log_created_at_idx ON public.audit_log USING btree (created_at);
 
 --
 -- Name: business_rules_business_id_idx; Type: INDEX; Schema: public; Owner: -
@@ -1238,10 +1473,22 @@ CREATE INDEX conversation_events_type_idx ON public.conversation_events USING bt
 CREATE INDEX conversation_labels_business_label_idx ON public.conversation_labels USING btree (business_id, label_id);
 
 --
+-- Name: conversation_reads_conversation_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conversation_reads_conversation_idx ON public.conversation_reads USING btree (business_id, conversation_id);
+
+--
 -- Name: conversations_business_assigned_agent_idx; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX conversations_business_assigned_agent_idx ON public.conversations USING btree (business_id, assigned_agent_id);
+
+--
+-- Name: conversations_business_created_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conversations_business_created_idx ON public.conversations USING btree (business_id, created_at);
 
 --
 -- Name: conversations_business_last_message_idx; Type: INDEX; Schema: public; Owner: -
@@ -1254,6 +1501,12 @@ CREATE INDEX conversations_business_last_message_idx ON public.conversations USI
 --
 
 CREATE INDEX conversations_business_status_idx ON public.conversations USING btree (business_id, status);
+
+--
+-- Name: conversations_csat_rated_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conversations_csat_rated_idx ON public.conversations USING btree (business_id, csat_rated_at) WHERE (csat_rated_at IS NOT NULL);
 
 --
 -- Name: conversations_customer_id_idx; Type: INDEX; Schema: public; Owner: -
@@ -1394,6 +1647,12 @@ CREATE UNIQUE INDEX messages_conversation_client_message_id_key ON public.messag
 CREATE INDEX messages_conversation_created_idx ON public.messages USING btree (conversation_id, created_at);
 
 --
+-- Name: messages_search_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX messages_search_idx ON public.messages USING gin (business_id, to_tsvector('simple'::regconfig, body));
+
+--
 -- Name: password_reset_tokens_open_user_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1458,6 +1717,12 @@ CREATE INDEX users_unverified_owner_idx ON public.users USING btree (created_at)
 --
 
 CREATE INDEX widget_sessions_expires_at_idx ON public.widget_sessions USING btree (expires_at);
+
+--
+-- Name: audit_log audit_log_append_only; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER audit_log_append_only BEFORE UPDATE ON public.audit_log FOR EACH ROW EXECUTE FUNCTION public.reject_audit_log_update();
 
 --
 -- Name: business_config_versions business_config_versions_immutable; Type: TRIGGER; Schema: public; Owner: -
@@ -1532,6 +1797,20 @@ ALTER TABLE ONLY public.business_config_versions
     ADD CONSTRAINT business_config_versions_business_id_fkey FOREIGN KEY (business_id) REFERENCES public.businesses(id) ON DELETE CASCADE;
 
 --
+-- Name: business_identity_secrets business_identity_secrets_business_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.business_identity_secrets
+    ADD CONSTRAINT business_identity_secrets_business_id_fkey FOREIGN KEY (business_id) REFERENCES public.businesses(id) ON DELETE CASCADE;
+
+--
+-- Name: business_integrations business_integrations_business_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.business_integrations
+    ADD CONSTRAINT business_integrations_business_id_fkey FOREIGN KEY (business_id) REFERENCES public.businesses(id) ON DELETE CASCADE;
+
+--
 -- Name: business_rules business_rules_business_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1586,6 +1865,20 @@ ALTER TABLE ONLY public.conversation_labels
 
 ALTER TABLE ONLY public.conversation_labels
     ADD CONSTRAINT conversation_labels_business_label_fkey FOREIGN KEY (business_id, label_id) REFERENCES public.labels(business_id, id) ON DELETE CASCADE;
+
+--
+-- Name: conversation_reads conversation_reads_business_conversation_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conversation_reads
+    ADD CONSTRAINT conversation_reads_business_conversation_fkey FOREIGN KEY (business_id, conversation_id) REFERENCES public.conversations(business_id, id) ON DELETE CASCADE;
+
+--
+-- Name: conversation_reads conversation_reads_business_user_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conversation_reads
+    ADD CONSTRAINT conversation_reads_business_user_fkey FOREIGN KEY (business_id, user_id) REFERENCES public.users(business_id, id) ON DELETE CASCADE;
 
 --
 -- Name: conversations conversations_business_assigned_agent_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -1868,6 +2161,13 @@ ALTER TABLE ONLY public.widget_sessions
     ADD CONSTRAINT widget_sessions_business_id_fkey FOREIGN KEY (business_id) REFERENCES public.businesses(id) ON DELETE CASCADE;
 
 --
+-- Name: widget_settings widget_settings_business_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.widget_settings
+    ADD CONSTRAINT widget_settings_business_id_fkey FOREIGN KEY (business_id) REFERENCES public.businesses(id) ON DELETE CASCADE;
+
+--
 -- Name: SCHEMA public; Type: ACL; Schema: -; Owner: -
 --
 
@@ -1881,6 +2181,18 @@ GRANT USAGE ON SCHEMA public TO zenvyro_app;
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.ai_runs TO zenvyro_app;
 
 --
+-- Name: TABLE audit_log; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.audit_log TO zenvyro_app;
+
+--
+-- Name: SEQUENCE audit_log_id_seq; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,USAGE ON SEQUENCE public.audit_log_id_seq TO zenvyro_app;
+
+--
 -- Name: TABLE business_ai_settings; Type: ACL; Schema: public; Owner: -
 --
 
@@ -1892,6 +2204,18 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.business_ai_settings TO zenvyr
 
 GRANT SELECT ON TABLE public.business_config_versions TO zenvyro_mcp;
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.business_config_versions TO zenvyro_app;
+
+--
+-- Name: TABLE business_identity_secrets; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.business_identity_secrets TO zenvyro_app;
+
+--
+-- Name: TABLE business_integrations; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.business_integrations TO zenvyro_app;
 
 --
 -- Name: TABLE business_rules; Type: ACL; Schema: public; Owner: -
@@ -1929,6 +2253,12 @@ GRANT SELECT,USAGE ON SEQUENCE public.conversation_events_id_seq TO zenvyro_app;
 --
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.conversation_labels TO zenvyro_app;
+
+--
+-- Name: TABLE conversation_reads; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.conversation_reads TO zenvyro_app;
 
 --
 -- Name: TABLE conversations; Type: ACL; Schema: public; Owner: -
@@ -2073,6 +2403,12 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.users TO zenvyro_app;
 --
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.widget_sessions TO zenvyro_app;
+
+--
+-- Name: TABLE widget_settings; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.widget_settings TO zenvyro_app;
 
 --
 -- Name: DEFAULT PRIVILEGES FOR SEQUENCES; Type: DEFAULT ACL; Schema: public; Owner: -

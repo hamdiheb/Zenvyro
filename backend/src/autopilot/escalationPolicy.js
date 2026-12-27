@@ -5,6 +5,7 @@
 //   code     a stable snake_case code, for tests and logs
 //   reason   one sentence for the team, always platform text and never written by the model (a customer could
 //            steer it, #155; the model's own words stay in ai_runs), stored as the conversation's escalation reason (at most 500 characters)
+//   keyword  the business's keyword of a keyword rule (#215), otherwise null
 //   action   'escalate_conversation' (mode human, status escalated) or 'switch_to_human' (mode human only),
 //            from the business's escalation rules. The platform's own reasons always escalate.
 
@@ -15,6 +16,28 @@ export const SWITCH_TO_HUMAN_ACTION = 'switch_to_human'
 // repeats the content the AI was not allowed to send.
 export const HOLDING_MESSAGE =
   "Thanks for your message. I'm passing this to a member of our team, who will reply here as soon as possible."
+
+// The same text in the languages customers write in most (#219), by two-letter code. Any other language gets the
+// English text. Fixed platform text: it needs no review, and none of it is written by a model.
+const HOLDING_MESSAGES = Object.freeze({
+  'en': HOLDING_MESSAGE,
+  'es': 'Gracias por tu mensaje. Se lo paso a una persona de nuestro equipo, que te responderá aquí lo antes posible.',
+  'ca': 'Gràcies pel teu missatge. Ho passo a una persona del nostre equip, que et respondrà aquí tan aviat com pugui.',
+  'fr': "Merci pour votre message. Je le transmets à un membre de notre équipe, qui vous répondra ici dès que possible.",
+  'de': 'Danke für Ihre Nachricht. Ich gebe sie an ein Teammitglied weiter, das Ihnen hier so schnell wie möglich antwortet.',
+  'it': 'Grazie per il tuo messaggio. Lo passo a un membro del nostro team, che ti risponderà qui il prima possibile.',
+  'pt': 'Obrigado pela sua mensagem. Vou passá-la a um membro da nossa equipa, que lhe responderá aqui o mais depressa possível.',
+})
+
+// The hand-over text in the customer's language, English when it is not known or not one of the above.
+export function holdingMessageFor(language) {
+  return HOLDING_MESSAGES[language] ?? HOLDING_MESSAGE
+}
+
+// Whether a message body is one of the hand-over texts, in any language.
+export function isHoldingMessageText(body) {
+  return Object.values(HOLDING_MESSAGES).includes(body)
+}
 
 // Intents the AI never handles alone: the customer asked for a person.
 const ALWAYS_HUMAN_INTENT_REASONS = {
@@ -49,8 +72,8 @@ export const ESCALATION_REASONS = Object.freeze({
   quotaExceeded: 'The AI usage limit was reached, so a person must reply.',
 })
 
-function decision(code, reason, action = ESCALATE_ACTION) {
-  return { code, reason: reason.slice(0, REASON_MAXIMUM_LENGTH), action }
+function decision(code, reason, action = ESCALATE_ACTION, keyword = null) {
+  return { code, reason: reason.slice(0, REASON_MAXIMUM_LENGTH), action, ...(keyword ? { keyword } : {}) }
 }
 
 function normalizeText(text) {
@@ -65,7 +88,7 @@ export function matchKeywordRule({ customerText, escalationRules }) {
     if (rule.condition !== 'keyword') continue
     const keyword = normalizeText(rule.value)
     if (keyword && normalizedText.includes(keyword)) {
-      return decision('keyword_rule', `Escalation rule: the customer wrote "${rule.value}".`, rule.action)
+      return decision('keyword_rule', `Escalation rule: the customer wrote "${rule.value}".`, rule.action, rule.value)
     }
   }
   return null

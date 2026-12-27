@@ -51,3 +51,24 @@
     opacity: 0;
   }
 }
+
+/* With words (#208): a pill, the words on the side of the screen's centre. */
+.withText {
+  width: auto;
+  max-width: 280px;
+  gap: var(--space-2);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-pill);
+}
+
+.textAfter {
+  flex-direction: row-reverse;
+}
+
+.text {
+  overflow: hidden;
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

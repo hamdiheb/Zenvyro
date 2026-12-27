@@ -15,6 +15,13 @@
   bottom: 16px;
 }
 
+/* The business chose the left side (#208). */
+.onLeft .windowSlot,
+.onLeft .launcherSlot {
+  right: auto;
+  left: 16px;
+}
+
 /* 16px margin + 56px launcher + 12px gap. */
 .windowSlot {
   bottom: 84px;

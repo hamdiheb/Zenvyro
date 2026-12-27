@@ -7,6 +7,7 @@ import { AUTOPILOT_REPLY_QUEUE_NAME } from '../services/conversationStateMachine
 import { createDraftReviewQueue } from './draftReviewJob.js'
 import { createAutopilotReplyQueue } from './autopilotReplyJob.js'
 import { EMAIL_DELIVERY_QUEUE_NAME, createEmailDeliveryQueue } from '../email/emailDeliveryJob.js'
+import { ESCALATION_EMAIL_QUEUE_NAME, createEscalationEmailQueue } from './escalationEmailJob.js'
 import { HANDOFF_SUMMARY_QUEUE_NAME, createHandoffSummaryQueue } from './handoffSummaryJob.js'
 import { MAINTENANCE_QUEUE_NAME, createMaintenanceQueue } from './maintenanceJob.js'
 import { WORKSPACE_DELETION_QUEUE_NAME, createWorkspaceDeletionQueue } from './workspaceDeletionJob.js'
@@ -36,6 +37,7 @@ export function createJobHandlers({ realtimePublisher }) {
       getActiveConfig: getActiveConfigForBusiness,
       realtimePublisher,
     }),
+    [ESCALATION_EMAIL_QUEUE_NAME]: createEscalationEmailQueue(),
     [EMAIL_DELIVERY_QUEUE_NAME]: createEmailDeliveryQueue(),
     [WORKSPACE_DELETION_QUEUE_NAME]: createWorkspaceDeletionQueue(),
     [MAINTENANCE_QUEUE_NAME]: createMaintenanceQueue({ realtimePublisher }),

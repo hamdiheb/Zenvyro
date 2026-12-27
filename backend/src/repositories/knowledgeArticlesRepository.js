@@ -1,7 +1,11 @@
+import { buildLanguageAwareSearchSql } from '../utils/textSearchConfig.js'
+
 // SQL for knowledge_articles (#40). Every query filters by business_id.
-// Search uses the stored tsvector (GIN index). websearch_to_tsquery accepts any user text without errors.
+// Search uses the stored tsvector (GIN index). websearch_to_tsquery accepts any user text without errors. The stored
+// vector follows each article's language (#219), so the query is read with the configuration of that language.
 const ARTICLE_COLUMNS = `id, title, body, tags, language, created_at, updated_at`
 const ARTICLE_SUMMARY_PREVIEW_LENGTH = 200
+const SEARCH_SQL = buildLanguageAwareSearchSql({ queryReference: '$2' })
 
 // Without searchText: newest edits first. With it: best match first, only matching articles.
 export async function findArticleSummariesForBusiness(databaseExecutor, { businessId, searchText, limit }) {
@@ -11,8 +15,8 @@ export async function findArticleSummariesForBusiness(databaseExecutor, { busine
     const result = await databaseExecutor.query(
       `SELECT ${summaryColumns}
        FROM knowledge_articles
-       WHERE business_id = $1 AND search_vector @@ websearch_to_tsquery('english', $2)
-       ORDER BY ts_rank(search_vector, websearch_to_tsquery('english', $2)) DESC, updated_at DESC, id
+       WHERE business_id = $1 AND ${SEARCH_SQL.matchSql}
+       ORDER BY ${SEARCH_SQL.rankSql} DESC, updated_at DESC, id
        LIMIT $3`,
       [businessId, searchText, limit],
     )
@@ -80,14 +84,16 @@ export async function deleteArticle(databaseExecutor, { businessId, articleId })
 
 // Retrieval for the autopilot (#44): the best matching articles of this business for a websearch query, with
 // their full body. The caller builds the query (see src/autopilot/knowledgeRetrieval.js).
-export async function findArticlesForRetrieval(databaseExecutor, { businessId, searchQuery, limit }) {
+// language: the customer's language, when known. An article in it ranks higher (half as much again), it is not the
+// only one that can be found.
+export async function findArticlesForRetrieval(databaseExecutor, { businessId, searchQuery, limit, language = null }) {
   const result = await databaseExecutor.query(
     `SELECT id, title, body, language
      FROM knowledge_articles
-     WHERE business_id = $1 AND search_vector @@ websearch_to_tsquery('english', $2)
-     ORDER BY ts_rank(search_vector, websearch_to_tsquery('english', $2)) DESC, updated_at DESC, id
+     WHERE business_id = $1 AND ${SEARCH_SQL.matchSql}
+     ORDER BY ${SEARCH_SQL.rankSql} * (CASE WHEN language = $4::text THEN 1.5 ELSE 1 END) DESC, updated_at DESC, id
      LIMIT $3`,
-    [businessId, searchQuery, limit],
+    [businessId, searchQuery, limit, language],
   )
   return result.rows
 }

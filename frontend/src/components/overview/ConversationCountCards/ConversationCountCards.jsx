@@ -3,8 +3,8 @@ import { Card } from '../../ui/Card'
 import styles from './ConversationCountCards.module.css'
 
 // cards: [{ key, label, to, count: number | null }]. A null count (request failed) shows "-".
-// Each card links to the inbox filtered the same way. No "change since yesterday": that needs the analytics endpoint.
-export function ConversationCountCards({ cards }) {
+// Each card links to the inbox filtered the same way. rating: the average customer rating (#216), shown once there is one. No "change since yesterday": that needs the analytics endpoint.
+export function ConversationCountCards({ cards, rating = null }) {
   return (
     <ul className={styles.grid}>
       {cards.map((card) => (
@@ -17,6 +17,19 @@ export function ConversationCountCards({ cards }) {
           </Link>
         </li>
       ))}
+      {rating?.ratingCount > 0 && (
+        <li>
+          <Card>
+            <p className={styles.label}>Customer rating, last {rating.days} days</p>
+            <p className={styles.value}>
+              {rating.averageScore}{' '}
+              <span className={styles.scale}>
+                of 5, {rating.ratingCount === 1 ? '1 rating' : `${rating.ratingCount} ratings`}
+              </span>
+            </p>
+          </Card>
+        </li>
+      )}
     </ul>
   )
 }

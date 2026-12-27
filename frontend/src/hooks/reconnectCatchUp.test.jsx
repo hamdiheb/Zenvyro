@@ -155,7 +155,7 @@ describe('the open conversation', () => {
 describe('the inbox list', () => {
   async function renderList({ view = 'all', status = '', page }) {
     listConversations.mockResolvedValue(page)
-    const rendered = renderHook(() => useConversationList(view, status, 'me'))
+    const rendered = renderHook(() => useConversationList({ view, status }, 'me'))
     await waitFor(() => expect(rendered.result.current.isLoading).toBe(false))
     return rendered
   }

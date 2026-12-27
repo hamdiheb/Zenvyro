@@ -47,6 +47,19 @@
   font-size: var(--font-size-small);
 }
 
+.actionButton {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-primary-text);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-semibold);
+}
+
+.actionButton:hover {
+  text-decoration: underline;
+}
+
 .dismissButton {
   display: flex;
   padding: 2px;
@@ -63,6 +76,6 @@
 @keyframes slideIn {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(-8px);
   }
 }

@@ -1,0 +1,69 @@
+{
+  "time": {
+    "now": "ara",
+    "minutesAgo": "fa {{count}} min",
+    "hoursAgo": "fa {{count}} h",
+    "today": "Avui",
+    "yesterday": "Ahir",
+    "goodMorning": "Bon dia",
+    "goodAfternoon": "Bona tarda",
+    "goodEvening": "Bon vespre"
+  },
+  "ui": {
+    "reconnecting": "Reconnectant... Els missatges nous apareixeran quan tornis a tenir connexió."
+  },
+  "widget": {
+    "notSetUp": "Aquest xat no està ben configurat. Posa't en contacte amb el propietari del lloc web.",
+    "welcome": "Hola! Et donem la benvinguda a {{businessName}}. En què et podem ajudar avui?",
+    "chatWith": "Xat amb {{businessName}}",
+    "poweredBy": "Amb la tecnologia de <strong>Zenvyro</strong>",
+    "ratingThanks": "Gràcies per la teva valoració.",
+    "chatEnded": "El teu xat anterior ha acabat. Comença'n un de nou a sota.",
+    "sessionEnded": "La teva sessió de xat ha acabat. Comença un xat nou.",
+    "header": {
+      "chatTab": "Xat",
+      "minimize": "Minimitza el xat",
+      "offline": "Ara mateix no som disponibles"
+    },
+    "preChat": {
+      "title": "Hola! 👋",
+      "descriptionRequired": "Explica a {{businessName}} qui ets perquè puguin contactar amb tu.",
+      "descriptionOptional": "Explica a {{businessName}} qui ets perquè puguin contactar amb tu. Els dos camps són opcionals.",
+      "name": "Nom",
+      "nameOptional": "Nom (opcional)",
+      "namePlaceholder": "El teu nom",
+      "email": "Correu electrònic",
+      "emailOptional": "Correu electrònic (opcional)",
+      "emailPlaceholder": "tu@exemple.com",
+      "enterName": "Escriu el teu nom.",
+      "enterEmail": "Escriu el teu correu electrònic.",
+      "validEmail": "Escriu un correu electrònic vàlid.",
+      "validEmailOrEmpty": "Escriu un correu electrònic vàlid o deixa'l buit.",
+      "aiDisclosure": "Les respostes poden estar escrites per una IA.",
+      "privacy": "Com fa servir {{businessName}} les teves dades: <policy>avís de privacitat</policy>.",
+      "start": "Comença el xat",
+      "skip": "Omet"
+    },
+    "composer": {
+      "placeholder": "Escriu el teu missatge…",
+      "label": "Missatge",
+      "send": "Envia el missatge"
+    },
+    "launcher": {
+      "open": "Obre el xat",
+      "openWithText": "Obre el xat: {{text}}",
+      "close": "Tanca el xat"
+    },
+    "messages": {
+      "typing": "{{businessName}} està escrivint",
+      "aiTag": "IA"
+    },
+    "rating": {
+      "question": "Com ha anat aquest xat?",
+      "oneStar": "1 estrella",
+      "stars": "{{count}} estrelles",
+      "comment": "Vols afegir alguna cosa? (opcional)",
+      "send": "Envia la valoració"
+    }
+  }
+}

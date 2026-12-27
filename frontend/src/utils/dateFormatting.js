@@ -1,3 +1,8 @@
+import { getIntlLocale, i18n } from '../i18n/index.js'
+
+// The one place that formats dates and times (#220). Numbers always run DD/MM/YYYY and 24 hours, in every language.
+// Only the names of days and months (and the words "today", "ago") follow the language of the app.
+const NUMERIC_LOCALE = 'en-GB'
 const MINUTE_MILLISECONDS = 60_000
 const HOUR_MILLISECONDS = 60 * MINUTE_MILLISECONDS
 const DAY_MILLISECONDS = 24 * HOUR_MILLISECONDS
@@ -5,18 +10,18 @@ const DAY_MILLISECONDS = 24 * HOUR_MILLISECONDS
 export function formatRelativeTime(timestamp, currentTime = Date.now()) {
   const elapsedMilliseconds = currentTime - new Date(timestamp).getTime()
   if (elapsedMilliseconds < MINUTE_MILLISECONDS) {
-    return 'now'
+    return i18n.t('time.now')
   }
   if (elapsedMilliseconds < HOUR_MILLISECONDS) {
-    return `${Math.floor(elapsedMilliseconds / MINUTE_MILLISECONDS)}m ago`
+    return i18n.t('time.minutesAgo', { count: Math.floor(elapsedMilliseconds / MINUTE_MILLISECONDS) })
   }
   if (elapsedMilliseconds < DAY_MILLISECONDS) {
-    return `${Math.floor(elapsedMilliseconds / HOUR_MILLISECONDS)}h ago`
+    return i18n.t('time.hoursAgo', { count: Math.floor(elapsedMilliseconds / HOUR_MILLISECONDS) })
   }
   if (elapsedMilliseconds < 7 * DAY_MILLISECONDS) {
-    return new Date(timestamp).toLocaleDateString('en', { weekday: 'short' })
+    return new Date(timestamp).toLocaleDateString(getIntlLocale(), { weekday: 'short' })
   }
-  return new Date(timestamp).toLocaleDateString('en', { month: 'short', day: 'numeric' })
+  return formatEuropeanDate(timestamp)
 }
 
 export function formatFullDateTime(timestamp) {
@@ -25,18 +30,18 @@ export function formatFullDateTime(timestamp) {
 
 // 24-hour time: "14:05".
 export function formatMessageTime(timestamp) {
-  return new Date(timestamp).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false })
+  return new Date(timestamp).toLocaleTimeString(NUMERIC_LOCALE, { hour: '2-digit', minute: '2-digit', hour12: false })
 }
 
 // European date: "15/03/2027".
 export function formatEuropeanDate(timestamp) {
-  return new Date(timestamp).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' })
+  return new Date(timestamp).toLocaleDateString(NUMERIC_LOCALE, { day: '2-digit', month: '2-digit', year: 'numeric' })
 }
 
 // European date and 24-hour time: "15/03/2027 14:05".
 export function formatEuropeanDateTime(timestamp) {
   const date = new Date(timestamp)
-  const dateText = date.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' })
+  const dateText = date.toLocaleDateString(NUMERIC_LOCALE, { day: '2-digit', month: '2-digit', year: 'numeric' })
   return `${dateText} ${formatMessageTime(timestamp)}`
 }
 
@@ -54,12 +59,12 @@ export function formatDayLabel(timestamp, currentTime = Date.now()) {
   messageDayStart.setHours(0, 0, 0, 0)
   const dayDifference = Math.round((todayStart - messageDayStart) / DAY_MILLISECONDS)
   if (dayDifference === 0) {
-    return 'Today'
+    return i18n.t('time.today')
   }
   if (dayDifference === 1) {
-    return 'Yesterday'
+    return i18n.t('time.yesterday')
   }
-  return messageDate.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
+  return messageDate.toLocaleDateString(getIntlLocale(), { weekday: 'long', day: 'numeric', month: 'long' })
 }
 
 export function readDayKey(timestamp) {
@@ -85,10 +90,10 @@ export function groupMessagesByDay(messages) {
 export function readGreeting(currentTime = new Date()) {
   const currentHour = currentTime.getHours()
   if (currentHour < 12) {
-    return 'Good morning'
+    return i18n.t('time.goodMorning')
   }
   if (currentHour < 18) {
-    return 'Good afternoon'
+    return i18n.t('time.goodAfternoon')
   }
-  return 'Good evening'
+  return i18n.t('time.goodEvening')
 }

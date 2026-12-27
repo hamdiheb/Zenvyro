@@ -15,7 +15,11 @@ import {
   DRAFT_REVIEW_COMPLETED_EVENT,
   DRAFT_REVIEW_FAILED_EVENT,
   CONVERSATION_AI_TYPING_EVENT,
+  CONVERSATION_READ_EVENT,
+  NOTIFICATION_EVENT,
+  VISITOR_CONVERSATION_STATE_EVENT,
 } from './realtimeEventNames.js'
+import { toVisitorConversationState } from '../services/conversationViews.js'
 import { toStaffMessage, toVisitorMessage } from '../services/messageViews.js'
 import { logger } from '../observability/logger.js'
 
@@ -30,6 +34,9 @@ import { logger } from '../observability/logger.js'
 //   { type: 'conversation.deleted', businessId, conversationId }            the customer was deleted (#193)
 //   { type: 'draft.review_completed', businessId, userId, draft }            draft is the draft view (#42)
 //   { type: 'draft.review_failed',    businessId, userId, draft }            sent to the author's user room
+//   { type: 'staff.notified', businessId, recipientUserId, actorUserId, notification }  to one person, or to all staff
+//                                                                           when recipientUserId is null (#224)
+//   { type: 'conversation.read', businessId, userId, conversationId }       to the person's own tabs (#224)
 //   { type: 'conversation.ai_typing', businessId, conversationId, isTyping } the autopilot is writing (#44)
 //   { type: 'widget_session.conversation_started', widgetSessionId, conversationId }  the visitor's first message
 //                                                                           created it: their sockets join it (#167)
@@ -79,11 +86,28 @@ function publishSocketEvent(socketServer, event) {
       socketServer
         .to(buildBusinessRoomName(event.businessId))
         .emit(CONVERSATION_UPDATED_EVENT, { conversation: event.conversation })
+      // The visitor only learns whether the chat is resolved and rated, never who is assigned or why.
+      socketServer
+        .to(buildConversationVisitorRoomName(event.conversation.id))
+        .emit(VISITOR_CONVERSATION_STATE_EVENT, {
+          conversationId: event.conversation.id,
+          ...toVisitorConversationState(event.conversation),
+        })
       return
     case 'conversation.deleted':
       socketServer
         .to(buildBusinessRoomName(event.businessId))
         .emit(CONVERSATION_DELETED_EVENT, { conversationId: event.conversationId })
+      return
+    case 'staff.notified': {
+      const room = event.recipientUserId ? buildUserRoomName(event.recipientUserId) : buildBusinessRoomName(event.businessId)
+      const recipients = socketServer.to(room)
+      const others = event.actorUserId ? recipients.except(buildUserRoomName(event.actorUserId)) : recipients
+      others.emit(NOTIFICATION_EVENT, event.notification)
+      return
+    }
+    case 'conversation.read':
+      socketServer.to(buildUserRoomName(event.userId)).emit(CONVERSATION_READ_EVENT, { conversationId: event.conversationId })
       return
     case 'draft.review_completed':
     case 'draft.review_failed':

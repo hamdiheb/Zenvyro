@@ -24,3 +24,9 @@
   font-size: var(--font-size-display);
   font-weight: var(--font-weight-bold);
 }
+
+.scale {
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-muted);
+}

@@ -1,6 +1,7 @@
 // SQL for conversation_events: the append-only audit of conversation commands. The executor is either the pool
 // or a transaction client. Write the event in the same transaction as the change it describes.
 //   eventType   draft_sent, review_bypassed (#42); mode_changed, status_changed, assigned, escalated (#43).
+//               csat_rated {score} (#216), by the customer.
 //   actorType   agent, ai, system or customer. actorUserId is set for staff actors.
 //   details     a small JSON object of ids and facts. No message text: the linked rows hold it.
 //               #43 events: status_changed {previousStatus, newStatus}, escalated {previousStatus, escalationReason},

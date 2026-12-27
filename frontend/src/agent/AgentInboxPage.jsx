@@ -17,8 +17,11 @@ import {
 import { ModeControls } from '../components/inbox/ModeControls'
 import { EscalateDialog } from '../components/inbox/EscalateDialog'
 import { useConversationEvents } from '../hooks/useConversationEvents.js'
+import { useMarkConversationRead } from '../hooks/useMarkConversationRead.js'
+import { useStaffNotifications } from '../hooks/useStaffNotifications.jsx'
 import { useStaffMembers } from '../hooks/useStaffMembers.js'
 import { useAiSettings } from '../hooks/useAiSettings.js'
+import { readDay, startOfDay } from '../utils/dayBounds.js'
 import { canHandBackToAi, canSendUnreviewed, isStaffManager } from '../utils/staffRoles.js'
 import {
   CONVERSATION_CREATED_EVENT,
@@ -28,6 +31,7 @@ import {
 } from '../hooks/realtimeEventNames.js'
 import { useConversation } from '../hooks/useConversation.js'
 import { useConversationList } from '../hooks/useConversationList.js'
+import { useDebouncedValue } from '../hooks/useDebouncedValue.js'
 import { useConversationMessages } from '../hooks/useConversationMessages.js'
 import { useCannedResponses } from '../hooks/useCannedResponses.js'
 import { useIsReconnecting } from '../hooks/useIsReconnecting.js'
@@ -48,6 +52,9 @@ import styles from './AgentInboxPage.module.css'
 const LIST_VIEWS = ['mine', 'unassigned', 'all']
 const LIST_STATUSES = ['open', 'pending', 'resolved', 'escalated']
 const CONFLICT_STATUS_CODE = 409
+const SEARCH_DELAY_MILLISECONDS = 300
+// The server refuses shorter ones.
+const SEARCH_MINIMUM_LENGTH = 2
 const WIDE_SCREEN_MINIMUM_WIDTH = 1200
 
 const STATUS_CHANGE_MESSAGES = {
@@ -57,8 +64,8 @@ const STATUS_CHANGE_MESSAGES = {
   escalated: 'Conversation escalated.',
 }
 
-// The three-pane agent inbox (3.jpeg). The view and status filters live in the query string,
-// so "Assigned to me" in the sidebar is just /agent?view=mine.
+// The three-pane agent inbox (3.jpeg). The filters live in the query string, so "Assigned to me" in the sidebar is just
+// /agent?view=mine. The search text does not: it is often a customer's name, and addresses stay in the browser history.
 export function AgentInboxPage() {
   // /agent and /agent/conversations/:conversationId are both this page, so it does not remount between them.
   const conversationId = useMatch('/agent/conversations/:conversationId')?.params.conversationId
@@ -70,7 +77,7 @@ export function AgentInboxPage() {
   const [isSavingActions, setIsSavingActions] = useState(false)
   const [isChangingMode, setIsChangingMode] = useState(false)
   const [isEscalateDialogOpen, setIsEscalateDialogOpen] = useState(false)
-  const { nameFor } = useStaffMembers()
+  const { staffMembers, nameFor } = useStaffMembers()
   const { settings: aiSettings } = useAiSettings()
   // The details pane starts open on wide screens and closed where it would cover the thread.
   const [isDetailsOpen, setIsDetailsOpen] = useState(() => window.innerWidth >= WIDE_SCREEN_MINIMUM_WIDTH)
@@ -81,9 +88,33 @@ export function AgentInboxPage() {
   const view = LIST_VIEWS.includes(requestedView) ? requestedView : 'all'
   const status = LIST_STATUSES.includes(requestedStatus) ? requestedStatus : ''
 
-  const conversationList = useConversationList(view, status, currentUser?.id)
+  const moreFilters = {
+    labelId: searchParameters.get('label') ?? '',
+    assigneeId: searchParameters.get('assignee') ?? '',
+    from: readDay(searchParameters.get('from')),
+    to: readDay(searchParameters.get('to')),
+  }
+  const [searchText, setSearchText] = useState('')
+  const trimmedSearch = useDebouncedValue(searchText.trim(), SEARCH_DELAY_MILLISECONDS)
+  const search = trimmedSearch.length >= SEARCH_MINIMUM_LENGTH ? trimmedSearch : ''
+
+  const conversationList = useConversationList(
+    {
+      view,
+      status,
+      search,
+      labelId: moreFilters.labelId,
+      assignedAgentId: moreFilters.assigneeId,
+      activeFrom: startOfDay(moreFilters.from),
+      // The whole last day counts.
+      activeTo: startOfDay(moreFilters.to, 1),
+    },
+    currentUser?.id,
+  )
   const selectedConversation = useConversation(conversationId)
   const conversationMessages = useConversationMessages(conversationId)
+  useMarkConversationRead(conversationId, conversationMessages.messages)
+  const { unreadCounts } = useStaffNotifications()
   const internalNotes = useInternalNotes(conversationId)
   const { cannedResponses } = useCannedResponses()
   const { storeConversation, dropConversation, refresh: refreshConversationList } = conversationList
@@ -146,20 +177,31 @@ export function AgentInboxPage() {
     }
   })
 
-  const updateFilter = useCallback(
-    (filterName, filterValue) => {
+  // changes: names and values of the query string; an empty value removes the filter.
+  const updateFilters = useCallback(
+    (changes) => {
       setSearchParameters((currentParameters) => {
         const nextParameters = new URLSearchParams(currentParameters)
-        if (filterValue) {
-          nextParameters.set(filterName, filterValue)
-        } else {
-          nextParameters.delete(filterName)
+        for (const [filterName, filterValue] of Object.entries(changes)) {
+          if (filterValue) {
+            nextParameters.set(filterName, filterValue)
+          } else {
+            nextParameters.delete(filterName)
+          }
         }
         return nextParameters
       })
     },
     [setSearchParameters],
   )
+
+  const changeMoreFilters = ({ labelId, assigneeId, ...days }) =>
+    updateFilters({
+      ...days,
+      ...(labelId === undefined ? {} : { label: labelId }),
+      // "Mine" and "Unassigned" are assignee filters too, so choosing a person goes to "All".
+      ...(assigneeId === undefined ? {} : { assignee: assigneeId, ...(assigneeId ? { view: 'all' } : {}) }),
+    })
 
   const selectConversation = (selectedId) => {
     navigate({ pathname: `/agent/conversations/${selectedId}`, search: searchParameters.toString() })
@@ -350,9 +392,16 @@ export function AgentInboxPage() {
           <ConversationListPane
             view={view}
             status={status}
-            onViewChange={(nextView) => updateFilter('view', nextView)}
-            onStatusChange={(nextStatus) => updateFilter('status', nextStatus)}
+            onViewChange={(nextView) => updateFilters({ view: nextView, ...(nextView === 'all' ? {} : { assignee: '' }) })}
+            onStatusChange={(nextStatus) => updateFilters({ status: nextStatus })}
+            searchText={searchText}
+            onSearchTextChange={setSearchText}
+            moreFilters={moreFilters}
+            onMoreFiltersChange={changeMoreFilters}
+            labels={allLabels}
+            staffMembers={staffMembers}
             conversations={conversationList.conversations}
+            unreadCounts={unreadCounts}
             isLoading={conversationList.isLoading}
             isLoadingMore={conversationList.isLoadingMore}
             hasMore={conversationList.hasMore}

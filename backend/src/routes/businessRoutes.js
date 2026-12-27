@@ -15,7 +15,21 @@ import {
   scheduleWorkspaceDeletionHandler,
 } from '../controllers/dataRequestsController.js'
 import { getRetention, getRetentionPreview, putRetention } from '../controllers/retentionController.js'
-import { getBusiness, updateBusiness, rotateBusinessWidgetKey } from '../controllers/businessController.js'
+import { validateShopConnectionMiddleware } from '../middleware/validateShopConnectionMiddleware.js'
+import { validateWidgetAppearanceMiddleware } from '../middleware/validateWidgetAppearanceMiddleware.js'
+import {
+  createIdentitySecret,
+  deleteIdentitySecret,
+  deleteShopConnection,
+  getShopConnection,
+  putShopConnection,
+  getBusiness,
+  getIdentityVerification,
+  getWidgetAppearance,
+  putWidgetAppearance,
+  rotateBusinessWidgetKey,
+  updateBusiness,
+} from '../controllers/businessController.js'
 
 // Mounted at /api/business in app.js: the caller's own business (#199). Owners and admins only.
 export const businessRoutes = Router()
@@ -25,6 +39,14 @@ businessRoutes.get('/', getBusiness)
 businessRoutes.patch('/', validateUpdateBusinessMiddleware, updateBusiness)
 // New widget key; the old one keeps working for 7 days (#202).
 businessRoutes.post('/widget-key/rotate', rotateBusinessWidgetKey)
+// How the chat widget looks and behaves (#208).
+businessRoutes.get('/widget-settings', getWidgetAppearance)
+businessRoutes.put('/widget-settings', validateWidgetAppearanceMiddleware, putWidgetAppearance)
+
+// Signed customer identity (#217): the secret the website signs customer ids with. Shown once, when it is made.
+businessRoutes.get('/identity-verification', getIdentityVerification)
+businessRoutes.post('/identity-verification/secret', rateLimit(RATE_LIMIT_RULES.identitySecret), createIdentitySecret)
+businessRoutes.delete('/identity-verification/secret', deleteIdentitySecret)
 
 // Workspace deletion (#203): scheduled by the owner, carried out 14 days later unless the owner cancels.
 const ownerOnly = requireRoleMiddleware([OWNER_ROLE])
@@ -42,3 +64,7 @@ businessRoutes.delete('/deletion', ownerOnly, cancelWorkspaceDeletionHandler)
 businessRoutes.get('/retention', getRetention)
 businessRoutes.get('/retention/preview', validateRetentionPreviewMiddleware, getRetentionPreview)
 businessRoutes.put('/retention', ownerOnly, validateSetRetentionMiddleware, putRetention)
+// The online shop (#218): connect with an access token, see the state, disconnect.
+businessRoutes.get('/integrations/ecommerce', getShopConnection)
+businessRoutes.put('/integrations/ecommerce', rateLimit(RATE_LIMIT_RULES.connectShop), validateShopConnectionMiddleware, putShopConnection)
+businessRoutes.delete('/integrations/ecommerce', deleteShopConnection)

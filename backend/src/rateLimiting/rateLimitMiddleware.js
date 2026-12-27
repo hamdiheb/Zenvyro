@@ -91,6 +91,8 @@ export const RATE_LIMIT_RULES = Object.freeze({
   resendVerificationEmail: [
     { name: 'verification-email:user', limit: 3, windowMilliseconds: 60 * MINUTE, key: (request) => request.authenticatedUser?.id },
   ],
+  // Read when a visitor opens the chat for the first time (#209).
+  getWidgetSettings: [{ name: 'widget-settings:ip', limit: 120, windowMilliseconds: 10 * MINUTE, key: (request) => request.ip }],
   startWidgetSession: [
     { name: 'widget-session:ip', limit: 30, windowMilliseconds: 10 * MINUTE, key: (request) => request.ip },
     { name: 'widget-session:widget-key', limit: 600, windowMilliseconds: 10 * MINUTE, key: (request) => request.body?.widgetKey },
@@ -98,6 +100,9 @@ export const RATE_LIMIT_RULES = Object.freeze({
   postWidgetMessage: [
     { name: 'widget-message:session', limit: 30, windowMilliseconds: MINUTE, key: (request) => request.widgetSession?.id },
     { name: 'widget-message:ip', limit: 120, windowMilliseconds: MINUTE, key: (request) => request.ip },
+  ],
+  rateWidgetConversation: [
+    { name: 'widget-rating:session', limit: 10, windowMilliseconds: MINUTE, key: (request) => request.widgetSession?.id },
   ],
   // The owner confirms a workspace deletion with their password (#203): limit wrong guesses per account.
   scheduleWorkspaceDeletion: [
@@ -108,6 +113,23 @@ export const RATE_LIMIT_RULES = Object.freeze({
       key: (request) => request.authenticatedUser?.id,
       countOnStatus: [403],
     },
+  ],
+  // Making or replacing the identity secret (#217): a few times an hour per account is plenty.
+  identitySecret: [
+    {
+      name: 'identity-secret:user',
+      limit: 10,
+      windowMilliseconds: 60 * MINUTE,
+      key: (request) => request.authenticatedUser?.id,
+    },
+  ],
+  // Connecting a shop calls the shop's API (#218): a few tries an hour per account.
+  connectShop: [
+    { name: 'connect-shop:user', limit: 10, windowMilliseconds: 60 * MINUTE, key: (request) => request.authenticatedUser?.id },
+  ],
+  // Order lookups for the inbox call the shop's API: a generous limit per account.
+  shopOrders: [
+    { name: 'shop-orders:user', limit: 120, windowMilliseconds: MINUTE, key: (request) => request.authenticatedUser?.id },
   ],
   // Account settings (#206): wrong current passwords per account, and change-of-email requests per account so
   // nobody floods an inbox. Confirming a link is limited per IP, like the other emailed links.

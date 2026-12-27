@@ -108,7 +108,7 @@ describe('useConversationList', () => {
       return Promise.resolve({ conversations: [conversation(`${prefix}-1`)], nextCursor: `${prefix}-cursor` })
     })
 
-    const { result, rerender } = renderHook(({ status }) => useConversationList('all', status), {
+    const { result, rerender } = renderHook(({ status }) => useConversationList({ view: 'all', status }), {
       initialProps: { status: '' },
     })
     await waitFor(() => expect(result.current.hasMore).toBe(true))
@@ -140,7 +140,7 @@ describe('useConversationList', () => {
           : { conversations: [conversation('first')], nextCursor: 'cursor' },
       ),
     )
-    const { result } = renderHook(() => useConversationList('all', ''))
+    const { result } = renderHook(() => useConversationList({ view: 'all', status: '' }))
     await waitFor(() => expect(result.current.hasMore).toBe(true))
 
     await act(async () => {

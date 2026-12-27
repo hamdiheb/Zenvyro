@@ -26,12 +26,12 @@ export function buildKnowledgeSearchQuery(customerText) {
   return uniqueWords.length > 0 ? uniqueWords.join(' or ') : null
 }
 
-export async function retrieveKnowledgeArticles({ businessId, customerText, limit = RETRIEVED_ARTICLE_LIMIT }) {
+export async function retrieveKnowledgeArticles({ businessId, customerText, limit = RETRIEVED_ARTICLE_LIMIT, language = null }) {
   const searchQuery = buildKnowledgeSearchQuery(customerText)
   if (!searchQuery) {
     return []
   }
-  const articleRows = await findArticlesForRetrieval(pool, { businessId, searchQuery, limit })
+  const articleRows = await findArticlesForRetrieval(pool, { businessId, searchQuery, limit, language })
   return articleRows.map((articleRow) => ({
     id: articleRow.id,
     title: articleRow.title,

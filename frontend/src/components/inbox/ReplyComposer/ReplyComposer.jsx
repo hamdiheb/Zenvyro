@@ -183,6 +183,7 @@ export function ReplyComposer({
   editingNotice = '',
   onCancel = null,
   onSend,
+  onTyping,
   onReopen,
   isReopening = false,
   onTakeOver,
@@ -195,10 +196,16 @@ export function ReplyComposer({
   const [activeTab, setActiveTab] = useState(REPLY_TAB)
   const [replyText, setReplyText] = useState(initialText)
 
+  // onTyping(text): the visitor sees that someone writes (#232). Not for notes, which are private.
+  const changeReply = (text) => {
+    setReplyText(text)
+    onTyping?.(text)
+  }
+
   const sendReply = async (text) => {
     const isSent = await onSend(text)
     if (isSent) {
-      setReplyText('')
+      changeReply('')
     }
     return isSent
   }
@@ -244,7 +251,7 @@ export function ReplyComposer({
         {editingNotice && <p className={styles.editingNotice}>{editingNotice}</p>}
         <ComposerEditor
           text={replyText}
-          onTextChange={setReplyText}
+          onTextChange={changeReply}
           onSubmit={sendReply}
           label="Reply to customer"
           placeholder={cannedResponses?.length > 0 ? 'Write a reply, or / for a canned response…' : 'Write a reply to the customer…'}

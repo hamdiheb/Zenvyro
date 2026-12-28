@@ -3,6 +3,7 @@ import { UserPlus, Users } from 'lucide-react'
 import { useCurrentUser } from '../hooks/useCurrentUser.jsx'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import { useTeamMembers } from '../hooks/useTeamMembers.js'
+import { useStaffNotifications } from '../hooks/useStaffNotifications.jsx'
 import { useToast } from '../hooks/useToast.jsx'
 import { ROLE_LABELS, isStaffManager } from '../utils/staffRoles.js'
 import { StaffPage } from '../components/layout/StaffPage'
@@ -30,6 +31,7 @@ const EDITABLE_ROLE_OPTIONS = [
 export function TeamPage() {
   useDocumentTitle('Team')
   const { currentUser, setCurrentUserRole } = useCurrentUser()
+  const { onlineUserIds } = useStaffNotifications()
   const { showToast } = useToast()
   const { members, isLoading, errorMessage, changeRole, removeMember, reloadMembers } = useTeamMembers()
   const [inviteDialogKey, setInviteDialogKey] = useState(0)
@@ -95,10 +97,11 @@ export function TeamPage() {
       header: 'Name',
       render: (member) => (
         <div className={styles.person}>
-          <Avatar name={member.name} size="small" />
+          <Avatar name={member.name} size="small" isOnline={onlineUserIds.has(member.id)} />
           <span className={styles.primaryText}>
             {member.name}
             {member.id === currentUser?.id && <span className={styles.youTag}>You</span>}
+            {onlineUserIds.has(member.id) && <span className="visuallyHidden"> online</span>}
           </span>
         </div>
       ),

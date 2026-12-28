@@ -45,7 +45,7 @@ export function ChatWindow({ businessName, chat, settings, onMinimize, isFullScr
         <ReconnectingBanner isReconnecting={chat.isReconnecting} />
         <ChatMessageList
           messages={chat.messages}
-          isAiTyping={chat.isAiTyping}
+          isTyping={chat.isTyping}
           businessName={businessName}
           welcomeText={settings.greeting || t('widget.welcome', { businessName })}
         />

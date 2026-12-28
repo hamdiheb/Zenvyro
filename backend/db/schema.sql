@@ -787,7 +787,6 @@ CREATE TABLE public.messages (
     conversation_id uuid NOT NULL,
     sender_type text NOT NULL,
     body text NOT NULL,
-    original_body text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     business_id uuid NOT NULL,
     sender_customer_id uuid,

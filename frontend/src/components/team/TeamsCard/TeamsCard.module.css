@@ -1,0 +1,12 @@
+.card {
+  margin-top: var(--space-5);
+}
+
+.name {
+  font-weight: var(--font-weight-medium);
+}
+
+.people,
+.note {
+  color: var(--color-text-muted);
+}

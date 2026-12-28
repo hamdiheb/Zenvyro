@@ -26,6 +26,8 @@ const KIND_OPTIONS = [
   { value: 'widget', label: 'Chat widget' },
   { value: 'ai', label: 'AI settings' },
   { value: 'customer', label: 'Customers' },
+  { value: 'action_request', label: 'Requests' },
+  { value: 'integration', label: 'Integrations' },
 ]
 const NO_FILTERS = { action: '', actorUserId: '', from: '', to: '' }
 

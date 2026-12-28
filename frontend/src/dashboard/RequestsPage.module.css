@@ -1,0 +1,23 @@
+.tabs {
+  margin-bottom: var(--space-4);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list > li {
+  padding: var(--space-4) var(--space-5);
+}
+
+.list > li + li {
+  border-top: 1px solid var(--color-border);
+}
+
+.link {
+  align-self: flex-start;
+  font-size: var(--font-size-small);
+  color: var(--color-primary-text);
+}

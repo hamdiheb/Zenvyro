@@ -4,6 +4,7 @@ import { Avatar } from '../../ui/Avatar'
 import { Button } from '../../ui/Button'
 import { Card } from '../../ui/Card'
 import { LabelChip } from '../../ui/LabelChip'
+import { Select } from '../../ui/Select'
 import { LabelPickerPopover } from '../LabelPickerPopover'
 import styles from './ConversationActionsCard.module.css'
 
@@ -19,6 +20,7 @@ function describeAssignee(assignedAgentId, currentUser, nameFor) {
   return { name: assigneeName, avatarName: assigneeName, isAssigned: true }
 }
 
+// teams: the team choice shows only when the workspace has teams (#230).
 export function ConversationActionsCard({
   conversation,
   currentUser,
@@ -29,6 +31,8 @@ export function ConversationActionsCard({
   onAssignToMe,
   onUnassign,
   onSetLabels,
+  teams = /** @type {{ id: string, name: string }[]} */ ([]),
+  onSetTeam,
   onCreateLabel,
 }) {
   const [isPickerOpen, setIsPickerOpen] = useState(false)
@@ -93,6 +97,21 @@ export function ConversationActionsCard({
           </Button>
         )}
       </div>
+
+      {teams.length > 0 && (
+        <div className={styles.section}>
+          <h4 className={styles.sectionTitle}>Team</h4>
+          <Select
+            label="Team"
+            size="small"
+            className={styles.teamSelect}
+            options={[{ value: '', label: 'No team' }, ...teams.map(({ id, name }) => ({ value: id, label: name }))]}
+            value={conversation.teamId ?? ''}
+            onChange={(teamId) => onSetTeam(teamId || null)}
+            disabled={isSaving}
+          />
+        </div>
+      )}
 
       <div className={styles.section}>
         <h4 className={styles.sectionTitle}>Conversation labels</h4>

@@ -13,8 +13,8 @@ import styles from './AccountPage.module.css'
 
 const SETTINGS = [
   { name: 'newConversations', label: 'New conversations', hint: 'When a visitor starts one that a person answers.' },
-  { name: 'needsPerson', label: 'A customer needs a person', hint: 'When the AI hands over or a colleague escalates.' },
-  { name: 'assignments', label: 'Assigned to me', hint: 'When a colleague gives you a conversation.' },
+  { name: 'needsPerson', label: 'A customer needs a person', hint: 'When the AI hands over, a colleague escalates, or a request waits for a decision.' },
+  { name: 'assignments', label: 'Assigned to me', hint: 'When you get a conversation, or an answer to a request you made.' },
   {
     name: 'escalationEmails',
     label: 'Email when nobody answers',

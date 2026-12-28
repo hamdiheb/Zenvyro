@@ -1,12 +1,10 @@
 import { ValidationError } from '../shared/errors.js'
 import { readBodyText } from '../utils/inputValidation.js'
+import { findNewPasswordProblem } from '../utils/passwordRules.js'
 
 // Invitation tokens are 43 base64url characters; anything far longer is not worth hashing.
 const TOKEN_MAXIMUM_LENGTH = 128
 const NAME_MAXIMUM_LENGTH = 120
-const PASSWORD_MINIMUM_LENGTH = 8
-// bcrypt only uses the first 72 bytes, so longer passwords are rejected instead of silently truncated.
-const PASSWORD_MAXIMUM_LENGTH = 72
 
 function findAcceptInvitationProblem({ token, name, password }) {
   if (token.length === 0 || token.length > TOKEN_MAXIMUM_LENGTH) {
@@ -18,13 +16,7 @@ function findAcceptInvitationProblem({ token, name, password }) {
   if (name.length > NAME_MAXIMUM_LENGTH) {
     return 'Name must be at most 120 characters.'
   }
-  if (password.length < PASSWORD_MINIMUM_LENGTH) {
-    return 'Password must be at least 8 characters.'
-  }
-  if (password.length > PASSWORD_MAXIMUM_LENGTH) {
-    return 'Password must be at most 72 characters.'
-  }
-  return null
+  return findNewPasswordProblem(password)
 }
 
 // Body: { token, name, password }. The email and role come from the invitation, never from the body.

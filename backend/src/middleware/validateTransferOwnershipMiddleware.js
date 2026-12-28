@@ -1,8 +1,6 @@
 import { ValidationError } from '../shared/errors.js'
 import { isValidUuid, readBodyText } from '../utils/inputValidation.js'
-
-// bcrypt only uses the first 72 bytes; a longer value cannot be the password.
-const PASSWORD_MAXIMUM_LENGTH = 72
+import { isPossiblePassword } from '../utils/passwordRules.js'
 
 // Body: { userId, password } (#207). userId is the admin who becomes the owner; password is the owner's own.
 export function validateTransferOwnershipMiddleware(request, _response, nextFunction) {
@@ -12,7 +10,7 @@ export function validateTransferOwnershipMiddleware(request, _response, nextFunc
   if (!isValidUuid(userId)) {
     return nextFunction(new ValidationError('Choose the admin who becomes the owner.'))
   }
-  if (password.length === 0 || password.length > PASSWORD_MAXIMUM_LENGTH) {
+  if (!isPossiblePassword(password)) {
     return nextFunction(new ValidationError('Enter your password to confirm.'))
   }
   request.validatedBody = { userId, password }

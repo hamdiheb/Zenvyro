@@ -1,4 +1,7 @@
+import { environmentConfig } from '../config/environmentConfig.js'
+
 // SQL for the sessions table. Only token_hash (SHA-256 hex) is stored, never the raw cookie value.
+// A session is live until expires_at (3 days after sign-in), or until nobody used it for sessionIdleSeconds (#162).
 // The executor is either the pool or a transaction client.
 
 // userAgent is the browser's own description (#206), so the person can tell their sessions apart. Optional.
@@ -12,7 +15,7 @@ export async function insertSession(databaseExecutor, { userId, tokenHash, durat
   return result.rows[0]
 }
 
-// Returns the user behind a session, with their business's name and slug, only while that session has not expired.
+// Returns the user behind a session, with their business's name and slug, only while that session is live.
 export async function findLiveSessionByTokenHash(databaseExecutor, tokenHash) {
   const result = await databaseExecutor.query(
     `SELECT sessions.id AS session_id,
@@ -31,8 +34,9 @@ export async function findLiveSessionByTokenHash(databaseExecutor, tokenHash) {
      JOIN businesses ON businesses.id = users.business_id
      WHERE sessions.token_hash = $1
        AND sessions.expires_at > now()
+       AND sessions.last_seen_at > now() - make_interval(secs => $2)
        AND users.deactivated_at IS NULL`,
-    [tokenHash],
+    [tokenHash, environmentConfig.sessionIdleSeconds],
   )
   return result.rows[0] ?? null
 }
@@ -67,9 +71,9 @@ export async function findLiveSessionsForUser(databaseExecutor, userId) {
   const result = await databaseExecutor.query(
     `SELECT id, user_agent, created_at, last_seen_at, expires_at
      FROM sessions
-     WHERE user_id = $1 AND expires_at > now()
+     WHERE user_id = $1 AND expires_at > now() AND last_seen_at > now() - make_interval(secs => $2)
      ORDER BY last_seen_at DESC, id`,
-    [userId],
+    [userId, environmentConfig.sessionIdleSeconds],
   )
   return result.rows
 }

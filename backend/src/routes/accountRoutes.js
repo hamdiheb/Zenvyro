@@ -5,6 +5,8 @@ import {
   validateUpdateNameMiddleware,
   validateEmailChangeMiddleware,
   validateChangePasswordMiddleware,
+  validateCurrentPasswordMiddleware,
+  validateTwoStepCodeMiddleware,
 } from '../middleware/validateAccountMiddleware.js'
 import { validateNotificationSettingsMiddleware } from '../middleware/validateNotificationSettingsMiddleware.js'
 import { rateLimit, RATE_LIMIT_RULES } from '../rateLimiting/rateLimitMiddleware.js'
@@ -16,6 +18,10 @@ import {
   requestEmailChangeHandler,
   cancelEmailChangeHandler,
   createChangePasswordHandler,
+  startTwoStepHandler,
+  createConfirmTwoStepHandler,
+  renewRecoveryCodesHandler,
+  turnOffTwoStepHandler,
   listSessionsHandler,
   createEndSessionHandler,
   createEndOtherSessionsHandler,
@@ -47,6 +53,12 @@ export function createAccountRoutes({ realtimePublisher }) {
     validateChangePasswordMiddleware,
     createChangePasswordHandler({ realtimePublisher }),
   )
+  // Two-step sign-in (#162). Wrong passwords count towards the same limit as on a password change.
+  const checkPassword = [rateLimit(RATE_LIMIT_RULES.changePassword), validateCurrentPasswordMiddleware]
+  accountRoutes.post('/two-step/setup', checkPassword, startTwoStepHandler)
+  accountRoutes.post('/two-step/confirm', validateTwoStepCodeMiddleware, createConfirmTwoStepHandler({ realtimePublisher }))
+  accountRoutes.post('/two-step/recovery-codes', checkPassword, renewRecoveryCodesHandler)
+  accountRoutes.post('/two-step/turn-off', checkPassword, turnOffTwoStepHandler)
   accountRoutes.get('/sessions', listSessionsHandler)
   accountRoutes.delete('/sessions', createEndOtherSessionsHandler({ realtimePublisher }))
   accountRoutes.delete(

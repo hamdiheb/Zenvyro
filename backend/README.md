@@ -21,7 +21,8 @@ Base path: `/api/authentication`. Sessions are opaque random tokens. No JWT is u
 | Method | Path | Session needed | Success | Notes |
 |---|---|---|---|---|
 | POST | `/sign-up` | no | 202 `{ message }` | Creates the business and its owner in one transaction and emails a confirmation link. An email that already has an account gets the same answer, and an "you already have an account" email instead (#153). With email off (development): 201 `{ user, business }` and signed in at once, or 409. |
-| POST | `/sign-in` | no | 200 `{ user, business }` | Starts a new session and sets the cookie. Wrong password and unknown email both return the same 401. |
+| POST | `/sign-in` | no | 200 `{ user, business }` | Starts a new session and sets the cookie. Wrong password and unknown email both return the same 401. With two-step sign-in on: 200 `{ needsCode: true, challengeToken }` and no cookie. |
+| POST | `/sign-in/code` | no | 200 `{ user, business }` | Body `{ challengeToken, code }`: the code of the authenticator app, or a recovery code. Wrong code: 400. Ended challenge (5 minutes): 401, back to the password. More than 10 tries in 15 minutes for one person: 429 (#162). |
 | GET | `/me` | yes | 200 `{ user, business }` | Returns the signed-in user and their business (`id`, `name`, `slug`). |
 | POST | `/sign-out` | yes | 204 | Deletes the session row and clears the cookie. |
 | POST | `/accept-invitation` | no | 201 `{ user, business }` | Body `{ token, name, password }`. Creates the invited staff member with the invited role in the inviting business, starts a session, sets the cookie. See [Staff management](#staff-management-roles-and-invitations). |
@@ -36,7 +37,14 @@ Every response has an `X-Request-Id` header (a safe incoming value is kept, othe
 - **Cookie:** `zenvyro_session`, HttpOnly, SameSite=Lax, path `/`, 3-day lifetime. Always `Secure`, unless `COOKIE_INSECURE=true` is set for local HTTP (Chrome and Firefox accept `Secure` cookies on `http://localhost`, so this is rarely needed). With `NODE_ENV=production` the API refuses to start if `COOKIE_INSECURE=true` or if any `CORS_ALLOWED_ORIGINS` entry is not `https://` (#151).
 - **Token:** 32 random bytes, base64url encoded. Only the cookie holds the raw value.
 - **Database:** `sessions.token_hash` stores the SHA-256 hex of the token. The raw token is never stored.
-- **Each request** (`/me`, `/sign-out`): the middleware hashes the cookie value and loads the session only if `expires_at` is in the future. An unknown, expired or deleted session gets 401 and the cookie is cleared.
+- **Each request** (`/me`, `/sign-out`): the middleware hashes the cookie value and loads the session only if `expires_at` is in the future and it was used in the last 24 hours (#162). An unknown, expired or deleted session gets 401 and the cookie is cleared.
+
+### Passwords and two-step sign-in (#162)
+
+- **New passwords:** at least 8 characters, at most 72 **bytes** (bcrypt ignores the rest) and not a common one. One place decides: `utils/passwordRules.js`. The common words are a list in the code, so no password or part of one is sent to another service. Older passwords keep working at sign-in.
+- **Two-step sign-in:** each person can switch it on under Account. `POST /api/account/two-step/setup` `{ password }` returns `{ secret, authenticatorUri }`, `POST .../confirm` `{ code }` switches it on, returns 10 recovery codes once and ends the other sessions, `POST .../recovery-codes` and `POST .../turn-off` need the password. `GET /api/account` has `twoStep: { isAvailable, isEnabled, recoveryCodesLeft }`.
+- The secret is stored encrypted with `INTEGRATION_ENCRYPTION_KEY`; without the key the feature is off. **Losing that key means everyone with two-step sign-in needs a recovery code**, so keep a copy of it.
+- A code works once. A password reset does not switch two-step sign-in off. A staff member who lost both the phone and the recovery codes is removed and invited again by an owner or admin.
 
 ### Layout
 

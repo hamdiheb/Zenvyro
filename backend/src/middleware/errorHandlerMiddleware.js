@@ -12,6 +12,7 @@ const HTTP_STATUS_BY_ERROR_CODE = Object.freeze({
   not_found: 404,
   conflict: 409,
   rule_violation: 422,
+  too_many_attempts: 429,
   operation_failed: 500,
   unavailable: 503,
 })

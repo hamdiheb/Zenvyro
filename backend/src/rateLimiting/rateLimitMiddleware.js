@@ -71,6 +71,7 @@ export const RATE_LIMIT_RULES = Object.freeze({
       countOnStatus: [401],
     },
   ],
+  signInCode: [{ name: 'sign-in-code:ip', limit: 50, windowMilliseconds: 15 * MINUTE, key: (request) => request.ip }],
   // Per email too: every sign-up sends that address an email (#153).
   signUp: [
     { name: 'sign-up:ip', limit: 10, windowMilliseconds: 60 * MINUTE, key: (request) => request.ip },

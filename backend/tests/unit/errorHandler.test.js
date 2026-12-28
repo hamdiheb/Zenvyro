@@ -84,6 +84,7 @@ describe('HTTP status of domain errors (#182)', () => {
     NotFoundError: 404,
     ConflictError: 409,
     RuleViolationError: 422,
+    TooManyAttemptsError: 429,
     OperationFailedError: 500,
     UnavailableError: 503,
   }

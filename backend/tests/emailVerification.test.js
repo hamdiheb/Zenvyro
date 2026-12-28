@@ -58,6 +58,31 @@ afterAll(async () => {
 })
 
 describe('sign-up with email on', () => {
+  it('answers a new and a known email exactly the same, and signs nobody in (#153)', async () => {
+    const body = { businessName: 'Fresh Shop', name: 'Olivia Owner', email: 'owner@fresh.test', password: TEST_PASSWORD }
+    const first = await request(app).post('/api/authentication/sign-up').send(body)
+    const second = await request(app)
+      .post('/api/authentication/sign-up')
+      .send({ ...body, businessName: 'Someone Else', email: 'OWNER@fresh.test', password: 'another-long-password' })
+
+    expect(first.status).toBe(202)
+    expect([second.status, second.body]).toEqual([first.status, first.body])
+    expect(first.headers['set-cookie']).toBeUndefined()
+    expect(second.headers['set-cookie']).toBeUndefined()
+
+    const businesses = await pool.query('SELECT name FROM businesses')
+    expect(businesses.rows).toEqual([{ name: 'Fresh Shop' }])
+    const emails = await pool.query("SELECT payload->>'template' AS template, payload->>'recipient' AS recipient FROM jobs WHERE queue_name = 'email_delivery' ORDER BY id")
+    expect(emails.rows).toEqual([
+      { template: 'emailVerification', recipient: 'owner@fresh.test' },
+      { template: 'accountExists', recipient: 'owner@fresh.test' },
+    ])
+    // The first password still works, the second one never did.
+    const signIn = (password) => request(app).post('/api/authentication/sign-in').send({ email: body.email, password })
+    expect((await signIn(TEST_PASSWORD)).status).toBe(200)
+    expect((await signIn('another-long-password')).status).toBe(401)
+  })
+
   it('starts unverified, emails a 24-hour link and keeps the widget and AI mode off', async () => {
     const owner = await signUpOwner({ businessName: 'Fresh Shop', email: 'owner@fresh.test' })
 
@@ -249,6 +274,6 @@ describe('unverified sign-ups', () => {
     const signUpAgain = await request(app)
       .post('/api/authentication/sign-up')
       .send({ businessName: 'Real Shop', name: 'Real Owner', email: 'owner@stale.test', password: TEST_PASSWORD })
-    expect(signUpAgain.status).toBe(201)
+    expect(signUpAgain.status).toBe(202)
   })
 })

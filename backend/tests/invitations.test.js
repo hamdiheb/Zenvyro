@@ -115,7 +115,7 @@ describe('POST /api/users/invitations', () => {
 
     expect(response.status).toBe(409)
     expect(response.body.error).toBe(
-      'This email already belongs to a staff member of another business. A person can belong to one business only, so ask them for a different email.',
+      'This email address cannot be invited. Ask the person for a different one.',
     )
     const countResult = await pool.query('SELECT count(*)::int AS invitation_count FROM user_invitations')
     expect(countResult.rows[0].invitation_count).toBe(0)

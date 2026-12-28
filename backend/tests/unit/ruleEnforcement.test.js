@@ -160,6 +160,54 @@ describe('rule enforcement: AI review', () => {
   })
 })
 
+describe('contact details from the customer (#165)', () => {
+  const CUSTOMER_MESSAGE = 'See https://bad.example.net/pay or call +34 600 123 456 or mail ana@home.example'
+  const conversationContext = { messages: [{ role: 'customer', content: CUSTOMER_MESSAGE }] }
+  const reviewSuggestion = async (text, suggestion) => {
+    const { enforcement } = buildEnforcement({ script: [{ value: {
+      grammar_status: 'passed', policy_status: 'passed', tone_status: 'needs_improvement',
+      issues: [{ ruleId: TONE_RULE_ID, severity: 'low', excerpt: text, reason: 'Curt.' }],
+      suggestion, changes: [{ original: text, replacement: suggestion, reason: 'Friendlier.' }], is_meaning_preserved: true,
+    } }] })
+    return review(enforcement, { text, conversationContext })
+  }
+
+  test('a link the customer wrote is not allowed in a reply', async () => {
+    const { enforcement } = buildEnforcement({ script: [{ value: compliantReply('Go to https://bad.example.net/pay') }] })
+    const verdict = await review(enforcement, { text: 'Go to https://bad.example.net/pay', conversationContext })
+    expect(verdict.is_blocking).toBe(true)
+    expect(verdict.issues.map((issue) => issue.code)).toContain('contact_url_not_allowed')
+  })
+
+  test('the phone number and email they gave may be repeated', async () => {
+    const text = 'We will call +34 600 123 456 or write to ana@home.example.'
+    const { enforcement } = buildEnforcement({ script: [{ value: compliantReply(text) }] })
+    const verdict = await review(enforcement, { text, conversationContext })
+    expect(verdict).toMatchObject({ is_blocking: false, issues: [] })
+  })
+
+  test.each([
+    ['link', 'Please wait, see https://bad.example.net/pay'],
+    ['email', 'Please wait, or mail ana@home.example'],
+    ['phone number', 'Please wait, or call +34 600 123 456'],
+  ])('the reviewer cannot add a %s from the chat', async (_kind, suggestion) => {
+    expect((await reviewSuggestion('Please wait.', suggestion)).suggestion).toBeNull()
+  })
+
+  test('the tracking link of the customer\'s own order is allowed, because the shop sent it (#218)', async () => {
+    const orders = [{ name: '#1001', tracking: [{ company: 'DHL', number: '123', url: 'https://track.dhl.example/123?lang=es' }] }]
+    const text = 'Follow it on https://track.dhl.example/123?lang=es.'
+    const { enforcement } = buildEnforcement({ script: [{ value: compliantReply(text) }] })
+    const verdict = await review(enforcement, { text, purpose: 'ai_reply', conversationContext: { ...conversationContext, allowedContactTexts: [JSON.stringify(orders)] } })
+    expect(verdict.issues).toEqual([])
+  })
+
+  test('a suggestion keeps what the text already said and what the business approved', async () => {
+    const suggestion = 'We will gladly call +34 600 123 456. More on https://help.example.com.'
+    expect((await reviewSuggestion('We call +34 600 123 456.', suggestion)).suggestion).toBe(suggestion)
+  })
+})
+
 describe('rule enforcement: deterministic checks run without the AI', () => {
   test('when the AI provider is down, certain checks still produce a verdict', async () => {
     const unavailable = { error: new AiProviderError(AI_ERROR_CODES.providerError, 'down') }

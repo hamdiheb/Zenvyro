@@ -41,7 +41,7 @@ test('from sign-up to an approved reply', async ({ page, browser }) => {
   })
 
   await test.step('the other staff pages', async () => {
-    const paths = ['/dashboard', '/dashboard/rules', '/dashboard/knowledge', '/dashboard/canned-responses', '/dashboard/labels',
+    const paths = ['/dashboard', '/dashboard/rules', '/dashboard/knowledge', '/dashboard/canned-responses', '/dashboard/labels', '/dashboard/customers',
       '/dashboard/settings/ai',      '/dashboard/settings/versions', '/dashboard/team', '/dashboard/install', '/dashboard/analytics', '/dashboard/audit-log',
       '/dashboard/data-privacy', '/account']
     for (const path of paths) {

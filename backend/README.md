@@ -355,6 +355,8 @@ Labels belong to a business. Names are unique per business (409 on a duplicate).
 |---|---|---|---|
 | GET | `/api/labels` | 200 `{ labels: [{ id, name, colorHex }] }` | Sorted by name. |
 | POST | `/api/labels` | 201 `{ label }` | Body `{ name, colorHex? }`. Name 1 to 40 characters. `colorHex` defaults to `#4a6cf7`. |
+| PATCH | `/api/labels/:labelId` | 200 `{ label }` | Owner or admin. Body `{ name?, colorHex? }`, at least one. 409 when the name is taken. |
+| DELETE | `/api/labels/:labelId` | 204 | Owner or admin. Also takes the label off every conversation. |
 | PUT | `/api/conversations/:conversationId/labels` | 200 `{ conversation }` | Body `{ labelIds: [...] }` replaces the whole label set. Up to 20 ids. Every label must belong to this business, otherwise 400. |
 
 Every conversation object (single and list) includes `labels: [{ id, name, colorHex }]`, read in the same query.
@@ -366,6 +368,15 @@ Every conversation object also includes `lastMessage: { preview, senderType, cre
 - `routes/labelsRoutes.js`, `controllers/labelsController.js`, `services/labelsService.js`, `repositories/labelsRepository.js`
 - `middleware/validateCreateLabelMiddleware.js`, `validateSetConversationLabelsMiddleware.js`
 - `utils/labelValues.js`
+
+## Customers (#231)
+
+| Method | Path | Roles | Success | Notes |
+|---|---|---|---|---|
+| GET | `/api/customers` | any | 200 `{ customers: [{ id, name, email, isBlocked, conversationCount, lastConversationAt, createdAt }], nextCursor }` | Newest first. `search` (2 to 100 characters) matches the name or the email. `limit` (default 20, at most 50) and `cursor`. |
+| GET | `/api/customers/:customerId` | any | 200 `{ customer }` | Their conversations: `GET /api/conversations?customerId=`. |
+
+Exporting, deleting and blocking a customer stay with owners and admins.
 
 ## Canned responses (#222)
 

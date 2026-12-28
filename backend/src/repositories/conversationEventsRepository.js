@@ -21,13 +21,15 @@ export async function insertConversationEvent(
   return result.rows[0].id
 }
 
-export async function findConversationEvents(databaseExecutor, { businessId, conversationId }) {
+// Up to fetchCount events, newest first: the newest ones, or those before an event.
+export async function findConversationEvents(databaseExecutor, { businessId, conversationId, beforeEventId = null, fetchCount }) {
   const result = await databaseExecutor.query(
     `SELECT id, conversation_id, event_type, actor_type, actor_user_id, details, created_at
      FROM conversation_events
-     WHERE business_id = $1 AND conversation_id = $2
-     ORDER BY created_at, id`,
-    [businessId, conversationId],
+     WHERE business_id = $1 AND conversation_id = $2 AND id < COALESCE($3::bigint, 9223372036854775807)
+     ORDER BY id DESC
+     LIMIT $4`,
+    [businessId, conversationId, beforeEventId, fetchCount],
   )
   return result.rows
 }

@@ -8,7 +8,7 @@ import {
 } from '../repositories/conversationsRepository.js'
 import { findMessageByClientMessageId, insertMessage } from '../repositories/messagesRepository.js'
 import { toPublicConversation } from './conversationViews.js'
-import { applyConversationTransition, readConversationPolicies } from './conversationStateService.js'
+import { writeConversationTransition, readConversationPolicies } from './conversationStateService.js'
 import { AI_MODE, statusAfterMessage } from './conversationStateMachine.js'
 import { enqueueAutopilotReply } from './autopilotTrigger.js'
 
@@ -124,7 +124,7 @@ export async function appendMessageInTransaction(
     if (lockedConversationRow.status === RESOLVED_CONVERSATION_STATUS) {
       target.mode = (await readConversationPolicies(transactionClient, { businessId })).defaultMode
     }
-    await applyConversationTransition(transactionClient, {
+    await writeConversationTransition(transactionClient, {
       businessId,
       lockedConversationRow,
       target,

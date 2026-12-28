@@ -4,6 +4,7 @@ import { validateConversationIdMiddleware } from '../middleware/validateConversa
 import { validateCreateConversationMiddleware } from '../middleware/validateCreateConversationMiddleware.js'
 import { validateListConversationsMiddleware } from '../middleware/validateListConversationsMiddleware.js'
 import { validateUpdateConversationMiddleware } from '../middleware/validateUpdateConversationMiddleware.js'
+import { validateListEventsMiddleware } from '../middleware/validateListEventsMiddleware.js'
 import { validateListMessagesMiddleware } from '../middleware/validateListMessagesMiddleware.js'
 import { validateConversationMessagesQueryMiddleware } from '../middleware/validateMessagesAfterSequenceMiddleware.js'
 import { validateMarkReadMiddleware } from '../middleware/validateMarkReadMiddleware.js'
@@ -56,7 +57,12 @@ export function createConversationsRoutes({ realtimePublisher, draftsController 
   // Mode commands (#43). Who may hand back is a business setting (Q8), checked by the service.
   conversationsRoutes.post('/:conversationId/takeover', validateConversationIdMiddleware, controller.takeOverConversation)
   conversationsRoutes.post('/:conversationId/hand-to-ai', validateConversationIdMiddleware, controller.handConversationToAi)
-  conversationsRoutes.get('/:conversationId/events', validateConversationIdMiddleware, controller.listConversationEvents)
+  conversationsRoutes.get(
+    '/:conversationId/events',
+    validateConversationIdMiddleware,
+    validateListEventsMiddleware,
+    controller.listConversationEvents,
+  )
   conversationsRoutes.get(
     '/:conversationId/messages',
     validateConversationIdMiddleware,

@@ -6,7 +6,7 @@ Express 5 API for the support platform. Raw SQL on PostgreSQL through `pg`, no O
 
 1. Copy `../.env.example` to `../.env` (the `saas/` folder) and fill in real values. Never commit `.env`.
 2. Start Postgres from `saas/`: `docker compose up -d postgres`. Wait until `docker compose ps` shows the container as `healthy`.
-   - The compose file publishes Postgres on host port 5433 (container port 5432). Make sure nothing else uses 5433.
+   - The compose file publishes Postgres on host port 3333 (container port 5432) and the test database on 3332. Make sure nothing else uses them.
    - The `saad_test` database is created only when the data volume is first created. If it is missing, run `docker compose down -v` and then `docker compose up -d postgres` again. That deletes the volume's data.
 3. Run tests from `backend/`: `npm test`. `npm run test:unit` runs only `tests/unit/`, in seconds and without Postgres; put a test there when the code it tests needs no database. `npm run test:coverage` also checks the coverage threshold in `jest.config.js`, as CI does. Tests run against `TEST_DATABASE_URL` (the `saad_test` database). That URL is the database owner; the app under test runs with the rights of `zenvyro_app`, as in production (#168). Use `ownerPool` from `tests/helpers/databaseTestHelper.js` for the rare step that needs the owner. The test setup brings that database up to date with the same migration runner as a deploy (`src/db/migrationRunner.js`, see [docs/migrations.md](../docs/migrations.md)).
 
@@ -313,7 +313,7 @@ Two separate fields: `mode` (`ai` | `human`: who owns the next reply) and `statu
 | `PATCH /api/conversations/:id` `{ status?, assignedAgentId?, escalationReason? }` | `mode` is refused (400). A status move outside the table below answers **409**. `escalated` also sets mode `human` and records `escalationReason` (optional, at most 500 characters, only with `escalated`). Reopening a resolved conversation puts it in the business `defaultMode`. |
 | `POST /api/conversations/:id/takeover` | Mode `human`, assigned to the caller, queued AI jobs (`autopilot_reply`) for the conversation cancelled. 409 on a resolved conversation; 403 when an agent tries to take it from another agent (owners and admins can). A repeat is a no-op. |
 | `POST /api/conversations/:id/hand-to-ai` | Mode `ai`, open drafts discarded (`mode_changed`), an `escalated` conversation goes back to `open`. Allowed to any staff member unless `handBackPolicy` is `managers_only` (Q8). 409 on a resolved conversation. |
-| `GET /api/conversations/:id/events` | `{ events: [{ id, type, actorType, actorUserId, details, createdAt }] }`, oldest first. |
+| `GET /api/conversations/:id/events` | `{ events: [{ id, type, actorType, actorUserId, details, createdAt }], nextCursor }`: the newest page, oldest first within it. Query: `limit` (default 20, at most 50) and `cursor` for older events. |
 | `POST /api/conversations/:id/notes` | Internal note (#221). Body `{ body }`, 1 to 5000 characters. 201 `{ note: { id, conversationId, authorUserId, authorName, body, createdAt } }`. Any staff member, in every mode and status. Never shown to the customer or sent to the AI. |
 | `GET /api/conversations/:id/notes` | `{ notes, nextCursor }`, newest page first, each page oldest first. Query `limit` (max 50) and `cursor`. |
 

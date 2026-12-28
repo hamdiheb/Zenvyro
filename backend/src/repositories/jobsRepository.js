@@ -70,7 +70,8 @@ export async function finishQueuedJobs(
 // Claims the next ready job of a queue for one worker, or returns undefined.
 // Order: priority (lower first), then run_at, then id. SKIP LOCKED lets several workers claim at once
 // without waiting for each other. A business that already has perBusinessConcurrency running jobs in this
-// queue is skipped, so one busy tenant cannot take every slot. With several workers the cap is soft:
+// queue is skipped, so one busy tenant cannot take every slot. Those businesses are found once per claim, not once per
+// waiting job (#188), so a long backlog of one business does not slow the claims down. With several workers the cap is soft:
 // two claims at the same moment can both see the last free slot.
 export async function claimNextJob(
   databaseExecutor,
@@ -91,13 +92,15 @@ export async function claimNextJob(
          AND candidate.run_at <= now()
          AND (
            candidate.business_id IS NULL
-           OR (
-             SELECT count(*)
+           OR candidate.business_id <> ALL (ARRAY(
+             SELECT running_job.business_id
              FROM jobs AS running_job
              WHERE running_job.queue_name = $1
-               AND running_job.business_id = candidate.business_id
+               AND running_job.business_id IS NOT NULL
                AND running_job.status = 'running'
-           ) < $4
+             GROUP BY running_job.business_id
+             HAVING count(*) >= $4
+           ))
          )
        ORDER BY candidate.priority, candidate.run_at, candidate.id
        LIMIT 1

@@ -44,6 +44,9 @@ export function ConversationDetailsPane({
           events={activity.events}
           isLoading={activity.isLoading}
           errorMessage={activity.errorMessage}
+          hasEarlier={activity.hasEarlier}
+          isLoadingEarlier={activity.isLoadingEarlier}
+          onLoadEarlier={activity.loadEarlier}
           nameFor={nameFor}
         />
         {canManageCustomerData && (

@@ -63,3 +63,11 @@
   font-size: var(--font-size-caption);
   color: var(--color-text-subtle);
 }
+
+.earlier {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}

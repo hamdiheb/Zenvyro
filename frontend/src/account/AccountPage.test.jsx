@@ -43,6 +43,10 @@ vi.mock('../api/accountApi.js', () => ({
   listSessions: vi.fn(),
   endSession: vi.fn(),
   endOtherSessions: vi.fn(),
+  startTwoStepSetup: vi.fn(),
+  confirmTwoStepSetup: vi.fn(),
+  renewRecoveryCodes: vi.fn(),
+  turnOffTwoStep: vi.fn(),
 }))
 vi.mock('../hooks/useCurrentUser.jsx', () => ({ useCurrentUser: () => ({ currentUser: USER, updateCurrentUser }) }))
 vi.mock('../hooks/useToast.jsx', () => ({ useToast: () => ({ showToast }) }))

@@ -15,6 +15,9 @@ const SENTENCES = {
   'auth.password_changed': () => 'changed their password',
   'auth.password_reset': () => 'reset their password with an emailed link',
   'auth.email_changed': () => 'changed their sign-in email',
+  'auth.two_step_enabled': () => 'turned on two-step sign-in',
+  'auth.two_step_disabled': () => 'turned off two-step sign-in',
+  'auth.recovery_codes_renewed': () => 'created new recovery codes',
   'team.invitation_sent': (event) => `invited ${withArticle(roleText(event.details.role))} to the team`,
   'team.invitation_cancelled': () => 'cancelled an invitation',
   'team.invitation_accepted': (event) => `joined the team as ${withArticle(roleText(event.details.role))}`,
@@ -28,6 +31,8 @@ const SENTENCES = {
     return fields.length > 0 ? `changed ${fields.join(' and ')}` : 'changed the business settings'
   },
   'business.widget_key_rotated': () => 'replaced the widget key',
+  'customer.blocked': () => 'blocked a customer',
+  'customer.unblocked': () => 'unblocked a customer',
   'integration.shop_connected': (event) => `connected the online shop ${event.details.shopDomain ?? ''}`.trim(),
   'integration.shop_updated': (event) => `updated the online shop connection ${event.details.shopDomain ?? ''}`.trim(),
   'integration.shop_disconnected': () => 'disconnected the online shop',

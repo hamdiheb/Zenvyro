@@ -23,11 +23,12 @@ import { PasswordInput } from '../components/ui/PasswordInput'
 import { RelativeTime } from '../components/ui/RelativeTime'
 import { SkeletonRows } from '../components/ui/Skeleton'
 import { TextInput } from '../components/ui/TextInput'
+import { findNewPasswordProblem } from '../utils/passwordRules.js'
 import { NotificationsCard } from './NotificationsCard.jsx'
+import { TwoStepCard } from './TwoStepCard.jsx'
 import styles from './AccountPage.module.css'
 
 const NAME_MAXIMUM_LENGTH = 120
-const PASSWORD_MINIMUM_LENGTH = 8
 const PASSWORD_MAXIMUM_LENGTH = 72
 
 function describeEndedSessions(endedSessionCount) {
@@ -38,19 +39,20 @@ function describeEndedSessions(endedSessionCount) {
 }
 
 // Account settings (#206): every staff member, whatever their role, manages their own name, email,
-// notifications, password and sessions here. Opened from the user menu at the bottom of the sidebar.
+// notifications, password, two-step sign-in and sessions here. Opened from the user menu at the bottom of the sidebar.
 export function AccountPage() {
   useDocumentTitle('Account settings')
   const [sessionsVersion, setSessionsVersion] = useState(0)
   const refreshSessions = useCallback(() => setSessionsVersion((version) => version + 1), [])
 
   return (
-    <StaffPage title="Account settings" subtitle="Your name, sign-in email, notifications, password and where you are signed in.">
+    <StaffPage title="Account settings" subtitle="Your name, sign-in email, notifications, password, two-step sign-in and where you are signed in.">
       <div className={styles.layout}>
         <NameCard />
         <EmailCard />
         <NotificationsCard />
         <PasswordCard onOtherSessionsEnded={refreshSessions} />
+        <TwoStepCard onOtherSessionsEnded={refreshSessions} />
         <SessionsCard version={sessionsVersion} />
       </div>
     </StaffPage>
@@ -234,11 +236,9 @@ function PasswordCard({ onOtherSessionsEnded }) {
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const findProblem = () => {
-    if (newPassword.length < PASSWORD_MINIMUM_LENGTH) {
-      return 'Password must be at least 8 characters.'
-    }
-    if (newPassword.length > PASSWORD_MAXIMUM_LENGTH) {
-      return 'Password must be at most 72 characters.'
+    const passwordProblem = findNewPasswordProblem(newPassword)
+    if (passwordProblem) {
+      return passwordProblem
     }
     if (newPassword !== confirmedPassword) {
       return 'The two new passwords do not match.'
@@ -285,7 +285,7 @@ function PasswordCard({ onOtherSessionsEnded }) {
           onChange={(event) => setNewPassword(event.target.value)}
           autoComplete="new-password"
           maxLength={PASSWORD_MAXIMUM_LENGTH}
-          hint="At least 8 characters."
+          hint="At least 8 characters, and not a common password."
         />
         <PasswordInput
           label="Repeat new password"

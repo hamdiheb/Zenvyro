@@ -18,6 +18,7 @@ import {
   Tag,
   UserCheck,
   Users,
+  Webhook,
   Workflow,
   X,
 } from 'lucide-react'
@@ -113,6 +114,7 @@ export function Sidebar({ businessName, currentUser, isCollapsed = false, onTogg
         <SidebarNavItem to="/dashboard/labels" icon={Tag} label="Labels" isCollapsed={isCollapsed} />
         <SidebarNavItem to="/dashboard/team" icon={Users} label="Team" isCollapsed={isCollapsed} />
         <SidebarNavItem to="/dashboard/install" icon={Code2} label="Install widget" isCollapsed={isCollapsed} />
+        <SidebarNavItem to="/dashboard/integrations" icon={Webhook} label="API and webhooks" isCollapsed={isCollapsed} />
         <SidebarNavItem to="/dashboard/settings/versions" icon={History} label="Configuration history" isCollapsed={isCollapsed} />
         <SidebarNavItem to="/dashboard/analytics" icon={BarChart3} label="Analytics" isCollapsed={isCollapsed} />
         <SidebarNavItem to="/dashboard/audit-log" icon={ClipboardList} label="Activity log" isCollapsed={isCollapsed} />

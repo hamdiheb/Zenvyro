@@ -11,6 +11,7 @@ import { createMessageDraftsRoutes } from './routes/messageDraftsRoutes.js'
 import { createMessageDraftsController } from './controllers/messageDraftsController.js'
 import { createWidgetRoutes } from './routes/widgetRoutes.js'
 import { labelsRoutes } from './routes/labelsRoutes.js'
+import { publicApiRoutes } from './routes/publicApiRoutes.js'
 import { teamsRoutes } from './routes/teamsRoutes.js'
 import { cannedResponsesRoutes } from './routes/cannedResponsesRoutes.js'
 import { createUsersRoutes } from './routes/usersRoutes.js'
@@ -102,6 +103,7 @@ export function createApp({ realtimePublisher, readiness }) {
   app.use('/api/knowledge-articles', knowledgeArticlesRoutes)
   app.use('/api/business-settings', businessSettingsRoutes)
   app.use('/api/business-config-versions', businessConfigVersionsRoutes)
+  app.use('/api/v1', publicApiRoutes)
   app.use('/api/telemetry', createWebTelemetryRoutes())
 
   app.use((_request, _response, nextFunction) => {

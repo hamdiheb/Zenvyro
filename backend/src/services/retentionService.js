@@ -14,6 +14,7 @@ import {
 // How long data is kept (#210). docs/data-requests.md lists the same times for people.
 const SECONDS_PER_DAY = 24 * 60 * 60
 export const AI_PAYLOAD_RETENTION_SECONDS = 30 * SECONDS_PER_DAY
+export const WEBHOOK_DELIVERY_RETENTION_SECONDS = 30 * SECONDS_PER_DAY
 export const FINISHED_JOB_RETENTION_SECONDS = 14 * SECONDS_PER_DAY
 // Expired invitations stay on the Team page for a while, so they can be sent again (#207).
 export const EXPIRED_INVITATION_RETENTION_SECONDS = 30 * SECONDS_PER_DAY

@@ -1,11 +1,12 @@
 import { pool } from '../db/databasePool.js'
 import { enqueueJob } from './jobQueue.js'
 import { logger as applicationLogger } from '../observability/logger.js'
-import { deleteExpiredRows, deleteFinishedJobs, purgeAiRunPayloads } from '../repositories/retentionRepository.js'
+import { deleteExpiredRows, deleteFinishedJobs, deleteOldWebhookDeliveries, purgeAiRunPayloads } from '../repositories/retentionRepository.js'
 import {
   AI_PAYLOAD_RETENTION_SECONDS,
   EXPIRED_INVITATION_RETENTION_SECONDS,
   FINISHED_JOB_RETENTION_SECONDS,
+  WEBHOOK_DELIVERY_RETENTION_SECONDS,
   deleteConversationBatchPastRetention,
 } from '../services/retentionService.js'
 
@@ -51,6 +52,11 @@ export function createMaintenanceQueue({
       name: 'finished jobs',
       batchSize,
       runBatch: () => deleteFinishedJobs(databaseExecutor, { olderThanSeconds: FINISHED_JOB_RETENTION_SECONDS, batchSize }),
+    },
+    {
+      name: 'webhook deliveries',
+      batchSize,
+      runBatch: () => deleteOldWebhookDeliveries(databaseExecutor, { olderThanSeconds: WEBHOOK_DELIVERY_RETENTION_SECONDS, batchSize }),
     },
     expiredRowsStep('sessions'),
     // Also visitors who opened the chat and never wrote: their name and email go with the session (#167).

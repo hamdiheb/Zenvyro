@@ -139,6 +139,15 @@ export const RATE_LIMIT_RULES = Object.freeze({
   connectShop: [
     { name: 'connect-shop:user', limit: 10, windowMilliseconds: 60 * MINUTE, key: (request) => request.authenticatedUser?.id },
   ],
+  // The public API (#240): per key, and wrong keys per IP.
+  publicApi: [{ name: 'public-api:key', limit: 120, windowMilliseconds: MINUTE, key: (request) => request.apiKey?.id }],
+  publicApiWrongKey: [
+    { name: 'public-api:ip-failures', limit: 30, windowMilliseconds: 15 * MINUTE, key: (request) => request.ip, countOnStatus: [401] },
+  ],
+  // New keys and webhooks, and test events, which make the server send a request.
+  changeIntegrations: [
+    { name: 'change-integrations:user', limit: 30, windowMilliseconds: 60 * MINUTE, key: (request) => request.authenticatedUser?.id },
+  ],
   // Order lookups for the inbox call the shop's API: a generous limit per account.
   shopOrders: [
     { name: 'shop-orders:user', limit: 120, windowMilliseconds: MINUTE, key: (request) => request.authenticatedUser?.id },

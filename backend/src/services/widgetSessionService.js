@@ -11,6 +11,7 @@ import {
 } from '../repositories/conversationsRepository.js'
 import { findMessagesPageForConversation } from '../repositories/messagesRepository.js'
 import { buildOriginForCountryCode, normalizeCountryCode } from './geoOriginService.js'
+import { emitConversationWebhook } from './webhooksService.js'
 import { routeNewConversation } from './conversationRoutingService.js'
 import { buildNewConversationNotices } from './staffNotifications.js'
 import { toPublicConversation, toVisitorConversationState } from './conversationViews.js'
@@ -145,6 +146,7 @@ async function findOrCreateWidgetConversation(client, { widgetSession }) {
     language: lockedSessionRow.visitor_language,
   })
   await routeNewConversation(client, { businessId, conversationId: conversationRow.id, mode: conversationRow.mode })
+  await emitConversationWebhook(client, { businessId, conversationId: conversationRow.id, eventType: 'conversation.created' })
   await updateConversationOrigin(client, {
     businessId,
     conversationId: conversationRow.id,

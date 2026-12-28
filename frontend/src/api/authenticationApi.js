@@ -9,8 +9,14 @@ export function signUpBusinessOwner({ businessName, name, email, password }) {
   })
 }
 
+// { user, business }, or { needsCode: true, challengeToken } when the person has two-step sign-in on (#162).
 export function signInStaffUser({ email, password }) {
   return requestJson(`${AUTHENTICATION_BASE_PATH}/sign-in`, { method: 'POST', body: { email, password } })
+}
+
+// code: from the authenticator app, or a recovery code. A wrong one answers 400; 401 means start again.
+export function signInWithCode({ challengeToken, code }) {
+  return requestJson(`${AUTHENTICATION_BASE_PATH}/sign-in/code`, { method: 'POST', body: { challengeToken, code } })
 }
 
 // The token comes from the invitation link's URL fragment. It signs the new staff member in.

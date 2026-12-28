@@ -1,7 +1,7 @@
+import { findNewPasswordProblem } from '../utils/passwordRules.js'
+
 // Mirrors backend/src/middleware/validateSignUpMiddleware.js so most mistakes are caught before a request.
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const PASSWORD_MINIMUM_LENGTH = 8
-const PASSWORD_MAXIMUM_LENGTH = 72
 const BUSINESS_NAME_MINIMUM_LENGTH = 2
 const TEXT_MAXIMUM_LENGTH = 120
 
@@ -32,10 +32,9 @@ export function findSignUpFieldErrors({ businessName, name, email, password }) {
   if (!EMAIL_PATTERN.test(email.trim())) {
     fieldErrors.email = 'Enter a valid email.'
   }
-  if (password.length < PASSWORD_MINIMUM_LENGTH) {
-    fieldErrors.password = 'Password must be at least 8 characters.'
-  } else if (password.length > PASSWORD_MAXIMUM_LENGTH) {
-    fieldErrors.password = 'Password must be at most 72 characters.'
+  const passwordProblem = findNewPasswordProblem(password)
+  if (passwordProblem) {
+    fieldErrors.password = passwordProblem
   }
   return fieldErrors
 }
@@ -69,7 +68,7 @@ export function placeServerError(serverMessage) {
   if (lowerCaseMessage.includes('email') && !lowerCaseMessage.includes('password')) {
     return { email: serverMessage }
   }
-  if (lowerCaseMessage.startsWith('password')) {
+  if (lowerCaseMessage.startsWith('password') || lowerCaseMessage.startsWith('this password')) {
     return { password: serverMessage }
   }
   return { form: serverMessage }
@@ -80,11 +79,6 @@ export function findForgotPasswordFieldErrors({ email }) {
 }
 
 export function findResetPasswordFieldErrors({ password }) {
-  if (password.length < PASSWORD_MINIMUM_LENGTH) {
-    return { password: 'Password must be at least 8 characters.' }
-  }
-  if (password.length > PASSWORD_MAXIMUM_LENGTH) {
-    return { password: 'Password must be at most 72 characters.' }
-  }
-  return {}
+  const passwordProblem = findNewPasswordProblem(password)
+  return passwordProblem ? { password: passwordProblem } : {}
 }

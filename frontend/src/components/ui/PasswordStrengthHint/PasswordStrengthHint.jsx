@@ -3,8 +3,8 @@ import styles from './PasswordStrengthHint.module.css'
 const MINIMUM_LENGTH = 8
 const STRONG_LENGTH = 12
 
-// A length-only hint under the password field. The backend enforces 8 to 72 characters and nothing
-// else, so the hint never pretends to judge anything more.
+// A length-only hint under the password field. The backend also refuses common passwords (#162) and
+// says so on submit; the hint only judges the length.
 function readStrength(length) {
   if (length >= STRONG_LENGTH) {
     return { level: 'strong', label: 'Strong: long passwords are hard to guess.' }

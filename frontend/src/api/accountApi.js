@@ -3,7 +3,7 @@ import { requestJson } from './apiClient.js'
 // Account settings (#206). Every call acts on the signed-in person only, whatever their role.
 const ACCOUNT_BASE_PATH = '/api/account'
 
-// { user, pendingEmail: { email, expiresAt } | null }
+// { user, pendingEmail: { email, expiresAt } | null, twoStep: { isAvailable, isEnabled, recoveryCodesLeft } }
 export function getAccount() {
   return requestJson(ACCOUNT_BASE_PATH)
 }
@@ -32,6 +32,26 @@ export function confirmEmailChange({ token }) {
 // Ends every other session; this one stays signed in. Returns { endedSessionCount }. Wrong password 403.
 export function changePassword({ currentPassword, newPassword }) {
   return requestJson(`${ACCOUNT_BASE_PATH}/password`, { method: 'POST', body: { currentPassword, newPassword } })
+}
+
+// Two-step sign-in (#162). password is the current one; a wrong one answers 403.
+// Returns { secret, authenticatorUri }. Nothing changes until confirmTwoStepSetup.
+export function startTwoStepSetup({ password }) {
+  return requestJson(`${ACCOUNT_BASE_PATH}/two-step/setup`, { method: 'POST', body: { password } })
+}
+
+// Switches it on and ends every other session. Returns { recoveryCodes }, shown only once.
+export function confirmTwoStepSetup({ code }) {
+  return requestJson(`${ACCOUNT_BASE_PATH}/two-step/confirm`, { method: 'POST', body: { code } })
+}
+
+// The old codes stop working. Returns { recoveryCodes }.
+export function renewRecoveryCodes({ password }) {
+  return requestJson(`${ACCOUNT_BASE_PATH}/two-step/recovery-codes`, { method: 'POST', body: { password } })
+}
+
+export function turnOffTwoStep({ password }) {
+  return requestJson(`${ACCOUNT_BASE_PATH}/two-step/turn-off`, { method: 'POST', body: { password } })
 }
 
 // { sessions: [{ id, userAgent, createdAt, lastSeenAt, expiresAt, isCurrent }] }, most recently active first.

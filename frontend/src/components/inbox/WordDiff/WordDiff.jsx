@@ -4,8 +4,11 @@ import styles from './WordDiff.module.css'
 
 // The suggestion with the agent's removed words struck through in red and added words in green.
 // <del> and <ins> tell screen readers what changed, so colour is not the only signal.
-export function WordDiff({ originalText, suggestedText, className = '' }) {
-  const diffParts = useMemo(() => computeWordDiff(originalText, suggestedText), [originalText, suggestedText])
+export function WordDiff({ originalText, suggestedText, isCaseSensitive = false, className = '' }) {
+  const diffParts = useMemo(
+    () => computeWordDiff(originalText, suggestedText, { isCaseSensitive }),
+    [originalText, suggestedText, isCaseSensitive],
+  )
   return (
     <p className={`${styles.diff} ${className}`}>
       {diffParts.map((diffPart, partIndex) => (

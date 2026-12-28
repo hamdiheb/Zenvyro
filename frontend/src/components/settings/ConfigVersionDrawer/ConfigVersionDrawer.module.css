@@ -81,3 +81,46 @@
   font-size: var(--font-size-caption);
   color: var(--color-text-muted);
 }
+
+.compareTitle {
+  font-weight: var(--font-weight-semibold);
+}
+
+.oldValue,
+.newValue {
+  display: block;
+  width: fit-content;
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+
+.oldValue {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.newValue {
+  margin-top: 2px;
+  background: var(--color-success-soft);
+  color: var(--color-success);
+  text-decoration: none;
+}
+
+.added,
+.removed,
+.changed {
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-semibold);
+}
+
+.added {
+  color: var(--color-success);
+}
+
+.removed {
+  color: var(--color-danger);
+}
+
+.changed {
+  color: var(--color-text-muted);
+}

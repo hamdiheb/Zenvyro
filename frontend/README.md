@@ -53,7 +53,7 @@ Only `VITE_` variables reach the browser, so this file never holds secrets.
 | `/dashboard/customers`, `/dashboard/customers/:customerId` | Customer list with search, one customer with past conversations | Staff; owner and admin also block, export and delete |
 | `/dashboard/labels` | Labels table and form drawer | Staff read and add, owner and admin change and delete |
 | `/dashboard/settings/ai` | AI settings form (brand voice, modes, copilot review, escalation rules, model tier) | Staff read, owner and admin write |
-| `/dashboard/settings/versions` | Configuration history with a read-only snapshot drawer | Staff |
+| `/dashboard/settings/versions` | Configuration history: read a version, compare two, restore an old one as a new version | Staff (restoring: owner, admin) |
 | `/dashboard/team` | Team list, invitations, role changes, removal | Staff read, owner and admin write |
 | `/widget?key=wk_…&name=…` | Chat widget page, loaded inside the embed iframe | Visitors |
 | `/demo-store` | Fictional Acme Shoes store that embeds the widget | Public |

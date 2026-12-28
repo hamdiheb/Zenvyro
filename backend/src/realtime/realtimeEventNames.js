@@ -22,3 +22,10 @@ export const DRAFT_REVIEW_FAILED_EVENT = 'draft:review_failed'
 // Sent to a conversation's staff room and its visitor room while the autopilot writes a reply (#44).
 // Payload { conversationId, isTyping }. isTyping false comes when the reply is sent, discarded or escalated.
 export const CONVERSATION_AI_TYPING_EVENT = 'conversation:ai_typing'
+// Sent to a business's staff when someone opens or closes the staff app, and to each new staff socket (#232):
+// { onlineUserIds }.
+export const STAFF_PRESENCE_EVENT = 'staff:presence'
+// Sent by a staff socket while its person writes a reply (#232): { conversationId, isTyping }.
+export const STAFF_TYPING_EVENT = 'conversation:typing'
+// The visitor's side of it: { conversationId, isTyping }, never who is typing.
+export const AGENT_TYPING_EVENT = 'conversation:agent_typing'

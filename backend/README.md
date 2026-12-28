@@ -6,7 +6,7 @@ Express 5 API for the support platform. Raw SQL on PostgreSQL through `pg`, no O
 
 1. Copy `../.env.example` to `../.env` (the `saas/` folder) and fill in real values. Never commit `.env`.
 2. Start Postgres from `saas/`: `docker compose up -d postgres`. Wait until `docker compose ps` shows the container as `healthy`.
-   - The compose file publishes Postgres on host port 5433 (container port 5432). Make sure nothing else uses 5433.
+   - The compose file publishes Postgres on host port 3333 (container port 5432) and the test database on 3332. Make sure nothing else uses them.
    - The `saad_test` database is created only when the data volume is first created. If it is missing, run `docker compose down -v` and then `docker compose up -d postgres` again. That deletes the volume's data.
 3. Run tests from `backend/`: `npm test`. `npm run test:unit` runs only `tests/unit/`, in seconds and without Postgres; put a test there when the code it tests needs no database. `npm run test:coverage` also checks the coverage threshold in `jest.config.js`, as CI does. Tests run against `TEST_DATABASE_URL` (the `saad_test` database). That URL is the database owner; the app under test runs with the rights of `zenvyro_app`, as in production (#168). Use `ownerPool` from `tests/helpers/databaseTestHelper.js` for the rare step that needs the owner. The test setup brings that database up to date with the same migration runner as a deploy (`src/db/migrationRunner.js`, see [docs/migrations.md](../docs/migrations.md)).
 

@@ -16,6 +16,8 @@ import {
 } from '../controllers/dataRequestsController.js'
 import { getRetention, getRetentionPreview, putRetention } from '../controllers/retentionController.js'
 import { validateShopConnectionMiddleware } from '../middleware/validateShopConnectionMiddleware.js'
+import { validateRoutingMiddleware } from '../middleware/validateTeamMiddleware.js'
+import { getRoutingSettings, putRoutingSettings } from '../controllers/teamsController.js'
 import { validateWidgetAppearanceMiddleware } from '../middleware/validateWidgetAppearanceMiddleware.js'
 import {
   createIdentitySecret,
@@ -42,6 +44,10 @@ businessRoutes.post('/widget-key/rotate', rotateBusinessWidgetKey)
 // How the chat widget looks and behaves (#208).
 businessRoutes.get('/widget-settings', getWidgetAppearance)
 businessRoutes.put('/widget-settings', validateWidgetAppearanceMiddleware, putWidgetAppearance)
+
+// Automatic assignment of conversations that need a person (#230).
+businessRoutes.get('/routing', getRoutingSettings)
+businessRoutes.put('/routing', validateRoutingMiddleware, putRoutingSettings)
 
 // Signed customer identity (#217): the secret the website signs customer ids with. Shown once, when it is made.
 businessRoutes.get('/identity-verification', getIdentityVerification)

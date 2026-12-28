@@ -385,7 +385,7 @@ CREATE TABLE public.conversation_events (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT conversation_events_actor_type_check CHECK ((actor_type = ANY (ARRAY['agent'::text, 'ai'::text, 'system'::text, 'customer'::text]))),
     CONSTRAINT conversation_events_details_check CHECK ((jsonb_typeof(details) = 'object'::text)),
-    CONSTRAINT conversation_events_event_type_check CHECK ((event_type = ANY (ARRAY['mode_changed'::text, 'status_changed'::text, 'assigned'::text, 'escalated'::text, 'draft_sent'::text, 'review_bypassed'::text, 'csat_rated'::text, 'rule_used'::text])))
+    CONSTRAINT conversation_events_event_type_check CHECK ((event_type = ANY (ARRAY['mode_changed'::text, 'status_changed'::text, 'assigned'::text, 'escalated'::text, 'draft_sent'::text, 'review_bypassed'::text, 'csat_rated'::text, 'rule_used'::text, 'team_changed'::text])))
 );
 
 --
@@ -779,6 +779,17 @@ CREATE TABLE public.rate_limit_counters (
 );
 
 --
+-- Name: routing_settings; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.routing_settings (
+    business_id uuid NOT NULL,
+    auto_assign boolean DEFAULT false NOT NULL,
+    default_team_id uuid,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+--
 -- Name: schema_migrations; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -848,6 +859,17 @@ CREATE SEQUENCE public.socket_io_attachments_id_seq
 ALTER SEQUENCE public.socket_io_attachments_id_seq OWNED BY public.socket_io_attachments.id;
 
 --
+-- Name: team_members; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.team_members (
+    business_id uuid NOT NULL,
+    team_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+--
 -- Name: teams; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -912,6 +934,7 @@ CREATE TABLE public.users (
     unread_since timestamp with time zone DEFAULT now() NOT NULL,
     notify_by_email boolean,
     escalation_email_sent_at timestamp with time zone,
+    last_auto_assigned_at timestamp with time zone,
     CONSTRAINT users_role_check CHECK ((role = ANY (ARRAY['owner'::text, 'admin'::text, 'agent'::text])))
 );
 
@@ -1334,6 +1357,13 @@ ALTER TABLE ONLY public.rate_limit_counters
     ADD CONSTRAINT rate_limit_counters_pkey PRIMARY KEY (key_hash, window_start);
 
 --
+-- Name: routing_settings routing_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.routing_settings
+    ADD CONSTRAINT routing_settings_pkey PRIMARY KEY (business_id);
+
+--
 -- Name: schema_migrations schema_migrations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1374,6 +1404,13 @@ ALTER TABLE ONLY public.sign_in_challenges
 
 ALTER TABLE ONLY public.socket_io_attachments
     ADD CONSTRAINT socket_io_attachments_pkey PRIMARY KEY (id);
+
+--
+-- Name: team_members team_members_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.team_members
+    ADD CONSTRAINT team_members_pkey PRIMARY KEY (team_id, user_id);
 
 --
 -- Name: teams teams_business_id_id_key; Type: CONSTRAINT; Schema: public; Owner: -
@@ -1751,6 +1788,12 @@ CREATE INDEX sign_in_challenges_user_idx ON public.sign_in_challenges USING btre
 --
 
 CREATE INDEX socket_io_attachments_created_at_idx ON public.socket_io_attachments USING btree (created_at);
+
+--
+-- Name: team_members_user_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX team_members_user_idx ON public.team_members USING btree (business_id, user_id);
 
 --
 -- Name: user_invitations_open_email_idx; Type: INDEX; Schema: public; Owner: -
@@ -2175,6 +2218,20 @@ ALTER TABLE ONLY public.password_reset_tokens
     ADD CONSTRAINT password_reset_tokens_business_id_user_id_fkey FOREIGN KEY (business_id, user_id) REFERENCES public.users(business_id, id) ON DELETE CASCADE;
 
 --
+-- Name: routing_settings routing_settings_business_id_default_team_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.routing_settings
+    ADD CONSTRAINT routing_settings_business_id_default_team_id_fkey FOREIGN KEY (business_id, default_team_id) REFERENCES public.teams(business_id, id) ON DELETE SET NULL (default_team_id);
+
+--
+-- Name: routing_settings routing_settings_business_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.routing_settings
+    ADD CONSTRAINT routing_settings_business_id_fkey FOREIGN KEY (business_id) REFERENCES public.businesses(id) ON DELETE CASCADE;
+
+--
 -- Name: sessions sessions_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2194,6 +2251,20 @@ ALTER TABLE ONLY public.sign_in_challenges
 
 ALTER TABLE ONLY public.sign_in_challenges
     ADD CONSTRAINT sign_in_challenges_business_id_user_id_fkey FOREIGN KEY (business_id, user_id) REFERENCES public.users(business_id, id) ON DELETE CASCADE;
+
+--
+-- Name: team_members team_members_business_id_team_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.team_members
+    ADD CONSTRAINT team_members_business_id_team_id_fkey FOREIGN KEY (business_id, team_id) REFERENCES public.teams(business_id, id) ON DELETE CASCADE;
+
+--
+-- Name: team_members team_members_business_id_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.team_members
+    ADD CONSTRAINT team_members_business_id_user_id_fkey FOREIGN KEY (business_id, user_id) REFERENCES public.users(business_id, id) ON DELETE CASCADE;
 
 --
 -- Name: teams teams_business_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -2461,6 +2532,12 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.password_reset_tokens TO zenvy
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.rate_limit_counters TO zenvyro_app;
 
 --
+-- Name: TABLE routing_settings; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.routing_settings TO zenvyro_app;
+
+--
 -- Name: TABLE sessions; Type: ACL; Schema: public; Owner: -
 --
 
@@ -2483,6 +2560,12 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.socket_io_attachments TO zenvy
 --
 
 GRANT SELECT,USAGE ON SEQUENCE public.socket_io_attachments_id_seq TO zenvyro_app;
+
+--
+-- Name: TABLE team_members; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.team_members TO zenvyro_app;
 
 --
 -- Name: TABLE teams; Type: ACL; Schema: public; Owner: -

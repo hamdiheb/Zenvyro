@@ -45,6 +45,7 @@ import {
   countLabelsInBusiness,
   replaceConversationLabels,
 } from '../repositories/labelsRepository.js'
+import { findTeamForBusiness, isTeamMember } from '../repositories/teamsRepository.js'
 import { requireVerifiedWorkspace } from './emailVerificationService.js'
 
 const STAFF_SENDER_TYPE = 'agent'
@@ -177,6 +178,8 @@ async function runStaffTransition({ businessId, conversationId, realtimePublishe
 //              conversation to a human; reopening a resolved one puts it back in the business default mode.
 //   assignee   a staff member of this business, or null. An agent may only assign it to themselves or
 //              unassign themselves; owners and admins may assign anyone.
+//   team       a team of this business, or null (#230). An assignee who is not in the new team is taken off, so it is
+//              free for that team. An agent cannot do this to a conversation of another agent.
 export async function updateConversationForBusiness({ businessId, user, conversationId, changes, realtimePublisher }) {
   return runStaffTransition({ businessId, conversationId, realtimePublisher }, async (lockedConversationRow, client) => {
     const target = {}
@@ -211,7 +214,31 @@ export async function updateConversationForBusiness({ businessId, user, conversa
       target.assignedAgentId = changes.assignedAgentId
     }
 
-    return { target, actor: staffActor(user), reason, escalationReason: changes.escalationReason ?? null }
+    if (changes.teamId !== undefined && changes.teamId !== lockedConversationRow.team_id) {
+      const assigneeId = lockedConversationRow.assigned_agent_id
+      if (assigneeId !== null && assigneeId !== user.id && !isStaffManager(user)) {
+        throw new ForbiddenError(ASSIGNED_TO_SOMEONE_ELSE_MESSAGE)
+      }
+      if (changes.teamId !== null) {
+        if (!(await findTeamForBusiness(client, { businessId, teamId: changes.teamId }))) {
+          throw new ValidationError('teamId must be a team of this business.')
+        }
+        const isAssigneeInTeam =
+          assigneeId === null || (await isTeamMember(client, { businessId, teamId: changes.teamId, userId: assigneeId }))
+        if (!isAssigneeInTeam && changes.assignedAgentId === undefined) {
+          target.assignedAgentId = null
+        }
+      }
+      target.teamId = changes.teamId
+    }
+
+    return {
+      target,
+      actor: staffActor(user),
+      reason,
+      escalationReason: changes.escalationReason ?? null,
+      canAssignAutomatically: changes.assignedAgentId === undefined,
+    }
   })
 }
 

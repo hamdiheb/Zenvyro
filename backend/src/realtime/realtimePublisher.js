@@ -40,6 +40,7 @@ import { logger } from '../observability/logger.js'
 //   { type: 'conversation.ai_typing', businessId, conversationId, isTyping } the autopilot is writing (#44)
 //   { type: 'widget_session.conversation_started', widgetSessionId, conversationId }  the visitor's first message
 //                                                                           created it: their sockets join it (#167)
+//   { type: 'visitor.blocked', businessId, conversationId }                 a blocked customer's sockets close (#166)
 //   { type: 'session.ended',       sessionId }                              sign-out: that session's sockets close
 //   { type: 'user.sessions_ended', userId }                                 role change or removal: all the user's
 //                                                                           sockets close (#147)
@@ -131,6 +132,9 @@ function publishSocketEvent(socketServer, event) {
       socketServer
         .in(buildWidgetSessionRoomName(event.widgetSessionId))
         .socketsJoin(buildConversationVisitorRoomName(event.conversationId))
+      return
+    case 'visitor.blocked':
+      socketServer.in(buildConversationVisitorRoomName(event.conversationId)).disconnectSockets(true)
       return
     // Live sockets keep their rooms until they are closed, so ending a session must close them (#147).
     // The client reconnects, and its handshake is refused while it has no live session.

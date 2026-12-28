@@ -2,6 +2,7 @@ import { environmentConfig } from '../config/environmentConfig.js'
 import {
   signUpBusinessOwner,
   signInUser,
+  signInWithCode,
   signOutSession,
   acceptStaffInvitation,
   previewStaffInvitation,
@@ -37,8 +38,19 @@ export async function signUp(request, response) {
   response.status(201).json({ user, business })
 }
 
+// With two-step sign-in on (#162): 200 { needsCode: true, challengeToken } and no cookie yet.
 export async function signIn(request, response) {
-  const { user, business, sessionToken } = await signInUser({ ...request.validatedBody, userAgent: request.get('user-agent') })
+  const { user, business, sessionToken, challengeToken } = await signInUser({ ...request.validatedBody, userAgent: request.get('user-agent') })
+  if (challengeToken) {
+    response.status(200).json({ needsCode: true, challengeToken })
+    return
+  }
+  setSessionCookie(response, sessionToken)
+  response.status(200).json({ user, business })
+}
+
+export async function signInCode(request, response) {
+  const { user, business, sessionToken } = await signInWithCode({ ...request.validatedBody, userAgent: request.get('user-agent') })
   setSessionCookie(response, sessionToken)
   response.status(200).json({ user, business })
 }

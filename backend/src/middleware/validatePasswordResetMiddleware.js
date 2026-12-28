@@ -1,11 +1,9 @@
 import { ValidationError } from '../shared/errors.js'
 import { readBodyText, isValidEmail } from '../utils/inputValidation.js'
+import { findNewPasswordProblem } from '../utils/passwordRules.js'
 
 // Reset tokens are 43 base64url characters; anything far longer is not worth hashing.
 const TOKEN_MAXIMUM_LENGTH = 128
-const PASSWORD_MINIMUM_LENGTH = 8
-// bcrypt only uses the first 72 bytes, so longer passwords are rejected instead of silently truncated.
-const PASSWORD_MAXIMUM_LENGTH = 72
 
 // Body: { email }.
 export function validateForgotPasswordMiddleware(request, _response, nextFunction) {
@@ -26,11 +24,9 @@ export function validateResetPasswordMiddleware(request, _response, nextFunction
   if (token.length === 0 || token.length > TOKEN_MAXIMUM_LENGTH) {
     return nextFunction(new ValidationError('A valid reset token is required.'))
   }
-  if (password.length < PASSWORD_MINIMUM_LENGTH) {
-    return nextFunction(new ValidationError('Password must be at least 8 characters.'))
-  }
-  if (password.length > PASSWORD_MAXIMUM_LENGTH) {
-    return nextFunction(new ValidationError('Password must be at most 72 characters.'))
+  const passwordProblem = findNewPasswordProblem(password)
+  if (passwordProblem) {
+    return nextFunction(new ValidationError(passwordProblem))
   }
   request.validatedBody = { token, password }
   return nextFunction()

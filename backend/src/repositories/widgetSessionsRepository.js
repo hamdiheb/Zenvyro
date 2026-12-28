@@ -17,15 +17,18 @@ export async function insertWidgetSession(
 }
 
 // Returns the widget visitor, with the business's display name, only while the session has not expired.
+// is_blocked: a manager blocked this customer (#166); the caller refuses the request.
 export async function findLiveWidgetSessionByTokenHash(databaseExecutor, tokenHash) {
   const result = await databaseExecutor.query(
     `SELECT widget_sessions.id,
             widget_sessions.business_id,
             widget_sessions.customer_id,
             widget_sessions.conversation_id,
-            businesses.name AS business_name
+            businesses.name AS business_name,
+            customers.blocked_at IS NOT NULL AS is_blocked
      FROM widget_sessions
      JOIN businesses ON businesses.id = widget_sessions.business_id
+     LEFT JOIN customers ON customers.id = widget_sessions.customer_id AND customers.business_id = widget_sessions.business_id
      WHERE widget_sessions.token_hash = $1
        AND widget_sessions.expires_at > now()
        AND businesses.deletion_due_at IS NULL`,

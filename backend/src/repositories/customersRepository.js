@@ -61,3 +61,31 @@ export async function insertCustomer(databaseExecutor, { businessId, name, email
   )
   return result.rows[0]
 }
+
+// Blocks or unblocks a customer (#166). Returns null when there is no such customer, else { hasChanged }.
+export async function setCustomerBlocked(transactionClient, { businessId, customerId, isBlocked }) {
+  const locked = await transactionClient.query('SELECT blocked_at FROM customers WHERE id = $1 AND business_id = $2 FOR UPDATE', [
+    customerId,
+    businessId,
+  ])
+  if (locked.rowCount === 0) {
+    return null
+  }
+  if ((locked.rows[0].blocked_at !== null) === isBlocked) {
+    return { hasChanged: false }
+  }
+  await transactionClient.query(
+    'UPDATE customers SET blocked_at = CASE WHEN $3 THEN now() END, updated_at = now() WHERE id = $1 AND business_id = $2',
+    [customerId, businessId, isBlocked],
+  )
+  return { hasChanged: true }
+}
+
+// Whether the customer with this signed id (#217) is blocked.
+export async function isExternalCustomerBlocked(databaseExecutor, { businessId, externalId }) {
+  const result = await databaseExecutor.query(
+    'SELECT 1 FROM customers WHERE business_id = $1 AND external_id = $2 AND blocked_at IS NOT NULL',
+    [businessId, externalId],
+  )
+  return result.rowCount > 0
+}

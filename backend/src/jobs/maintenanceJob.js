@@ -59,6 +59,7 @@ export function createMaintenanceQueue({
     expiredRowsStep('password_reset_tokens'),
     expiredRowsStep('email_verification_tokens'),
     expiredRowsStep('email_change_tokens'),
+    expiredRowsStep('sign_in_challenges'),
     {
       name: 'resolved conversations',
       batchSize: conversationBatchSize,

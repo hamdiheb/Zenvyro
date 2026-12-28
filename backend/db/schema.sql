@@ -228,7 +228,7 @@ CREATE TABLE public.audit_log (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT audit_log_action_check CHECK ((action ~ '^[a-z_]+\.[a-z_]+$'::text)),
     CONSTRAINT audit_log_details_check CHECK ((jsonb_typeof(details) = 'object'::text)),
-    CONSTRAINT audit_log_target_type_check CHECK ((target_type = ANY (ARRAY['user'::text, 'invitation'::text, 'business'::text, 'widget'::text, 'ai_settings'::text])))
+    CONSTRAINT audit_log_target_type_check CHECK ((target_type = ANY (ARRAY['user'::text, 'invitation'::text, 'business'::text, 'widget'::text, 'ai_settings'::text, 'customer'::text])))
 );
 
 --
@@ -490,7 +490,8 @@ CREATE TABLE public.customers (
     name text NOT NULL,
     email text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    blocked_at timestamp with time zone
 );
 
 --
@@ -803,6 +804,21 @@ CREATE TABLE public.sessions (
 );
 
 --
+-- Name: sign_in_challenges; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.sign_in_challenges (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    business_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    token_hash text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    CONSTRAINT sign_in_challenges_check CHECK ((expires_at > created_at)),
+    CONSTRAINT sign_in_challenges_token_hash_check CHECK ((token_hash ~ '^[0-9a-f]{64}$'::text))
+);
+
+--
 -- Name: socket_io_attachments; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -858,6 +874,20 @@ CREATE TABLE public.user_invitations (
     CONSTRAINT user_invitations_check CHECK ((expires_at > created_at)),
     CONSTRAINT user_invitations_role_check CHECK ((role = ANY (ARRAY['admin'::text, 'agent'::text]))),
     CONSTRAINT user_invitations_token_hash_check CHECK ((token_hash ~ '^[0-9a-f]{64}$'::text))
+);
+
+--
+-- Name: user_two_step; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.user_two_step (
+    user_id uuid NOT NULL,
+    business_id uuid NOT NULL,
+    encrypted_secret text NOT NULL,
+    confirmed_at timestamp with time zone,
+    last_used_step bigint DEFAULT 0 NOT NULL,
+    recovery_code_hashes text[] DEFAULT '{}'::text[] NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
 --
@@ -1318,6 +1348,20 @@ ALTER TABLE ONLY public.sessions
     ADD CONSTRAINT sessions_token_hash_key UNIQUE (token_hash);
 
 --
+-- Name: sign_in_challenges sign_in_challenges_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.sign_in_challenges
+    ADD CONSTRAINT sign_in_challenges_pkey PRIMARY KEY (id);
+
+--
+-- Name: sign_in_challenges sign_in_challenges_token_hash_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.sign_in_challenges
+    ADD CONSTRAINT sign_in_challenges_token_hash_key UNIQUE (token_hash);
+
+--
 -- Name: socket_io_attachments socket_io_attachments_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1358,6 +1402,13 @@ ALTER TABLE ONLY public.user_invitations
 
 ALTER TABLE ONLY public.user_invitations
     ADD CONSTRAINT user_invitations_token_hash_key UNIQUE (token_hash);
+
+--
+-- Name: user_two_step user_two_step_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_two_step
+    ADD CONSTRAINT user_two_step_pkey PRIMARY KEY (user_id);
 
 --
 -- Name: users users_business_id_id_key; Type: CONSTRAINT; Schema: public; Owner: -
@@ -1675,6 +1726,18 @@ CREATE INDEX sessions_expires_at_idx ON public.sessions USING btree (expires_at)
 --
 
 CREATE INDEX sessions_user_id_idx ON public.sessions USING btree (user_id);
+
+--
+-- Name: sign_in_challenges_expires_at_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX sign_in_challenges_expires_at_idx ON public.sign_in_challenges USING btree (expires_at);
+
+--
+-- Name: sign_in_challenges_user_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX sign_in_challenges_user_idx ON public.sign_in_challenges USING btree (business_id, user_id);
 
 --
 -- Name: socket_io_attachments_created_at_idx; Type: INDEX; Schema: public; Owner: -
@@ -2112,6 +2175,20 @@ ALTER TABLE ONLY public.sessions
     ADD CONSTRAINT sessions_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
 
 --
+-- Name: sign_in_challenges sign_in_challenges_business_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.sign_in_challenges
+    ADD CONSTRAINT sign_in_challenges_business_id_fkey FOREIGN KEY (business_id) REFERENCES public.businesses(id) ON DELETE CASCADE;
+
+--
+-- Name: sign_in_challenges sign_in_challenges_business_id_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.sign_in_challenges
+    ADD CONSTRAINT sign_in_challenges_business_id_user_id_fkey FOREIGN KEY (business_id, user_id) REFERENCES public.users(business_id, id) ON DELETE CASCADE;
+
+--
 -- Name: teams teams_business_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2131,6 +2208,20 @@ ALTER TABLE ONLY public.user_invitations
 
 ALTER TABLE ONLY public.user_invitations
     ADD CONSTRAINT user_invitations_business_inviter_fkey FOREIGN KEY (business_id, invited_by_user_id) REFERENCES public.users(business_id, id) ON DELETE SET NULL (invited_by_user_id);
+
+--
+-- Name: user_two_step user_two_step_business_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_two_step
+    ADD CONSTRAINT user_two_step_business_id_fkey FOREIGN KEY (business_id) REFERENCES public.businesses(id) ON DELETE CASCADE;
+
+--
+-- Name: user_two_step user_two_step_business_id_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_two_step
+    ADD CONSTRAINT user_two_step_business_id_user_id_fkey FOREIGN KEY (business_id, user_id) REFERENCES public.users(business_id, id) ON DELETE CASCADE;
 
 --
 -- Name: users users_business_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -2369,6 +2460,12 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.rate_limit_counters TO zenvyro
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.sessions TO zenvyro_app;
 
 --
+-- Name: TABLE sign_in_challenges; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.sign_in_challenges TO zenvyro_app;
+
+--
 -- Name: TABLE socket_io_attachments; Type: ACL; Schema: public; Owner: -
 --
 
@@ -2391,6 +2488,12 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.teams TO zenvyro_app;
 --
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.user_invitations TO zenvyro_app;
+
+--
+-- Name: TABLE user_two_step; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.user_two_step TO zenvyro_app;
 
 --
 -- Name: TABLE users; Type: ACL; Schema: public; Owner: -

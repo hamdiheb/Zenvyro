@@ -409,6 +409,15 @@ A team is a named group of staff members. `PATCH /api/conversations/:conversatio
 
 With `autoAssign` on, an unassigned conversation goes to a person when it starts in human mode, is handed over by the AI, is escalated, is reopened by the customer or moves to a team. The person is the member of its team (or of the default team, or anyone) who used the app in the last 30 minutes and got one automatically the longest ago. When nobody is there it stays unassigned and everyone is told, as without it. Its `assigned` event has `actorType: 'system'` and `isAutomatic: true`, and the email about a waiting customer still goes to everyone who wants it.
 
+### Setup checklist (#241)
+
+| Method | Path | Success | Notes |
+|---|---|---|---|
+| GET | `/api/onboarding` | 200 `{ onboarding: { steps, widget, isDismissed } }` | Any staff member. `steps` is `{ brandVoice, rule, article, widget, teammate }`, each true or false. `widget` is `{ firstSeenAt, lastSeenAt, origin }`. |
+| PUT | `/api/onboarding/dismissal` | 200 `{ onboarding }` | Owner or admin. Body `{ isDismissed }`. Counts for the whole team. |
+
+The widget step is done when the widget was loaded on a real website: each `GET /api/widget/settings` with an `embedOrigin` is the sign, written at most once an hour to `onboarding_state`. The test chat (opened directly) and `localhost` do not count.
+
 ### Labels
 
 Labels belong to a business. Names are unique per business (409 on a duplicate).

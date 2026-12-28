@@ -25,6 +25,7 @@ import {
   lockWidgetSession,
 } from '../repositories/widgetSessionsRepository.js'
 import { readPublicWidgetConfiguration, readWidgetSettings } from './widgetSettingsService.js'
+import { recordWidgetSeen } from './onboardingService.js'
 import { generateSessionToken, hashSessionToken } from './sessionTokenService.js'
 import { readVerifiedUserId } from './identityVerificationService.js'
 import { readPrimaryLanguage } from '../utils/languageCodes.js'
@@ -59,6 +60,7 @@ export async function requireBusinessForWidget({ widgetKey, embedOrigin }) {
 // What the chat form shows before a session exists (#209).
 export async function getWidgetSettings({ widgetKey, embedOrigin }) {
   const businessRow = await requireBusinessForWidget({ widgetKey, embedOrigin })
+  await recordWidgetSeen({ businessId: businessRow.id, embedOrigin })
   return {
     business: { name: businessRow.name, privacyNoticeUrl: businessRow.privacy_notice_url },
     widget: await readPublicWidgetConfiguration({ businessId: businessRow.id }),

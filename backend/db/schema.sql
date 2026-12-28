@@ -801,6 +801,20 @@ CREATE TABLE public.messages (
 );
 
 --
+-- Name: onboarding_state; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.onboarding_state (
+    business_id uuid NOT NULL,
+    widget_first_seen_at timestamp with time zone,
+    widget_last_seen_at timestamp with time zone,
+    widget_origin text,
+    checklist_dismissed_at timestamp with time zone,
+    CONSTRAINT onboarding_state_widget_origin_check CHECK ((char_length(widget_origin) <= 300)),
+    CONSTRAINT onboarding_state_widget_seen_pair CHECK (((widget_first_seen_at IS NULL) = (widget_last_seen_at IS NULL)))
+);
+
+--
 -- Name: password_reset_tokens; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1440,6 +1454,13 @@ ALTER TABLE ONLY public.messages
 
 ALTER TABLE ONLY public.messages
     ADD CONSTRAINT messages_source_draft_revision_id_key UNIQUE (source_draft_revision_id);
+
+--
+-- Name: onboarding_state onboarding_state_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.onboarding_state
+    ADD CONSTRAINT onboarding_state_pkey PRIMARY KEY (business_id);
 
 --
 -- Name: password_reset_tokens password_reset_tokens_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -2403,6 +2424,13 @@ ALTER TABLE ONLY public.messages
     ADD CONSTRAINT messages_business_source_draft_revision_fkey FOREIGN KEY (business_id, source_draft_revision_id) REFERENCES public.message_draft_revisions(business_id, id);
 
 --
+-- Name: onboarding_state onboarding_state_business_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.onboarding_state
+    ADD CONSTRAINT onboarding_state_business_id_fkey FOREIGN KEY (business_id) REFERENCES public.businesses(id) ON DELETE CASCADE;
+
+--
 -- Name: password_reset_tokens password_reset_tokens_business_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2743,6 +2771,12 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.message_drafts TO zenvyro_app;
 --
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.messages TO zenvyro_app;
+
+--
+-- Name: TABLE onboarding_state; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.onboarding_state TO zenvyro_app;
 
 --
 -- Name: TABLE password_reset_tokens; Type: ACL; Schema: public; Owner: -

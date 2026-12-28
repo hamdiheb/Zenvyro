@@ -31,6 +31,7 @@ const SELECT_CONVERSATION_WITH_CUSTOMER = `
          conversations.is_customer_verified,
          conversations.language,
          customers.external_id AS customer_external_id,
+         customers.blocked_at AS customer_blocked_at,
          conversations.created_at,
          conversations.updated_at,
          conversations.last_message_at::text AS sort_value,

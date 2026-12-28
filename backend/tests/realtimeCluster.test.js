@@ -43,17 +43,20 @@ function connect(api, { auth, cookieHeader }) {
 
 const nextEvent = (client, name) => new Promise((resolve) => client.once(name, resolve))
 
-async function countListeners() {
+// closedPids: connections that were just cut. Postgres can still list them for a moment.
+async function countListeners(closedPids = []) {
   const result = await ownerPool.query(
     `SELECT count(*)::int AS listeners FROM pg_stat_activity
-     WHERE application_name = 'zenvyro-realtime' AND datname = current_database() AND query LIKE 'LISTEN%'`,
+     WHERE application_name = 'zenvyro-realtime' AND datname = current_database() AND query LIKE 'LISTEN%'
+       AND pid <> ALL ($1::int[])`,
+    [closedPids],
   )
   return result.rows[0].listeners
 }
 
-async function waitForListeners(expectedCount) {
+async function waitForListeners(expectedCount, closedPids = []) {
   for (let attempt = 0; attempt < 100; attempt += 1) {
-    if ((await countListeners()) === expectedCount) return
+    if ((await countListeners(closedPids)) === expectedCount) return
     await new Promise((resolve) => setTimeout(resolve, 50))
   }
   throw new Error(`Expected ${expectedCount} listening connections.`)
@@ -163,11 +166,11 @@ describe('live events between processes (#179)', () => {
   it('listens again after losing its database connection', async () => {
     const staff = await createBusinessWithStaff('reconnect')
     const staffSocket = await connect(firstApi, { cookieHeader: staff.owner.cookieHeader })
-    await ownerPool.query(
-      `SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+    const closed = await ownerPool.query(
+      `SELECT pid, pg_terminate_backend(pid) FROM pg_stat_activity
        WHERE application_name = 'zenvyro-realtime' AND datname = current_database()`,
     )
-    await waitForListeners(3)
+    await waitForListeners(3, closed.rows.map(({ pid }) => pid))
     const received = nextEvent(staffSocket, CONVERSATION_CREATED_EVENT)
     worker.publisher.publish([{ type: 'conversation.created', businessId: staff.businessId, conversation: { id: 'after' } }])
     expect((await received).conversation.id).toBe('after')

@@ -37,3 +37,30 @@ describe('security headers (#156)', () => {
     expect(response.headers['access-control-allow-origin']).toBe('https://shop.example')
   })
 })
+
+describe('writes from another website (#170)', () => {
+  it.each([
+    ['post', '/api/authentication/sign-out'],
+    ['patch', '/api/business'],
+    ['put', '/api/business-settings'],
+    ['delete', '/api/users/00000000-0000-4000-8000-000000000000'],
+  ])('refuses %s %s with a foreign Origin', async (method, path) => {
+    const response = await request(app)[method](path).set('Origin', 'https://other-site.example').send({})
+
+    expect(response.status).toBe(403)
+  })
+
+  it.each([['the staff app', 'http://localhost:5173'], ['no Origin header', null]])('lets %s through to the session check', async (_name, origin) => {
+    const pendingRequest = request(app).patch('/api/business')
+    if (origin) pendingRequest.set('Origin', origin)
+    const response = await pendingRequest.send({})
+
+    expect(response.status).toBe(401)
+  })
+
+  it('still lets a visitor write from any website', async () => {
+    const response = await request(app).post('/api/widget/sessions').set('Origin', 'https://shop.example').send({})
+
+    expect(response.status).toBe(400)
+  })
+})

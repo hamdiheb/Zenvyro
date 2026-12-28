@@ -4,7 +4,7 @@ import { io as createSocketClient } from 'socket.io-client'
 import { createApp } from '../src/app.js'
 import { createSocketRealtimePublisher } from '../src/realtime/realtimePublisher.js'
 import { environmentConfig } from '../src/config/environmentConfig.js'
-import { createSocketGateway } from '../src/realtime/socketGateway.js'
+import { CONVERSATION_JOIN_LIMIT, createSocketGateway } from '../src/realtime/socketGateway.js'
 import { pool } from '../src/db/databasePool.js'
 import {
   CONVERSATION_JOIN_EVENT,
@@ -47,12 +47,12 @@ async function signUpBusinessOwner({ businessName, email }) {
 }
 
 // Waits for the client to connect, or rejects with the server's connect error message.
-function connectSocketClient(serverPort, cookieHeader) {
+function connectSocketClient(serverPort, cookieHeader, { origin, transport = 'websocket' } = {}) {
   const socketClient = createSocketClient(`http://localhost:${serverPort}`, {
-    transports: ['websocket'],
+    transports: [transport],
     forceNew: true,
     reconnection: false,
-    extraHeaders: cookieHeader ? { Cookie: cookieHeader } : {},
+    extraHeaders: { ...(cookieHeader ? { Cookie: cookieHeader } : {}), ...(origin ? { Origin: origin } : {}) },
   })
   return new Promise((resolve, reject) => {
     socketClient.once('connect', () => resolve(socketClient))
@@ -108,6 +108,18 @@ describe('Socket.IO authentication', () => {
     expect(socketClient.connected).toBe(true)
     socketClient.close()
   })
+
+  it.each(['websocket', 'polling'])('refuses a %s connection from another website, even with a live session (#169)', async (transport) => {
+    const { cookieHeader } = await signUpBusinessOwner({ businessName: 'Socket Shop', email: 'owner@socket-shop.test' })
+
+    await expect(
+      connectSocketClient(serverPort, cookieHeader, { origin: 'https://other-site.example', transport }),
+    ).rejects.toThrow()
+
+    const socketClient = await connectSocketClient(serverPort, cookieHeader, { origin: 'http://localhost:5173', transport })
+    expect(socketClient.connected).toBe(true)
+    socketClient.close()
+  })
 })
 
 async function insertConversationForBusiness(businessId, customerName) {
@@ -128,6 +140,22 @@ function emitWithAcknowledgement(socketClient, eventName, payload) {
 }
 
 describe('conversation rooms', () => {
+  it('limits how fast one socket can join conversations (#169)', async () => {
+    const { cookieHeader, businessId } = await signUpBusinessOwner({ businessName: 'Socket Shop', email: 'owner@socket-shop.test' })
+    const conversationId = await insertConversationForBusiness(businessId, 'Visitor')
+    const socketClient = await connectSocketClient(serverPort, cookieHeader)
+
+    const answers = await Promise.all(
+      Array.from({ length: CONVERSATION_JOIN_LIMIT.capacity + 10 }, () =>
+        emitWithAcknowledgement(socketClient, CONVERSATION_JOIN_EVENT, { conversationId }),
+      ),
+    )
+    socketClient.close()
+
+    expect(answers[0].isSuccessful).toBe(true)
+    expect(answers.at(-1)).toEqual({ isSuccessful: false, error: 'Too many requests. Please wait a moment.' })
+  })
+
   it('lets a socket join a conversation that belongs to its business', async () => {
     const { cookieHeader, businessId } = await signUpBusinessOwner({
       businessName: 'Room Shop',

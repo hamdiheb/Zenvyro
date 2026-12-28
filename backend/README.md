@@ -34,6 +34,7 @@ Every response has an `X-Request-Id` header (a safe incoming value is kept, othe
 ### Session design
 
 - **Cookie:** `zenvyro_session`, HttpOnly, SameSite=Lax, path `/`, 3-day lifetime. Always `Secure`, unless `COOKIE_INSECURE=true` is set for local HTTP (Chrome and Firefox accept `Secure` cookies on `http://localhost`, so this is rarely needed). With `NODE_ENV=production` the API refuses to start if `COOKIE_INSECURE=true` or if any `CORS_ALLOWED_ORIGINS` entry is not `https://` (#151).
+- **Origin check (#169, #170):** a write (anything but GET, HEAD, OPTIONS) to a staff route, and every Socket.IO connection, is refused with 403 when its `Origin` header is not in `CORS_ALLOWED_ORIGINS`. `/api/widget` is open to every website: it uses a bearer token, never the cookie. This relies on one rule: **a GET never changes anything**.
 - **Token:** 32 random bytes, base64url encoded. Only the cookie holds the raw value.
 - **Database:** `sessions.token_hash` stores the SHA-256 hex of the token. The raw token is never stored.
 - **Each request** (`/me`, `/sign-out`): the middleware hashes the cookie value and loads the session only if `expires_at` is in the future. An unknown, expired or deleted session gets 401 and the cookie is cleared.

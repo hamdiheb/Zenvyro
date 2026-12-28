@@ -1,5 +1,6 @@
 import { pool as defaultPool } from '../db/databasePool.js'
 import { logger as applicationLogger } from '../observability/logger.js'
+import { runAcrossBusinesses } from '../db/tenantContext.js'
 
 // AI spend limits (#146), checked by completeJson before any provider call. Usage is read from ai_runs, so every
 // API and worker process sees the same totals. Days and months are UTC.
@@ -83,7 +84,7 @@ export function createAiBudget({
 
   async function checkBudget({ businessId }) {
     try {
-      platformReading = await cached(platformReading, PLATFORM_CACHE_MILLISECONDS, () => readPlatformDayTokens(pool))
+      platformReading = await cached(platformReading, PLATFORM_CACHE_MILLISECONDS, () => runAcrossBusinesses(() => readPlatformDayTokens(pool)))
       if (platformReading.value >= limits.platformDailyTokenLimit) {
         return { scope: 'platform', message: 'The platform AI budget for today is used up.' }
       }

@@ -1,5 +1,6 @@
 import { ForbiddenError, UnauthenticatedError } from '../shared/errors.js'
 import { findLiveWidgetSessionForToken } from '../services/widgetSessionService.js'
+import { runForBusiness } from '../db/tenantContext.js'
 
 const BEARER_TOKEN_PATTERN = /^Bearer\s+(\S+)$/
 
@@ -23,5 +24,5 @@ export async function requireWidgetSessionMiddleware(request, _response, nextFun
   }
 
   request.widgetSession = widgetSession
-  return nextFunction()
+  return runForBusiness(widgetSession.business_id, () => nextFunction())
 }

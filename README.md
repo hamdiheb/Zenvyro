@@ -129,7 +129,7 @@ More: [diagrams](docs/system-design.md), [architecture overview](docs/architectu
 
 ## Data model
 
-Every table with business data has a `business_id`, and links between tables include it, so the database refuses a link across businesses ([why](docs/adr/0002-tenant-keys.md)). The full schema is in [backend/db/schema.sql](backend/db/schema.sql), generated from the migrations.
+Every table with business data has a `business_id`, and links between tables include it, so the database refuses a link across businesses ([why](docs/adr/0002-tenant-keys.md)). The database also hides other businesses' rows while the app works for one ([row-level security](docs/adr/0009-row-level-security.md)). The full schema is in [backend/db/schema.sql](backend/db/schema.sql), generated from the migrations.
 
 | Tables | What they hold |
 |---|---|

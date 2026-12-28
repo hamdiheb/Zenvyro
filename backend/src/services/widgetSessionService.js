@@ -30,6 +30,7 @@ import { generateSessionToken, hashSessionToken } from './sessionTokenService.js
 import { readVerifiedUserId } from './identityVerificationService.js'
 import { readPrimaryLanguage } from '../utils/languageCodes.js'
 import { CONVERSATION_NOT_FOUND_MESSAGE, MESSAGE_NOT_SENT_MESSAGE } from '../shared/messages.js'
+import { runForBusiness } from '../db/tenantContext.js'
 
 const INVALID_WIDGET_KEY_MESSAGE = 'The widget key is not valid.'
 const ORIGIN_NOT_ALLOWED_MESSAGE = 'This chat is not available on this website.'
@@ -59,18 +60,24 @@ export async function requireBusinessForWidget({ widgetKey, embedOrigin }) {
 // What the chat form shows before a session exists (#209).
 export async function getWidgetSettings({ widgetKey, embedOrigin }) {
   const businessRow = await requireBusinessForWidget({ widgetKey, embedOrigin })
-  await recordWidgetSeen({ businessId: businessRow.id, embedOrigin })
-  return {
-    business: { name: businessRow.name, privacyNoticeUrl: businessRow.privacy_notice_url },
-    widget: await readPublicWidgetConfiguration({ businessId: businessRow.id }),
-  }
+  return runForBusiness(businessRow.id, async () => {
+    await recordWidgetSeen({ businessId: businessRow.id, embedOrigin })
+    return {
+      business: { name: businessRow.name, privacyNoticeUrl: businessRow.privacy_notice_url },
+      widget: await readPublicWidgetConfiguration({ businessId: businessRow.id }),
+    }
+  })
 }
 
 // Starts a visitor's chat: only a widget session token. The customer and the conversation are created by the
 // visitor's first message (#167), so opening the chat adds nothing to the inbox.
 // The widget key identifies the business. It is public, so it grants only this one-visitor session.
-export async function startWidgetSessionForWidgetKey({
-  widgetKey,
+export async function startWidgetSessionForWidgetKey(visitor) {
+  const businessRow = await requireBusinessForWidget({ widgetKey: visitor.widgetKey, embedOrigin: visitor.embedOrigin ?? null })
+  return runForBusiness(businessRow.id, () => startSessionForBusiness(businessRow, visitor))
+}
+
+async function startSessionForBusiness(businessRow, {
   embedOrigin = null,
   visitorName,
   visitorEmail,
@@ -79,7 +86,6 @@ export async function startWidgetSessionForWidgetKey({
   userHash = null,
   browserLanguageHeader = null,
 }) {
-  const businessRow = await requireBusinessForWidget({ widgetKey, embedOrigin })
   // The form asks for these, but the form is only a page: the server holds the rule too (#208).
   const { requireName, requireEmail } = await readWidgetSettings({ businessId: businessRow.id })
   if ((requireName && !visitorName) || (requireEmail && !visitorEmail)) {

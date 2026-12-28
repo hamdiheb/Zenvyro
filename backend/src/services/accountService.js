@@ -33,6 +33,7 @@ import { generateSessionToken, hashSessionToken } from './sessionTokenService.js
 import { disableTwoStep, getTwoStepStatus, renewRecoveryCodes, startTwoStepSetup } from './twoStepService.js'
 import { WRONG_PASSWORD_MESSAGE, SESSION_NOT_FOUND_MESSAGE } from '../shared/messages.js'
 import { UNIQUE_VIOLATION_CODE } from '../db/databaseErrors.js'
+import { runAcrossBusinesses } from '../db/tenantContext.js'
 
 // Account settings (#206): a signed-in staff member manages their own name, email, password and sessions.
 // Rules:
@@ -111,7 +112,7 @@ export async function requestEmailChange({ businessId, userId, newEmail, passwor
   if (userRow.email === newEmail) {
     throw new ValidationError(SAME_EMAIL_MESSAGE)
   }
-  if (await isEmailTaken(pool, newEmail)) {
+  if (await runAcrossBusinesses(() => isEmailTaken(pool, newEmail))) {
     throw new ConflictError(EMAIL_TAKEN_MESSAGE)
   }
 

@@ -15,6 +15,6 @@ All businesses share one database. A query that forgets its business, or a row t
 
 ## Consequences
 
-- A wrong link is impossible even when the code has a bug. A read that forgets the filter is still possible: row-level security would close that gap (#243).
+- A wrong link is impossible even when the code has a bug. A read that forgets the filter is still possible: row-level security closes that gap for requests and jobs ([0009](0009-row-level-security.md)).
 - Tables need a `UNIQUE (business_id, id)` for others to point to, and every index starts with `business_id`.
 - One large customer can later be moved to its own database by `business_id`.

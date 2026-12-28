@@ -3,14 +3,15 @@ import { Select } from '../../ui/Select'
 import { TextInput } from '../../ui/TextInput'
 import styles from './ConversationFilters.module.css'
 
-// Label, assignee and date filters of the inbox (#223). filters: { labelId, assigneeId, from, to }, '' when not set;
+// Label, assignee, team (#230) and date filters of the inbox (#223). filters: { labelId, assigneeId, teamId, from, to }, '' when not set;
 // from and to are days such as 2027-03-15. onChange gets only what changed.
-export function ConversationFilters({ filters, labels, staffMembers, onChange }) {
+export function ConversationFilters({ filters, labels, staffMembers, teams, onChange }) {
   const labelOptions = [{ value: '', label: 'Any label' }, ...labels.map(({ id, name }) => ({ value: id, label: name }))]
   const assigneeOptions = [
     { value: '', label: 'Any assignee' },
     ...staffMembers.map(({ id, name }) => ({ value: id, label: name })),
   ]
+  const teamOptions = [{ value: '', label: 'Any team' }, ...teams.map(({ id, name }) => ({ value: id, label: name }))]
   const hasFilters = Object.values(filters).some(Boolean)
 
   return (
@@ -23,6 +24,16 @@ export function ConversationFilters({ filters, labels, staffMembers, onChange })
         value={filters.assigneeId}
         onChange={(assigneeId) => onChange({ assigneeId })}
       />
+      {(teams.length > 0 || filters.teamId) && (
+        <Select
+          label="Team"
+          size="small"
+          className={styles.wide}
+          options={teamOptions}
+          value={filters.teamId}
+          onChange={(teamId) => onChange({ teamId })}
+        />
+      )}
       <TextInput
         label="Last message from"
         type="date"
@@ -38,7 +49,7 @@ export function ConversationFilters({ filters, labels, staffMembers, onChange })
         onChange={(event) => onChange({ to: event.target.value })}
       />
       {hasFilters && (
-        <Button variant="ghost" size="small" onClick={() => onChange({ labelId: '', assigneeId: '', from: '', to: '' })}>
+        <Button variant="ghost" size="small" onClick={() => onChange({ labelId: '', assigneeId: '', teamId: '', from: '', to: '' })}>
           Clear filters
         </Button>
       )}

@@ -2,7 +2,7 @@ import { requestJson, buildQueryString } from './apiClient.js'
 
 const CONVERSATIONS_BASE_PATH = '/api/conversations'
 
-// filters: view, status, search, labelId, assignedAgentId, activeFrom, activeTo, cursor and limit, each optional (#223).
+// filters: view, status, search, labelId, assignedAgentId, teamId, activeFrom, activeTo, cursor and limit, each optional (#223).
 /** @param {{ signal?: AbortSignal, [filterName: string]: any }} filters */
 export function listConversations({ signal, ...filters }) {
   return requestJson(`${CONVERSATIONS_BASE_PATH}${buildQueryString(filters)}`, { signal })
@@ -35,7 +35,7 @@ export function getConversation(conversationId) {
   return requestJson(`${CONVERSATIONS_BASE_PATH}/${conversationId}`)
 }
 
-// changes holds any of: status, assignedAgentId (null unassigns), escalationReason (only with status
+// changes holds any of: status, assignedAgentId (null unassigns), teamId (null: no team), escalationReason (only with status
 // escalated). Never send mode: the server refuses it. Use takeOverConversation and handConversationToAi.
 export function updateConversation(conversationId, changes) {
   return requestJson(`${CONVERSATIONS_BASE_PATH}/${conversationId}`, { method: 'PATCH', body: changes })

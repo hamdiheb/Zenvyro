@@ -3,12 +3,15 @@ import { UserPlus, Users } from 'lucide-react'
 import { useCurrentUser } from '../hooks/useCurrentUser.jsx'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import { useTeamMembers } from '../hooks/useTeamMembers.js'
+import { useTeams } from '../hooks/useTeams.js'
 import { useStaffNotifications } from '../hooks/useStaffNotifications.jsx'
 import { useToast } from '../hooks/useToast.jsx'
 import { ROLE_LABELS, isStaffManager } from '../utils/staffRoles.js'
 import { StaffPage } from '../components/layout/StaffPage'
 import { InviteTeammateDialog } from '../components/team/InviteTeammateDialog'
 import { PendingInvitations } from '../components/team/PendingInvitations'
+import { RoutingCard } from '../components/team/RoutingCard'
+import { TeamsCard } from '../components/team/TeamsCard'
 import { TransferOwnershipDialog } from '../components/team/TransferOwnershipDialog'
 import { Avatar } from '../components/ui/Avatar'
 import { Button } from '../components/ui/Button'
@@ -27,6 +30,7 @@ const EDITABLE_ROLE_OPTIONS = [
 
 // Team: the staff of this business. Owners and admins invite people, see and cancel pending invitations, change
 // admin/agent roles and remove people. The owner can make an admin with a confirmed email the owner (#207).
+// Teams inside the workspace and automatic assignment come below the people (#230).
 // The owner and your own row have no role or remove controls (the server refuses both anyway).
 export function TeamPage() {
   useDocumentTitle('Team')
@@ -34,6 +38,7 @@ export function TeamPage() {
   const { onlineUserIds } = useStaffNotifications()
   const { showToast } = useToast()
   const { members, isLoading, errorMessage, changeRole, removeMember, reloadMembers } = useTeamMembers()
+  const teamList = useTeams()
   const [inviteDialogKey, setInviteDialogKey] = useState(0)
   const [isInviteOpen, setIsInviteOpen] = useState(false)
   const [memberToRemove, setMemberToRemove] = useState(null)
@@ -182,6 +187,9 @@ export function TeamPage() {
       </Card>
 
       {canManage && <PendingInvitations reloadKey={invitationsReloadKey} />}
+
+      <TeamsCard teamList={teamList} members={members} canManage={canManage} />
+      {canManage && !teamList.isLoading && !teamList.errorMessage && <RoutingCard teams={teamList.teams} />}
 
       <InviteTeammateDialog key={`invite-${inviteDialogKey}`} isOpen={isInviteOpen} onClose={closeInvite} />
       <TransferOwnershipDialog

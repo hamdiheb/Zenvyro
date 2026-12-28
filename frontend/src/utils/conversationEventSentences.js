@@ -30,6 +30,8 @@ export function describeConversationEvent(event, nameFor) {
       return describeModeChange(details, actorName)
     case 'assigned':
       return describeAssignment(event, details, actorName, nameFor)
+    case 'team_changed':
+      return describeTeamChange(details, actorName)
     case 'draft_sent':
       return `${actorName} approved a draft and sent it`
     case 'review_bypassed':
@@ -62,9 +64,19 @@ function describeModeChange(details, actorName) {
   }
 }
 
+function describeTeamChange(details, actorName) {
+  if (!details.newTeamId) {
+    return `${actorName} took it off its team`
+  }
+  return details.previousTeamId ? `${actorName} moved it to another team` : `${actorName} gave it to a team`
+}
+
 function describeAssignment(event, details, actorName, nameFor) {
   if (!details.newAssigneeId) {
     return `${actorName} unassigned the conversation`
+  }
+  if (details.isAutomatic) {
+    return `Assigned automatically to ${nameFor(details.newAssigneeId) || 'a teammate'}`
   }
   if (details.newAssigneeId === event.actorUserId) {
     return `${actorName} assigned it to themselves`

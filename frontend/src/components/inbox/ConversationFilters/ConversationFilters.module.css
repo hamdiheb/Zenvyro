@@ -7,3 +7,7 @@
 .filters select {
   width: 100%;
 }
+
+.wide {
+  grid-column: 1 / -1;
+}

@@ -66,6 +66,7 @@ describe('email templates', () => {
       emailChange: { confirmationLink: 'https://app.test/e', newEmail: 'new@shop.test', expiresInHours: 24 },
       emailChanged: { resetLink: 'https://app.test/f', newEmail: 'new@shop.test' },
       escalationAlert: { businessName: 'Shop', conversationLink: 'https://app.test/c', settingsLink: 'https://app.test/account' },
+      conversationReply: { businessName: 'Shop', replies: ['Yes, in blue.'], chatLink: 'https://shop.test' },
       workspaceDeletionScheduled: { businessName: 'Shop', deletionDate: '15/03/2027', settingsLink: 'https://app.test/d' },
     }
     expect(Object.keys(dataByTemplate).sort()).toEqual([...EMAIL_TEMPLATE_NAMES].sort())

@@ -4,6 +4,7 @@ import { Trash2 } from 'lucide-react'
 import { Button } from '../../ui/Button'
 import { CharacterCounter } from '../../ui/CharacterCounter'
 import { Drawer } from '../../ui/Drawer'
+import { Switch } from '../../ui/Switch'
 import { TagInput } from '../../ui/TagInput'
 import { TextArea } from '../../ui/TextArea'
 import { TextInput } from '../../ui/TextInput'
@@ -41,6 +42,7 @@ export function ArticleFormDrawer({ article, isOpen, onClose, onSave, onDelete }
     body: article?.body ?? '',
     tags: article?.tags ?? [],
     language: article?.language ?? 'en',
+    isPublic: article?.isPublic ?? false,
   })
   const [fieldErrors, setFieldErrors] = useState(/** @type {Record<string, string>} */ ({}))
   const [failedSubmitCount, setFailedSubmitCount] = useState(0)
@@ -66,6 +68,7 @@ export function ArticleFormDrawer({ article, isOpen, onClose, onSave, onDelete }
       body: formValues.body.trim(),
       tags: formValues.tags,
       language: formValues.language.trim(),
+      isPublic: formValues.isPublic,
     })
     setIsSaving(false)
   }
@@ -129,6 +132,17 @@ export function ArticleFormDrawer({ article, isOpen, onClose, onSave, onDelete }
           maxLength={2}
           className={styles.languageField}
         />
+        <div>
+          <Switch
+            label="Public"
+            isLabelVisible
+            isChecked={formValues.isPublic}
+            onChange={(isPublic) => setFormValues((currentValues) => ({ ...currentValues, isPublic }))}
+          />
+          <p className={styles.publicHint}>
+            Visitors can read it in the Help tab of the chat, once that tab is on in the widget settings. The AI uses every article, public or not.
+          </p>
+        </div>
       </form>
     </Drawer>
   )

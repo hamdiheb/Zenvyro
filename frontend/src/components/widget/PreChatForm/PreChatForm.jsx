@@ -8,10 +8,10 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 // Name and email before the chat starts: optional ("Skip" starts as "Website visitor"), or required when the business says so
 // (#208). Says that AI may answer, and links the business's privacy notice (#209).
-// settings: privacyNoticeUrl, requireName, requireEmail, offlineMessage. Only an https address is ever used as a link.
+// settings: privacyNoticeUrl, requireName, requireEmail, offlineMessage, emailReplies. Only an https address is ever used as a link.
 export function PreChatForm({ businessName, settings, onStart, isStarting, errorMessage }) {
   const { t } = useTranslation()
-  const { requireName = false, requireEmail = false, offlineMessage = null } = settings ?? {}
+  const { requireName = false, requireEmail = false, offlineMessage = null, emailReplies = false } = settings ?? {}
   const privacyNoticeUrl = settings?.privacyNoticeUrl?.startsWith('https://') ? settings.privacyNoticeUrl : null
   const isAnythingRequired = requireName || requireEmail
   const [visitorName, setVisitorName] = useState('')
@@ -77,6 +77,7 @@ export function PreChatForm({ businessName, settings, onStart, isStarting, error
           setEmailError('')
         }}
         errorMessage={emailError}
+        hint={emailReplies ? t('widget.preChat.emailHint') : ''}
         required={requireEmail}
       />
       {errorMessage && (

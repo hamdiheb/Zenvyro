@@ -140,7 +140,7 @@ export function WidgetAppearanceCard() {
         <p className={styles.switchLabel}>{label}</p>
         <p className={styles.hint}>{hint}</p>
       </div>
-      <Switch label={label} isChecked={draft[name]} onChange={(isOn) => change({ [name]: isOn })} />
+      <Switch label={label} isChecked={Boolean(draft[name])} onChange={(isOn) => change({ [name]: isOn })} />
     </div>
   )
 
@@ -184,6 +184,13 @@ export function WidgetAppearanceCard() {
 
         {switchRow('requireName', 'Ask for the name', 'Visitors must give their name before they can start a chat.')}
         {switchRow('requireEmail', 'Ask for the email', 'Visitors must give their email before they can start a chat.')}
+
+        {switchRow(
+          'emailReplies',
+          'Email missed replies',
+          'When a visitor has left and someone of your team replies, the reply goes to the email they gave. AI replies are never emailed. Mention it in your privacy notice.',
+        )}
+        {switchRow('showHelpCenter', 'Show the Help tab', 'Visitors can read the knowledge base articles you marked as public.')}
 
         <h4 className={styles.sectionTitle}>Availability</h4>
         {switchRow('showOnlineStatus', 'Show the online dot', 'Green only while your team can answer: inside the hours below, and someone used Zenvyro in the last 30 minutes.')}

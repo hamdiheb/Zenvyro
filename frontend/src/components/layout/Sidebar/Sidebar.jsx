@@ -35,7 +35,7 @@ import styles from './Sidebar.module.css'
 export function Sidebar({ businessName, currentUser, isCollapsed = false, onToggleCollapsed, onClose = null, onSignOut }) {
   const { pathname, search } = useLocation()
   const { escalatedCount } = useEscalatedCount()
-  const { unreadCounts } = useStaffNotifications()
+  const { unreadCounts, onlineUserIds } = useStaffNotifications()
   const unreadConversationCount = Object.keys(unreadCounts).length
   const isInboxRoute = pathname.startsWith('/agent')
   const inboxFilters = new URLSearchParams(search)
@@ -125,6 +125,7 @@ export function Sidebar({ businessName, currentUser, isCollapsed = false, onTogg
           <UserMenu
             userName={currentUser.name}
             userRole={currentUser.role}
+            isOnline={onlineUserIds.has(currentUser.id)}
             onSignOut={onSignOut}
             isCollapsed={isCollapsed}
           />

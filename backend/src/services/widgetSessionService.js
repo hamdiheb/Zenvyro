@@ -2,7 +2,7 @@ import { pool } from '../db/databasePool.js'
 import { environmentConfig } from '../config/environmentConfig.js'
 import { ForbiddenError, NotFoundError, OperationFailedError, UnauthenticatedError, ValidationError } from '../shared/errors.js'
 import { findBusinessByWidgetKey } from '../repositories/businessesRepository.js'
-import { isEmbedOriginAllowed } from '../utils/widgetOrigins.js'
+import { isEmbedOriginAllowed, normalizeWidgetOrigin } from '../utils/widgetOrigins.js'
 import { insertCustomer, upsertCustomerByExternalId, isExternalCustomerBlocked } from '../repositories/customersRepository.js'
 import {
   insertConversation,
@@ -39,7 +39,7 @@ const VISITOR_SENDER_TYPE = 'customer'
 
 // The business a widget key belongs to, if its chat may be used on this website.
 // embedOrigin: the website the widget runs on, checked against the business's allowed list (#202).
-async function requireBusinessForWidget({ widgetKey, embedOrigin }) {
+export async function requireBusinessForWidget({ widgetKey, embedOrigin }) {
   const businessRow = await findBusinessByWidgetKey(pool, { widgetKey })
   if (!businessRow) {
     throw new UnauthenticatedError(INVALID_WIDGET_KEY_MESSAGE)
@@ -98,6 +98,7 @@ export async function startWidgetSessionForWidgetKey({
       visitorCountryCode: normalizeCountryCode(visitorCountryCode),
       tokenHash: hashSessionToken(sessionToken),
       durationSeconds: environmentConfig.widgetSessionDurationSeconds,
+      embedOrigin: normalizeWidgetOrigin(embedOrigin),
     })
   } catch (error) {
     throw new OperationFailedError(SESSION_NOT_STARTED_MESSAGE, { cause: error })

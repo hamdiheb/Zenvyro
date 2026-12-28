@@ -6,6 +6,7 @@ import { showDeviceNotification } from '../utils/deviceNotifications.js'
 import { CONVERSATION_READ_EVENT, NOTIFICATION_CREATED_EVENT } from './realtimeEventNames.js'
 import { useConversationChanges } from './useConversationChanges.js'
 import { useRealtimeEventListener, useRealtimeSocket } from './useRealtimeSocket.js'
+import { useStaffPresence } from './useStaffPresence.js'
 import { useToast } from './useToast.jsx'
 
 // The setting that switches each kind of notice off, and its words. The version for the computer's own notifications
@@ -28,12 +29,13 @@ const NOTICE_KINDS = {
   },
 }
 /**
- * @type {{ unreadCounts: Record<string, number>, settings: any, settingsErrorMessage: string,
+ * @type {{ unreadCounts: Record<string, number>, onlineUserIds: Set<string>, settings: any, settingsErrorMessage: string,
  *   changeSetting: (settingName: string, isOn: boolean) => Promise<void>,
  *   markRead: (conversationId: string, lastReadSequence: number) => void }}
  */
 const NO_NOTIFICATIONS = {
   unreadCounts: {},
+  onlineUserIds: new Set(),
   settings: null,
   settingsErrorMessage: '',
   changeSetting: async () => {},
@@ -46,6 +48,7 @@ export function StaffNotificationsProvider({ children }) {
   const navigate = useNavigate()
   const { showToast } = useToast()
   const realtimeSocket = useRealtimeSocket()
+  const onlineUserIds = useStaffPresence(realtimeSocket)
   const openConversationId = useMatch('/agent/conversations/:conversationId')?.params.conversationId
   const [unreadCounts, setUnreadCounts] = useState(/** @type {Record<string, number>} */ ({}))
   const [settings, setSettings] = useState(null)
@@ -117,13 +120,13 @@ export function StaffNotificationsProvider({ children }) {
   })
 
   const notifications = useMemo(
-    () => ({ unreadCounts, settings, settingsErrorMessage, changeSetting, markRead }),
-    [unreadCounts, settings, settingsErrorMessage, changeSetting, markRead],
+    () => ({ unreadCounts, onlineUserIds, settings, settingsErrorMessage, changeSetting, markRead }),
+    [unreadCounts, onlineUserIds, settings, settingsErrorMessage, changeSetting, markRead],
   )
   return <StaffNotificationsContext.Provider value={notifications}>{children}</StaffNotificationsContext.Provider>
 }
 
-// { unreadCounts: { [conversationId]: number }, settings (null until loaded), settingsErrorMessage, changeSetting, markRead }
+// { unreadCounts: { [conversationId]: number }, onlineUserIds (a Set, #232), settings (null until loaded), settingsErrorMessage, changeSetting, markRead }
 export function useStaffNotifications() {
   return useContext(StaffNotificationsContext)
 }

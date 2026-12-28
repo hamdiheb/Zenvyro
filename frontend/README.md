@@ -53,7 +53,7 @@ Only `VITE_` variables reach the browser, so this file never holds secrets.
 | `/dashboard/customers`, `/dashboard/customers/:customerId` | Customer list with search, one customer with past conversations | Staff; owner and admin also block, export and delete |
 | `/dashboard/labels` | Labels table and form drawer | Staff read and add, owner and admin change and delete |
 | `/dashboard/settings/ai` | AI settings form (brand voice, modes, copilot review, escalation rules, model tier) | Staff read, owner and admin write |
-| `/dashboard/settings/versions` | Configuration history with a read-only snapshot drawer | Staff |
+| `/dashboard/settings/versions` | Configuration history: read a version, compare two, restore an old one as a new version | Staff (restoring: owner, admin) |
 | `/dashboard/team` | Team list, invitations, role changes, removal | Staff read, owner and admin write |
 | `/widget?key=wk_…&name=…` | Chat widget page, loaded inside the embed iframe | Visitors |
 | `/demo-store` | Fictional Acme Shoes store that embeds the widget | Public |
@@ -73,7 +73,7 @@ Unknown paths go to `/`.
 - `zenvyro:host-viewport` (host → widget): `{ isCompactLayout }`, true at 480px wide or less. The window then fills the screen.
 - `zenvyro:widget-state` (widget → host): `{ isOpen }`. The loader resizes the iframe to 88×88 when closed and 402×660 when open (full screen on phones).
 
-It works in `<head>` or `<body>`. The chat shows the business name saved in Zenvyro; the page cannot change it (#158). `window.ZenvyroWidget.destroy()` removes the widget. The visitor's 30-day session token is stored in the iframe's `localStorage` under `zenvyro.widgetSession.{widgetKey}` and resumed with `GET /api/widget/session`. The visitor socket connects with `auth: { widgetSessionToken }`.
+It works in `<head>` or `<body>`. The chat shows the business name saved in Zenvyro; the page cannot change it (#158). `window.ZenvyroWidget.destroy()` removes the widget. The visitor's 30-day session token is stored in the iframe's `localStorage` under `zenvyro.widgetSession.{widgetKey}` and resumed with `GET /api/widget/session`. The visitor socket connects with `auth: { widgetSessionToken }`. The visitor can download the chat as a text file, made in the browser. The Help tab shows the public articles when the business switched it on (#228).
 
 ## Design tokens
 
@@ -100,7 +100,7 @@ Each component has its own folder with `ComponentName.jsx`, `ComponentName.modul
 | `components/sections` | Marketing sections for the home page (CorrectionHeroSection, CorrectionDemo, TwoModesSection, FeaturesSection, SecuritySection, PricingSection, FaqSection, CallToActionBand, MarketingSection) and AuthCardSection, HeroSection, ProductGridSection, FeatureHighlightsSection |
 | `components/inbox` | ConversationListPane, ConversationFilters, ConversationListItem, ConversationThreadPane, ThreadHeader, ModeControls, EscalatedBanner, EscalateDialog, MessageBubble, DaySeparator, ReplyComposer, SuggestedReplyReviewPanel, VerdictBadge, WordDiff, ConversationDetailsPane, ConversationActionsCard, ConversationActivityCard, LabelPickerPopover, CustomerOriginCard, AiSignalsCard, HandoffSummaryBanner, CustomerRatingCard |
 | `components/rules`, `knowledge`, `settings`, `team`, `overview` | RuleFormDrawer, ArticleFormDrawer, AiSettingsForm, EscalationRulesEditor, StickySaveBar, ConfigVersionDrawer, InviteTeammateDialog, OnboardingChecklist, ConversationCountCards |
-| `components/widget` | ChatLauncherButton, ChatWindow, ChatWindowHeader, ChatMessageList, ChatMessageBubble, ChatComposer, ChatRatingPrompt, PreChatForm |
+| `components/widget` | ChatLauncherButton, ChatWindow, ChatWindowHeader, ChatMessageList, ChatMessageBubble, ChatComposer, ChatRatingPrompt, HelpCenter, PreChatForm |
 
 Notes:
 

@@ -27,11 +27,24 @@ function readEmbedOrigin() {
 }
 
 // What the chat shows before a session exists (#209, #208): { business: { name, privacyNoticeUrl }, widget: { brandColor,
-// position, greeting, launcherText, replyTimeText, requireName, requireEmail, offlineMessage, showOnlineStatus, isOnline } }.
+// position, greeting, launcherText, replyTimeText, requireName, requireEmail, offlineMessage, showOnlineStatus,
+// emailReplies, showHelpCenter, isOnline } }.
 export function getWidgetSettings(widgetKey) {
   return requestJson(`${WIDGET_BASE_PATH}/settings${buildQueryString({ widgetKey, embedOrigin: readEmbedOrigin() })}`, {
     credentials: 'omit',
   })
+}
+
+// The help tab (#228): { articles: [{ id, title }] }, only what the business made public. The visitor's language is first.
+export function listHelpArticles(widgetKey, searchText = '') {
+  const query = buildQueryString({ widgetKey, embedOrigin: readEmbedOrigin(), 'q': searchText.trim() })
+  return requestJson(`${WIDGET_BASE_PATH}/help-articles${query}`, { credentials: 'omit' })
+}
+
+// { article: { id, title, body } }
+export function getHelpArticle(widgetKey, articleId) {
+  const query = buildQueryString({ widgetKey, embedOrigin: readEmbedOrigin() })
+  return requestJson(`${WIDGET_BASE_PATH}/help-articles/${articleId}${query}`, { credentials: 'omit' })
 }
 
 // userId and userHash are the website's signed customer id (#217). A wrong signature does not fail: the chat just

@@ -89,6 +89,7 @@ function WidgetChatPage({ hostIdentity }) {
       {isOpen && (
         <div className={styles.windowSlot}>
           <ChatWindow
+            widgetKey={widgetKey}
             businessName={businessName}
             chat={chat}
             settings={settings}

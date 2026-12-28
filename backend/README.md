@@ -213,6 +213,7 @@ Each business configures how its AI behaves. Everything an AI call reads is comp
 | `GET /api/business-settings/ai` | any staff | read settings (defaults when never saved) |
 | `PUT /api/business-settings/ai` | owner, admin | replace all settings; every field is required; returns `configVersion` |
 | `GET /api/business-config-versions?limit=` | any staff | versions, newest first, with `snapshot` and `isActive` |
+| `POST /api/business-config-versions/:configVersionId/restore` | owner, admin | put the settings and rules of an old version back; returns the **new** `configVersion` (201). 409 when that version is already in use; 403 when it turns AI on and the workspace is not verified |
 
 Writes by an agent return 403. Another business's rule or article, or a malformed id, returns 404.
 
@@ -516,7 +517,7 @@ Two facts are recorded since migration 040, so older ranges have no rule counts 
 | `auth.password_changed`, `auth.password_reset`, `auth.email_changed` | The person changed it, used a reset link, or changed their sign-in email. |
 | `team.invitation_sent` (`details.role`), `team.invitation_cancelled`, `team.invitation_accepted` | Invitations, including a new link sent again. |
 | `team.role_changed` (`details.previousRole`, `details.newRole`), `team.member_removed`, `team.ownership_transferred` | Team changes. |
-| `business.updated` (`details.fields`: the names, not the values), `business.widget_key_rotated`, `widget.settings_changed`, `ai.settings_changed` | Settings. What changed in the AI settings and rules is in the configuration history. |
+| `business.updated` (`details.fields`: the names, not the values), `business.widget_key_rotated`, `widget.settings_changed`, `ai.settings_changed`, `ai.settings_restored` (`details.restoredVersionNumber`) | Settings. What changed in the AI settings and rules is in the configuration history. |
 
 The event is written inside the transaction of the action, with `services/auditLogService.js` (`recordAuditEvent`): both exist or neither does. It holds ids and small facts only, never a name, an email, a key or a link. The table is append-only (an `UPDATE` is refused) and rows older than 2 years are deleted by the maintenance sweep, with the data request log. IP addresses are not stored. Data requests (exports, deletions, retention) have their own log, shown on the Data and privacy page.
 

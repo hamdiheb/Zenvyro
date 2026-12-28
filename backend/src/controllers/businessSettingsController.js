@@ -2,6 +2,7 @@ import {
   getAiSettingsForBusiness,
   replaceAiSettingsForBusiness,
   listConfigVersionsForBusiness,
+  restoreConfigVersionForBusiness,
 } from '../services/businessConfigService.js'
 import { getAiUsageForBusiness } from '../services/aiUsageService.js'
 
@@ -31,4 +32,14 @@ export async function listConfigVersions(request, response) {
     limit: request.validatedQuery.limit,
   })
   response.status(200).json({ configVersions })
+}
+
+// POST /api/business-config-versions/:configVersionId/restore (owners and admins): answers the new version (#234).
+export async function restoreConfigVersion(request, response) {
+  const configVersion = await restoreConfigVersionForBusiness({
+    businessId: request.authenticatedUser.businessId,
+    staffUserId: request.authenticatedUser.id,
+    configVersionId: request.params.configVersionId,
+  })
+  response.status(201).json({ configVersion })
 }

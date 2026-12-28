@@ -15,7 +15,7 @@ import {
   findActiveConfigVersionId,
   findConfigVersionsForBusiness,
 } from '../repositories/businessConfigRepository.js'
-import { findRulesForBusiness } from '../repositories/businessRulesRepository.js'
+import { findRulesForBusiness, replaceRulesForBusiness } from '../repositories/businessRulesRepository.js'
 
 const BUSINESS_NOT_FOUND_MESSAGE = 'Business not found.'
 
@@ -164,6 +164,43 @@ export async function replaceAiSettingsForBusiness({ businessId, staffUserId, se
     settings: toPublicAiSettings(changeResult),
     configVersion: { id: versionRow.id, versionNumber: versionRow.version_number },
   }
+}
+
+const VERSION_NOT_FOUND_MESSAGE = 'Version not found.'
+export const VERSION_ALREADY_ACTIVE_MESSAGE = 'This version is already the one in use.'
+
+// Puts the settings and rules of an old version back (#234). History is never rewritten: the result is a new version.
+// A version saved before the hand-back policy existed (#43) does not name one, so the current policy stays.
+// Like saving the settings, a version with AI as the default mode needs a verified workspace (#205).
+export async function restoreConfigVersionForBusiness({ businessId, staffUserId, configVersionId }) {
+  const oldVersion = await getConfigVersionForBusiness({ businessId, configVersionId })
+  if (!oldVersion) {
+    throw new NotFoundError(VERSION_NOT_FOUND_MESSAGE)
+  }
+  const { settings, rules } = oldVersion.snapshot
+  if (settings.defaultMode === 'ai') {
+    await requireVerifiedWorkspace(pool, { businessId })
+  }
+  const { versionRow } = await saveConfigChange({
+    businessId,
+    staffUserId,
+    applyChange: async (client) => {
+      if ((await findActiveConfigVersionId(client, { businessId })) === configVersionId) {
+        throw new ConflictError(VERSION_ALREADY_ACTIVE_MESSAGE)
+      }
+      await upsertAiSettings(client, { businessId, settings })
+      await replaceRulesForBusiness(client, { businessId, rules })
+      await recordAuditEvent(client, {
+        businessId,
+        actorUserId: staffUserId,
+        action: 'ai.settings_restored',
+        targetType: 'ai_settings',
+        targetId: businessId,
+        details: { restoredVersionNumber: oldVersion.versionNumber },
+      })
+    },
+  })
+  return { ...toPublicVersion(versionRow), isActive: true }
 }
 
 export async function listConfigVersionsForBusiness({ businessId, limit }) {

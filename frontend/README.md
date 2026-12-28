@@ -50,6 +50,7 @@ Only `VITE_` variables reach the browser, so this file never holds secrets.
 | `/dashboard` | Overview: onboarding checklist and live conversation counts | Staff |
 | `/dashboard/rules` | Business rules table and form drawer | Staff read, owner and admin write |
 | `/dashboard/knowledge` | Knowledge articles with search and form drawer | Staff read, owner and admin write |
+| `/dashboard/labels` | Labels table and form drawer | Staff read and add, owner and admin change and delete |
 | `/dashboard/settings/ai` | AI settings form (brand voice, modes, copilot review, escalation rules, model tier) | Staff read, owner and admin write |
 | `/dashboard/settings/versions` | Configuration history with a read-only snapshot drawer | Staff |
 | `/dashboard/team` | Team list, invitations, role changes, removal | Staff read, owner and admin write |

@@ -23,6 +23,7 @@ import { businessRoutes } from './routes/businessRoutes.js'
 import { createCustomersRoutes, dataRequestsRoutes } from './routes/dataRequestsRoutes.js'
 import { knowledgeArticlesRoutes } from './routes/knowledgeArticlesRoutes.js'
 import { errorHandlerMiddleware } from './middleware/errorHandlerMiddleware.js'
+import { requireTrustedOriginMiddleware } from './middleware/requireTrustedOriginMiddleware.js'
 import { requestIdMiddleware, REQUEST_ID_HEADER_NAME } from './middleware/requestIdMiddleware.js'
 import { NotFoundError } from './shared/errors.js'
 import { createHealthRoutes } from './routes/healthRoutes.js'
@@ -80,13 +81,17 @@ export function createApp({ realtimePublisher, readiness }) {
   app.use(express.json())
   app.use(cookieParser())
 
+  // Before the origin check: visitors chat from any website, with a bearer token and never the cookie.
+  app.use('/api/widget', createWidgetRoutes({ realtimePublisher }))
+  // Every route below uses the staff cookie, so a write must come from the staff app (#170).
+  app.use('/api', requireTrustedOriginMiddleware)
+
   app.use('/api/authentication', createAuthenticationRoutes({ realtimePublisher }))
   const draftsController = createMessageDraftsController({ realtimePublisher })
   const actionRequestsController = createActionRequestsController({ realtimePublisher })
   app.use('/api/conversations', createConversationsRoutes({ realtimePublisher, draftsController, actionRequestsController }))
   app.use('/api/action-requests', createActionRequestsRoutes({ controller: actionRequestsController }))
   app.use('/api/drafts', createMessageDraftsRoutes({ controller: draftsController }))
-  app.use('/api/widget', createWidgetRoutes({ realtimePublisher }))
   app.use('/api/labels', labelsRoutes)
   app.use('/api/teams', teamsRoutes)
   app.use('/api/onboarding', onboardingRoutes)

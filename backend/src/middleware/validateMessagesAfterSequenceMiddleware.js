@@ -1,8 +1,10 @@
 import { ValidationError } from '../shared/errors.js'
 import { readQueryText } from '../utils/inputValidation.js'
 import { readPageLimit } from '../utils/paginationCursor.js'
-import { validateListMessagesMiddleware } from './validateListMessagesMiddleware.js'
+import { listMessagesQuery } from '../validation/inboxSchemas.js'
+import { validate } from '../validation/validate.js'
 
+const validateListMessages = validate({ query: listMessagesQuery })
 const MAXIMUM_SEQUENCE_NUMBER = 2_147_483_647
 
 function readAfterSequence(queryParameters) {
@@ -31,7 +33,7 @@ export function validateMessagesAfterSequenceMiddleware(request, _response, next
 // The staff message list reads in one of two directions: older pages with cursor, or newer ones with afterSequence.
 export function validateConversationMessagesQueryMiddleware(request, response, nextFunction) {
   if (request.query.afterSequence === undefined) {
-    return validateListMessagesMiddleware(request, response, nextFunction)
+    return validateListMessages(request, response, nextFunction)
   }
   if (request.query.cursor !== undefined) {
     return nextFunction(new ValidationError('Use cursor or afterSequence, not both.'))

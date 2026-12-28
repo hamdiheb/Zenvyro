@@ -15,12 +15,6 @@ import {
   scheduleWorkspaceDeletionHandler,
 } from '../controllers/dataRequestsController.js'
 import { getRetention, getRetentionPreview, putRetention } from '../controllers/retentionController.js'
-import { validateShopConnectionMiddleware } from '../middleware/validateShopConnectionMiddleware.js'
-import {
-  validateCreateApiKeyMiddleware,
-  validateCreateWebhookMiddleware,
-  validateUpdateWebhookMiddleware,
-} from '../middleware/validateIntegrationsMiddleware.js'
 import { validateUuidParamMiddleware } from '../middleware/validateUuidParamMiddleware.js'
 import {
   deleteApiKeyHandler,
@@ -33,7 +27,6 @@ import {
   postWebhook,
   postWebhookTest,
 } from '../controllers/integrationsController.js'
-import { validateRoutingMiddleware } from '../middleware/validateTeamMiddleware.js'
 import { getRoutingSettings, putRoutingSettings } from '../controllers/teamsController.js'
 import { validateWidgetAppearanceMiddleware } from '../middleware/validateWidgetAppearanceMiddleware.js'
 import {
@@ -49,6 +42,9 @@ import {
   rotateBusinessWidgetKey,
   updateBusiness,
 } from '../controllers/businessController.js'
+import { validate } from '../validation/validate.js'
+import { createApiKeyBody, createWebhookBody, shopConnectionBody, updateWebhookBody } from '../validation/integrationSchemas.js'
+import { routingBody } from '../validation/teamSchemas.js'
 
 // Mounted at /api/business in app.js: the caller's own business (#199). Owners and admins only.
 export const businessRoutes = Router()
@@ -64,7 +60,7 @@ businessRoutes.put('/widget-settings', validateWidgetAppearanceMiddleware, putWi
 
 // Automatic assignment of conversations that need a person (#230).
 businessRoutes.get('/routing', getRoutingSettings)
-businessRoutes.put('/routing', validateRoutingMiddleware, putRoutingSettings)
+businessRoutes.put('/routing', validate({ body: routingBody }), putRoutingSettings)
 
 // Signed customer identity (#217): the secret the website signs customer ids with. Shown once, when it is made.
 businessRoutes.get('/identity-verification', getIdentityVerification)
@@ -89,7 +85,7 @@ businessRoutes.get('/retention/preview', validateRetentionPreviewMiddleware, get
 businessRoutes.put('/retention', ownerOnly, validateSetRetentionMiddleware, putRetention)
 // The online shop (#218): connect with an access token, see the state, disconnect.
 businessRoutes.get('/integrations/ecommerce', getShopConnection)
-businessRoutes.put('/integrations/ecommerce', rateLimit(RATE_LIMIT_RULES.connectShop), validateShopConnectionMiddleware, putShopConnection)
+businessRoutes.put('/integrations/ecommerce', rateLimit(RATE_LIMIT_RULES.connectShop), validate({ body: shopConnectionBody }), putShopConnection)
 businessRoutes.delete('/integrations/ecommerce', deleteShopConnection)
 
 // Keys for the public API, and webhooks (#240). A key and a signing secret are shown once, when they are made.
@@ -97,11 +93,11 @@ const limitIntegrationChanges = rateLimit(RATE_LIMIT_RULES.changeIntegrations)
 const validateApiKeyId = validateUuidParamMiddleware('apiKeyId', 'API key not found.')
 const validateWebhookId = validateUuidParamMiddleware('webhookId', 'Webhook not found.')
 businessRoutes.get('/api-keys', getApiKeys)
-businessRoutes.post('/api-keys', limitIntegrationChanges, validateCreateApiKeyMiddleware, postApiKey)
+businessRoutes.post('/api-keys', limitIntegrationChanges, validate({ body: createApiKeyBody }), postApiKey)
 businessRoutes.delete('/api-keys/:apiKeyId', validateApiKeyId, deleteApiKeyHandler)
 businessRoutes.get('/webhooks', getWebhooks)
-businessRoutes.post('/webhooks', limitIntegrationChanges, validateCreateWebhookMiddleware, postWebhook)
-businessRoutes.patch('/webhooks/:webhookId', validateWebhookId, validateUpdateWebhookMiddleware, patchWebhook)
+businessRoutes.post('/webhooks', limitIntegrationChanges, validate({ body: createWebhookBody }), postWebhook)
+businessRoutes.patch('/webhooks/:webhookId', validateWebhookId, validate({ body: updateWebhookBody }), patchWebhook)
 businessRoutes.delete('/webhooks/:webhookId', validateWebhookId, deleteWebhook)
 businessRoutes.post('/webhooks/:webhookId/test', limitIntegrationChanges, validateWebhookId, postWebhookTest)
 businessRoutes.get('/webhooks/:webhookId/deliveries', validateWebhookId, getWebhookDeliveries)

@@ -8,7 +8,6 @@ import {
   validateCurrentPasswordMiddleware,
   validateTwoStepCodeMiddleware,
 } from '../middleware/validateAccountMiddleware.js'
-import { validateNotificationSettingsMiddleware } from '../middleware/validateNotificationSettingsMiddleware.js'
 import { rateLimit, RATE_LIMIT_RULES } from '../rateLimiting/rateLimitMiddleware.js'
 import {
   getAccountHandler,
@@ -26,6 +25,8 @@ import {
   createEndSessionHandler,
   createEndOtherSessionsHandler,
 } from '../controllers/accountController.js'
+import { validate } from '../validation/validate.js'
+import { notificationSettingsBody } from '../validation/workspaceSchemas.js'
 
 const SESSION_NOT_FOUND_MESSAGE = 'Session not found. It may have ended already.'
 
@@ -38,7 +39,7 @@ export function createAccountRoutes({ realtimePublisher }) {
   accountRoutes.get('/', getAccountHandler)
   accountRoutes.patch('/', validateUpdateNameMiddleware, updateNameHandler)
   accountRoutes.get('/notifications', getNotificationSettingsHandler)
-  accountRoutes.patch('/notifications', validateNotificationSettingsMiddleware, updateNotificationSettingsHandler)
+  accountRoutes.patch('/notifications', validate({ body: notificationSettingsBody }), updateNotificationSettingsHandler)
   // Rate limits run before validation and before any password check (#145).
   accountRoutes.post(
     '/email-change',

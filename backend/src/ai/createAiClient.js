@@ -1,5 +1,5 @@
 import { AiProviderError, AI_ERROR_CODES } from './aiProviderError.js'
-import { parseAndValidateJson } from './jsonSchemaValidation.js'
+import { parseModelOutput, toProviderJsonSchema } from './structuredOutput.js'
 import { withTimeout } from './decorators/withTimeout.js'
 import { withRetry } from './decorators/withRetry.js'
 import { createCircuitBreaker } from './decorators/circuitBreaker.js'
@@ -8,7 +8,8 @@ import { recordAiCall } from '../observability/metrics.js'
 
 // Builds completeJson, the AI provider port:
 //
-//   completeJson({ purpose, task, modelTier, messages, jsonSchema, timeoutInMilliseconds, audit, signal })
+//   completeJson({ purpose, task, modelTier, messages, outputSchema, timeoutInMilliseconds, audit, signal })
+// outputSchema is a zod schema (structuredOutput.js).
 //     -> { parsedOutput, usage: { inputTokens, outputTokens, costInUsd }, modelName, latency, aiRunId }
 //
 // aiRunId is the id of the ai_runs row written for the call (null when no recordRun is given, or when writing
@@ -46,7 +47,7 @@ export function createAiClient({
 }) {
   const breaker = createCircuitBreaker({ ...circuitBreaker, now })
 
-  async function callModelWithRepair({ modelName, messages, jsonSchema, timeoutInMilliseconds, counters, signal }) {
+  async function callModelWithRepair({ modelName, messages, outputSchema, jsonSchema, timeoutInMilliseconds, counters, signal }) {
     const resilientAdapter = withTimeout(
       withRetry(adapter, { ...retry, sleep, random, onAttempt: () => { counters.attempts += 1 } }),
     )
@@ -54,7 +55,7 @@ export function createAiClient({
 
     const firstReply = await resilientAdapter.complete({ ...request, messages })
     addUsage(counters, firstReply.usage)
-    const firstResult = parseAndValidateJson(firstReply.rawText, jsonSchema)
+    const firstResult = parseModelOutput(firstReply.rawText, outputSchema)
     if (!('problem' in firstResult)) return firstResult.parsedOutput
 
     // One repair attempt: show the model its own reply and what was wrong with it.
@@ -68,7 +69,7 @@ export function createAiClient({
     ]
     const secondReply = await resilientAdapter.complete({ ...request, messages: repairMessages })
     addUsage(counters, secondReply.usage)
-    const secondResult = parseAndValidateJson(secondReply.rawText, jsonSchema)
+    const secondResult = parseModelOutput(secondReply.rawText, outputSchema)
     if ('problem' in secondResult) {
       throw new AiProviderError(AI_ERROR_CODES.invalidOutput, `Invalid output after one repair attempt: ${secondResult.problem}`)
     }
@@ -76,7 +77,7 @@ export function createAiClient({
   }
 
   async function completeJson({
-    purpose, task, modelTier = 'standard', messages, jsonSchema, timeoutInMilliseconds, audit, signal,
+    purpose, task, modelTier = 'standard', messages, outputSchema, timeoutInMilliseconds, audit, signal,
   }) {
     const modelNames = modelsByTask[task]?.[modelTier]
     if (!modelNames) throw new TypeError(`No models for task "${task}" and model tier "${modelTier}"`)
@@ -92,6 +93,7 @@ export function createAiClient({
       }
     }
 
+    const jsonSchema = toProviderJsonSchema(outputSchema)
     const effectiveTimeout = timeoutInMilliseconds ?? timeoutInMillisecondsByTask[task]
     const counters = { attempts: 0, inputTokens: null, outputTokens: null, costInUsd: null }
     const startedAt = now()
@@ -109,7 +111,7 @@ export function createAiClient({
       }
       lastModelName = modelName
       try {
-        const parsedOutput = await callModelWithRepair({ modelName, messages, jsonSchema, timeoutInMilliseconds: effectiveTimeout, counters, signal })
+        const parsedOutput = await callModelWithRepair({ modelName, messages, outputSchema, jsonSchema, timeoutInMilliseconds: effectiveTimeout, counters, signal })
         breaker.recordSuccess(modelName)
         const latency = now() - startedAt
         const usage = { inputTokens: counters.inputTokens, outputTokens: counters.outputTokens, costInUsd: counters.costInUsd }

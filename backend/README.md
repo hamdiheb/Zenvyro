@@ -48,7 +48,7 @@ Every response has an `X-Request-Id` header (a safe incoming value is kept, othe
 
 ### Layout
 
-- `middleware/validateSignUpMiddleware.js`, `validateSignInMiddleware.js`: plain checks on the request body (no validation library), using helpers in `utils/inputValidation.js`. Each check returns a 400 with a readable message.
+- `validation/`: zod schemas for request bodies and query strings, used in the routes as `validate({ query, body })` (#183). New routes go here. A bad value answers 400 with a readable message. The older `middleware/validate*Middleware.js` files do the same by hand, until they are moved.
 - `middleware/errorHandlerMiddleware.js`: turns expected errors into JSON. Unexpected errors become a generic 500, so SQL and stack details are never sent to the client.
 - `middleware/requireSessionMiddleware.js`: session check for protected routes. Sets `request.authenticatedUser`.
 - `controllers/authenticationController.js`: HTTP handling and cookie setting.
@@ -64,7 +64,7 @@ Business code calls one function: `completeJson` from `src/ai/aiClient.js`. It n
 const { parsedOutput, usage, modelName, latency } = await completeJson({
   purpose: 'draft_review',           // an ai_runs purpose
   messages,                          // [{ role, content }]
-  jsonSchema,                        // strict JSON schema; the output is validated in code
+  outputSchema,                      // zod: becomes the provider's JSON schema, and checks the answer
   task: 'review',                    // review | reply | summary
   modelTier: settings.modelTier,     // the business's setting: economy | standard | premium
   timeoutInMilliseconds,             // optional; default 12 s review, 15 s reply and summary
@@ -434,7 +434,7 @@ Every conversation object also includes `lastMessage: { preview, senderType, cre
 ### Layout
 
 - `routes/labelsRoutes.js`, `controllers/labelsController.js`, `services/labelsService.js`, `repositories/labelsRepository.js`
-- `middleware/validateCreateLabelMiddleware.js`, `validateSetConversationLabelsMiddleware.js`
+- `validation/inboxSchemas.js`
 - `utils/labelValues.js`
 
 ## Customers (#231)
@@ -487,9 +487,9 @@ Live Socket.IO connections of a removed or re-roled user are not cut yet (#50). 
 ### Layout
 
 - `middleware/requireRoleMiddleware.js`: `requireRoleMiddleware(allowedRoles)`, placed after `requireSessionMiddleware`. Use it with `STAFF_MANAGER_ROLES` from `utils/userRoles.js` on every new configuration, rules, knowledge or widget-settings write route.
-- `middleware/requireRoleToHandBackToAiMiddleware.js`, `validateCreateInvitationMiddleware.js`, `validateAcceptInvitationMiddleware.js`, `validateUserIdMiddleware.js`, `validateUpdateUserRoleMiddleware.js`
+- `middleware/requireRoleToHandBackToAiMiddleware.js`, `validateAcceptInvitationMiddleware.js`
 - `services/usersService.js`, `services/ownershipTransferService.js`, `repositories/userInvitationsRepository.js`
-- `middleware/validateInvitationIdMiddleware.js`, `validateTransferOwnershipMiddleware.js`
+- `validation/workspaceSchemas.js`
 - `db/migrations/021_single_owner.sql`: one owner per business
 - `db/migrations/002_user_invitations.sql`
 

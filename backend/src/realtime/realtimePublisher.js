@@ -7,6 +7,7 @@ import {
   buildWidgetSessionRoomName,
 } from './conversationRoomNames.js'
 import {
+  ACTION_REQUEST_CHANGED_EVENT,
   MESSAGE_CREATED_EVENT,
   NOTE_CREATED_EVENT,
   CONVERSATION_CREATED_EVENT,
@@ -32,6 +33,7 @@ import { logger } from '../observability/logger.js'
 //   { type: 'conversation.created', businessId, conversation }              conversation is the public shape
 //   { type: 'conversation.updated', businessId, conversation }              conversation is the public shape
 //   { type: 'conversation.deleted', businessId, conversationId }            the customer was deleted (#193)
+//   { type: 'action_request.changed', businessId, actionRequest }           a new request or a step of one (#236), staff only
 //   { type: 'draft.review_completed', businessId, userId, draft }            draft is the draft view (#42)
 //   { type: 'draft.review_failed',    businessId, userId, draft }            sent to the author's user room
 //   { type: 'staff.notified', businessId, recipientUserId, actorUserId, notification }  to one person, or to all staff
@@ -99,6 +101,9 @@ function publishSocketEvent(socketServer, event) {
       socketServer
         .to(buildBusinessRoomName(event.businessId))
         .emit(CONVERSATION_DELETED_EVENT, { conversationId: event.conversationId })
+      return
+    case 'action_request.changed':
+      socketServer.to(buildBusinessRoomName(event.businessId)).emit(ACTION_REQUEST_CHANGED_EVENT, { actionRequest: event.actionRequest })
       return
     case 'staff.notified': {
       const room = event.recipientUserId ? buildUserRoomName(event.recipientUserId) : buildBusinessRoomName(event.businessId)

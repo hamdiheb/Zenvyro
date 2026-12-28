@@ -177,6 +177,35 @@ SET default_tablespace = '';
 SET default_table_access_method = heap;
 
 --
+-- Name: action_requests; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.action_requests (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    business_id uuid NOT NULL,
+    conversation_id uuid NOT NULL,
+    kind text NOT NULL,
+    order_name text,
+    details text,
+    status text DEFAULT 'pending'::text NOT NULL,
+    requested_by_type text NOT NULL,
+    requested_by_user_id uuid,
+    decided_by_user_id uuid,
+    decided_at timestamp with time zone,
+    decision_note text,
+    completed_by_user_id uuid,
+    completed_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT action_requests_decision_note_check CHECK ((char_length(decision_note) <= 500)),
+    CONSTRAINT action_requests_details_check CHECK ((char_length(details) <= 500)),
+    CONSTRAINT action_requests_kind_check CHECK ((kind = ANY (ARRAY['refund'::text, 'cancellation'::text, 'other'::text]))),
+    CONSTRAINT action_requests_order_name_check CHECK ((char_length(order_name) <= 40)),
+    CONSTRAINT action_requests_requested_by_type_check CHECK ((requested_by_type = ANY (ARRAY['ai'::text, 'agent'::text]))),
+    CONSTRAINT action_requests_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text, 'completed'::text]))),
+    CONSTRAINT action_requests_times_check CHECK ((((status = 'pending'::text) = (decided_at IS NULL)) AND ((status = 'completed'::text) = (completed_at IS NOT NULL))))
+);
+
+--
 -- Name: ai_runs; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -228,7 +257,7 @@ CREATE TABLE public.audit_log (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT audit_log_action_check CHECK ((action ~ '^[a-z_]+\.[a-z_]+$'::text)),
     CONSTRAINT audit_log_details_check CHECK ((jsonb_typeof(details) = 'object'::text)),
-    CONSTRAINT audit_log_target_type_check CHECK ((target_type = ANY (ARRAY['user'::text, 'invitation'::text, 'business'::text, 'widget'::text, 'ai_settings'::text, 'customer'::text])))
+    CONSTRAINT audit_log_target_type_check CHECK ((target_type = ANY (ARRAY['user'::text, 'invitation'::text, 'business'::text, 'widget'::text, 'ai_settings'::text, 'customer'::text, 'action_request'::text])))
 );
 
 --
@@ -385,7 +414,7 @@ CREATE TABLE public.conversation_events (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT conversation_events_actor_type_check CHECK ((actor_type = ANY (ARRAY['agent'::text, 'ai'::text, 'system'::text, 'customer'::text]))),
     CONSTRAINT conversation_events_details_check CHECK ((jsonb_typeof(details) = 'object'::text)),
-    CONSTRAINT conversation_events_event_type_check CHECK ((event_type = ANY (ARRAY['mode_changed'::text, 'status_changed'::text, 'assigned'::text, 'escalated'::text, 'draft_sent'::text, 'review_bypassed'::text, 'csat_rated'::text, 'rule_used'::text, 'team_changed'::text])))
+    CONSTRAINT conversation_events_event_type_check CHECK ((event_type = ANY (ARRAY['mode_changed'::text, 'status_changed'::text, 'assigned'::text, 'escalated'::text, 'draft_sent'::text, 'review_bypassed'::text, 'csat_rated'::text, 'rule_used'::text, 'team_changed'::text, 'action_requested'::text, 'action_approved'::text, 'action_rejected'::text, 'action_completed'::text])))
 );
 
 --
@@ -1028,6 +1057,13 @@ ALTER TABLE ONLY public.jobs ALTER COLUMN id SET DEFAULT nextval('public.jobs_id
 ALTER TABLE ONLY public.socket_io_attachments ALTER COLUMN id SET DEFAULT nextval('public.socket_io_attachments_id_seq'::regclass);
 
 --
+-- Name: action_requests action_requests_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.action_requests
+    ADD CONSTRAINT action_requests_pkey PRIMARY KEY (id);
+
+--
 -- Name: ai_runs ai_runs_business_id_id_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1490,6 +1526,18 @@ ALTER TABLE ONLY public.widget_settings
     ADD CONSTRAINT widget_settings_pkey PRIMARY KEY (business_id);
 
 --
+-- Name: action_requests_conversation_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX action_requests_conversation_idx ON public.action_requests USING btree (business_id, conversation_id, created_at DESC, id DESC);
+
+--
+-- Name: action_requests_status_page_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX action_requests_status_page_idx ON public.action_requests USING btree (business_id, status, created_at DESC, id DESC);
+
+--
 -- Name: ai_runs_business_created_at_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1866,6 +1914,34 @@ CREATE TRIGGER message_draft_revisions_append_only BEFORE UPDATE ON public.messa
 --
 
 CREATE TRIGGER messages_assign_sequence_number BEFORE INSERT ON public.messages FOR EACH ROW EXECUTE FUNCTION public.assign_message_sequence_number();
+
+--
+-- Name: action_requests action_requests_business_id_completed_by_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.action_requests
+    ADD CONSTRAINT action_requests_business_id_completed_by_user_id_fkey FOREIGN KEY (business_id, completed_by_user_id) REFERENCES public.users(business_id, id) ON DELETE SET NULL (completed_by_user_id);
+
+--
+-- Name: action_requests action_requests_business_id_conversation_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.action_requests
+    ADD CONSTRAINT action_requests_business_id_conversation_id_fkey FOREIGN KEY (business_id, conversation_id) REFERENCES public.conversations(business_id, id) ON DELETE CASCADE;
+
+--
+-- Name: action_requests action_requests_business_id_decided_by_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.action_requests
+    ADD CONSTRAINT action_requests_business_id_decided_by_user_id_fkey FOREIGN KEY (business_id, decided_by_user_id) REFERENCES public.users(business_id, id) ON DELETE SET NULL (decided_by_user_id);
+
+--
+-- Name: action_requests action_requests_business_id_requested_by_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.action_requests
+    ADD CONSTRAINT action_requests_business_id_requested_by_user_id_fkey FOREIGN KEY (business_id, requested_by_user_id) REFERENCES public.users(business_id, id) ON DELETE SET NULL (requested_by_user_id);
 
 --
 -- Name: ai_runs ai_runs_business_config_version_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -2342,6 +2418,12 @@ ALTER TABLE ONLY public.widget_settings
 
 GRANT USAGE ON SCHEMA public TO zenvyro_mcp;
 GRANT USAGE ON SCHEMA public TO zenvyro_app;
+
+--
+-- Name: TABLE action_requests; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.action_requests TO zenvyro_app;
 
 --
 -- Name: TABLE ai_runs; Type: ACL; Schema: public; Owner: -

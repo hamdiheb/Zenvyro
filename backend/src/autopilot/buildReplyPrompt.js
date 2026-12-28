@@ -12,7 +12,8 @@ import { isHoldingMessageText } from './escalationPolicy.js'
 // v2: the business rules are a source of answers (cited by id), not only limits on the reply.
 // v3 (#219): the reply is in the language of the customer's latest message, and the model names that language.
 // v4 (#218): a verified customer's latest shop orders may be given as data, and may be used to answer about them.
-export const AUTOPILOT_REPLY_PROMPT_VERSION = 'autopilotReply.v4'
+// v5 (#236): the model says when the customer wants a refund or a cancellation carried out, so that a person can decide.
+export const AUTOPILOT_REPLY_PROMPT_VERSION = 'autopilotReply.v5'
 
 const HISTORY_MESSAGE_LIMIT = 12
 const HISTORY_MESSAGE_MAXIMUM_LENGTH = 1_000

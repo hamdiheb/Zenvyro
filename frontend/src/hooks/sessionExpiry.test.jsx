@@ -5,6 +5,7 @@ import { io } from 'socket.io-client'
 import { requestJson } from '../api/apiClient.js'
 import { ProtectedRoute } from '../auth/ProtectedRoute.jsx'
 import { AppShell } from '../components/layout/AppShell'
+import { StaffPage } from '../components/layout/StaffPage'
 import { SessionProvider, useCurrentUser } from './useCurrentUser.jsx'
 import { ToastProvider } from './useToast.jsx'
 import { disconnectStaffSocket, SOCKET_RETRY_DELAY_MILLISECONDS, useRealtimeSocket } from './useRealtimeSocket.js'
@@ -61,14 +62,16 @@ function SignInProbe() {
 
 const requestFailed = vi.fn()
 
-function StaffPage() {
+function InboxPage() {
   useRealtimeSocket()
   const load = (path) => requestJson(path).catch(requestFailed)
   return (
-    <AppShell title="Inbox">
-      <p>Staff page</p>
-      <button onClick={() => ['/api/labels', '/api/users', '/api/conversations'].forEach(load)}>Load</button>
-      <button onClick={() => load('/api/slow')}>Load slowly</button>
+    <AppShell>
+      <StaffPage title="Inbox">
+        <p>Staff page</p>
+        <button onClick={() => ['/api/labels', '/api/users', '/api/conversations'].forEach(load)}>Load</button>
+        <button onClick={() => load('/api/slow')}>Load slowly</button>
+      </StaffPage>
     </AppShell>
   )
 }
@@ -79,7 +82,7 @@ async function renderStaffPage() {
       <ToastProvider>
         <SessionProvider>
           <Routes>
-            <Route path="/agent" element={<ProtectedRoute><StaffPage /></ProtectedRoute>} />
+            <Route path="/agent" element={<ProtectedRoute><InboxPage /></ProtectedRoute>} />
             <Route path="/sign-in" element={<SignInProbe />} />
           </Routes>
         </SessionProvider>

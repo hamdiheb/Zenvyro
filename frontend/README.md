@@ -94,11 +94,11 @@ Each component has its own folder with `ComponentName.jsx`, `ComponentName.modul
 | Folder | Components |
 |---|---|
 | `components/ui` | Accordion, Avatar, BrandLogo, Button (and ButtonLink), Card, CharacterCounter, CodeBlock, ConfirmDialog, CountryFlag, DataTable, Dialog, Drawer, EmptyState, IconButton, LabelChip, ModeBadge, PasswordInput, PasswordStrengthHint, RelativeTime, Select, SelectableCard, SeverityPill, Skeleton, Spinner, StatusPill, Switch, Tabs, TagInput, TextArea, TextInput, Toast |
-| `components/layout` | AppShell, Sidebar, SidebarNavItem, Navbar, UserMenu, Footer, PublicNavbar, MobileMenuSheet, PublicFooter |
+| `components/layout` | AppShell, StaffPage, UnsavedChangesPrompt, Sidebar, SidebarNavItem, Navbar, UserMenu, Footer, PublicNavbar, MobileMenuSheet, PublicFooter |
 | `components/sections` | Marketing sections for the home page (CorrectionHeroSection, CorrectionDemo, TwoModesSection, FeaturesSection, SecuritySection, PricingSection, FaqSection, CallToActionBand, MarketingSection) and AuthCardSection, HeroSection, ProductGridSection, FeatureHighlightsSection |
-| `components/inbox` | ConversationListPane, ConversationListItem, ConversationThreadPane, ThreadHeader, ModeControls, EscalatedBanner, EscalateDialog, MessageBubble, DaySeparator, ReplyComposer, SuggestedReplyReviewPanel, VerdictBadge, WordDiff, ConversationDetailsPane, ConversationActionsCard, ConversationActivityCard, LabelPickerPopover, CustomerOriginCard |
+| `components/inbox` | ConversationListPane, ConversationFilters, ConversationListItem, ConversationThreadPane, ThreadHeader, ModeControls, EscalatedBanner, EscalateDialog, MessageBubble, DaySeparator, ReplyComposer, SuggestedReplyReviewPanel, VerdictBadge, WordDiff, ConversationDetailsPane, ConversationActionsCard, ConversationActivityCard, LabelPickerPopover, CustomerOriginCard, AiSignalsCard, HandoffSummaryBanner, CustomerRatingCard |
 | `components/rules`, `knowledge`, `settings`, `team`, `overview` | RuleFormDrawer, ArticleFormDrawer, AiSettingsForm, EscalationRulesEditor, StickySaveBar, ConfigVersionDrawer, InviteTeammateDialog, OnboardingChecklist, ConversationCountCards |
-| `components/widget` | ChatLauncherButton, ChatWindow, ChatWindowHeader, ChatMessageList, ChatMessageBubble, ChatComposer, PreChatForm |
+| `components/widget` | ChatLauncherButton, ChatWindow, ChatWindowHeader, ChatMessageList, ChatMessageBubble, ChatComposer, ChatRatingPrompt, PreChatForm |
 
 Notes:
 
@@ -106,6 +106,8 @@ Notes:
 - **Copilot.** In human mode the composer has a Review button. The draft goes through `SuggestedReplyReviewPanel` (verdicts, issues, word diff) and is sent with Approve and send. `useCopilotDraft` listens for `draft:review_completed` and `draft:review_failed` and polls while a review runs. Sending without review follows `copilotBypassPolicy`.
 - **Escalation.** Status moves follow the backend transitions. Escalate asks for an optional reason (500 characters). The Escalated sidebar item shows a count badge.
 - **Roles.** `utils/staffRoles.js` hides what a role may not do. The server's 403 is still the final check.
+- **Routing.** All routes are in `src/routing/routes.jsx`. Each page is its own file, loaded when it is first opened. Every group of routes has an error page, and a page file that is gone after a release causes one reload. Staff pages render a `StaffPage`; the `AppShell` around them stays mounted.
+- **Unsaved changes.** Put `UnsavedChangesPrompt` in a page with a form that is not in a dialog, so leaving asks first.
 - **Forms.** Drawers and dialogs trap focus and return it on close (`useModalFocus`). After a failed submit the first invalid field gets focus (`useFocusFirstInvalidField`).
 
 ## Data layer

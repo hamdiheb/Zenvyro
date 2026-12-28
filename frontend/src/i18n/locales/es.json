@@ -1,0 +1,69 @@
+{
+  "time": {
+    "now": "ahora",
+    "minutesAgo": "hace {{count}} min",
+    "hoursAgo": "hace {{count}} h",
+    "today": "Hoy",
+    "yesterday": "Ayer",
+    "goodMorning": "Buenos días",
+    "goodAfternoon": "Buenas tardes",
+    "goodEvening": "Buenas noches"
+  },
+  "ui": {
+    "reconnecting": "Reconectando... Los mensajes nuevos aparecerán cuando vuelvas a tener conexión."
+  },
+  "widget": {
+    "notSetUp": "Este chat no está bien configurado. Ponte en contacto con el propietario del sitio web.",
+    "welcome": "¡Hola! Te damos la bienvenida a {{businessName}}. ¿En qué podemos ayudarte hoy?",
+    "chatWith": "Chat con {{businessName}}",
+    "poweredBy": "Con la tecnología de <strong>Zenvyro</strong>",
+    "ratingThanks": "Gracias por tu valoración.",
+    "chatEnded": "Tu chat anterior ha terminado. Empieza uno nuevo abajo.",
+    "sessionEnded": "Tu sesión de chat ha terminado. Empieza un chat nuevo.",
+    "header": {
+      "chatTab": "Chat",
+      "minimize": "Minimizar el chat",
+      "offline": "Ahora mismo no estamos disponibles"
+    },
+    "preChat": {
+      "title": "¡Hola! 👋",
+      "descriptionRequired": "Cuéntale a {{businessName}} quién eres para que puedan contactarte.",
+      "descriptionOptional": "Cuéntale a {{businessName}} quién eres para que puedan contactarte. Los dos campos son opcionales.",
+      "name": "Nombre",
+      "nameOptional": "Nombre (opcional)",
+      "namePlaceholder": "Tu nombre",
+      "email": "Correo electrónico",
+      "emailOptional": "Correo electrónico (opcional)",
+      "emailPlaceholder": "tu@ejemplo.com",
+      "enterName": "Escribe tu nombre.",
+      "enterEmail": "Escribe tu correo electrónico.",
+      "validEmail": "Escribe un correo electrónico válido.",
+      "validEmailOrEmpty": "Escribe un correo electrónico válido o déjalo vacío.",
+      "aiDisclosure": "Las respuestas pueden estar escritas por una IA.",
+      "privacy": "Cómo usa {{businessName}} tus datos: <policy>aviso de privacidad</policy>.",
+      "start": "Empezar el chat",
+      "skip": "Omitir"
+    },
+    "composer": {
+      "placeholder": "Escribe tu mensaje…",
+      "label": "Mensaje",
+      "send": "Enviar mensaje"
+    },
+    "launcher": {
+      "open": "Abrir el chat",
+      "openWithText": "Abrir el chat: {{text}}",
+      "close": "Cerrar el chat"
+    },
+    "messages": {
+      "typing": "{{businessName}} está escribiendo",
+      "aiTag": "IA"
+    },
+    "rating": {
+      "question": "¿Qué tal ha ido este chat?",
+      "oneStar": "1 estrella",
+      "stars": "{{count}} estrellas",
+      "comment": "¿Quieres añadir algo? (opcional)",
+      "send": "Enviar valoración"
+    }
+  }
+}

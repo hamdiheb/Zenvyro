@@ -8,6 +8,7 @@ import { Spinner } from '../../ui/Spinner'
 import { TypingIndicator } from '../../ui/TypingIndicator'
 import { DaySeparator } from '../DaySeparator'
 import { EscalatedBanner } from '../EscalatedBanner'
+import { HandoffSummaryBanner } from '../HandoffSummaryBanner'
 import { InternalNote } from '../InternalNote'
 import { MessageBubble } from '../MessageBubble'
 import { ReplyComposer } from '../ReplyComposer'
@@ -106,6 +107,9 @@ export function ConversationThreadPane({
 
       {conversation.status === 'escalated' && (
         <EscalatedBanner escalatedAt={conversation.escalatedAt} escalationReason={conversation.escalationReason} />
+      )}
+      {conversation.handoffSummary && conversation.mode === 'human' && conversation.status !== 'resolved' && (
+        <HandoffSummaryBanner summary={conversation.handoffSummary} writtenAt={conversation.handoffSummaryAt} />
       )}
 
       <div className={styles.messageArea} ref={scrollAreaReference} tabIndex={0} role="region" aria-label="Messages" onScroll={trackScrollPosition}>

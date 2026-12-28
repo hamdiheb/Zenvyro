@@ -6,7 +6,7 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import { useOnboardingProgress } from '../hooks/useOnboardingProgress.js'
 import { readGreeting } from '../utils/dateFormatting.js'
 import { isStaffManager } from '../utils/staffRoles.js'
-import { AppShell } from '../components/layout/AppShell'
+import { StaffPage } from '../components/layout/StaffPage'
 import { ConversationCountCards } from '../components/overview/ConversationCountCards'
 import { EscalatedConversations } from '../components/overview/EscalatedConversations'
 import { OnboardingChecklist } from '../components/overview/OnboardingChecklist'
@@ -39,7 +39,7 @@ export function OverviewPage() {
   const canDismiss = isStaffManager(currentUser)
   const [isDismissed, setIsDismissed] = useState(readDismissed)
   const onboardingProgress = useOnboardingProgress()
-  const { counts, isLoading: isLoadingCounts } = useConversationCounts()
+  const { counts, rating, escalatedConversations, isLoading: isLoadingCounts } = useConversationCounts()
   const navigate = useNavigate()
 
   const steps = CHECKLIST_STEPS.map((step) => ({ ...step, isDone: onboardingProgress.steps[step.key] ?? null }))
@@ -56,23 +56,23 @@ export function OverviewPage() {
   }
 
   const countCards = [
-    { key: 'open', label: 'Open conversations', to: '/agent?status=open', count: counts.open ?? null },
-    { key: 'pending', label: 'Pending', to: '/agent?status=pending', count: counts.pending ?? null },
-    { key: 'escalated', label: 'Escalated now', to: '/agent?status=escalated', count: counts.escalated ?? null },
+    { key: 'open', label: 'Open conversations', to: '/agent?status=open', count: counts?.open ?? null },
+    { key: 'pending', label: 'Pending', to: '/agent?status=pending', count: counts?.pending ?? null },
+    { key: 'escalated', label: 'Escalated now', to: '/agent?status=escalated', count: counts?.escalated ?? null },
   ]
 
   return (
-    <AppShell title={`${readGreeting()}, ${firstName}`} subtitle="Here's what's happening with your support team today.">
+    <StaffPage title={`${readGreeting()}, ${firstName}`} subtitle="Here's what's happening with your support team today.">
       <div className={styles.page}>
         <EscalatedConversations
-          conversations={counts.escalated?.conversations ?? null}
-          isCapped={counts.escalated?.isCapped}
+          conversations={escalatedConversations}
+          totalCount={counts?.escalated ?? null}
           isLoading={isLoadingCounts}
           onSelect={(conversationId) => navigate(`/agent/conversations/${conversationId}`)}
         />
-        <ConversationCountCards cards={countCards} />
+        <ConversationCountCards cards={countCards} rating={rating} />
         {showChecklist && <OnboardingChecklist steps={steps} onDismiss={canDismiss ? dismissChecklist : null} />}
       </div>
-    </AppShell>
+    </StaffPage>
   )
 }

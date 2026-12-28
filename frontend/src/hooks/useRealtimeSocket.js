@@ -69,15 +69,35 @@ export function useRealtimeSocket() {
 
 // Joins the open conversation's room (and leaves it on change). Re-joins after a reconnect,
 // because the server forgets room membership when a socket drops.
-export function useConversationRoom(realtimeSocket, conversationId) {
+// onJoined({ isRejoin }) runs once live messages arrive: anything older must be asked for (#193).
+export function useConversationRoom(realtimeSocket, conversationId, onJoined) {
+  const onJoinedReference = useRef(onJoined)
+
+  useEffect(() => {
+    onJoinedReference.current = onJoined
+  })
+
   useEffect(() => {
     if (!realtimeSocket || !conversationId) {
       return undefined
     }
-    const joinRoom = () => realtimeSocket.emit(CONVERSATION_JOIN_EVENT, { conversationId })
-    joinRoom()
+    let isLeft = false
+    let hasJoined = false
+    const joinRoom = () =>
+      realtimeSocket.emit(CONVERSATION_JOIN_EVENT, { conversationId }, (acknowledgement) => {
+        if (isLeft || !acknowledgement?.isSuccessful) {
+          return
+        }
+        onJoinedReference.current?.({ isRejoin: hasJoined })
+        hasJoined = true
+      })
+    // Without a connection the 'connect' event below joins.
+    if (realtimeSocket.connected) {
+      joinRoom()
+    }
     realtimeSocket.on('connect', joinRoom)
     return () => {
+      isLeft = true
       realtimeSocket.off('connect', joinRoom)
       realtimeSocket.emit(CONVERSATION_LEAVE_EVENT, { conversationId })
     }

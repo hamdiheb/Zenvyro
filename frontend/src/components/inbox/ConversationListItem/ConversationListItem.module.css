@@ -53,6 +53,14 @@
   color: var(--color-text-subtle);
 }
 
+.unhappyTag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--font-size-caption);
+  color: var(--color-warning-text);
+}
+
 .time {
   flex-shrink: 0;
   font-size: var(--font-size-caption);
@@ -81,6 +89,31 @@
   min-width: 0;
   font-size: var(--font-size-small);
   color: var(--color-text-muted);
+}
+
+.previewRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.unread .preview {
+  color: var(--color-text);
+  font-weight: var(--font-weight-semibold);
+}
+
+.unreadCount {
+  flex-shrink: 0;
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-size: var(--font-size-micro);
+  font-weight: var(--font-weight-semibold);
+  line-height: 20px;
+  text-align: center;
 }
 
 .previewText {

@@ -1,13 +1,16 @@
-import { PackageSearch, X } from 'lucide-react'
-import { Card } from '../../ui/Card'
+import { X } from 'lucide-react'
 import { IconButton } from '../../ui/IconButton'
+import { AiSignalsCard } from '../AiSignalsCard'
 import { ConversationActionsCard } from '../ConversationActionsCard'
 import { ConversationActivityCard } from '../ConversationActivityCard'
 import { CustomerOriginCard } from '../CustomerOriginCard'
+import { CustomerRatingCard } from '../CustomerRatingCard'
 import { CustomerDataCard } from '../CustomerDataCard'
+import { CustomerIdentityCard } from '../CustomerIdentityCard'
+import { OrderHistoryCard } from '../OrderHistoryCard'
 import styles from './ConversationDetailsPane.module.css'
 
-// The right inbox pane. Order history is a Week 3 slot (roadmap item 16).
+// The right inbox pane. The order history comes from the connected shop (#218).
 // canManageCustomerData: owners and admins also get the customer's data export and deletion (#203).
 export function ConversationDetailsPane({
   conversation,
@@ -28,6 +31,13 @@ export function ConversationDetailsPane({
       </div>
       <div className={styles.cards}>
         <ConversationActionsCard conversation={conversation} nameFor={nameFor} {...actionsCardProperties} />
+        <CustomerRatingCard
+          score={conversation.csatScore}
+          comment={conversation.csatComment}
+          ratedAt={conversation.csatRatedAt}
+        />
+        <AiSignalsCard category={conversation.category} sentiment={conversation.sentiment} />
+        <CustomerIdentityCard isVerified={Boolean(conversation.isCustomerVerified)} externalId={conversation.customerExternalId} />
         <CustomerOriginCard origin={conversation.origin} />
         <ConversationActivityCard
           events={activity.events}
@@ -43,12 +53,7 @@ export function ConversationDetailsPane({
             onCustomerDeleted={onCustomerDeleted}
           />
         )}
-        <Card title="Order history" padding="small">
-          <div className={styles.placeholder}>
-            <PackageSearch size={18} aria-hidden="true" />
-            <p>Orders from your store will appear here in Week 3.</p>
-          </div>
-        </Card>
+        <OrderHistoryCard conversationId={conversation.id} />
       </div>
     </aside>
   )

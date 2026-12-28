@@ -2,6 +2,8 @@ import { useLocation } from 'react-router-dom'
 import {
   AlertTriangle,
   BookOpen,
+  BarChart3,
+  ClipboardList,
   Code2,
   History,
   Inbox,
@@ -17,6 +19,7 @@ import {
   X,
 } from 'lucide-react'
 import { useEscalatedCount } from '../../../hooks/useEscalatedCount.js'
+import { useStaffNotifications } from '../../../hooks/useStaffNotifications.jsx'
 import { BrandLogo } from '../../ui/BrandLogo'
 import { IconButton } from '../../ui/IconButton'
 import { SidebarNavItem } from '../SidebarNavItem'
@@ -28,7 +31,9 @@ import styles from './Sidebar.module.css'
 // Email and WhatsApp are post-MVP channels, so only Website Chat is listed.
 export function Sidebar({ businessName, currentUser, isCollapsed = false, onToggleCollapsed, onClose = null, onSignOut }) {
   const { pathname, search } = useLocation()
-  const { escalatedCount, isCountCapped } = useEscalatedCount()
+  const { escalatedCount } = useEscalatedCount()
+  const { unreadCounts } = useStaffNotifications()
+  const unreadConversationCount = Object.keys(unreadCounts).length
   const isInboxRoute = pathname.startsWith('/agent')
   const inboxFilters = new URLSearchParams(search)
   const isAssignedToMeView = isInboxRoute && inboxFilters.get('view') === 'mine'
@@ -65,6 +70,9 @@ export function Sidebar({ businessName, currentUser, isCollapsed = false, onTogg
           label="Inbox"
           isCollapsed={isCollapsed}
           isActive={isInboxRoute && !isAssignedToMeView && !isEscalatedView}
+          badgeCount={unreadConversationCount}
+          badgeDescription={unreadConversationCount === 1 ? 'unread conversation' : 'unread conversations'}
+          badgeTone="info"
         />
         <SidebarNavItem
           to="/agent?view=mine"
@@ -80,7 +88,6 @@ export function Sidebar({ businessName, currentUser, isCollapsed = false, onTogg
           isCollapsed={isCollapsed}
           isActive={isEscalatedView}
           badgeCount={escalatedCount}
-          badgeLabel={isCountCapped ? `${escalatedCount}+` : ''}
           badgeDescription="escalated conversations"
         />
 
@@ -94,6 +101,8 @@ export function Sidebar({ businessName, currentUser, isCollapsed = false, onTogg
         <SidebarNavItem to="/dashboard/team" icon={Users} label="Team" isCollapsed={isCollapsed} />
         <SidebarNavItem to="/dashboard/install" icon={Code2} label="Install widget" isCollapsed={isCollapsed} />
         <SidebarNavItem to="/dashboard/settings/versions" icon={History} label="Configuration history" isCollapsed={isCollapsed} />
+        <SidebarNavItem to="/dashboard/analytics" icon={BarChart3} label="Analytics" isCollapsed={isCollapsed} />
+        <SidebarNavItem to="/dashboard/audit-log" icon={ClipboardList} label="Activity log" isCollapsed={isCollapsed} />
         <SidebarNavItem to="/dashboard/data-privacy" icon={ShieldCheck} label="Data and privacy" isCollapsed={isCollapsed} />
 
         {sectionTitle('Channels')}

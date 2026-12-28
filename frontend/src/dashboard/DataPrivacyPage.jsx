@@ -11,7 +11,8 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import { useToast } from '../hooks/useToast.jsx'
 import { isStaffManager } from '../utils/staffRoles.js'
 import { formatEuropeanDate, formatEuropeanDateTime } from '../utils/dateFormatting.js'
-import { AppShell } from '../components/layout/AppShell'
+import { formatMonths } from '../utils/formatMonths.js'
+import { StaffPage } from '../components/layout/StaffPage'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
@@ -21,6 +22,7 @@ import { EmptyState } from '../components/ui/EmptyState'
 import { PasswordInput } from '../components/ui/PasswordInput'
 import { SkeletonRows } from '../components/ui/Skeleton'
 import { TextInput } from '../components/ui/TextInput'
+import { ConversationRetentionCard } from './ConversationRetentionCard.jsx'
 import styles from './DataPrivacyPage.module.css'
 
 const ACTION_LABELS = {
@@ -29,6 +31,7 @@ const ACTION_LABELS = {
   workspace_deletion_scheduled: 'Workspace deletion requested',
   workspace_deletion_cancelled: 'Workspace deletion cancelled',
   workspace_deleted: 'Workspace deleted',
+  conversation_retention_changed: 'Keeping time changed',
 }
 
 function describeActor(entry) {
@@ -39,7 +42,10 @@ function describeActor(entry) {
 }
 
 function describeDetails(entry) {
-  const { conversationCount, messageCount, deletionDueAt } = entry.details || {}
+  const { conversationCount, messageCount, deletionDueAt, fromMonths, toMonths } = entry.details || {}
+  if (toMonths !== undefined) {
+    return `From ${formatMonths(fromMonths)} to ${formatMonths(toMonths)}`
+  }
   if (deletionDueAt) {
     return `Due ${formatEuropeanDate(deletionDueAt)}`
   }
@@ -67,9 +73,12 @@ const LOG_COLUMNS = [
 export function DataPrivacyPage() {
   useDocumentTitle('Data and privacy')
   const { currentUser } = useCurrentUser()
+  // Counts up when a change here adds a log entry, so the log loads again.
+  const [logVersion, setLogVersion] = useState(0)
+  const isOwner = currentUser?.role === 'owner'
 
   return (
-    <AppShell title="Data and privacy" subtitle="Answer data requests and see who exported or deleted what.">
+    <StaffPage title="Data and privacy" subtitle="Answer data requests and see who exported or deleted what.">
       {isStaffManager(currentUser) ? (
         <div className={styles.layout}>
           <Card title="When a customer asks about their data">
@@ -86,8 +95,9 @@ export function DataPrivacyPage() {
               <li>Every export and deletion is recorded below and kept for 2 years. Backups are cleared within 30 days.</li>
             </ul>
           </Card>
-          <DataRequestLogCard />
-          <WorkspaceDeletionCard isOwner={currentUser.role === 'owner'} />
+          <ConversationRetentionCard isOwner={isOwner} onChanged={() => setLogVersion((version) => version + 1)} />
+          <DataRequestLogCard key={logVersion} />
+          <WorkspaceDeletionCard isOwner={isOwner} />
         </div>
       ) : (
         <Card>
@@ -98,7 +108,7 @@ export function DataPrivacyPage() {
           />
         </Card>
       )}
-    </AppShell>
+    </StaffPage>
   )
 }
 
@@ -130,7 +140,7 @@ function DataRequestLogCard() {
   } else if (!entries) {
     content = <SkeletonRows rowCount={3} />
   } else if (entries.length === 0) {
-    content = <p className={styles.note}>No exports or deletions yet.</p>
+    content = <p className={styles.note}>Nothing recorded yet.</p>
   } else {
     content = <DataTable caption="Data request log" columns={LOG_COLUMNS} rows={entries} getRowId={(entry) => entry.id} />
   }

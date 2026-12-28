@@ -15,7 +15,7 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import { useToast } from '../hooks/useToast.jsx'
 import { describeUserAgent } from '../utils/describeUserAgent.js'
 import { formatEuropeanDateTime } from '../utils/dateFormatting.js'
-import { AppShell } from '../components/layout/AppShell'
+import { StaffPage } from '../components/layout/StaffPage'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
@@ -23,6 +23,7 @@ import { PasswordInput } from '../components/ui/PasswordInput'
 import { RelativeTime } from '../components/ui/RelativeTime'
 import { SkeletonRows } from '../components/ui/Skeleton'
 import { TextInput } from '../components/ui/TextInput'
+import { NotificationsCard } from './NotificationsCard.jsx'
 import styles from './AccountPage.module.css'
 
 const NAME_MAXIMUM_LENGTH = 120
@@ -36,22 +37,23 @@ function describeEndedSessions(endedSessionCount) {
   return `Signed out of ${endedSessionCount} other session${endedSessionCount === 1 ? '' : 's'}.`
 }
 
-// Account settings (#206): every staff member, whatever their role, manages their own name, email, password and
-// sessions here. Opened from the user menu at the bottom of the sidebar.
+// Account settings (#206): every staff member, whatever their role, manages their own name, email,
+// notifications, password and sessions here. Opened from the user menu at the bottom of the sidebar.
 export function AccountPage() {
   useDocumentTitle('Account settings')
   const [sessionsVersion, setSessionsVersion] = useState(0)
   const refreshSessions = useCallback(() => setSessionsVersion((version) => version + 1), [])
 
   return (
-    <AppShell title="Account settings" subtitle="Your name, sign-in email, password and where you are signed in.">
+    <StaffPage title="Account settings" subtitle="Your name, sign-in email, notifications, password and where you are signed in.">
       <div className={styles.layout}>
         <NameCard />
         <EmailCard />
+        <NotificationsCard />
         <PasswordCard onOtherSessionsEnded={refreshSessions} />
         <SessionsCard version={sessionsVersion} />
       </div>
-    </AppShell>
+    </StaffPage>
   )
 }
 

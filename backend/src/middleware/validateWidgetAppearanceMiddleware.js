@@ -9,6 +9,7 @@ const TEXT_FIELDS = [
 ]
 const FIELD_NAMES = [
   'brandColor', 'position', 'requireName', 'requireEmail', 'timezone', 'businessHours', 'showOnlineStatus',
+  'emailReplies', 'showHelpCenter',
   ...TEXT_FIELDS.map(({ name }) => name),
 ]
 
@@ -30,7 +31,7 @@ function readBoolean(body, name) {
   return body[name]
 }
 
-// PUT /api/business/widget-settings (#208): the whole set. A text left empty or null goes back to the default.
+// PUT /api/business/widget-settings (#208): the whole set, but emailReplies and showHelpCenter may be left out. A text left empty or null goes back to the default.
 export function validateWidgetAppearanceMiddleware(request, _response, nextFunction) {
   const body = request.body
   try {
@@ -65,6 +66,8 @@ export function validateWidgetAppearanceMiddleware(request, _response, nextFunct
       requireName: readBoolean(body, 'requireName'),
       requireEmail: readBoolean(body, 'requireEmail'),
       showOnlineStatus: readBoolean(body, 'showOnlineStatus'),
+      emailReplies: body.emailReplies === undefined ? null : readBoolean(body, 'emailReplies'),
+      showHelpCenter: body.showHelpCenter === undefined ? null : readBoolean(body, 'showHelpCenter'),
       timezone,
       businessHours,
       ...Object.fromEntries(TEXT_FIELDS.map((field) => [field.name, readOptionalText(body, field)])),

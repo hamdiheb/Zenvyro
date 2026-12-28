@@ -209,7 +209,7 @@ Each business configures how its AI behaves. Everything an AI call reads is comp
 | `GET /api/business-rules`, `GET /:ruleId` | any staff | list and read rules |
 | `POST`, `PATCH /:ruleId`, `DELETE /:ruleId` on `/api/business-rules` | owner, admin | write a rule `{ title, description, severity?, isEnabled? }`; returns `configVersion` |
 | `GET /api/knowledge-articles?q=&limit=`, `GET /:articleId` | any staff | list or full-text search (`tsvector` + GIN, best match first); the list has `bodyPreview` |
-| `POST`, `PATCH /:articleId`, `DELETE /:articleId` on `/api/knowledge-articles` | owner, admin | write an article `{ title, body, tags?, language? }` (`language` is a two-letter code, default `en`) |
+| `POST`, `PATCH /:articleId`, `DELETE /:articleId` on `/api/knowledge-articles` | owner, admin | write an article `{ title, body, tags?, language?, isPublic? }` (`language` is a two-letter code, default `en`; `isPublic` shows it in the help tab of the chat, default `false`) |
 | `GET /api/business-settings/ai` | any staff | read settings (defaults when never saved) |
 | `PUT /api/business-settings/ai` | owner, admin | replace all settings; every field is required; returns `configVersion` |
 | `GET /api/business-config-versions?limit=` | any staff | versions, newest first, with `snapshot` and `isActive` |
@@ -278,7 +278,8 @@ Widget keys are `wk_` followed by 32 lowercase hex characters. For local develop
 
 | Method | Path | Auth | Success | Notes |
 |---|---|---|---|---|
-| GET | `/settings?widgetKey=&embedOrigin=` | the key | 200 `{ business: { name, privacyNoticeUrl }, widget }` | What the chat shows before a session exists (#209, #208). `widget` is `{ brandColor, position, greeting, launcherText, replyTimeText, requireName, requireEmail, offlineMessage, showOnlineStatus, isOnline }`. Same refusals as `/sessions`. |
+| GET | `/settings?widgetKey=&embedOrigin=` | the key | 200 `{ business: { name, privacyNoticeUrl }, widget }` | What the chat shows before a session exists (#209, #208). `widget` is `{ brandColor, position, greeting, launcherText, replyTimeText, requireName, requireEmail, offlineMessage, showOnlineStatus, emailReplies, showHelpCenter, isOnline }`. Same refusals as `/sessions`. |
+| GET | `/help-articles?widgetKey=&embedOrigin=&q=`, `/help-articles/:articleId` | the key | 200 `{ articles: [{ id, title }] }`, `{ article: { id, title, body } }` | The help tab (#228): articles with `isPublic`, the visitor's language first, or a search. While the tab is off the list is empty and an article is 404. |
 | POST | `/sessions` | `widgetKey` in body | 201 `{ sessionToken, business }` | Creates only a session token: nothing appears in the inbox yet (#167). `name` and `email` are optional. Unknown key: 401. |
 | GET | `/session` | `Authorization: Bearer <sessionToken>` | 200 `{ business, conversation, messages }` | The visitor's conversation and newest 50 messages, oldest first. Only visitor-safe fields. Before the first message `conversation` is `null` and `messages` is empty. |
 | POST | `/messages` | `Authorization: Bearer <sessionToken>` | 201 `{ message }`, 200 on a retry | Body `{ body, clientMessageId? }`, body 1 to 5000 characters. Saved as a `customer` message. The first one creates the customer (default name "Website visitor") and the conversation, in the same transaction. A resolved conversation is reopened. See duplicate messages below. |
@@ -290,7 +291,15 @@ Until the first message, the name and email are kept on the session only. When a
 
 ### Look and availability of the widget (#208)
 
-Owners and admins set them with `GET` and `PUT /api/business/widget-settings` (the whole set, table `widget_settings`, no row means the defaults): brand colour `#rrggbb`, position `left` or `right`, greeting, launcher text, reply time text, whether the name and the email are required, offline message, time zone, business hours (`{ monday: { open: '09:00', close: '18:00' } | null, ... }`, or `null` for always) and whether to show the online dot.
+Owners and admins set them with `GET` and `PUT /api/business/widget-settings` (the whole set, table `widget_settings`, no row means the defaults): brand colour `#rrggbb`, position `left` or `right`, greeting, launcher text, reply time text, whether the name and the email are required, offline message, time zone, business hours (`{ monday: { open: '09:00', close: '18:00' } | null, ... }`, or `null` for always) and whether to show the online dot. Two more may be left out, which keeps the stored value: `emailReplies` and `showHelpCenter` (#228), both off by default.
+
+### Emailing a missed reply (#228)
+
+With `emailReplies` on, each reply of a team member adds a `reply_email` job that runs two minutes later. It emails the replies the visitor has not seen to the address they gave, and marks them (`conversations.replies_emailed_through`), so none goes out twice.
+
+- **Seen:** `widget_sessions.last_seen_at` is saved when the chat connects, about every minute while it stays connected, and when it closes. A reply sent after that moment is unseen.
+- **Only replies by a person.** AI replies are never emailed: nobody checked that the address belongs to the visitor, so the chat must not write to strangers by itself.
+- **Link:** the website the chat ran on, only when it is on the business's list of allowed websites.
 
 `isOnline` in the public settings is true when the business hours (if any) are open **and** a staff member used the app in the last 30 minutes. The reply time text is sent only while online, the offline message only while offline, and hours and time zone never leave the server. A required name or email is also enforced by `POST /sessions` (400).
 

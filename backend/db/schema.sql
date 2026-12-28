@@ -467,6 +467,7 @@ CREATE TABLE public.conversations (
     csat_rated_at timestamp with time zone,
     is_customer_verified boolean DEFAULT false NOT NULL,
     language text,
+    replies_emailed_through integer DEFAULT 0 NOT NULL,
     CONSTRAINT conversations_channel_check CHECK ((channel = 'web_widget'::text)),
     CONSTRAINT conversations_csat_comment_check CHECK ((char_length(csat_comment) <= 1000)),
     CONSTRAINT conversations_csat_score_check CHECK (((csat_score >= 1) AND (csat_score <= 5))),
@@ -633,6 +634,7 @@ CREATE TABLE public.knowledge_articles (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     language text DEFAULT 'en'::text NOT NULL,
     search_vector tsvector GENERATED ALWAYS AS ((setweight(to_tsvector(public.knowledge_search_config(language), COALESCE(title, ''::text)), 'A'::"char") || setweight(to_tsvector(public.knowledge_search_config(language), COALESCE(body, ''::text)), 'B'::"char"))) STORED,
+    is_public boolean DEFAULT false NOT NULL,
     CONSTRAINT knowledge_articles_language_check CHECK ((language ~ '^[a-z]{2}$'::text))
 );
 
@@ -931,8 +933,11 @@ CREATE TABLE public.widget_sessions (
     external_user_id text,
     is_identity_verified boolean DEFAULT false NOT NULL,
     visitor_language text,
+    last_seen_at timestamp with time zone,
+    embed_origin text,
     CONSTRAINT widget_sessions_check CHECK ((expires_at > created_at)),
     CONSTRAINT widget_sessions_customer_with_conversation_check CHECK (((customer_id IS NULL) = (conversation_id IS NULL))),
+    CONSTRAINT widget_sessions_embed_origin_check CHECK ((char_length(embed_origin) <= 300)),
     CONSTRAINT widget_sessions_external_user_id_check CHECK (((char_length(external_user_id) >= 1) AND (char_length(external_user_id) <= 200))),
     CONSTRAINT widget_sessions_token_hash_check CHECK ((token_hash ~ '^[0-9a-f]{64}$'::text)),
     CONSTRAINT widget_sessions_verified_has_id_check CHECK (((NOT is_identity_verified) OR (external_user_id IS NOT NULL))),
@@ -958,6 +963,8 @@ CREATE TABLE public.widget_settings (
     business_hours jsonb,
     show_online_status boolean DEFAULT true NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    email_replies boolean DEFAULT false NOT NULL,
+    show_help_center boolean DEFAULT false NOT NULL,
     CONSTRAINT widget_settings_brand_color_check CHECK ((brand_color ~ '^#[0-9a-f]{6}$'::text)),
     CONSTRAINT widget_settings_greeting_check CHECK (((char_length(greeting) >= 1) AND (char_length(greeting) <= 300))),
     CONSTRAINT widget_settings_launcher_text_check CHECK (((char_length(launcher_text) >= 1) AND (char_length(launcher_text) <= 40))),

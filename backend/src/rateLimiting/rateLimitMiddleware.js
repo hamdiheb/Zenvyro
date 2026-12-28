@@ -103,6 +103,8 @@ export const RATE_LIMIT_RULES = Object.freeze({
   ],
   // Read when a visitor opens the chat for the first time (#209).
   getWidgetSettings: [{ name: 'widget-settings:ip', limit: 120, windowMilliseconds: 10 * MINUTE, key: (request) => request.ip }],
+  // The help tab of the chat (#228): the list, each search and each article.
+  readHelpArticles: [{ name: 'help-articles:ip', limit: 240, windowMilliseconds: 10 * MINUTE, key: (request) => request.ip }],
   startWidgetSession: [
     { name: 'widget-session:ip', limit: 30, windowMilliseconds: 10 * MINUTE, key: (request) => request.ip },
     { name: 'widget-session:widget-key', limit: 600, windowMilliseconds: 10 * MINUTE, key: (request) => request.body?.widgetKey },

@@ -359,6 +359,20 @@ Staff sockets get `notification:created` `{ kind, conversationId, customerName }
 
 `GET /api/users` lists the staff of the signed-in user's business for the agent picker: 200 `{ users: [{ id, name, email, role }] }`, sorted by name. It needs a staff session (401 otherwise). It never returns password data or staff from other businesses.
 
+### Teams and automatic assignment (#230)
+
+A team is a named group of staff members. `PATCH /api/conversations/:conversationId` accepts `teamId` (or `null`), and `GET /api/conversations?teamId=` filters by it. When a conversation moves to a team its assignee is not in, it becomes unassigned. An agent cannot move a conversation of another agent (403).
+
+| Method | Path | Success | Notes |
+|---|---|---|---|
+| GET | `/api/teams` | 200 `{ teams: [{ id, name, memberIds }] }` | Any staff member. |
+| POST | `/api/teams` | 201 `{ team }` | Owner or admin. Body `{ name, memberIds? }`. 409 when the name is taken. |
+| PATCH | `/api/teams/:teamId` | 200 `{ team }` | Owner or admin. Body `{ name?, memberIds? }`; `memberIds` replaces the whole list. |
+| DELETE | `/api/teams/:teamId` | 204 | Owner or admin. Its conversations stay, without a team. |
+| GET, PUT | `/api/business/routing` | 200 `{ routing: { autoAssign, defaultTeamId } }` | Owner or admin. Off by default. `defaultTeamId: null` means everyone. |
+
+With `autoAssign` on, an unassigned conversation goes to a person when it starts in human mode, is handed over by the AI, is escalated, is reopened by the customer or moves to a team. The person is the member of its team (or of the default team, or anyone) who used the app in the last 30 minutes and got one automatically the longest ago. When nobody is there it stays unassigned and everyone is told, as without it. Its `assigned` event has `actorType: 'system'` and `isAutomatic: true`, and the email about a waiting customer still goes to everyone who wants it.
+
 ### Labels
 
 Labels belong to a business. Names are unique per business (409 on a duplicate).

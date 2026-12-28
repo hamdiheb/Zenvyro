@@ -11,6 +11,7 @@ import {
 } from '../repositories/conversationsRepository.js'
 import { findMessagesPageForConversation } from '../repositories/messagesRepository.js'
 import { buildOriginForCountryCode, normalizeCountryCode } from './geoOriginService.js'
+import { routeNewConversation } from './conversationRoutingService.js'
 import { buildNewConversationNotices } from './staffNotifications.js'
 import { toPublicConversation, toVisitorConversationState } from './conversationViews.js'
 import { toVisitorMessage } from './messageViews.js'
@@ -143,6 +144,7 @@ async function findOrCreateWidgetConversation(client, { widgetSession }) {
     isCustomerVerified: lockedSessionRow.is_identity_verified,
     language: lockedSessionRow.visitor_language,
   })
+  await routeNewConversation(client, { businessId, conversationId: conversationRow.id, mode: conversationRow.mode })
   await updateConversationOrigin(client, {
     businessId,
     conversationId: conversationRow.id,

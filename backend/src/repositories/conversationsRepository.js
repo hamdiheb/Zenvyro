@@ -16,6 +16,7 @@ const SELECT_CONVERSATION_WITH_CUSTOMER = `
          conversations.mode,
          conversations.status,
          conversations.assigned_agent_id,
+         conversations.team_id,
          conversations.last_message_at,
          conversations.resolved_at,
          conversations.escalated_at,
@@ -73,7 +74,7 @@ export async function insertConversation(databaseExecutor, { businessId, custome
   const result = await databaseExecutor.query(
     `INSERT INTO conversations (business_id, customer_id, mode, last_message_at, is_customer_verified, language)
      VALUES ($1, $2, COALESCE((SELECT default_mode FROM business_ai_settings WHERE business_id = $1), 'human'), now(), $3, $4)
-     RETURNING id`,
+     RETURNING id, mode`,
     [businessId, customerId, isCustomerVerified, language],
   )
   return result.rows[0]
@@ -89,10 +90,10 @@ export async function findConversationForBusiness(databaseExecutor, { businessId
 }
 
 // Locks the row until the transaction ends, so two agents cannot change the same conversation at once.
-// Returns the fields the write rules check under the lock (status, mode, assignee).
+// Returns the fields the write rules check under the lock (status, mode, assignee, team).
 export async function lockConversationForBusiness(databaseExecutor, { businessId, conversationId }) {
   const result = await databaseExecutor.query(
-    `SELECT id, status, mode, assigned_agent_id, language
+    `SELECT id, status, mode, assigned_agent_id, team_id, language
      FROM conversations
      WHERE id = $1 AND business_id = $2
      FOR UPDATE`,
@@ -116,6 +117,7 @@ export async function findConversationsPageForBusiness(
     search,
     labelId,
     assignedAgentId,
+    teamId,
     activeFrom,
     activeTo,
     cursor,
@@ -146,6 +148,9 @@ export async function findConversationsPageForBusiness(
   }
   if (assignedAgentId) {
     conditions.push(`conversations.assigned_agent_id = ${addParameter(assignedAgentId)}`)
+  }
+  if (teamId) {
+    conditions.push(`conversations.team_id = ${addParameter(teamId)}`)
   }
   if (labelId) {
     conditions.push(
@@ -198,20 +203,21 @@ export async function findConversationsPageForBusiness(
 }
 
 // Writes a conversation's new state. The caller (conversationStateService.js) has locked the row and checked
-// the move against the state machine, and passes the full target: status, mode and assignee.
+// the move against the state machine, and passes the full target: status, mode, assignee and team.
 // The CASEs keep the timestamps in step, reading the old values (the right side of SET sees the row as it was):
 //   resolved_at        set when it becomes resolved, cleared when it leaves resolved.
 //   escalated_at, escalation_reason   set when it becomes escalated, kept afterwards as history.
 //   mode_changed_at    set when the mode changes.
 export async function updateConversationState(
   databaseExecutor,
-  { businessId, conversationId, status, mode, assignedAgentId, escalationReason = null },
+  { businessId, conversationId, status, mode, assignedAgentId, teamId, escalationReason = null },
 ) {
   const result = await databaseExecutor.query(
     `UPDATE conversations
      SET status = $3,
          mode = $4,
          assigned_agent_id = $5,
+         team_id = $7,
          resolved_at = CASE WHEN $3 = 'resolved' THEN COALESCE(resolved_at, now()) ELSE NULL END,
          escalated_at = CASE WHEN $3 = 'escalated' AND status <> 'escalated' THEN now() ELSE escalated_at END,
          escalation_reason = CASE
@@ -221,9 +227,19 @@ export async function updateConversationState(
          mode_changed_at = CASE WHEN mode <> $4 THEN now() ELSE mode_changed_at END,
          updated_at = now()
      WHERE id = $1 AND business_id = $2`,
-    [conversationId, businessId, status, mode, assignedAgentId, escalationReason],
+    [conversationId, businessId, status, mode, assignedAgentId, escalationReason, teamId],
   )
   return result.rowCount > 0
+}
+
+// The team and assignee of a conversation that was just created (#230).
+export async function updateConversationRouting(databaseExecutor, { businessId, conversationId, teamId, assignedAgentId }) {
+  await databaseExecutor.query(`UPDATE conversations SET team_id = $3, assigned_agent_id = $4 WHERE id = $1 AND business_id = $2`, [
+    conversationId,
+    businessId,
+    teamId,
+    assignedAgentId,
+  ])
 }
 
 // Stores what the AI read in the customer's latest message (#212). isCategoryKept keeps a category that is already there.

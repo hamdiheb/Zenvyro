@@ -112,6 +112,8 @@ export function ConversationThreadPane({
         <HandoffSummaryBanner summary={conversation.handoffSummary} writtenAt={conversation.handoffSummaryAt} />
       )}
 
+      {/* Focusable, so the keyboard can scroll it. */}
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
       <div className={styles.messageArea} ref={scrollAreaReference} tabIndex={0} role="region" aria-label="Messages" onScroll={trackScrollPosition}>
         {isLoadingMessages && (
           <div className={styles.centered}>

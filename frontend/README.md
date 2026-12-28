@@ -123,6 +123,22 @@ Notes:
 - Every rule and AI settings write returns a `configVersion`. The UI shows "Saved as configuration version N".
 - Dates are shown in European format (15/03/2027) through `utils/dateFormatting.js`.
 
+## End-to-end tests
+
+`npm run test:e2e` drives a real browser through the path every customer takes: sign up, add a rule, a visitor writes, the
+owner takes over, and the approved reply reaches the visitor. It also checks each page for accessibility problems with axe.
+
+It starts the API (port 4170, mock AI, no emails) and the app (port 5170) by itself. Give it an **empty** database of its own:
+
+```sh
+createdb zenvyro_e2e
+npx playwright install chromium
+E2E_DATABASE_URL=postgres://user:password@localhost:5432/zenvyro_e2e npm run test:e2e
+```
+
+To use the Chrome already on your computer, skip the install and add `E2E_BROWSER_CHANNEL=chrome`. Drop and create the
+database again before each run, because the test signs up the same owner every time.
+
 ## Not available yet
 
 These need backend work, so the UI either hides them or says they are coming:

@@ -166,10 +166,10 @@ export function WidgetAppearanceCard() {
             onChange={(event) => change({ brandColor: event.target.value })}
           />
         </div>
-        <label className={styles.selectField}>
+        <div className={styles.selectField}>
           <span className={styles.fieldLabel}>Position on the page</span>
           <Select label="Position on the page" options={POSITION_OPTIONS} value={draft.position} onChange={(position) => change({ position })} />
-        </label>
+        </div>
 
         {textField('launcherText', 'Words next to the chat button', 40, 'For example "Need help?". Leave it empty to show only the button.')}
         <TextArea

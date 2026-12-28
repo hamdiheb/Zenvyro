@@ -11,14 +11,10 @@ export function NavigationDrawer({ isOpen, onClose, children }) {
     return null
   }
 
-  const closeAfterNavigation = (event) => {
-    if (event.target.closest('a')) {
-      onClose()
-    }
-  }
-
   return createPortal(
-    <div className={styles.backdrop} onClick={onClose}>
+    // The backdrop is an extra for the mouse. With the keyboard, Escape closes it (useModalFocus).
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events
+    <div className={styles.backdrop} onClick={(event) => (event.target === event.currentTarget || event.target.closest('a')) && onClose()}>
       <div
         ref={drawerReference}
         className={styles.drawer}
@@ -26,10 +22,6 @@ export function NavigationDrawer({ isOpen, onClose, children }) {
         aria-modal="true"
         aria-label="Menu"
         tabIndex={-1}
-        onClick={(event) => {
-          event.stopPropagation()
-          closeAfterNavigation(event)
-        }}
       >
         {children}
       </div>

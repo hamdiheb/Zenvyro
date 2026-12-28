@@ -89,10 +89,10 @@ export function RulesPage() {
       key: 'title',
       header: 'Rule',
       render: (rule) => (
-        <div className={styles.titleCell}>
+        <span className={styles.titleCell}>
           <span className={styles.primaryText}>{rule.title}</span>
           <span className={styles.secondaryText}>{rule.description}</span>
-        </div>
+        </span>
       ),
     },
     { key: 'severity', header: 'Severity', width: 120, render: (rule) => <SeverityPill severity={rule.severity} /> },

@@ -19,3 +19,5 @@ backups/
 # Cloudflare Origin Certificate and key, kept on the server only (proxy/Caddyfile)
 proxy/certs/*
 !proxy/certs/.gitkeep
+frontend/test-results/
+frontend/playwright-report/

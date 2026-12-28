@@ -10,6 +10,7 @@ import { EMAIL_DELIVERY_QUEUE_NAME, createEmailDeliveryQueue } from '../email/em
 import { ESCALATION_EMAIL_QUEUE_NAME, createEscalationEmailQueue } from './escalationEmailJob.js'
 import { HANDOFF_SUMMARY_QUEUE_NAME, createHandoffSummaryQueue } from './handoffSummaryJob.js'
 import { MAINTENANCE_QUEUE_NAME, createMaintenanceQueue } from './maintenanceJob.js'
+import { REPLY_EMAIL_QUEUE_NAME, createReplyEmailQueue } from './replyEmailJob.js'
 import { WORKSPACE_DELETION_QUEUE_NAME, createWorkspaceDeletionQueue } from './workspaceDeletionJob.js'
 
 // The queues this application runs, by queue name. Each entry is a queue definition (see jobWorker.js):
@@ -38,6 +39,7 @@ export function createJobHandlers({ realtimePublisher }) {
       realtimePublisher,
     }),
     [ESCALATION_EMAIL_QUEUE_NAME]: createEscalationEmailQueue(),
+    [REPLY_EMAIL_QUEUE_NAME]: createReplyEmailQueue(),
     [EMAIL_DELIVERY_QUEUE_NAME]: createEmailDeliveryQueue(),
     [WORKSPACE_DELETION_QUEUE_NAME]: createWorkspaceDeletionQueue(),
     [MAINTENANCE_QUEUE_NAME]: createMaintenanceQueue({ realtimePublisher }),

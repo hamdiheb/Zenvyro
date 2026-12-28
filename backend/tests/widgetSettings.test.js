@@ -22,6 +22,8 @@ const SETTINGS = {
   timezone: 'Europe/Madrid',
   businessHours: null,
   showOnlineStatus: true,
+  emailReplies: false,
+  showHelpCenter: true,
 }
 
 let shop
@@ -89,6 +91,8 @@ describe('what the widget gets', () => {
       requireEmail: false,
       offlineMessage: null,
       showOnlineStatus: true,
+      emailReplies: false,
+      showHelpCenter: true,
       isOnline: true,
     })
   })

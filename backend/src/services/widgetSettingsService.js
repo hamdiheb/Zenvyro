@@ -1,5 +1,6 @@
 import { pool } from '../db/databasePool.js'
 import { runInTransaction } from '../db/runInTransaction.js'
+import { isEmailDeliveryEnabled } from '../email/emailTransport.js'
 import { recordAuditEvent } from './auditLogService.js'
 import { findWidgetSettings, hasRecentlyActiveStaff, saveWidgetSettings } from '../repositories/widgetSettingsRepository.js'
 import { isWithinBusinessHours } from '../utils/businessHours.js'
@@ -19,6 +20,8 @@ export const DEFAULT_WIDGET_SETTINGS = Object.freeze({
   timezone: 'UTC',
   businessHours: null,
   showOnlineStatus: true,
+  emailReplies: false,
+  showHelpCenter: false,
 })
 
 function toSettings(row) {
@@ -37,6 +40,8 @@ function toSettings(row) {
     timezone: row.timezone,
     businessHours: row.business_hours,
     showOnlineStatus: row.show_online_status,
+    emailReplies: row.email_replies,
+    showHelpCenter: row.show_help_center,
   }
 }
 
@@ -78,6 +83,9 @@ export async function readPublicWidgetConfiguration({ businessId }) {
     requireEmail: settings.requireEmail,
     offlineMessage: isOnline ? null : settings.offlineMessage,
     showOnlineStatus: settings.showOnlineStatus,
+    // The form says that a reply may come by email (#228).
+    emailReplies: settings.emailReplies && isEmailDeliveryEnabled(),
+    showHelpCenter: settings.showHelpCenter,
     isOnline,
   }
 }

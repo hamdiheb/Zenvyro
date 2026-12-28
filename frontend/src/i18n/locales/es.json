@@ -24,7 +24,10 @@
     "header": {
       "chatTab": "Chat",
       "minimize": "Minimizar el chat",
-      "offline": "Ahora mismo no estamos disponibles"
+      "offline": "Ahora mismo no estamos disponibles",
+      "helpTab": "Ayuda",
+      "download": "Descargar este chat",
+      "newMessage": "Mensaje nuevo"
     },
     "preChat": {
       "title": "¡Hola! 👋",
@@ -36,6 +39,7 @@
       "email": "Correo electrónico",
       "emailOptional": "Correo electrónico (opcional)",
       "emailPlaceholder": "tu@ejemplo.com",
+      "emailHint": "Si sales del chat, podemos enviarte la respuesta por correo.",
       "enterName": "Escribe tu nombre.",
       "enterEmail": "Escribe tu correo electrónico.",
       "validEmail": "Escribe un correo electrónico válido.",
@@ -65,6 +69,15 @@
       "stars": "{{count}} estrellas",
       "comment": "¿Quieres añadir algo? (opcional)",
       "send": "Enviar valoración"
+    },
+    "help": {
+      "search": "Buscar ayuda",
+      "empty": "Todavía no hay artículos.",
+      "noMatch": "Ningún artículo coincide con tu búsqueda.",
+      "back": "Todos los artículos"
+    },
+    "transcript": {
+      "you": "Tú"
     }
   }
 }

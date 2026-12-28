@@ -31,6 +31,7 @@ export function ConversationThreadPane({
   currentUserId,
   internalNotes,
   onAddNote,
+  onReplyTyping,
   cannedResponses,
   copilot,
   canSendWithoutReview,
@@ -189,6 +190,7 @@ export function ConversationThreadPane({
           onTakeOver={onTakeOver}
           isTakingOver={isChangingMode}
           onSend={copilot.submitForReview}
+          onTyping={onReplyTyping}
           onReopen={() => onStatusChange('open')}
           isReopening={isUpdatingStatus}
           noteText={internalNotes.draftText}

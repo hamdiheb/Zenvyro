@@ -38,6 +38,7 @@ const SENTENCES = {
   'integration.shop_disconnected': () => 'disconnected the online shop',
   'widget.settings_changed': () => 'changed the look and availability of the chat',
   'ai.settings_changed': () => 'changed the AI settings',
+  'ai.settings_restored': (event) => `restored version ${event.details.restoredVersionNumber} of the rules and AI settings`,
 }
 
 export function describeAuditEvent(event, nameFor) {

@@ -23,6 +23,7 @@ export function ConversationActionsCard({
   conversation,
   currentUser,
   nameFor,
+  isAssigneeOnline = false,
   allLabels,
   isSaving,
   onAssignToMe,
@@ -72,11 +73,12 @@ export function ConversationActionsCard({
         </div>
         <div className={styles.assigneeBox}>
           {assignee.isAssigned ? (
-            <Avatar name={assignee.avatarName} size="small" isOnline={isAssignedToMe} />
+            <Avatar name={assignee.avatarName} size="small" isOnline={isAssigneeOnline} />
           ) : (
             <span className={styles.unassignedDot} aria-hidden="true" />
           )}
           <span className={assignee.isAssigned ? styles.assigneeName : styles.unassignedText}>{assignee.name}</span>
+          {isAssigneeOnline && <span className="visuallyHidden">Online</span>}
         </div>
         {!isAssignedToMe && (
           <Button

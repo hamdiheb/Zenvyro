@@ -7,7 +7,8 @@ import styles from './UserMenu.module.css'
 const ROLE_LABELS = { owner: 'Owner', admin: 'Admin', agent: 'Agent' }
 
 // The user card at the bottom of the sidebar. Clicking it opens a small menu: account settings (#206) and sign out.
-export function UserMenu({ userName, userRole, onSignOut, isCollapsed = false }) {
+// isOnline: the live connection works, so colleagues see this person as online (#232).
+export function UserMenu({ userName, userRole, isOnline = false, onSignOut, isCollapsed = false }) {
   const { isOpen: isMenuOpen, close, containerReference, buttonProps, menuProps } = useMenu()
   const navigate = useNavigate()
 
@@ -19,7 +20,7 @@ export function UserMenu({ userName, userRole, onSignOut, isCollapsed = false })
         {...buttonProps}
         title={isCollapsed ? userName : undefined}
       >
-        <Avatar name={userName} size="medium" isOnline />
+        <Avatar name={userName} size="medium" isOnline={isOnline} />
         {!isCollapsed && (
           <>
             <span className={styles.identity}>

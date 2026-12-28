@@ -7,7 +7,7 @@ import {
   rateWidgetConversation,
   startWidgetSession,
 } from '../api/widgetApi.js'
-import { CONVERSATION_AI_TYPING_EVENT, MESSAGE_CREATED_EVENT, VISITOR_CONVERSATION_STATE_EVENT } from './realtimeEventNames.js'
+import { AGENT_TYPING_EVENT, CONVERSATION_AI_TYPING_EVENT, MESSAGE_CREATED_EVENT, VISITOR_CONVERSATION_STATE_EVENT } from './realtimeEventNames.js'
 import { i18n } from '../i18n/index.js'
 import { fetchMissedMessages } from './messageCatchUp.js'
 import { mergeMessagesById } from './messageListUpdates.js'
@@ -19,6 +19,8 @@ const UNAUTHORIZED_STATUS_CODE = 401
 const BLOCKED_STATUS_CODE = 403
 // If the "typing" end never arrives (a lost socket event), the dots go away on their own.
 const AI_TYPING_TIMEOUT_MILLISECONDS = 45_000
+// The server ends a person's typing after 8 seconds without news.
+const AGENT_TYPING_TIMEOUT_MILLISECONDS = 12_000
 const SOCKET_RETRY_DELAY_MILLISECONDS = 5_000
 const WIDGET_KEY_PATTERN = /^wk_[0-9a-f]{32}$/
 
@@ -83,6 +85,7 @@ export function useWidgetChat(widgetKey, identity = null, { isIdentityPending = 
   const [errorMessage, setErrorMessage] = useState('')
   const [isStarting, setIsStarting] = useState(false)
   const [isAiTyping, setIsAiTyping] = useState(false)
+  const [isAgentTyping, setIsAgentTyping] = useState(false)
   const [isReconnecting, setIsReconnecting] = useState(false)
   const [isBlocked, setIsBlocked] = useState(false)
   const messagesReference = useRef(messages)
@@ -155,6 +158,7 @@ export function useWidgetChat(widgetKey, identity = null, { isIdentityPending = 
       setMessages((currentMessages) => mergeMessagesById(currentMessages, [realtimeEvent.message]))
       if (realtimeEvent.message?.senderType !== 'customer') {
         setIsAiTyping(false)
+        setIsAgentTyping(false)
       }
     })
     // Every connect asks for what arrived while the visitor was away (#193). A token the server no longer knows
@@ -195,6 +199,7 @@ export function useWidgetChat(widgetKey, identity = null, { isIdentityPending = 
     // deploy does) or refused it.
     visitorSocket.on('disconnect', (reason) => {
       setIsAiTyping(false)
+      setIsAgentTyping(false)
       if (reason === 'io server disconnect') {
         visitorSocket.connect()
       }
@@ -212,12 +217,17 @@ export function useWidgetChat(widgetKey, identity = null, { isIdentityPending = 
     visitorSocket.on(CONVERSATION_AI_TYPING_EVENT, (realtimeEvent) => {
       setIsAiTyping(Boolean(realtimeEvent?.isTyping))
     })
+    // A person of the business writes a reply (#232).
+    visitorSocket.on(AGENT_TYPING_EVENT, (realtimeEvent) => {
+      setIsAgentTyping(Boolean(realtimeEvent?.isTyping))
+    })
     return () => {
       isClosed = true
       clearTimeout(retryTimeoutId)
       stopWatching()
       visitorSocket.disconnect()
       setIsAiTyping(false)
+      setIsAgentTyping(false)
       setIsReconnecting(false)
     }
   }, [loadedToken, endSession, closeBlockedChat])
@@ -229,6 +239,14 @@ export function useWidgetChat(widgetKey, identity = null, { isIdentityPending = 
     const typingTimeoutId = setTimeout(() => setIsAiTyping(false), AI_TYPING_TIMEOUT_MILLISECONDS)
     return () => clearTimeout(typingTimeoutId)
   }, [isAiTyping])
+
+  useEffect(() => {
+    if (!isAgentTyping) {
+      return undefined
+    }
+    const typingTimeoutId = setTimeout(() => setIsAgentTyping(false), AGENT_TYPING_TIMEOUT_MILLISECONDS)
+    return () => clearTimeout(typingTimeoutId)
+  }, [isAgentTyping])
 
   const startChat = useCallback(
     async ({ name = '', email = '' } = {}) => {
@@ -318,6 +336,18 @@ export function useWidgetChat(widgetKey, identity = null, { isIdentityPending = 
     [loadedToken, endSession, closeBlockedChat],
   )
 
+  // Every message of the chat, for the visitor's copy (#228): the screen holds only the newest ones. null when it failed.
+  const loadAllMessages = useCallback(async () => {
+    try {
+      const allMessages = await fetchMissedMessages((afterSequence) => listWidgetMessagesAfterSequence(loadedToken, afterSequence), [])
+      setErrorMessage('')
+      return allMessages
+    } catch (error) {
+      setErrorMessage(error.message)
+      return null
+    }
+  }, [loadedToken])
+
   let phase = 'pre-chat'
   if (!isWidgetKeyValid) {
     phase = 'invalid-key'
@@ -336,7 +366,7 @@ export function useWidgetChat(widgetKey, identity = null, { isIdentityPending = 
   return {
     phase,
     messages,
-    isAiTyping,
+    isTyping: isAiTyping || isAgentTyping,
     isReconnecting,
     sessionBusinessName,
     errorMessage,
@@ -346,5 +376,6 @@ export function useWidgetChat(widgetKey, identity = null, { isIdentityPending = 
     isResolved: conversationState?.status === 'resolved',
     isRated: Boolean(conversationState?.isRated),
     rateChat,
+    loadAllMessages,
   }
 }

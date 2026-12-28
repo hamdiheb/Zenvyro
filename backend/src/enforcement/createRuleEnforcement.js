@@ -52,13 +52,15 @@ export function createRuleEnforcement({
     const { settings, rules } = configVersion.snapshot
     const enabledRules = rules.filter((rule) => rule.isEnabled)
 
-    const allowlist = buildContactAllowlist([
+    const businessAllowlist = buildContactAllowlist([
       settings.brandVoiceGuidelines,
       settings.aiInstructions,
       ...enabledRules.map((rule) => `${rule.title} ${rule.description}`),
       ...(conversationContext.allowedContactTexts ?? []),
-      ...customerMessagesOf(conversationContext),
     ])
+    // A reply may repeat the email or phone number the customer gave ("we will call you on ..."), but never a link they
+    // wrote: anyone can type any link in the chat (#165).
+    const allowlist = addCustomerContacts(buildContactAllowlist(customerMessagesOf(conversationContext)), businessAllowlist)
 
     // Only for AI replies: a staff member decides for themselves what to tell a customer (#155).
     // Rules may be quoted: they are a source of answers.
@@ -90,7 +92,7 @@ export function createRuleEnforcement({
       certainIssues,
       aiReview,
       enabledRules,
-      allowlist,
+      suggestionAllowlist: buildSuggestionAllowlist({ text, allowlist, businessAllowlist }),
       forbiddenPhrases,
       leakGuard,
       configVersionId: configVersion.id,
@@ -152,7 +154,24 @@ function customerMessagesOf(conversationContext) {
     .map((message) => String(message.content ?? ''))
 }
 
-function buildVerdict({ text, certainIssues, aiReview, enabledRules, allowlist, forbiddenPhrases, leakGuard, configVersionId, promptVersion }) {
+// The customer's emails and phone numbers plus everything the business approved, links included.
+function addCustomerContacts(customerContacts, businessAllowlist) {
+  return {
+    emails: new Set([...businessAllowlist.emails, ...customerContacts.emails]),
+    phones: new Set([...businessAllowlist.phones, ...customerContacts.phones]),
+    urls: businessAllowlist.urls,
+  }
+}
+
+// The AI reviewer reads the customer's messages, so it could be talked into adding a contact detail from them. Its
+// suggestion may only use what the business approved, or what the reviewed text already said and was allowed to say (#165).
+function buildSuggestionAllowlist({ text, allowlist, businessAllowlist }) {
+  const textContacts = buildContactAllowlist([text])
+  const keepAllowed = (kind) => new Set([...businessAllowlist[kind], ...[...textContacts[kind]].filter((contact) => allowlist[kind].has(contact))])
+  return { emails: keepAllowed('emails'), phones: keepAllowed('phones'), urls: businessAllowlist.urls }
+}
+
+function buildVerdict({ text, certainIssues, aiReview, enabledRules, suggestionAllowlist, forbiddenPhrases, leakGuard, configVersionId, promptVersion }) {
   const rulesById = new Map(enabledRules.map((rule) => [rule.id, rule]))
   const aiIssues = (aiReview?.issues ?? []).map((issue) => {
     const rule = rulesById.get(issue.ruleId)
@@ -180,7 +199,7 @@ function buildVerdict({ text, certainIssues, aiReview, enabledRules, allowlist, 
     suggestion = text
   } else if (aiReview && aiReview.changes.length > 0 && aiReview.suggestion !== text) {
     // A suggestion is only offered if it passes the certain checks itself.
-    const suggestionIssues = runDeterministicChecks({ text: aiReview.suggestion, allowlist, forbiddenPhrases, leakGuard })
+    const suggestionIssues = runDeterministicChecks({ text: aiReview.suggestion, allowlist: suggestionAllowlist, forbiddenPhrases, leakGuard })
     if (suggestionIssues.length === 0) {
       suggestion = aiReview.suggestion
       changes = aiReview.changes

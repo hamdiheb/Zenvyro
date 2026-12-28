@@ -8,6 +8,8 @@ import { findConversationForBusiness } from '../repositories/conversationsReposi
 import { hashSessionToken } from '../services/sessionTokenService.js'
 import { findLiveWidgetSessionForToken } from '../services/widgetSessionService.js'
 import { isValidUuid } from '../utils/inputValidation.js'
+import { isTrustedOrigin } from '../utils/trustedOrigins.js'
+import { createTokenBucket } from '../utils/tokenBucket.js'
 import {
   CONVERSATION_JOIN_EVENT,
   CONVERSATION_LEAVE_EVENT,
@@ -31,6 +33,10 @@ const SESSION_ENDED_MESSAGE = 'Your session has ended. Please sign in again.'
 const SESSION_CHECK_FAILED_MESSAGE = 'Could not verify your session.'
 const WIDGET_SESSION_ENDED_MESSAGE = 'Your chat session has ended. Start a new chat.'
 const JOIN_FAILED_MESSAGE = 'Could not join the conversation.'
+const TOO_MANY_JOINS_MESSAGE = 'Too many requests. Please wait a moment.'
+const ORIGIN_NOT_ALLOWED_MESSAGE = 'Origin not allowed.'
+// Each join reads the database (#169). Far above what a person clicking through the inbox needs.
+export const CONVERSATION_JOIN_LIMIT = Object.freeze({ capacity: 30, refillPerSecond: 2 })
 // How often every live socket's session is checked again (#147): an expired or revoked session that no event
 // closed (expiry, a change made in another process) loses its socket within this time.
 export const SOCKET_SESSION_CHECK_INTERVAL_MILLISECONDS = 60_000
@@ -46,6 +52,9 @@ function acknowledgeRequest(acknowledgeCallback, result) {
 // A conversation from another business gets the same "not found" answer as a missing one.
 async function joinConversationRoom(socket, joinRequest, acknowledgeCallback) {
   try {
+    if (!socket.data.joinBucket.tryTake()) {
+      return acknowledgeRequest(acknowledgeCallback, { isSuccessful: false, error: TOO_MANY_JOINS_MESSAGE })
+    }
     // Visitors are placed in their own room on connect and may not join others, so they get the
     // same "not found" answer as any other conversation they cannot see.
     const conversationId = joinRequest?.conversationId
@@ -223,6 +232,11 @@ export function createSocketGateway(
       origin: environmentConfig.corsAllowedOrigins,
       credentials: true,
     },
+    // `cors` only covers long-polling: browsers do not apply CORS to WebSocket upgrades, so the origin is checked here (#169).
+    allowRequest: (request, callback) => {
+      const isAllowed = isTrustedOrigin(request.headers.origin)
+      callback(isAllowed ? null : ORIGIN_NOT_ALLOWED_MESSAGE, isAllowed)
+    },
   })
 
   // Parses the Cookie header for the engine handshake request, so socket.request.cookies exists.
@@ -233,6 +247,7 @@ export function createSocketGateway(
   socketServer.on('connection', (socket) => {
     const connectionKind = socket.data.authenticatedUser ? 'staff' : 'visitor'
     recordSocketConnected(connectionKind)
+    socket.data.joinBucket = createTokenBucket(CONVERSATION_JOIN_LIMIT)
     socket.on('disconnect', () => recordSocketDisconnected(connectionKind))
     if (socket.data.widgetSession) {
       joinVisitorRooms(socket)

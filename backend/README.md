@@ -360,6 +360,64 @@ Staff sockets get `notification:created` `{ kind, conversationId, customerName }
 
 `GET /api/users` lists the staff of the signed-in user's business for the agent picker: 200 `{ users: [{ id, name, email, role }] }`, sorted by name. It needs a staff session (401 otherwise). It never returns password data or staff from other businesses.
 
+### API keys, public API and webhooks (#240)
+
+Managed by owners and admins under `/api/business`. A key and a signing secret are shown once, in the answer that makes them.
+
+| Method | Path | Success | Notes |
+|---|---|---|---|
+| GET, POST | `/api/business/api-keys` | 200 `{ apiKeys }`, 201 `{ apiKey, key }` | Body `{ name, scopes }`, scopes `conversations:read`, `customers:read`. At most 10 keys. Only a SHA-256 hash is stored. |
+| DELETE | `/api/business/api-keys/:apiKeyId` | 204 | The key stops working at once. |
+| GET, POST | `/api/business/webhooks` | 200 `{ isAvailable, webhooks }`, 201 `{ webhook, secret }` | Body `{ url, events }`. At most 5. 503 without `INTEGRATION_ENCRYPTION_KEY`. |
+| PATCH, DELETE | `/api/business/webhooks/:webhookId` | 200 `{ webhook }`, 204 | Body `{ url?, events?, isEnabled? }`. |
+| POST | `/api/business/webhooks/:webhookId/test` | 202 | Sends a `ping` event. |
+| GET | `/api/business/webhooks/:webhookId/deliveries` | 200 `{ deliveries }` | The latest 20. Kept for 30 days. |
+
+The public API is read only and answers for the business of the key: `Authorization: Bearer zvk_…`, 120 requests a minute per key.
+
+| Path | Scope |
+|---|---|
+| `GET /api/v1/conversations` (`status`, `customerId`, `limit`, `cursor`), `/api/v1/conversations/:id`, `/api/v1/conversations/:id/messages` | `conversations:read` |
+| `GET /api/v1/customers` (`search`, `limit`, `cursor`), `/api/v1/customers/:id` | `customers:read` |
+
+Webhook events are `conversation.created`, `conversation.escalated` and `conversation.resolved`, sent as a POST with `{ id, type, createdAt, data: { conversationId, customerId, status, mode, channel } }`: ids and states only, no names and no messages. Headers: `Zenvyro-Event`, `Zenvyro-Delivery` (the same on every try) and `Zenvyro-Signature: t=<unix seconds>,v1=<hex>`, the HMAC-SHA256 of `<t>.<raw body>` with the signing secret. Any 2xx within 10 seconds counts as received. Otherwise it is tried 8 times over about an hour, and 20 lost events in a row switch the webhook off. Addresses must be `https://` on the normal port and point to the public internet, which is checked again on every connection; redirects are not followed.
+
+### Action requests (#236)
+
+Zenvyro never carries out a refund or a cancellation. The AI or a staff member asks for one, an owner or admin approves or rejects it, and a person does it in the shop and marks it as done: `pending` → `approved` or `rejected`, `approved` → `completed`.
+
+| Method | Path | Success | Notes |
+|---|---|---|---|
+| POST | `/api/conversations/:conversationId/action-requests` | 201 `{ actionRequest }` | Any staff member. Body `{ kind, details, orderName? }`, kind `refund`, `cancellation` or `other`. |
+| GET | `/api/action-requests` | 200 `{ actionRequests, nextCursor }` | Any staff member. Filters `status`, `conversationId`; `limit`, `cursor`. Newest first. |
+| POST | `/api/action-requests/:actionRequestId/approve`, `/reject` | 200 `{ actionRequest }` | Owner or admin. Body `{ note? }`. 409 when it was already decided. |
+| POST | `/api/action-requests/:actionRequestId/complete` | 200 `{ actionRequest }` | Any staff member. 409 unless it is approved. |
+
+The AI asks when the customer wants a refund or a cancellation carried out, in the same transaction as its reply or hand-over, and only when the conversation has no open request of that kind. It stores the kind and an order number that the customer or the shop data really mentions, never its own words. Every step is a conversation event, and the steps of staff are also in the audit log.
+
+### Teams and automatic assignment (#230)
+
+A team is a named group of staff members. `PATCH /api/conversations/:conversationId` accepts `teamId` (or `null`), and `GET /api/conversations?teamId=` filters by it. When a conversation moves to a team its assignee is not in, it becomes unassigned. An agent cannot move a conversation of another agent (403).
+
+| Method | Path | Success | Notes |
+|---|---|---|---|
+| GET | `/api/teams` | 200 `{ teams: [{ id, name, memberIds }] }` | Any staff member. |
+| POST | `/api/teams` | 201 `{ team }` | Owner or admin. Body `{ name, memberIds? }`. 409 when the name is taken. |
+| PATCH | `/api/teams/:teamId` | 200 `{ team }` | Owner or admin. Body `{ name?, memberIds? }`; `memberIds` replaces the whole list. |
+| DELETE | `/api/teams/:teamId` | 204 | Owner or admin. Its conversations stay, without a team. |
+| GET, PUT | `/api/business/routing` | 200 `{ routing: { autoAssign, defaultTeamId } }` | Owner or admin. Off by default. `defaultTeamId: null` means everyone. |
+
+With `autoAssign` on, an unassigned conversation goes to a person when it starts in human mode, is handed over by the AI, is escalated, is reopened by the customer or moves to a team. The person is the member of its team (or of the default team, or anyone) who used the app in the last 30 minutes and got one automatically the longest ago. When nobody is there it stays unassigned and everyone is told, as without it. Its `assigned` event has `actorType: 'system'` and `isAutomatic: true`, and the email about a waiting customer still goes to everyone who wants it.
+
+### Setup checklist (#241)
+
+| Method | Path | Success | Notes |
+|---|---|---|---|
+| GET | `/api/onboarding` | 200 `{ onboarding: { steps, widget, isDismissed } }` | Any staff member. `steps` is `{ brandVoice, rule, article, widget, teammate }`, each true or false. `widget` is `{ firstSeenAt, lastSeenAt, origin }`. |
+| PUT | `/api/onboarding/dismissal` | 200 `{ onboarding }` | Owner or admin. Body `{ isDismissed }`. Counts for the whole team. |
+
+The widget step is done when the widget was loaded on a real website: each `GET /api/widget/settings` with an `embedOrigin` is the sign, written at most once an hour to `onboarding_state`. The test chat (opened directly) and `localhost` do not count.
+
 ### Labels
 
 Labels belong to a business. Names are unique per business (409 on a duplicate).

@@ -27,6 +27,22 @@ const NOTICE_KINDS = {
     describe: (customerName) => `The conversation with ${customerName} was assigned to you.`,
     deviceText: 'A conversation was assigned to you.',
   },
+  // Action requests (#236).
+  action_requested: {
+    setting: 'needsPerson',
+    describe: (customerName) => `A request for ${customerName} waits for a decision.`,
+    deviceText: 'A request waits for a decision.',
+  },
+  action_approved: {
+    setting: 'assignments',
+    describe: (customerName) => `Your request for ${customerName} was approved.`,
+    deviceText: 'Your request was approved.',
+  },
+  action_rejected: {
+    setting: 'assignments',
+    describe: (customerName) => `Your request for ${customerName} was rejected.`,
+    deviceText: 'Your request was rejected.',
+  },
 }
 /**
  * @type {{ unreadCounts: Record<string, number>, onlineUserIds: Set<string>, settings: any, settingsErrorMessage: string,

@@ -45,6 +45,7 @@ describe('inbox search and filters', () => {
   it.each([
     ['label', { labelId: 'vip' }, { labels: [{ id: 'vip' }] }],
     ['assignee', { assignedAgentId: 'ada' }, { assignedAgentId: 'ada' }],
+    ['team', { teamId: 'billing' }, { teamId: 'billing' }],
     ['first day', { activeFrom: '2027-03-16T00:00:00Z' }, { lastMessageAt: '2027-03-16T00:00:00Z' }],
     ['last day', { activeTo: '2027-03-15T00:00:00Z' }, { lastMessageAt: '2027-03-14T23:59:59Z' }],
   ])('adds a live conversation only when it fits the %s filter', async (_name, filter, fittingChanges) => {

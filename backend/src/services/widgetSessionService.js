@@ -11,6 +11,8 @@ import {
 } from '../repositories/conversationsRepository.js'
 import { findMessagesPageForConversation } from '../repositories/messagesRepository.js'
 import { buildOriginForCountryCode, normalizeCountryCode } from './geoOriginService.js'
+import { emitConversationWebhook } from './webhooksService.js'
+import { routeNewConversation } from './conversationRoutingService.js'
 import { buildNewConversationNotices } from './staffNotifications.js'
 import { toPublicConversation, toVisitorConversationState } from './conversationViews.js'
 import { toVisitorMessage } from './messageViews.js'
@@ -23,6 +25,7 @@ import {
   lockWidgetSession,
 } from '../repositories/widgetSessionsRepository.js'
 import { readPublicWidgetConfiguration, readWidgetSettings } from './widgetSettingsService.js'
+import { recordWidgetSeen } from './onboardingService.js'
 import { generateSessionToken, hashSessionToken } from './sessionTokenService.js'
 import { readVerifiedUserId } from './identityVerificationService.js'
 import { readPrimaryLanguage } from '../utils/languageCodes.js'
@@ -57,6 +60,7 @@ export async function requireBusinessForWidget({ widgetKey, embedOrigin }) {
 // What the chat form shows before a session exists (#209).
 export async function getWidgetSettings({ widgetKey, embedOrigin }) {
   const businessRow = await requireBusinessForWidget({ widgetKey, embedOrigin })
+  await recordWidgetSeen({ businessId: businessRow.id, embedOrigin })
   return {
     business: { name: businessRow.name, privacyNoticeUrl: businessRow.privacy_notice_url },
     widget: await readPublicWidgetConfiguration({ businessId: businessRow.id }),
@@ -143,6 +147,8 @@ async function findOrCreateWidgetConversation(client, { widgetSession }) {
     isCustomerVerified: lockedSessionRow.is_identity_verified,
     language: lockedSessionRow.visitor_language,
   })
+  await routeNewConversation(client, { businessId, conversationId: conversationRow.id, mode: conversationRow.mode })
+  await emitConversationWebhook(client, { businessId, conversationId: conversationRow.id, eventType: 'conversation.created' })
   await updateConversationOrigin(client, {
     businessId,
     conversationId: conversationRow.id,

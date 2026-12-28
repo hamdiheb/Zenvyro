@@ -1,5 +1,6 @@
 // Turns an audit event (GET /api/conversations/:id/events) into one plain sentence for the Activity card.
 const STATUS_LABELS = { open: 'open', pending: 'pending', escalated: 'escalated', resolved: 'resolved' }
+const ACTION_NOUNS = { refund: 'a refund', cancellation: 'a cancellation', other: 'a request' }
 const MODE_LABELS = { ai: 'AI Autopilot', human: 'Human Copilot' }
 
 function describeActor(event, nameFor) {
@@ -18,6 +19,7 @@ function describeActor(event, nameFor) {
 export function describeConversationEvent(event, nameFor) {
   const actorName = describeActor(event, nameFor)
   const details = event.details || {}
+  const actionNoun = ACTION_NOUNS[details.kind] ?? ACTION_NOUNS.other
 
   switch (event.type) {
     case 'status_changed':
@@ -30,6 +32,16 @@ export function describeConversationEvent(event, nameFor) {
       return describeModeChange(details, actorName)
     case 'assigned':
       return describeAssignment(event, details, actorName, nameFor)
+    case 'team_changed':
+      return describeTeamChange(details, actorName)
+    case 'action_requested':
+      return details.kind === 'other' ? `${actorName} made a request` : `${actorName} asked for ${actionNoun}`
+    case 'action_approved':
+      return `${actorName} approved ${actionNoun}`
+    case 'action_rejected':
+      return `${actorName} rejected ${actionNoun}`
+    case 'action_completed':
+      return `${actorName} marked ${actionNoun} as done`
     case 'draft_sent':
       return `${actorName} approved a draft and sent it`
     case 'review_bypassed':
@@ -62,9 +74,19 @@ function describeModeChange(details, actorName) {
   }
 }
 
+function describeTeamChange(details, actorName) {
+  if (!details.newTeamId) {
+    return `${actorName} took it off its team`
+  }
+  return details.previousTeamId ? `${actorName} moved it to another team` : `${actorName} gave it to a team`
+}
+
 function describeAssignment(event, details, actorName, nameFor) {
   if (!details.newAssigneeId) {
     return `${actorName} unassigned the conversation`
+  }
+  if (details.isAutomatic) {
+    return `Assigned automatically to ${nameFor(details.newAssigneeId) || 'a teammate'}`
   }
   if (details.newAssigneeId === event.actorUserId) {
     return `${actorName} assigned it to themselves`

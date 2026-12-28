@@ -5,10 +5,15 @@ import helmet from 'helmet'
 import { environmentConfig } from './config/environmentConfig.js'
 import { createAuthenticationRoutes } from './routes/authenticationRoutes.js'
 import { createConversationsRoutes } from './routes/conversationsRoutes.js'
+import { createActionRequestsRoutes } from './routes/actionRequestsRoutes.js'
+import { createActionRequestsController } from './controllers/actionRequestsController.js'
 import { createMessageDraftsRoutes } from './routes/messageDraftsRoutes.js'
 import { createMessageDraftsController } from './controllers/messageDraftsController.js'
 import { createWidgetRoutes } from './routes/widgetRoutes.js'
 import { labelsRoutes } from './routes/labelsRoutes.js'
+import { publicApiRoutes } from './routes/publicApiRoutes.js'
+import { onboardingRoutes } from './routes/onboardingRoutes.js'
+import { teamsRoutes } from './routes/teamsRoutes.js'
 import { cannedResponsesRoutes } from './routes/cannedResponsesRoutes.js'
 import { createUsersRoutes } from './routes/usersRoutes.js'
 import { auditLogRoutes } from './routes/auditLogRoutes.js'
@@ -81,9 +86,13 @@ export function createApp({ realtimePublisher, readiness }) {
 
   app.use('/api/authentication', createAuthenticationRoutes({ realtimePublisher }))
   const draftsController = createMessageDraftsController({ realtimePublisher })
-  app.use('/api/conversations', createConversationsRoutes({ realtimePublisher, draftsController }))
+  const actionRequestsController = createActionRequestsController({ realtimePublisher })
+  app.use('/api/conversations', createConversationsRoutes({ realtimePublisher, draftsController, actionRequestsController }))
+  app.use('/api/action-requests', createActionRequestsRoutes({ controller: actionRequestsController }))
   app.use('/api/drafts', createMessageDraftsRoutes({ controller: draftsController }))
   app.use('/api/labels', labelsRoutes)
+  app.use('/api/teams', teamsRoutes)
+  app.use('/api/onboarding', onboardingRoutes)
   app.use('/api/canned-responses', cannedResponsesRoutes)
   app.use('/api/users', createUsersRoutes({ realtimePublisher }))
   app.use('/api/account', createAccountRoutes({ realtimePublisher }))
@@ -96,6 +105,7 @@ export function createApp({ realtimePublisher, readiness }) {
   app.use('/api/knowledge-articles', knowledgeArticlesRoutes)
   app.use('/api/business-settings', businessSettingsRoutes)
   app.use('/api/business-config-versions', businessConfigVersionsRoutes)
+  app.use('/api/v1', publicApiRoutes)
   app.use('/api/telemetry', createWebTelemetryRoutes())
 
   app.use((_request, _response, nextFunction) => {

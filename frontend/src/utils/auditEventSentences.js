@@ -10,6 +10,8 @@ function withArticle(text) {
   return `${/^[aeiou]/.test(text) ? 'an' : 'a'} ${text}`
 }
 
+const actionNoun = (event) => ({ refund: 'a refund', cancellation: 'a cancellation' })[event.details.kind] ?? 'a request'
+
 const SENTENCES = {
   'auth.signed_in': () => 'signed in',
   'auth.password_changed': () => 'changed their password',
@@ -31,11 +33,22 @@ const SENTENCES = {
     return fields.length > 0 ? `changed ${fields.join(' and ')}` : 'changed the business settings'
   },
   'business.widget_key_rotated': () => 'replaced the widget key',
+  'business.routing_changed': () => 'changed automatic assignment',
+  'action_request.requested': (event) => (event.details.kind === 'other' ? 'made a request' : `asked for ${actionNoun(event)}`),
+  'action_request.approved': (event) => `approved ${actionNoun(event)}`,
+  'action_request.rejected': (event) => `rejected ${actionNoun(event)}`,
+  'action_request.completed': (event) => `marked ${actionNoun(event)} as done`,
   'customer.blocked': () => 'blocked a customer',
   'customer.unblocked': () => 'unblocked a customer',
   'integration.shop_connected': (event) => `connected the online shop ${event.details.shopDomain ?? ''}`.trim(),
   'integration.shop_updated': (event) => `updated the online shop connection ${event.details.shopDomain ?? ''}`.trim(),
   'integration.shop_disconnected': () => 'disconnected the online shop',
+  'integration.api_key_created': () => 'created an API key',
+  'integration.api_key_deleted': () => 'deleted an API key',
+  'integration.webhook_created': (event) => `created a webhook to ${event.details.host ?? 'a website'}`,
+  'integration.webhook_changed': (event) =>
+    `changed the webhook to ${event.details.host ?? 'a website'}, now ${event.details.isEnabled ? 'on' : 'off'}`,
+  'integration.webhook_deleted': () => 'deleted a webhook',
   'widget.settings_changed': () => 'changed the look and availability of the chat',
   'ai.settings_changed': () => 'changed the AI settings',
   'ai.settings_restored': (event) => `restored version ${event.details.restoredVersionNumber} of the rules and AI settings`,

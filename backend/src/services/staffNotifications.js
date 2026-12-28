@@ -4,7 +4,9 @@ import { HUMAN_MODE } from './conversationStateMachine.js'
 // to the person who caused it. What a person wants to see is their own setting, applied by their browser.
 //   conversation_started   a visitor started a conversation that a person must answer
 //   needs_person           a conversation was escalated, or the AI handed it over. To the assignee, or to everyone
-//   assigned               a colleague assigned it to the recipient
+//   assigned               a colleague, or the automatic assignment (#230), gave it to the recipient
+//   action_requested       someone, or the AI, asked for a refund or the like (#236). To everyone
+//   action_approved, action_rejected   the answer, to the person who asked
 
 function buildNotice({ businessId, conversation, kind, recipientUserId = null, actorUserId = null }) {
   return {
@@ -18,7 +20,15 @@ function buildNotice({ businessId, conversation, kind, recipientUserId = null, a
 
 // conversation: its public shape after the visitor's first message. In AI mode nobody needs to act: the AI answers.
 export function buildNewConversationNotices({ businessId, conversation }) {
-  return conversation.mode === HUMAN_MODE ? [buildNotice({ businessId, conversation, kind: 'conversation_started' })] : []
+  if (conversation.mode !== HUMAN_MODE) {
+    return []
+  }
+  const { assignedAgentId } = conversation
+  return [
+    assignedAgentId
+      ? buildNotice({ businessId, conversation, kind: 'assigned', recipientUserId: assignedAgentId })
+      : buildNotice({ businessId, conversation, kind: 'conversation_started' }),
+  ]
 }
 
 // conversation: its public shape after the change. actorUserId: the staff member who made it, or null.
@@ -34,4 +44,9 @@ export function buildTransitionNotices({ businessId, conversation, actorUserId, 
     notices.push(buildNotice({ ...context, kind: 'needs_person' }))
   }
   return notices
+}
+
+export function buildActionRequestNotice({ businessId, actionRequest, ...notice }) {
+  const conversation = { id: actionRequest.conversationId, customerName: actionRequest.customerName }
+  return buildNotice({ businessId, conversation, ...notice })
 }

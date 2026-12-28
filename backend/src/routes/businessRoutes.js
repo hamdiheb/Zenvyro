@@ -16,6 +16,25 @@ import {
 } from '../controllers/dataRequestsController.js'
 import { getRetention, getRetentionPreview, putRetention } from '../controllers/retentionController.js'
 import { validateShopConnectionMiddleware } from '../middleware/validateShopConnectionMiddleware.js'
+import {
+  validateCreateApiKeyMiddleware,
+  validateCreateWebhookMiddleware,
+  validateUpdateWebhookMiddleware,
+} from '../middleware/validateIntegrationsMiddleware.js'
+import { validateUuidParamMiddleware } from '../middleware/validateUuidParamMiddleware.js'
+import {
+  deleteApiKeyHandler,
+  deleteWebhook,
+  getApiKeys,
+  getWebhookDeliveries,
+  getWebhooks,
+  patchWebhook,
+  postApiKey,
+  postWebhook,
+  postWebhookTest,
+} from '../controllers/integrationsController.js'
+import { validateRoutingMiddleware } from '../middleware/validateTeamMiddleware.js'
+import { getRoutingSettings, putRoutingSettings } from '../controllers/teamsController.js'
 import { validateWidgetAppearanceMiddleware } from '../middleware/validateWidgetAppearanceMiddleware.js'
 import {
   createIdentitySecret,
@@ -43,6 +62,10 @@ businessRoutes.post('/widget-key/rotate', rotateBusinessWidgetKey)
 businessRoutes.get('/widget-settings', getWidgetAppearance)
 businessRoutes.put('/widget-settings', validateWidgetAppearanceMiddleware, putWidgetAppearance)
 
+// Automatic assignment of conversations that need a person (#230).
+businessRoutes.get('/routing', getRoutingSettings)
+businessRoutes.put('/routing', validateRoutingMiddleware, putRoutingSettings)
+
 // Signed customer identity (#217): the secret the website signs customer ids with. Shown once, when it is made.
 businessRoutes.get('/identity-verification', getIdentityVerification)
 businessRoutes.post('/identity-verification/secret', rateLimit(RATE_LIMIT_RULES.identitySecret), createIdentitySecret)
@@ -68,3 +91,17 @@ businessRoutes.put('/retention', ownerOnly, validateSetRetentionMiddleware, putR
 businessRoutes.get('/integrations/ecommerce', getShopConnection)
 businessRoutes.put('/integrations/ecommerce', rateLimit(RATE_LIMIT_RULES.connectShop), validateShopConnectionMiddleware, putShopConnection)
 businessRoutes.delete('/integrations/ecommerce', deleteShopConnection)
+
+// Keys for the public API, and webhooks (#240). A key and a signing secret are shown once, when they are made.
+const limitIntegrationChanges = rateLimit(RATE_LIMIT_RULES.changeIntegrations)
+const validateApiKeyId = validateUuidParamMiddleware('apiKeyId', 'API key not found.')
+const validateWebhookId = validateUuidParamMiddleware('webhookId', 'Webhook not found.')
+businessRoutes.get('/api-keys', getApiKeys)
+businessRoutes.post('/api-keys', limitIntegrationChanges, validateCreateApiKeyMiddleware, postApiKey)
+businessRoutes.delete('/api-keys/:apiKeyId', validateApiKeyId, deleteApiKeyHandler)
+businessRoutes.get('/webhooks', getWebhooks)
+businessRoutes.post('/webhooks', limitIntegrationChanges, validateCreateWebhookMiddleware, postWebhook)
+businessRoutes.patch('/webhooks/:webhookId', validateWebhookId, validateUpdateWebhookMiddleware, patchWebhook)
+businessRoutes.delete('/webhooks/:webhookId', validateWebhookId, deleteWebhook)
+businessRoutes.post('/webhooks/:webhookId/test', limitIntegrationChanges, validateWebhookId, postWebhookTest)
+businessRoutes.get('/webhooks/:webhookId/deliveries', validateWebhookId, getWebhookDeliveries)

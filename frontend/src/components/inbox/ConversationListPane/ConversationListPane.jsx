@@ -40,6 +40,7 @@ export function ConversationListPane({
   onMoreFiltersChange,
   labels,
   staffMembers,
+  teams,
   conversations,
   unreadCounts,
   isLoading,
@@ -98,7 +99,7 @@ export function ConversationListPane({
           }
         />
         {isFiltersOpen && (
-          <ConversationFilters filters={moreFilters} labels={labels} staffMembers={staffMembers} onChange={onMoreFiltersChange} />
+          <ConversationFilters filters={moreFilters} labels={labels} staffMembers={staffMembers} teams={teams} onChange={onMoreFiltersChange} />
         )}
         <Tabs tabs={viewTabs} activeValue={view} onChange={onViewChange} label="Conversation views" />
       </div>

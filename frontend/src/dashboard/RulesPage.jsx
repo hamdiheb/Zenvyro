@@ -8,6 +8,7 @@ import { isStaffManager } from '../utils/staffRoles.js'
 import { formatEuropeanDate } from '../utils/dateFormatting.js'
 import { StaffPage } from '../components/layout/StaffPage'
 import { RuleFormDrawer } from '../components/rules/RuleFormDrawer'
+import { RuleTemplatesDialog } from '../components/rules/RuleTemplatesDialog'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
@@ -27,6 +28,8 @@ export function RulesPage() {
   const { showToast } = useToast()
   const { rules, isLoading, errorMessage, createRule, updateRule, removeRule, reloadRules } = useBusinessRules()
   const [editedRule, setEditedRule] = useState(null)
+  const [template, setTemplate] = useState(/** @type {any} */ (null))
+  const [isTemplatesOpen, setIsTemplatesOpen] = useState(false)
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
   const [drawerKey, setDrawerKey] = useState(0)
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false)
@@ -34,8 +37,11 @@ export function RulesPage() {
   const [busyRuleId, setBusyRuleId] = useState(null)
   const canManage = isStaffManager(currentUser)
 
-  const openDrawer = (rule) => {
+  // chosenTemplate: the starter rule a new rule begins with (#241).
+  const openDrawer = (rule, chosenTemplate = null) => {
+    setIsTemplatesOpen(false)
     setEditedRule(rule)
+    setTemplate(chosenTemplate)
     setDrawerKey((key) => key + 1)
     setIsDrawerOpen(true)
   }
@@ -116,17 +122,22 @@ export function RulesPage() {
     { key: 'updated', header: 'Last updated', width: 140, render: (rule) => formatEuropeanDate(rule.updatedAt) },
   ]
 
-  const addRuleButton = canManage ? (
-    <Button leadingIcon={<Plus size={16} aria-hidden="true" />} onClick={() => openDrawer(null)}>
-      New rule
-    </Button>
+  const addRuleButtons = canManage ? (
+    <div className={styles.buttons}>
+      <Button variant="secondary" onClick={() => setIsTemplatesOpen(true)}>
+        Use a template
+      </Button>
+      <Button leadingIcon={<Plus size={16} aria-hidden="true" />} onClick={() => openDrawer(null)}>
+        New rule
+      </Button>
+    </div>
   ) : null
 
   return (
     <StaffPage
       title="Business rules"
       subtitle={`Plain-language policies that every reply is checked against.${canManage ? '' : ' Only owners and admins can change them.'}`}
-      navbarActions={addRuleButton}
+      navbarActions={addRuleButtons}
     >
       <Card padding="none">
         {isLoading && <SkeletonRows rowCount={4} columnCount={4} label="Loading rules" />}
@@ -143,7 +154,7 @@ export function RulesPage() {
             icon={<Workflow size={24} />}
             title="No rules yet"
             description="Add a rule such as “Never guarantee delivery dates”. The review checks every reply against it."
-            action={addRuleButton}
+            action={addRuleButtons}
           />
         )}
         {!isLoading && !errorMessage && rules.length > 0 && (
@@ -152,7 +163,7 @@ export function RulesPage() {
             columns={columns}
             rows={rules}
             getRowId={(rule) => rule.id}
-            onRowClick={canManage ? openDrawer : null}
+            onRowClick={canManage ? (rule) => openDrawer(rule) : null}
           />
         )}
       </Card>
@@ -160,10 +171,17 @@ export function RulesPage() {
       <RuleFormDrawer
         key={drawerKey}
         rule={editedRule}
+        template={template}
         isOpen={isDrawerOpen}
         onClose={() => setIsDrawerOpen(false)}
         onSave={saveRule}
         onDelete={() => setIsDeleteConfirmOpen(true)}
+      />
+      <RuleTemplatesDialog
+        isOpen={isTemplatesOpen}
+        onClose={() => setIsTemplatesOpen(false)}
+        onSelect={(chosenTemplate) => openDrawer(null, chosenTemplate)}
+        usedTitles={rules.map((rule) => rule.title)}
       />
       <ConfirmDialog
         isOpen={isDeleteConfirmOpen}

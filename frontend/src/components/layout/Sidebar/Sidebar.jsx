@@ -6,6 +6,7 @@ import {
   ClipboardList,
   Code2,
   Contact,
+  HandCoins,
   History,
   Inbox,
   LayoutGrid,
@@ -17,6 +18,7 @@ import {
   Tag,
   UserCheck,
   Users,
+  Webhook,
   Workflow,
   X,
 } from 'lucide-react'
@@ -100,6 +102,7 @@ export function Sidebar({ businessName, currentUser, isCollapsed = false, onTogg
           isCollapsed={isCollapsed}
           isActive={pathname.startsWith('/dashboard/customers')}
         />
+        <SidebarNavItem to="/dashboard/requests" icon={HandCoins} label="Requests" isCollapsed={isCollapsed} />
 
         {sectionTitle('AI and knowledge')}
         <SidebarNavItem to="/dashboard/rules" icon={Workflow} label="Business rules" isCollapsed={isCollapsed} />
@@ -111,6 +114,7 @@ export function Sidebar({ businessName, currentUser, isCollapsed = false, onTogg
         <SidebarNavItem to="/dashboard/labels" icon={Tag} label="Labels" isCollapsed={isCollapsed} />
         <SidebarNavItem to="/dashboard/team" icon={Users} label="Team" isCollapsed={isCollapsed} />
         <SidebarNavItem to="/dashboard/install" icon={Code2} label="Install widget" isCollapsed={isCollapsed} />
+        <SidebarNavItem to="/dashboard/integrations" icon={Webhook} label="API and webhooks" isCollapsed={isCollapsed} />
         <SidebarNavItem to="/dashboard/settings/versions" icon={History} label="Configuration history" isCollapsed={isCollapsed} />
         <SidebarNavItem to="/dashboard/analytics" icon={BarChart3} label="Analytics" isCollapsed={isCollapsed} />
         <SidebarNavItem to="/dashboard/audit-log" icon={ClipboardList} label="Activity log" isCollapsed={isCollapsed} />

@@ -55,6 +55,17 @@ export function deleteFinishedJobs(databaseExecutor, { olderThanSeconds, batchSi
   )
 }
 
+// Webhook deliveries (#240), whatever became of them: the last try is about an hour after the first.
+export function deleteOldWebhookDeliveries(databaseExecutor, { olderThanSeconds, batchSize }) {
+  return changeRows(
+    databaseExecutor,
+    `DELETE FROM webhook_deliveries WHERE id IN (
+       SELECT id FROM webhook_deliveries WHERE created_at < now() - make_interval(secs => $1) LIMIT $2
+     )`,
+    [olderThanSeconds, batchSize],
+  )
+}
+
 // Resolved conversations past their business's keeping time. Locked until the transaction ends; one that somebody is
 // writing in right now is skipped and comes back on the next run.
 export async function lockConversationsPastRetention(databaseExecutor, { batchSize }) {

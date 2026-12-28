@@ -38,6 +38,7 @@ export function validateListConversationsMiddleware(request, _response, nextFunc
     const searchText = readQueryText(queryParameters, 'search')
     const labelIdText = readQueryText(queryParameters, 'labelId')
     const assignedAgentIdText = readQueryText(queryParameters, 'assignedAgentId')
+    const teamIdText = readQueryText(queryParameters, 'teamId')
     const activeFromText = readQueryText(queryParameters, 'activeFrom')
     const activeToText = readQueryText(queryParameters, 'activeTo')
     const limitText = readQueryText(queryParameters, 'limit')
@@ -51,6 +52,7 @@ export function validateListConversationsMiddleware(request, _response, nextFunc
       searchText,
       labelIdText,
       assignedAgentIdText,
+      teamIdText,
       activeFromText,
       activeToText,
       limitText,
@@ -85,6 +87,7 @@ export function validateListConversationsMiddleware(request, _response, nextFunc
       search: search || null,
       labelId: readId(labelIdText, 'labelId'),
       assignedAgentId: readId(assignedAgentIdText, 'assignedAgentId'),
+      teamId: readId(teamIdText, 'teamId'),
       activeFrom: readTime(activeFromText, 'activeFrom'),
       activeTo: readTime(activeToText, 'activeTo'),
       limit: readPageLimit(limitText),

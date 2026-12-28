@@ -5,7 +5,7 @@ import { CONVERSATION_STATUSES, ESCALATION_REASON_MAXIMUM_LENGTH } from '../util
 const MODE_NOT_PATCHABLE_MESSAGE =
   'mode cannot be changed with PATCH. Use POST /api/conversations/:conversationId/takeover or /hand-to-ai.'
 
-// Accepts status and/or assignedAgentId (a staff id, or null to unassign). At least one must be given.
+// Accepts status, assignedAgentId (a staff id, or null to unassign) and teamId (a team id, or null, #230). At least one must be given.
 // escalationReason (optional text) is accepted only with status escalated. Whether the move is allowed is checked
 // by the service, under the conversation's lock (#43). mode is refused: it has its own commands.
 export function validateUpdateConversationMiddleware(request, _response, nextFunction) {
@@ -50,8 +50,15 @@ export function validateUpdateConversationMiddleware(request, _response, nextFun
     }
   }
 
-  if (changes.status === undefined && changes.assignedAgentId === undefined) {
-    return nextFunction(new ValidationError('Give status or assignedAgentId to change.'))
+  if (requestBody.teamId !== undefined) {
+    if (requestBody.teamId !== null && !(typeof requestBody.teamId === 'string' && isValidUuid(requestBody.teamId))) {
+      return nextFunction(new ValidationError('teamId must be a team id or null.'))
+    }
+    changes.teamId = requestBody.teamId
+  }
+
+  if (changes.status === undefined && changes.assignedAgentId === undefined && changes.teamId === undefined) {
+    return nextFunction(new ValidationError('Give status, assignedAgentId or teamId to change.'))
   }
 
   request.validatedBody = changes

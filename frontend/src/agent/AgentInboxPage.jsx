@@ -25,6 +25,7 @@ import { useAiSettings } from '../hooks/useAiSettings.js'
 import { readDay, startOfDay } from '../utils/dayBounds.js'
 import { canHandBackToAi, canSendUnreviewed, isStaffManager } from '../utils/staffRoles.js'
 import {
+  ACTION_REQUEST_CHANGED_EVENT,
   CONVERSATION_CREATED_EVENT,
   CONVERSATION_DELETED_EVENT,
   CONVERSATION_UPDATED_EVENT,
@@ -38,6 +39,7 @@ import { useCannedResponses } from '../hooks/useCannedResponses.js'
 import { useIsReconnecting } from '../hooks/useIsReconnecting.js'
 import { useInternalNotes } from '../hooks/useInternalNotes.js'
 import { useLabels } from '../hooks/useLabels.js'
+import { useTeams } from '../hooks/useTeams.js'
 import { useCurrentUser } from '../hooks/useCurrentUser.jsx'
 import {
   useConversationRoom,
@@ -83,6 +85,7 @@ export function AgentInboxPage() {
   // The details pane starts open on wide screens and closed where it would cover the thread.
   const [isDetailsOpen, setIsDetailsOpen] = useState(() => window.innerWidth >= WIDE_SCREEN_MINIMUM_WIDTH)
   const { labels: allLabels, createNewLabel } = useLabels()
+  const { teams } = useTeams()
 
   const requestedView = searchParameters.get('view')
   const requestedStatus = searchParameters.get('status')
@@ -92,6 +95,7 @@ export function AgentInboxPage() {
   const moreFilters = {
     labelId: searchParameters.get('label') ?? '',
     assigneeId: searchParameters.get('assignee') ?? '',
+    teamId: searchParameters.get('team') ?? '',
     from: readDay(searchParameters.get('from')),
     to: readDay(searchParameters.get('to')),
   }
@@ -106,6 +110,7 @@ export function AgentInboxPage() {
       search,
       labelId: moreFilters.labelId,
       assignedAgentId: moreFilters.assigneeId,
+      teamId: moreFilters.teamId,
       activeFrom: startOfDay(moreFilters.from),
       // The whole last day counts.
       activeTo: startOfDay(moreFilters.to, 1),
@@ -179,6 +184,14 @@ export function AgentInboxPage() {
     }
   })
 
+  // A step of a request (#236) is in the activity too, but does not change the conversation itself.
+  const [requestStepCount, setRequestStepCount] = useState(0)
+  useRealtimeEventListener(realtimeSocket, ACTION_REQUEST_CHANGED_EVENT, ({ actionRequest }) => {
+    if (actionRequest.conversationId === conversationId) {
+      setRequestStepCount((count) => count + 1)
+    }
+  })
+
   // changes: names and values of the query string; an empty value removes the filter.
   const updateFilters = useCallback(
     (changes) => {
@@ -197,10 +210,11 @@ export function AgentInboxPage() {
     [setSearchParameters],
   )
 
-  const changeMoreFilters = ({ labelId, assigneeId, ...days }) =>
+  const changeMoreFilters = ({ labelId, assigneeId, teamId, ...days }) =>
     updateFilters({
       ...days,
       ...(labelId === undefined ? {} : { label: labelId }),
+      ...(teamId === undefined ? {} : { team: teamId }),
       // "Mine" and "Unassigned" are assignee filters too, so choosing a person goes to "All".
       ...(assigneeId === undefined ? {} : { assignee: assigneeId, ...(assigneeId ? { view: 'all' } : {}) }),
     })
@@ -309,6 +323,13 @@ export function AgentInboxPage() {
   const unassign = () =>
     saveConversationChange(() => updateConversation(conversationId, { assignedAgentId: null }), 'Conversation unassigned.')
 
+  // The server takes off an assignee who is not in the new team, and may pick the next person at once.
+  const setTeam = (teamId) =>
+    saveConversationChange(
+      () => updateConversation(conversationId, { teamId }),
+      teamId ? 'Conversation moved to the team.' : 'Conversation taken off the team.',
+    )
+
   const setLabels = (labelIds) => saveConversationChange(() => setConversationLabels(conversationId, labelIds))
 
   const createLabelForPicker = async (newLabelFields) => {
@@ -384,7 +405,7 @@ export function AgentInboxPage() {
   const hasOpenThread = Boolean(selectedConversation.conversation)
   const conversationActivity = useConversationEvents(
     hasOpenThread ? conversationId : null,
-    selectedConversation.conversation?.updatedAt,
+    `${selectedConversation.conversation?.updatedAt}:${requestStepCount}`,
   )
 
   return (
@@ -403,6 +424,7 @@ export function AgentInboxPage() {
             onMoreFiltersChange={changeMoreFilters}
             labels={allLabels}
             staffMembers={staffMembers}
+            teams={teams}
             conversations={conversationList.conversations}
             unreadCounts={unreadCounts}
             isLoading={conversationList.isLoading}
@@ -425,6 +447,8 @@ export function AgentInboxPage() {
               onAssignToMe={assignToMe}
               onUnassign={unassign}
               onSetLabels={setLabels}
+              teams={teams}
+              onSetTeam={setTeam}
               onCreateLabel={createLabelForPicker}
               isAssigneeOnline={onlineUserIds.has(selectedConversation.conversation.assignedAgentId)}
               canManageCustomerData={isStaffManager(currentUser)}

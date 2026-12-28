@@ -23,6 +23,7 @@ export function toPublicConversation(conversationRow) {
     mode: conversationRow.mode,
     status: conversationRow.status,
     assignedAgentId: conversationRow.assigned_agent_id,
+    teamId: conversationRow.team_id,
     labels: conversationRow.labels,
     origin: {
       status: conversationRow.origin_detection_status,

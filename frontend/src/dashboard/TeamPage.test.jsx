@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cancelInvitation, listInvitations, resendInvitation, transferOwnership } from '../api/usersApi.js'
+import { createTeam, deleteTeam, getRouting, listTeams, saveRouting, updateTeam } from '../api/teamsApi.js'
 import { ApiRequestError } from '../api/apiClient.js'
 import { TeamPage } from './TeamPage.jsx'
 
@@ -35,6 +36,14 @@ vi.mock('../api/usersApi.js', () => ({
   transferOwnership: vi.fn(),
   createInvitation: vi.fn(),
 }))
+vi.mock('../api/teamsApi.js', () => ({
+  listTeams: vi.fn(),
+  createTeam: vi.fn(),
+  updateTeam: vi.fn(),
+  deleteTeam: vi.fn(),
+  getRouting: vi.fn(),
+  saveRouting: vi.fn(),
+}))
 vi.mock('../hooks/useTeamMembers.js', () => ({
   useTeamMembers: () => ({
     members: [VERIFIED_ADMIN, OWNER, UNVERIFIED_ADMIN],
@@ -53,6 +62,8 @@ vi.mock('../components/layout/StaffPage', () => ({ StaffPage: ({ children }) => 
 beforeEach(() => {
   session.currentUser = OWNER
   listInvitations.mockResolvedValue({ invitations: [OPEN_INVITATION, EXPIRED_INVITATION] })
+  listTeams.mockResolvedValue({ teams: [] })
+  getRouting.mockResolvedValue({ routing: { autoAssign: false, defaultTeamId: null } })
 })
 
 afterEach(() => {
@@ -153,5 +164,67 @@ describe('TeamPage ownership transfer', () => {
 
     await screen.findByRole('table', { name: 'Pending invitations' })
     expect(screen.queryByRole('button', { name: 'Make owner' })).toBeNull()
+  })
+})
+
+describe('TeamPage teams (#230)', () => {
+  const BILLING = { id: 'team-1', name: 'Billing', memberIds: ['admin-id'] }
+
+  it('adds a team with its people, and asks for a name', async () => {
+    createTeam.mockResolvedValue({ team: BILLING })
+    render(<TeamPage />)
+    fireEvent.click(await screen.findByRole('button', { name: 'New team' }))
+    const drawer = screen.getByRole('dialog')
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Add team' }))
+    expect(within(drawer).getByText('Give the team a name.')).toBeTruthy()
+    expect(createTeam).not.toHaveBeenCalled()
+
+    fireEvent.change(within(drawer).getByLabelText('Name'), { target: { value: ' Billing ' } })
+    fireEvent.click(within(drawer).getByLabelText('Ada Admin'))
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Add team' }))
+    await waitFor(() => expect(createTeam).toHaveBeenCalledWith({ name: 'Billing', memberIds: ['admin-id'] }))
+    await waitFor(() => expect(listTeams).toHaveBeenCalledTimes(2))
+  })
+
+  it('changes the people of a team, and leaves out someone who is no longer in the workspace', async () => {
+    listTeams.mockResolvedValue({ teams: [{ ...BILLING, memberIds: ['admin-id', 'gone-id'] }] })
+    updateTeam.mockResolvedValue({ team: BILLING })
+    render(<TeamPage />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Billing' }))
+    fireEvent.click(screen.getByLabelText('Olivia Owner'))
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(updateTeam).toHaveBeenCalledWith('team-1', { name: 'Billing', memberIds: ['admin-id', 'owner-id'] }))
+  })
+
+  it('asks before deleting a team', async () => {
+    listTeams.mockResolvedValue({ teams: [BILLING] })
+    deleteTeam.mockResolvedValue(null)
+    render(<TeamPage />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Billing' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(deleteTeam).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete team' }))
+    await waitFor(() => expect(deleteTeam).toHaveBeenCalledWith('team-1'))
+  })
+
+  it('turns automatic assignment on, then sends it to one team', async () => {
+    listTeams.mockResolvedValue({ teams: [BILLING] })
+    saveRouting.mockImplementation(async (routing) => ({ routing }))
+    render(<TeamPage />)
+    fireEvent.click(await screen.findByRole('switch', { name: 'Assign conversations automatically' }))
+    await waitFor(() => expect(saveRouting).toHaveBeenCalledWith({ autoAssign: true, defaultTeamId: null }))
+    fireEvent.change(await screen.findByLabelText('Conversations without a team go to'), { target: { value: 'team-1' } })
+    await waitFor(() => expect(saveRouting).toHaveBeenLastCalledWith({ autoAssign: true, defaultTeamId: 'team-1' }))
+  })
+
+  it('shows agents the teams, without any control', async () => {
+    session.currentUser = { ...VERIFIED_ADMIN, role: 'agent' }
+    listTeams.mockResolvedValue({ teams: [BILLING] })
+    render(<TeamPage />)
+    const table = await screen.findByRole('table', { name: 'Teams' })
+    expect(within(table).getByText('Ada Admin')).toBeTruthy()
+    expect(within(table).queryByRole('button')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'New team' })).toBeNull()
+    expect(getRouting).not.toHaveBeenCalled()
   })
 })

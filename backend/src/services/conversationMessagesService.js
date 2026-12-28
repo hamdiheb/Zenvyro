@@ -119,19 +119,22 @@ export async function appendMessageInTransaction(
 
   // State machine (#43): a customer message reopens a resolved conversation (in the business default mode) or a
   // pending one; a staff reply opens an escalated one. The change and its event commit with the message.
+  let buildNotices = () => []
   const nextStatus = statusAfterMessage({ senderType, status: lockedConversationRow.status })
   if (nextStatus) {
     const target = { status: nextStatus }
     if (lockedConversationRow.status === RESOLVED_CONVERSATION_STATUS) {
       target.mode = (await readConversationPolicies(transactionClient, { businessId })).defaultMode
     }
-    await writeConversationTransition(transactionClient, {
+    const transition = await writeConversationTransition(transactionClient, {
       businessId,
       lockedConversationRow,
       target,
       actor: senderType === 'customer' ? { type: 'customer' } : { type: 'agent', userId: senderId },
       reason: senderType === 'customer' ? 'customer_message' : 'staff_reply',
     })
+    // A reopened conversation may have gone to someone automatically (#230): they are told.
+    buildNotices = transition.buildNotices
   }
 
   const messageRow = await insertMessage(transactionClient, {
@@ -167,6 +170,7 @@ export async function appendMessageInTransaction(
     events: [
       { type: 'message.created', businessId, conversationId, message: messageRow },
       { type: 'conversation.updated', businessId, conversation },
+      ...buildNotices(conversation),
     ],
   }
 }

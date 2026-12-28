@@ -8,6 +8,8 @@ import { insertConversationEvent } from '../repositories/conversationEventsRepos
 import { enqueueEscalationEmail } from '../jobs/escalationEmailJob.js'
 import { cancelQueuedJobs } from '../jobs/jobQueue.js'
 import { toPublicConversation } from './conversationViews.js'
+import { chooseAssignee, recordAutomaticAssignment } from './conversationRoutingService.js'
+import { emitConversationWebhook } from './webhooksService.js'
 import { buildTransitionNotices } from './staffNotifications.js'
 import {
   AI_MODE,
@@ -23,6 +25,8 @@ import {
 // It writes the new state, its side effects and one conversation_events row per change, so the change and its
 // audit commit together or not at all.
 
+const WEBHOOK_EVENT_BY_STATUS = { [ESCALATED_STATUS]: 'conversation.escalated', [RESOLVED_STATUS]: 'conversation.resolved' }
+
 export function isStaffManager(user) {
   return STAFF_MANAGER_ROLES.includes(user?.role)
 }
@@ -36,8 +40,8 @@ export async function readConversationPolicies(client, { businessId }) {
   }
 }
 
-// lockedConversationRow   the row from lockConversationForBusiness (status, mode, assigned_agent_id).
-// target                  { status, mode, assignedAgentId }. Leave a field out to keep it.
+// lockedConversationRow   the row from lockConversationForBusiness (status, mode, assigned_agent_id, team_id).
+// target                  { status, mode, assignedAgentId, teamId }. Leave a field out to keep it.
 // actor                   { type: 'agent' | 'ai' | 'system' | 'customer', userId }. userId only for staff.
 // reason                  why it happened, stored on the mode_changed event: takeover, hand_back, escalation,
 //                         ai_handoff (the autopilot handed over, #44), reopen, ... (snake_case).
@@ -45,6 +49,9 @@ export async function readConversationPolicies(client, { businessId }) {
 // escalationCode          the autopilot's stable code for it (#215), and escalationKeyword the keyword rule that matched.
 //                         Both only go into the event, for the analytics.
 // shouldCancelAiJobs      cancel queued AI jobs even if the mode does not change (takeover asks for it).
+//
+// canAssignAutomatically  false keeps the conversation unassigned: a person asked for exactly that (#230). Otherwise one that
+//                         needs a person, was reopened by the customer or got a new team goes to the next in turn.
 //
 // Returns { isChanged, conversation, events } where events are the realtime events to publish after COMMIT, with the
 // notices for staff (#224) among them. When nothing changes nothing is written and no event is recorded.
@@ -78,6 +85,7 @@ export async function writeConversationTransition(
     escalationCode = null,
     escalationKeyword = null,
     shouldCancelAiJobs = false,
+    canAssignAutomatically = true,
   },
 ) {
   const conversationId = lockedConversationRow.id
@@ -85,14 +93,17 @@ export async function writeConversationTransition(
     status: lockedConversationRow.status,
     mode: lockedConversationRow.mode,
     assignedAgentId: lockedConversationRow.assigned_agent_id,
+    teamId: lockedConversationRow.team_id,
   }
   const after = {
     status: target.status ?? before.status,
     mode: target.mode ?? before.mode,
     assignedAgentId: target.assignedAgentId === undefined ? before.assignedAgentId : target.assignedAgentId,
+    teamId: target.teamId === undefined ? before.teamId : target.teamId,
   }
   const isStatusChanged = after.status !== before.status
   const isModeChanged = after.mode !== before.mode
+  const isTeamChanged = after.teamId !== before.teamId
   const isAssigneeChanged = after.assignedAgentId !== before.assignedAgentId
 
   // AI work queued for this conversation is pointless once a human owns it or it is resolved.
@@ -106,16 +117,33 @@ export async function writeConversationTransition(
     })
   }
 
-  if (!isStatusChanged && !isModeChanged && !isAssigneeChanged) {
+  if (!isStatusChanged && !isModeChanged && !isAssigneeChanged && !isTeamChanged) {
     return { isChanged: false, buildNotices: () => [] }
   }
+
+  const needsPerson =
+    (isStatusChanged && after.status === ESCALATED_STATUS) ||
+    (isModeChanged && after.mode === HUMAN_MODE && actor.type === 'ai')
+  const isReopenedByCustomer = isStatusChanged && before.status === RESOLVED_STATUS && actor.type === 'customer'
+  const isWaitingForPerson = after.assignedAgentId === null && after.mode === HUMAN_MODE && after.status !== RESOLVED_STATUS
+  const automaticChoice =
+    canAssignAutomatically && isWaitingForPerson && (needsPerson || isReopenedByCustomer || (isTeamChanged && after.teamId !== null))
+      ? await chooseAssignee(client, {
+          businessId,
+          teamId: after.teamId,
+          // The person who asks for help is not the help.
+          excludedUserId: needsPerson ? (actor.userId ?? null) : null,
+        })
+      : null
+  const automaticAssigneeId = automaticChoice?.assignedAgentId ?? null
 
   await updateConversationState(client, {
     businessId,
     conversationId,
     status: after.status,
     mode: after.mode,
-    assignedAgentId: after.assignedAgentId,
+    assignedAgentId: automaticAssigneeId ?? after.assignedAgentId,
+    teamId: automaticChoice?.teamId ?? after.teamId,
     escalationReason,
   })
 
@@ -166,17 +194,33 @@ export async function writeConversationTransition(
       newAssigneeId: after.assignedAgentId,
     })
   }
+  if (isTeamChanged) {
+    await recordEvent('team_changed', { previousTeamId: before.teamId, newTeamId: after.teamId })
+  }
+  if (automaticAssigneeId) {
+    await recordAutomaticAssignment(client, { businessId, conversationId, assignedAgentId: automaticAssigneeId })
+  }
 
-  const needsPerson =
-    (isStatusChanged && after.status === ESCALATED_STATUS) ||
-    (isModeChanged && after.mode === HUMAN_MODE && actor.type === 'ai')
+  // The workspace's own systems hear about these two (#240).
+  if (isStatusChanged && WEBHOOK_EVENT_BY_STATUS[after.status]) {
+    await emitConversationWebhook(client, { businessId, conversationId, eventType: WEBHOOK_EVENT_BY_STATUS[after.status] })
+  }
+
   if (needsPerson) {
     await enqueueEscalationEmail(client, { businessId, conversationId, actorUserId: actor.userId ?? null })
   }
   return {
     isChanged: true,
     buildNotices: (conversation) =>
-      buildTransitionNotices({ businessId, conversation, actorUserId: actor.userId ?? null, isAssigneeChanged, needsPerson }),
+      buildTransitionNotices({
+        businessId,
+        conversation,
+        // Someone who got it automatically is told, even when their own action led to it.
+        actorUserId: automaticAssigneeId ? null : (actor.userId ?? null),
+        // "Needs a person" already goes to the person who got it: one notice is enough.
+        isAssigneeChanged: isAssigneeChanged || (automaticAssigneeId !== null && !needsPerson),
+        needsPerson,
+      }),
   }
 }
 

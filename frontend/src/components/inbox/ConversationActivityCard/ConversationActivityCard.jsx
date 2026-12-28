@@ -1,13 +1,34 @@
+import { useState } from 'react'
 import { History } from 'lucide-react'
 import { describeConversationEvent } from '../../../utils/conversationEventSentences.js'
 import { formatActivityTime } from '../../../utils/dateFormatting.js'
+import { Button } from '../../ui/Button'
 import { Card } from '../../ui/Card'
 import { Skeleton } from '../../ui/Skeleton'
 import styles from './ConversationActivityCard.module.css'
 
 // The audit trail in plain sentences, newest first: "Ada took over · 14:05", "Status: escalated to open".
-export function ConversationActivityCard({ events, isLoading, errorMessage, nameFor }) {
+// onLoadEarlier: adds the next older page; it rejects when that fails.
+export function ConversationActivityCard({
+  events,
+  isLoading,
+  errorMessage,
+  nameFor,
+  hasEarlier = false,
+  isLoadingEarlier = false,
+  onLoadEarlier,
+}) {
+  const [hasEarlierFailed, setHasEarlierFailed] = useState(false)
   const newestFirstEvents = [...events].reverse()
+
+  const loadEarlier = async () => {
+    setHasEarlierFailed(false)
+    try {
+      await onLoadEarlier()
+    } catch {
+      setHasEarlierFailed(true)
+    }
+  }
 
   return (
     <Card title="Activity" padding="small">
@@ -36,6 +57,18 @@ export function ConversationActivityCard({ events, isLoading, errorMessage, name
             </li>
           ))}
         </ol>
+      )}
+      {hasEarlier && (
+        <div className={styles.earlier}>
+          {hasEarlierFailed && (
+            <p className={styles.empty} role="alert">
+              Earlier activity could not be loaded.
+            </p>
+          )}
+          <Button variant="secondary" size="small" onClick={loadEarlier} isLoading={isLoadingEarlier}>
+            Show earlier activity
+          </Button>
+        </div>
       )}
     </Card>
   )

@@ -100,7 +100,7 @@ export function ResetPasswordPage() {
           errorMessage={fieldErrors.password}
           autoFocus
         />
-        <PasswordStrengthHint password={password} />
+        {!fieldErrors.password && <PasswordStrengthHint password={password} />}
         {fieldErrors.form && (
           <p className={styles.formError} role="alert">
             {fieldErrors.form}

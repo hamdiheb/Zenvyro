@@ -8,6 +8,7 @@ import { AuthCardSection } from '../components/sections/AuthCardSection'
 import { TextInput } from '../components/ui/TextInput'
 import { PasswordInput } from '../components/ui/PasswordInput'
 import { Button } from '../components/ui/Button'
+import { SignInCodeForm } from './SignInCodeForm.jsx'
 import { findSignInFieldErrors, placeServerError } from './authenticationFormValidation.js'
 import styles from './AuthenticationForm.module.css'
 
@@ -17,7 +18,7 @@ const DEFAULT_LANDING_PATH = '/dashboard'
 // after a password reset) is shown above the form.
 export function SignInPage() {
   useDocumentTitle('Sign in')
-  const { currentUser, signIn } = useCurrentUser()
+  const { currentUser, signIn, finishSignIn } = useCurrentUser()
   const navigate = useNavigate()
   const location = useLocation()
   const formReference = useRef(null)
@@ -25,6 +26,8 @@ export function SignInPage() {
   const [fieldErrors, setFieldErrors] = useState({})
   const [failedSubmitCount, setFailedSubmitCount] = useState(0)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  // Set once the password was right and a code is needed too (#162).
+  const [challengeToken, setChallengeToken] = useState('')
   useFocusFirstInvalidField(formReference, failedSubmitCount)
 
   const returnPath = location.state?.returnPath || DEFAULT_LANDING_PATH
@@ -52,13 +55,36 @@ export function SignInPage() {
     }
     setIsSubmitting(true)
     try {
-      await signIn({ email: formValues.email.trim(), password: formValues.password })
+      const nextChallengeToken = await signIn({ email: formValues.email.trim(), password: formValues.password })
+      if (nextChallengeToken) {
+        setChallengeToken(nextChallengeToken)
+        setIsSubmitting(false)
+        return
+      }
       navigate(returnPath, { replace: true })
     } catch (error) {
       // A wrong email or password is one message above the button; it never says which one was wrong.
       showErrors(error.statusCode === 401 ? { form: error.message } : placeServerError(error.message))
       setIsSubmitting(false)
     }
+  }
+
+  if (challengeToken) {
+    return (
+      <AuthCardSection title="One more step" description="Two-step sign-in is on for your account.">
+        <SignInCodeForm
+          onSubmitCode={async (code) => {
+            await finishSignIn({ challengeToken, code })
+            navigate(returnPath, { replace: true })
+          }}
+          onStartAgain={(message) => {
+            setChallengeToken('')
+            setFormValues((currentValues) => ({ ...currentValues, password: '' }))
+            setFieldErrors(message ? { form: message } : {})
+          }}
+        />
+      </AuthCardSection>
+    )
   }
 
   return (

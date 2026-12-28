@@ -13,6 +13,7 @@
 
 .actions {
   display: flex;
+  gap: var(--space-2);
   justify-content: flex-end;
 }
 
@@ -130,4 +131,30 @@
   margin: 0;
   color: var(--color-text-muted);
   font-size: var(--font-size-small);
+}
+
+.buttonRow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.stepText {
+  margin: 0;
+  font-size: var(--font-size-small);
+}
+
+/* White in every theme: phones read a dark code on a light background best. */
+.qrCode {
+  align-self: center;
+  padding: var(--space-3);
+  border-radius: var(--radius-medium);
+  background: #ffffff;
+  line-height: 0;
+}
+
+.setupKey {
+  overflow-wrap: anywhere;
+  font-weight: var(--font-weight-semibold);
 }

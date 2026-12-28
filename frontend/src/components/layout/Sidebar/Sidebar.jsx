@@ -5,6 +5,7 @@ import {
   BarChart3,
   ClipboardList,
   Code2,
+  Contact,
   History,
   Inbox,
   LayoutGrid,
@@ -91,6 +92,13 @@ export function Sidebar({ businessName, currentUser, isCollapsed = false, onTogg
           isActive={isEscalatedView}
           badgeCount={escalatedCount}
           badgeDescription="escalated conversations"
+        />
+        <SidebarNavItem
+          to="/dashboard/customers"
+          icon={Contact}
+          label="Customers"
+          isCollapsed={isCollapsed}
+          isActive={pathname.startsWith('/dashboard/customers')}
         />
 
         {sectionTitle('AI and knowledge')}

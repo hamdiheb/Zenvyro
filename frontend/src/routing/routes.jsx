@@ -43,6 +43,8 @@ const staffRoutes = [
     path: '/dashboard/canned-responses',
     lazy: loadPage(() => import('../dashboard/CannedResponsesPage.jsx'), 'CannedResponsesPage'),
   },
+  { path: '/dashboard/customers', lazy: loadPage(() => import('../dashboard/CustomersPage.jsx'), 'CustomersPage') },
+  { path: '/dashboard/customers/:customerId', lazy: loadPage(() => import('../dashboard/CustomerPage.jsx'), 'CustomerPage') },
   { path: '/dashboard/labels', lazy: loadPage(() => import('../dashboard/LabelsPage.jsx'), 'LabelsPage') },
   { path: '/dashboard/settings/ai', lazy: loadPage(() => import('../dashboard/AiSettingsPage.jsx'), 'AiSettingsPage') },
   {

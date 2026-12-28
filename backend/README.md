@@ -359,6 +359,19 @@ Staff sockets get `notification:created` `{ kind, conversationId, customerName }
 
 `GET /api/users` lists the staff of the signed-in user's business for the agent picker: 200 `{ users: [{ id, name, email, role }] }`, sorted by name. It needs a staff session (401 otherwise). It never returns password data or staff from other businesses.
 
+### Action requests (#236)
+
+Zenvyro never carries out a refund or a cancellation. The AI or a staff member asks for one, an owner or admin approves or rejects it, and a person does it in the shop and marks it as done: `pending` → `approved` or `rejected`, `approved` → `completed`.
+
+| Method | Path | Success | Notes |
+|---|---|---|---|
+| POST | `/api/conversations/:conversationId/action-requests` | 201 `{ actionRequest }` | Any staff member. Body `{ kind, details, orderName? }`, kind `refund`, `cancellation` or `other`. |
+| GET | `/api/action-requests` | 200 `{ actionRequests, nextCursor }` | Any staff member. Filters `status`, `conversationId`; `limit`, `cursor`. Newest first. |
+| POST | `/api/action-requests/:actionRequestId/approve`, `/reject` | 200 `{ actionRequest }` | Owner or admin. Body `{ note? }`. 409 when it was already decided. |
+| POST | `/api/action-requests/:actionRequestId/complete` | 200 `{ actionRequest }` | Any staff member. 409 unless it is approved. |
+
+The AI asks when the customer wants a refund or a cancellation carried out, in the same transaction as its reply or hand-over, and only when the conversation has no open request of that kind. It stores the kind and an order number that the customer or the shop data really mentions, never its own words. Every step is a conversation event, and the steps of staff are also in the audit log.
+
 ### Teams and automatic assignment (#230)
 
 A team is a named group of staff members. `PATCH /api/conversations/:conversationId` accepts `teamId` (or `null`), and `GET /api/conversations?teamId=` filters by it. When a conversation moves to a team its assignee is not in, it becomes unassigned. An agent cannot move a conversation of another agent (403).

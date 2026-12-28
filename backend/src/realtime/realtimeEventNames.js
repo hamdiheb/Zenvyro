@@ -12,6 +12,8 @@ export const CONVERSATION_UPDATED_EVENT = 'conversation:updated'
 export const VISITOR_CONVERSATION_STATE_EVENT = 'conversation:state'
 // The conversation and its customer are gone (#193). Sent to the business's room, with the id only.
 export const CONVERSATION_DELETED_EVENT = 'conversation:deleted'
+// To all staff of the business (#236): { actionRequest }, new or after a step.
+export const ACTION_REQUEST_CHANGED_EVENT = 'action_request:changed'
 // A notice for staff (#224): { kind, conversationId, customerName }, see services/staffNotifications.js.
 export const NOTIFICATION_EVENT = 'notification:created'
 // Sent to one staff member's user room when they read a conversation in one of their tabs (#224).

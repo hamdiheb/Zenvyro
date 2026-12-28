@@ -14,6 +14,7 @@ import {
   validateCreateDraftMiddleware,
   validateListDraftsMiddleware,
 } from '../middleware/validateMessageDraftMiddleware.js'
+import { validateCreateActionRequestMiddleware } from '../middleware/validateActionRequestMiddleware.js'
 import { validateInternalNoteMiddleware } from '../middleware/validateInternalNoteMiddleware.js'
 import { rateLimit, RATE_LIMIT_RULES } from '../rateLimiting/rateLimitMiddleware.js'
 import { createConversationsController } from '../controllers/conversationsController.js'
@@ -22,7 +23,7 @@ import { createInternalNotesController } from '../controllers/internalNotesContr
 // Mounted at /api/conversations in app.js. Every endpoint needs a staff session.
 // The app passes in the realtime publisher, so tests and the server can each choose their own.
 // draftsController serves the Copilot draft endpoints under a conversation (#42).
-export function createConversationsRoutes({ realtimePublisher, draftsController }) {
+export function createConversationsRoutes({ realtimePublisher, draftsController, actionRequestsController }) {
   const conversationsRoutes = Router()
   const controller = createConversationsController({ realtimePublisher })
   const internalNotesController = createInternalNotesController({ realtimePublisher })
@@ -81,6 +82,13 @@ export function createConversationsRoutes({ realtimePublisher, draftsController 
     validateConversationIdMiddleware,
     validateListMessagesMiddleware,
     internalNotesController.listNotes,
+  )
+  // Asks for a refund or the like (#236). An owner or admin decides about it under /api/action-requests.
+  conversationsRoutes.post(
+    '/:conversationId/action-requests',
+    validateConversationIdMiddleware,
+    validateCreateActionRequestMiddleware,
+    actionRequestsController.createRequest,
   )
   conversationsRoutes.put(
     '/:conversationId/labels',

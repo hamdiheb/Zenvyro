@@ -5,6 +5,8 @@ import helmet from 'helmet'
 import { environmentConfig } from './config/environmentConfig.js'
 import { createAuthenticationRoutes } from './routes/authenticationRoutes.js'
 import { createConversationsRoutes } from './routes/conversationsRoutes.js'
+import { createActionRequestsRoutes } from './routes/actionRequestsRoutes.js'
+import { createActionRequestsController } from './controllers/actionRequestsController.js'
 import { createMessageDraftsRoutes } from './routes/messageDraftsRoutes.js'
 import { createMessageDraftsController } from './controllers/messageDraftsController.js'
 import { createWidgetRoutes } from './routes/widgetRoutes.js'
@@ -76,7 +78,9 @@ export function createApp({ realtimePublisher, readiness }) {
 
   app.use('/api/authentication', createAuthenticationRoutes({ realtimePublisher }))
   const draftsController = createMessageDraftsController({ realtimePublisher })
-  app.use('/api/conversations', createConversationsRoutes({ realtimePublisher, draftsController }))
+  const actionRequestsController = createActionRequestsController({ realtimePublisher })
+  app.use('/api/conversations', createConversationsRoutes({ realtimePublisher, draftsController, actionRequestsController }))
+  app.use('/api/action-requests', createActionRequestsRoutes({ controller: actionRequestsController }))
   app.use('/api/drafts', createMessageDraftsRoutes({ controller: draftsController }))
   app.use('/api/widget', createWidgetRoutes({ realtimePublisher }))
   app.use('/api/labels', labelsRoutes)

@@ -33,6 +33,7 @@ export function OnboardingChecklist({ steps, onDismiss = null }) {
       </div>
       <ol className={styles.list}>
         {steps.map((step) => {
+          /** @type {import('react').ElementType} */
           const StepWrapper = step.to ? Link : 'div'
           return (
           <li key={step.key}>

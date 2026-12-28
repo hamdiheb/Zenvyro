@@ -58,6 +58,7 @@ function pickSettingsFields(settings) {
 }
 
 function findSettingsErrors(draft) {
+  /** @type {Record<string, string>} */
   const fieldErrors = {}
   if (draft.brandVoiceGuidelines.length > GUIDELINES_MAXIMUM_LENGTH) {
     fieldErrors.brandVoiceGuidelines = `Brand voice must be at most ${GUIDELINES_MAXIMUM_LENGTH} characters.`
@@ -93,7 +94,7 @@ export function AiSettingsForm({ settings, canEdit, onSave }) {
   const formReference = useRef(null)
   const baseline = useMemo(() => pickSettingsFields(settings), [settings])
   const [draft, setDraft] = useState(baseline)
-  const [fieldErrors, setFieldErrors] = useState({})
+  const [fieldErrors, setFieldErrors] = useState(/** @type {Record<string, string>} */ ({}))
   const [failedSubmitCount, setFailedSubmitCount] = useState(0)
   const [isSaving, setIsSaving] = useState(false)
   useFocusFirstInvalidField(formReference, failedSubmitCount)

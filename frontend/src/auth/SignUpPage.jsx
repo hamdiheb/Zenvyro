@@ -23,7 +23,7 @@ export function SignUpPage() {
   const navigate = useNavigate()
   const formReference = useRef(null)
   const [formValues, setFormValues] = useState({ businessName: '', name: '', email: '', password: '' })
-  const [fieldErrors, setFieldErrors] = useState({})
+  const [fieldErrors, setFieldErrors] = useState(/** @type {Record<string, string>} */ ({}))
   const [failedSubmitCount, setFailedSubmitCount] = useState(0)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [sentToEmail, setSentToEmail] = useState('')

@@ -17,7 +17,7 @@ export function useModalFocus(isOpen, onClose) {
     if (!isOpen) {
       return undefined
     }
-    const previouslyFocusedElement = document.activeElement
+    const previouslyFocusedElement = /** @type {HTMLElement | null} */ (document.activeElement)
     const container = containerReference.current
     const firstFocusable = container?.querySelector('[data-autofocus]') || container?.querySelector(FOCUSABLE_SELECTOR)
     ;(firstFocusable || container)?.focus()

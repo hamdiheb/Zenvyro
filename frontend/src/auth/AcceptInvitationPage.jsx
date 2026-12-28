@@ -27,7 +27,7 @@ function readInvitationToken() {
 // The invitation preview (#207): which workspace invites the person, as what. 'loading' | 'invalid' | the preview.
 // If the preview cannot be loaded for another reason (network), the form still shows, without the workspace name.
 function useInvitationPreview(invitationToken) {
-  const [preview, setPreview] = useState(invitationToken ? 'loading' : 'invalid')
+  const [preview, setPreview] = useState(/** @type {any} */ (invitationToken ? 'loading' : 'invalid'))
 
   useEffect(() => {
     if (!invitationToken) {
@@ -55,7 +55,7 @@ export function AcceptInvitationPage() {
   const [invitationToken] = useState(readInvitationToken)
   const preview = useInvitationPreview(invitationToken)
   const [formValues, setFormValues] = useState({ name: '', password: '' })
-  const [fieldErrors, setFieldErrors] = useState({})
+  const [fieldErrors, setFieldErrors] = useState(/** @type {Record<string, string>} */ ({}))
   const [failedSubmitCount, setFailedSubmitCount] = useState(0)
   const [isSubmitting, setIsSubmitting] = useState(false)
   useFocusFirstInvalidField(formReference, failedSubmitCount)

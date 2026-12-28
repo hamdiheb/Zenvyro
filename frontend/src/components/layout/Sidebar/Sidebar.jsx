@@ -29,6 +29,7 @@ import styles from './Sidebar.module.css'
 // Left navigation (DESIGN_GUIDELINES.md §6.1). Items without a page yet stay disabled with a "Soon" tag;
 // the tag goes when the page ships. Inside the small-screen menu it gets onClose instead of onToggleCollapsed.
 // Email and WhatsApp are post-MVP channels, so only Website Chat is listed.
+/** @param {{ businessName: string, currentUser: any, isCollapsed?: boolean, onToggleCollapsed?: () => void, onClose?: (() => void) | null, onSignOut: () => void }} props */
 export function Sidebar({ businessName, currentUser, isCollapsed = false, onToggleCollapsed, onClose = null, onSignOut }) {
   const { pathname, search } = useLocation()
   const { escalatedCount } = useEscalatedCount()

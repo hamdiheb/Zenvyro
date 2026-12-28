@@ -2,6 +2,7 @@ import { useId } from 'react'
 import styles from './TextInput.module.css'
 
 // A labelled input with an optional leading icon and an inline error under the field.
+/** @param {import('react').ComponentProps<'input'> & { label?: import('react').ReactNode, errorMessage?: string, hint?: string, leadingIcon?: import('react').ReactNode, trailingAction?: import('react').ReactNode }} props */
 export function TextInput({ label, errorMessage = '', hint = '', leadingIcon = null, trailingAction = null, className = '', id, ...inputProperties }) {
   const generatedId = useId()
   const inputId = id || generatedId

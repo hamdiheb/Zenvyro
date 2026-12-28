@@ -43,7 +43,7 @@ export function ResetPasswordPage() {
   const formReference = useRef(null)
   const [resetToken] = useState(readResetToken)
   const [password, setPassword] = useState('')
-  const [fieldErrors, setFieldErrors] = useState({})
+  const [fieldErrors, setFieldErrors] = useState(/** @type {Record<string, string>} */ ({}))
   const [failedSubmitCount, setFailedSubmitCount] = useState(0)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isLinkInvalid, setIsLinkInvalid] = useState(false)

@@ -56,7 +56,7 @@ export function useMenu() {
     containerReference,
     buttonProps: {
       ref: buttonReference,
-      'aria-haspopup': 'menu',
+      'aria-haspopup': /** @type {'menu'} */ ('menu'),
       'aria-expanded': isOpen,
       onClick: () => setIsOpen((wasOpen) => !wasOpen),
     },

@@ -58,3 +58,29 @@ export async function deleteRule(databaseExecutor, { businessId, ruleId }) {
   )
   return result.rowCount > 0
 }
+
+// Makes the rules of a business exactly the given list (#234): other rules are deleted, a rule that still exists is
+// updated, and a deleted one comes back with its old id. A rule that is already the same is not touched.
+// Rules that come back keep the order of the list, after the rules that were still there.
+export async function replaceRulesForBusiness(databaseExecutor, { businessId, rules }) {
+  await databaseExecutor.query(`DELETE FROM business_rules WHERE business_id = $1 AND NOT (id = ANY ($2::uuid[]))`, [
+    businessId,
+    rules.map((rule) => rule.id),
+  ])
+  await databaseExecutor.query(
+    `INSERT INTO business_rules (id, business_id, title, description, severity, is_enabled, created_at)
+     SELECT (rule->>'id')::uuid, $1, rule->>'title', rule->>'description', rule->>'severity',
+            (rule->>'isEnabled')::boolean, now() + position * interval '1 microsecond'
+     FROM jsonb_array_elements($2::jsonb) WITH ORDINALITY AS listed (rule, position)
+     ON CONFLICT (id) DO UPDATE
+       SET title = EXCLUDED.title,
+           description = EXCLUDED.description,
+           severity = EXCLUDED.severity,
+           is_enabled = EXCLUDED.is_enabled,
+           updated_at = now()
+       WHERE business_rules.business_id = EXCLUDED.business_id
+         AND (business_rules.title, business_rules.description, business_rules.severity, business_rules.is_enabled)
+             IS DISTINCT FROM (EXCLUDED.title, EXCLUDED.description, EXCLUDED.severity, EXCLUDED.is_enabled)`,
+    [businessId, JSON.stringify(rules)],
+  )
+}

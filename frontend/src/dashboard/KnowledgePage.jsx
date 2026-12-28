@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { BookOpen, Plus, Search } from 'lucide-react'
+import { t } from '../i18n/staffTexts.js'
 import { ARTICLE_LIST_LIMIT, getKnowledgeArticle } from '../api/knowledgeArticlesApi.js'
 import { useCurrentUser } from '../hooks/useCurrentUser.jsx'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
@@ -22,7 +23,7 @@ import styles from './DashboardTablePage.module.css'
 // carries a preview, so opening an article fetches its full text. Articles are not part of the configuration
 // versions, so a save says "Article saved." and not a version number.
 export function KnowledgePage() {
-  useDocumentTitle('Knowledge base')
+  useDocumentTitle(t('Knowledge base'))
   const { currentUser } = useCurrentUser()
   const { showToast } = useToast()
   const [searchText, setSearchText] = useState('')
@@ -61,7 +62,7 @@ export function KnowledgePage() {
       } else {
         await createArticle(articleFields)
       }
-      showToast({ tone: 'success', message: 'Article saved.' })
+      showToast({ tone: 'success', message: t('Article saved.') })
       closeDrawer()
     } catch (error) {
       showToast({ tone: 'error', message: error.message })
@@ -72,7 +73,7 @@ export function KnowledgePage() {
     setIsDeleting(true)
     try {
       await removeArticle(drawerState.article.id)
-      showToast({ tone: 'success', message: 'Article deleted.' })
+      showToast({ tone: 'success', message: t('Article deleted.') })
       setIsDeleteConfirmOpen(false)
       closeDrawer()
     } catch (error) {
@@ -83,10 +84,23 @@ export function KnowledgePage() {
   }
 
   const columns = [
-    { key: 'title', header: 'Article', render: (article) => <span className={styles.primaryText}>{article.title}</span> },
+    {
+      key: 'title',
+      header: t('Article'),
+      render: (article) => (
+        <div className={styles.titleCell}>
+          <span className={styles.primaryText}>{article.title}</span>
+          {article.isPublic && (
+            <div className={styles.chips}>
+              <span className={styles.chip}>{t('Public')}</span>
+            </div>
+          )}
+        </div>
+      ),
+    },
     {
       key: 'tags',
-      header: 'Tags',
+      header: t('Tags'),
       render: (article) => (
         <div className={styles.chips}>
           {article.tags.map((tag) => (
@@ -97,40 +111,40 @@ export function KnowledgePage() {
         </div>
       ),
     },
-    { key: 'language', header: 'Language', width: 100, render: (article) => <span className={styles.languageText}>{article.language}</span> },
+    { key: 'language', header: t('Language'), width: 100, render: (article) => <span className={styles.languageText}>{article.language}</span> },
     {
       key: 'preview',
-      header: 'Preview',
+      header: t('Preview'),
       render: (article) => (
         <div className={styles.titleCell}>
           <span className={styles.secondaryText}>{article.bodyPreview}</span>
         </div>
       ),
     },
-    { key: 'updated', header: 'Updated', width: 130, render: (article) => formatEuropeanDate(article.updatedAt) },
+    { key: 'updated', header: t('Updated'), width: 130, render: (article) => formatEuropeanDate(article.updatedAt) },
   ]
 
   const writeButton = canManage ? (
     <Button leadingIcon={<Plus size={16} aria-hidden="true" />} onClick={openNewArticle}>
-      {articles.length === 0 && !isSearching ? 'Write your first article' : 'New article'}
+      {articles.length === 0 && !isSearching ? t('Write your first article') : t('New article')}
     </Button>
   ) : null
 
   return (
     <StaffPage
-      title="Knowledge base"
+      title={t('Knowledge base')}
       subtitle={
         canManage
-          ? 'The AI answers only from these articles, your rules and your settings.'
-          : 'What the AI may use to answer. Only owners and admins can change the articles.'
+          ? t('The AI answers only from these articles, your rules and your settings.')
+          : t('What the AI may use to answer. Only owners and admins can change the articles.')
       }
       navbarActions={writeButton}
     >
       <div className={styles.toolbar}>
         <TextInput
-          label="Search articles"
+          label={t('Search articles')}
           type="search"
-          placeholder="Search by title or text"
+          placeholder={t('Search by title or text')}
           leadingIcon={<Search size={16} />}
           value={searchText}
           onChange={(event) => setSearchText(event.target.value)}
@@ -138,18 +152,18 @@ export function KnowledgePage() {
       </div>
 
       <Card padding="none">
-        {isLoading && <SkeletonRows rowCount={4} columnCount={4} label="Loading articles" />}
+        {isLoading && <SkeletonRows rowCount={4} columnCount={4} label={t('Loading articles')} />}
         {!isLoading && errorMessage && (
-          <EmptyState icon={<BookOpen size={24} />} title="The articles could not be loaded" description={errorMessage} />
+          <EmptyState icon={<BookOpen size={24} />} title={t('The articles could not be loaded')} description={errorMessage} />
         )}
         {!isLoading && !errorMessage && articles.length === 0 && (
           <EmptyState
             icon={<BookOpen size={24} />}
-            title={isSearching ? 'No article matches your search' : 'No articles yet'}
+            title={isSearching ? t('No article matches your search') : t('No articles yet')}
             description={
               isSearching
-                ? 'Try different words, or clear the search.'
-                : 'Write what customers ask most, for example: “Return policy: customers can return items within 30 days of delivery...”.'
+                ? t('Try different words, or clear the search.')
+                : t('Write what customers ask most, for example: “Return policy: customers can return items within 30 days of delivery...”.')
             }
             action={isSearching ? null : writeButton}
           />
@@ -157,14 +171,14 @@ export function KnowledgePage() {
         {!isLoading && !errorMessage && articles.length > 0 && (
           <>
             <DataTable
-              caption="Knowledge articles"
+              caption={t('Knowledge articles')}
               columns={columns}
               rows={articles}
               getRowId={(article) => article.id}
               onRowClick={canManage ? openArticle : null}
             />
             {articles.length >= ARTICLE_LIST_LIMIT && (
-              <p className={styles.footnote}>Showing the first {ARTICLE_LIST_LIMIT} articles. Search to find others.</p>
+              <p className={styles.footnote}>{t('Showing the first {{limit}} articles. Search to find others.', { limit: ARTICLE_LIST_LIMIT })}</p>
             )}
           </>
         )}
@@ -180,9 +194,9 @@ export function KnowledgePage() {
       />
       <ConfirmDialog
         isOpen={isDeleteConfirmOpen}
-        title="Delete this article?"
-        description="The AI will no longer use it to answer customers."
-        confirmLabel="Delete article"
+        title={t('Delete this article?')}
+        description={t('The AI will no longer use it to answer customers.')}
+        confirmLabel={t('Delete article')}
         onConfirm={confirmDelete}
         onCancel={() => setIsDeleteConfirmOpen(false)}
         isWorking={isDeleting}

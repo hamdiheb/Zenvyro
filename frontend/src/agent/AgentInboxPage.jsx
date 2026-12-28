@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { useMatch, useNavigate, useSearchParams } from 'react-router-dom'
 import { MessagesSquare } from 'lucide-react'
+import { t } from '../i18n/staffTexts.js'
 import { StaffPage } from '../components/layout/StaffPage'
 import { ConversationListPane } from '../components/inbox/ConversationListPane'
 import { ConversationThreadPane } from '../components/inbox/ConversationThreadPane'
@@ -18,12 +19,14 @@ import { ModeControls } from '../components/inbox/ModeControls'
 import { EscalateDialog } from '../components/inbox/EscalateDialog'
 import { useConversationEvents } from '../hooks/useConversationEvents.js'
 import { useMarkConversationRead } from '../hooks/useMarkConversationRead.js'
+import { useReplyTyping } from '../hooks/useReplyTyping.js'
 import { useStaffNotifications } from '../hooks/useStaffNotifications.jsx'
 import { useStaffMembers } from '../hooks/useStaffMembers.js'
 import { useAiSettings } from '../hooks/useAiSettings.js'
 import { readDay, startOfDay } from '../utils/dayBounds.js'
 import { canHandBackToAi, canSendUnreviewed, isStaffManager } from '../utils/staffRoles.js'
 import {
+  ACTION_REQUEST_CHANGED_EVENT,
   CONVERSATION_CREATED_EVENT,
   CONVERSATION_DELETED_EVENT,
   CONVERSATION_UPDATED_EVENT,
@@ -37,6 +40,7 @@ import { useCannedResponses } from '../hooks/useCannedResponses.js'
 import { useIsReconnecting } from '../hooks/useIsReconnecting.js'
 import { useInternalNotes } from '../hooks/useInternalNotes.js'
 import { useLabels } from '../hooks/useLabels.js'
+import { useTeams } from '../hooks/useTeams.js'
 import { useCurrentUser } from '../hooks/useCurrentUser.jsx'
 import {
   useConversationRoom,
@@ -58,10 +62,10 @@ const SEARCH_MINIMUM_LENGTH = 2
 const WIDE_SCREEN_MINIMUM_WIDTH = 1200
 
 const STATUS_CHANGE_MESSAGES = {
-  open: 'Conversation reopened.',
-  pending: 'Conversation marked as pending.',
-  resolved: 'Conversation resolved.',
-  escalated: 'Conversation escalated.',
+  open: t('Conversation reopened.'),
+  pending: t('Conversation marked as pending.'),
+  resolved: t('Conversation resolved.'),
+  escalated: t('Conversation escalated.'),
 }
 
 // The three-pane agent inbox (3.jpeg). The filters live in the query string, so "Assigned to me" in the sidebar is just
@@ -82,6 +86,7 @@ export function AgentInboxPage() {
   // The details pane starts open on wide screens and closed where it would cover the thread.
   const [isDetailsOpen, setIsDetailsOpen] = useState(() => window.innerWidth >= WIDE_SCREEN_MINIMUM_WIDTH)
   const { labels: allLabels, createNewLabel } = useLabels()
+  const { teams } = useTeams()
 
   const requestedView = searchParameters.get('view')
   const requestedStatus = searchParameters.get('status')
@@ -91,6 +96,7 @@ export function AgentInboxPage() {
   const moreFilters = {
     labelId: searchParameters.get('label') ?? '',
     assigneeId: searchParameters.get('assignee') ?? '',
+    teamId: searchParameters.get('team') ?? '',
     from: readDay(searchParameters.get('from')),
     to: readDay(searchParameters.get('to')),
   }
@@ -105,6 +111,7 @@ export function AgentInboxPage() {
       search,
       labelId: moreFilters.labelId,
       assignedAgentId: moreFilters.assigneeId,
+      teamId: moreFilters.teamId,
       activeFrom: startOfDay(moreFilters.from),
       // The whole last day counts.
       activeTo: startOfDay(moreFilters.to, 1),
@@ -114,7 +121,7 @@ export function AgentInboxPage() {
   const selectedConversation = useConversation(conversationId)
   const conversationMessages = useConversationMessages(conversationId)
   useMarkConversationRead(conversationId, conversationMessages.messages)
-  const { unreadCounts } = useStaffNotifications()
+  const { unreadCounts, onlineUserIds } = useStaffNotifications()
   const internalNotes = useInternalNotes(conversationId)
   const { cannedResponses } = useCannedResponses()
   const { storeConversation, dropConversation, refresh: refreshConversationList } = conversationList
@@ -124,6 +131,7 @@ export function AgentInboxPage() {
   const realtimeSocket = useRealtimeSocket()
   const isReconnecting = useIsReconnecting(realtimeSocket)
   const isAiTyping = useAiTyping(realtimeSocket, conversationId)
+  const reportReplyTyping = useReplyTyping(realtimeSocket, conversationId)
   const handleCopilotError = useCallback(
     (error) => {
       // The server's message explains blocking (422), stale (409) and permission (403) problems.
@@ -177,6 +185,14 @@ export function AgentInboxPage() {
     }
   })
 
+  // A step of a request (#236) is in the activity too, but does not change the conversation itself.
+  const [requestStepCount, setRequestStepCount] = useState(0)
+  useRealtimeEventListener(realtimeSocket, ACTION_REQUEST_CHANGED_EVENT, ({ actionRequest }) => {
+    if (actionRequest.conversationId === conversationId) {
+      setRequestStepCount((count) => count + 1)
+    }
+  })
+
   // changes: names and values of the query string; an empty value removes the filter.
   const updateFilters = useCallback(
     (changes) => {
@@ -195,10 +211,11 @@ export function AgentInboxPage() {
     [setSearchParameters],
   )
 
-  const changeMoreFilters = ({ labelId, assigneeId, ...days }) =>
+  const changeMoreFilters = ({ labelId, assigneeId, teamId, ...days }) =>
     updateFilters({
       ...days,
       ...(labelId === undefined ? {} : { label: labelId }),
+      ...(teamId === undefined ? {} : { team: teamId }),
       // "Mine" and "Unassigned" are assignee filters too, so choosing a person goes to "All".
       ...(assigneeId === undefined ? {} : { assignee: assigneeId, ...(assigneeId ? { view: 'all' } : {}) }),
     })
@@ -295,17 +312,24 @@ export function AgentInboxPage() {
     }
   }
 
-  const takeOver = () => changeMode(takeOverConversation, 'You took over. Replies now go through Human Copilot.')
-  const handToAi = () => changeMode(handConversationToAi, 'Conversation handed back to the AI.')
+  const takeOver = () => changeMode(takeOverConversation, t('You took over. Replies now go through Human Copilot.'))
+  const handToAi = () => changeMode(handConversationToAi, t('Conversation handed back to the AI.'))
 
   const assignToMe = () =>
     saveConversationChange(
       () => updateConversation(conversationId, { assignedAgentId: currentUser.id }),
-      'Conversation assigned to you.',
+      t('Conversation assigned to you.'),
     )
 
   const unassign = () =>
-    saveConversationChange(() => updateConversation(conversationId, { assignedAgentId: null }), 'Conversation unassigned.')
+    saveConversationChange(() => updateConversation(conversationId, { assignedAgentId: null }), t('Conversation unassigned.'))
+
+  // The server takes off an assignee who is not in the new team, and may pick the next person at once.
+  const setTeam = (teamId) =>
+    saveConversationChange(
+      () => updateConversation(conversationId, { teamId }),
+      teamId ? t('Conversation moved to the team.') : t('Conversation taken off the team.'),
+    )
 
   const setLabels = (labelIds) => saveConversationChange(() => setConversationLabels(conversationId, labelIds))
 
@@ -323,8 +347,8 @@ export function AgentInboxPage() {
       return (
         <EmptyState
           icon={<MessagesSquare size={24} />}
-          title="No conversation selected"
-          description="Pick a conversation from the list to read it and reply."
+          title={t('No conversation selected')}
+          description={t('Pick a conversation from the list to read it and reply.')}
         />
       )
     }
@@ -335,8 +359,8 @@ export function AgentInboxPage() {
       return (
         <EmptyState
           icon={<MessagesSquare size={24} />}
-          title="Conversation not found"
-          description={selectedConversation.errorMessage || 'It may have been removed.'}
+          title={t('Conversation not found')}
+          description={selectedConversation.errorMessage || t('It may have been removed.')}
         />
       )
     }
@@ -345,6 +369,7 @@ export function AgentInboxPage() {
         conversation={selectedConversation.conversation}
         messages={conversationMessages.messages}
         isAiTyping={isAiTyping}
+        onReplyTyping={reportReplyTyping}
         isLoadingMessages={conversationMessages.isLoading}
         hasOlderMessages={conversationMessages.hasOlder}
         isLoadingOlderMessages={conversationMessages.isLoadingOlder}
@@ -381,11 +406,11 @@ export function AgentInboxPage() {
   const hasOpenThread = Boolean(selectedConversation.conversation)
   const conversationActivity = useConversationEvents(
     hasOpenThread ? conversationId : null,
-    selectedConversation.conversation?.updatedAt,
+    `${selectedConversation.conversation?.updatedAt}:${requestStepCount}`,
   )
 
   return (
-    <StaffPage title="Inbox" isBodyFlush>
+    <StaffPage title={t('Inbox')} isBodyFlush>
       <div className={styles.page}>
         <ReconnectingBanner isReconnecting={isReconnecting} />
         <div className={`${styles.inbox} ${conversationId ? styles.hasSelection : ''}`}>
@@ -400,6 +425,7 @@ export function AgentInboxPage() {
             onMoreFiltersChange={changeMoreFilters}
             labels={allLabels}
             staffMembers={staffMembers}
+            teams={teams}
             conversations={conversationList.conversations}
             unreadCounts={unreadCounts}
             isLoading={conversationList.isLoading}
@@ -422,7 +448,10 @@ export function AgentInboxPage() {
               onAssignToMe={assignToMe}
               onUnassign={unassign}
               onSetLabels={setLabels}
+              teams={teams}
+              onSetTeam={setTeam}
               onCreateLabel={createLabelForPicker}
+              isAssigneeOnline={onlineUserIds.has(selectedConversation.conversation.assignedAgentId)}
               canManageCustomerData={isStaffManager(currentUser)}
               onCustomerDeleted={() => {
                 dropConversation(conversationId)

@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { Lock, RotateCcw, ShieldCheck, Sparkles, UserRound } from 'lucide-react'
+import { t } from '../../../i18n/staffTexts.js'
 import { Button } from '../../ui/Button'
 import { Tabs } from '../../ui/Tabs'
 import { findShortcutAtCaret, insertCannedResponse, matchCannedResponses } from '../../../utils/cannedResponseShortcuts.js'
@@ -10,8 +11,8 @@ import styles from './ReplyComposer.module.css'
 const REPLY_TAB = 'reply'
 const NOTE_TAB = 'note'
 const COMPOSER_TABS = [
-  { value: REPLY_TAB, label: 'Reply to customer' },
-  { value: NOTE_TAB, label: 'Private note' },
+  { value: REPLY_TAB, label: t('Reply to customer') },
+  { value: NOTE_TAB, label: t('Private note') },
 ]
 const MAXIMUM_TEXTAREA_HEIGHT = 200
 const BODY_MAXIMUM_LENGTH = 5000
@@ -76,7 +77,7 @@ function ComposerEditor({
 
   const handleChange = (event) => {
     onTextChange(event.target.value)
-    setCaretPosition(event.target.selectionStart)
+    setCaretPosition(event.currentTarget.selectionStart)
     setActiveOptionIndex(0)
     setIsMenuDismissed(false)
   }
@@ -137,7 +138,7 @@ function ComposerEditor({
         value={text}
         maxLength={BODY_MAXIMUM_LENGTH}
         onChange={handleChange}
-        onSelect={(event) => setCaretPosition(event.target.selectionStart)}
+        onSelect={(event) => setCaretPosition(event.currentTarget.selectionStart)}
         onBlur={() => setIsMenuDismissed(true)}
         onKeyDown={handleKeyDown}
         aria-label={label}
@@ -157,7 +158,7 @@ function ComposerEditor({
         <span className={styles.footerActions}>
           {onCancel && (
             <Button variant="ghost" size="small" onClick={onCancel} disabled={isSending}>
-              Cancel
+              {t('Cancel')}
             </Button>
           )}
           <Button size="small" onClick={submit} disabled={!canSend} isLoading={isSending} leadingIcon={submitIcon}>
@@ -183,6 +184,7 @@ export function ReplyComposer({
   editingNotice = '',
   onCancel = null,
   onSend,
+  onTyping,
   onReopen,
   isReopening = false,
   onTakeOver,
@@ -195,10 +197,16 @@ export function ReplyComposer({
   const [activeTab, setActiveTab] = useState(REPLY_TAB)
   const [replyText, setReplyText] = useState(initialText)
 
+  // onTyping(text): the visitor sees that someone writes (#232). Not for notes, which are private.
+  const changeReply = (text) => {
+    setReplyText(text)
+    onTyping?.(text)
+  }
+
   const sendReply = async (text) => {
     const isSent = await onSend(text)
     if (isSent) {
-      setReplyText('')
+      changeReply('')
     }
     return isSent
   }
@@ -208,7 +216,7 @@ export function ReplyComposer({
       return (
         <div className={styles.lockedComposer}>
           <Lock size={16} aria-hidden="true" />
-          <p className={styles.lockedText}>This conversation is resolved. Reopen it to send a message.</p>
+          <p className={styles.lockedText}>{t('This conversation is resolved. Reopen it to send a message.')}</p>
           <Button
             size="small"
             variant="secondary"
@@ -216,7 +224,7 @@ export function ReplyComposer({
             onClick={onReopen}
             isLoading={isReopening}
           >
-            Reopen
+            {t('Reopen')}
           </Button>
         </div>
       )
@@ -227,14 +235,14 @@ export function ReplyComposer({
           <span className={styles.aiNoticeIcon}>
             <Sparkles size={16} aria-hidden="true" />
           </span>
-          <p className={styles.lockedText}>The AI is handling this conversation. Take over to write the replies yourself.</p>
+          <p className={styles.lockedText}>{t('The AI is handling this conversation. Take over to write the replies yourself.')}</p>
           <Button
             size="small"
             leadingIcon={<UserRound size={14} aria-hidden="true" />}
             onClick={onTakeOver}
             isLoading={isTakingOver}
           >
-            Take over
+            {t('Take over')}
           </Button>
         </div>
       )
@@ -244,12 +252,12 @@ export function ReplyComposer({
         {editingNotice && <p className={styles.editingNotice}>{editingNotice}</p>}
         <ComposerEditor
           text={replyText}
-          onTextChange={setReplyText}
+          onTextChange={changeReply}
           onSubmit={sendReply}
-          label="Reply to customer"
-          placeholder={cannedResponses?.length > 0 ? 'Write a reply, or / for a canned response…' : 'Write a reply to the customer…'}
-          keyboardHint="Enter to review · Shift + Enter for a new line"
-          submitLabel="Review"
+          label={t('Reply to customer')}
+          placeholder={cannedResponses?.length > 0 ? t('Write a reply, or / for a canned response…') : t('Write a reply to the customer…')}
+          keyboardHint={t('Enter to review · Shift + Enter for a new line')}
+          submitLabel={t('Review')}
           submitIcon={<ShieldCheck size={14} aria-hidden="true" />}
           onCancel={onCancel}
           autoFocus={Boolean(initialText)}
@@ -261,7 +269,7 @@ export function ReplyComposer({
 
   return (
     <div className={styles.composer}>
-      <Tabs tabs={COMPOSER_TABS} activeValue={activeTab} onChange={setActiveTab} label="Composer mode" className={styles.tabs} />
+      <Tabs tabs={COMPOSER_TABS} activeValue={activeTab} onChange={setActiveTab} label={t('Composer mode')} className={styles.tabs} />
       {activeTab === NOTE_TAB ? (
         <ComposerEditor
           // Its own key, so React never reuses the reply's text box for the note.
@@ -270,11 +278,11 @@ export function ReplyComposer({
           text={noteText}
           onTextChange={onNoteTextChange}
           onSubmit={onAddNote}
-          label="Private note"
-          placeholder="Write a note for your team…"
-          hint="Only your team sees this"
-          keyboardHint="Enter to save"
-          submitLabel="Add note"
+          label={t('Private note')}
+          placeholder={t('Write a note for your team…')}
+          hint={t('Only your team sees this')}
+          keyboardHint={t('Enter to save')}
+          submitLabel={t('Add note')}
           submitIcon={<Lock size={14} aria-hidden="true" />}
           autoFocus
         />

@@ -13,6 +13,7 @@
     "reconnecting": "Reconnecting... New messages will appear when you are back online."
   },
   "widget": {
+    "notAvailable": "This chat is not available.",
     "notSetUp": "This chat is not set up correctly. Please contact the website owner.",
     "welcome": "Hi! Welcome to {{businessName}}. How can we help you today?",
     "chatWith": "Chat with {{businessName}}",
@@ -23,7 +24,10 @@
     "header": {
       "chatTab": "Chat",
       "minimize": "Minimize chat",
-      "offline": "We are offline right now"
+      "offline": "We are offline right now",
+      "helpTab": "Help",
+      "download": "Download this chat",
+      "newMessage": "New message"
     },
     "preChat": {
       "title": "Hi there 👋",
@@ -35,6 +39,7 @@
       "email": "Email",
       "emailOptional": "Email (optional)",
       "emailPlaceholder": "you@example.com",
+      "emailHint": "If you leave the chat, we can email you the answer.",
       "enterName": "Enter your name.",
       "enterEmail": "Enter your email.",
       "validEmail": "Enter a valid email.",
@@ -64,6 +69,15 @@
       "stars": "{{count}} stars",
       "comment": "Anything to add? (optional)",
       "send": "Send rating"
+    },
+    "help": {
+      "search": "Search for help",
+      "empty": "There are no articles yet.",
+      "noMatch": "No article matches your search.",
+      "back": "All articles"
+    },
+    "transcript": {
+      "you": "You"
     }
   }
 }

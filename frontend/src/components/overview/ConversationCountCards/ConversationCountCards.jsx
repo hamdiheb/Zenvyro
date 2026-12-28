@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { t } from '../../../i18n/staffTexts.js'
 import { Card } from '../../ui/Card'
 import styles from './ConversationCountCards.module.css'
 
@@ -20,11 +21,11 @@ export function ConversationCountCards({ cards, rating = null }) {
       {rating?.ratingCount > 0 && (
         <li>
           <Card>
-            <p className={styles.label}>Customer rating, last {rating.days} days</p>
+            <p className={styles.label}>{t('Customer rating, last {{days}} days', { days: rating.days })}</p>
             <p className={styles.value}>
               {rating.averageScore}{' '}
               <span className={styles.scale}>
-                of 5, {rating.ratingCount === 1 ? '1 rating' : `${rating.ratingCount} ratings`}
+                {rating.ratingCount === 1 ? t('of 5, 1 rating') : t('of 5, {{ratings}} ratings', { ratings: rating.ratingCount })}
               </span>
             </p>
           </Card>

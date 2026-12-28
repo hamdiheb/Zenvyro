@@ -1,4 +1,5 @@
 import { AlertTriangle } from 'lucide-react'
+import { t } from '../../../i18n/staffTexts.js'
 import { formatEuropeanDateTime } from '../../../utils/dateFormatting.js'
 import styles from './EscalatedBanner.module.css'
 
@@ -8,8 +9,8 @@ export function EscalatedBanner({ escalatedAt, escalationReason }) {
     <div className={styles.banner} role="status">
       <AlertTriangle size={18} aria-hidden="true" className={styles.icon} />
       <p className={styles.text}>
-        <strong>Escalated{escalatedAt ? ` ${formatEuropeanDateTime(escalatedAt)}` : ''}</strong>
-        {escalationReason ? `: ${escalationReason}` : '. No reason was given.'}
+        <strong>{t('Escalated', { context: 'one' })}{escalatedAt ? ` ${formatEuropeanDateTime(escalatedAt)}` : ''}</strong>
+        {escalationReason ? `: ${escalationReason}` : t('. No reason was given.')}
       </p>
     </div>
   )

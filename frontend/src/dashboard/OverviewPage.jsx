@@ -1,9 +1,10 @@
-import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { t } from '../i18n/staffTexts.js'
 import { useCurrentUser } from '../hooks/useCurrentUser.jsx'
 import { useConversationCounts } from '../hooks/useConversationCounts.js'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import { useOnboardingProgress } from '../hooks/useOnboardingProgress.js'
+import { useToast } from '../hooks/useToast.jsx'
 import { readGreeting } from '../utils/dateFormatting.js'
 import { isStaffManager } from '../utils/staffRoles.js'
 import { StaffPage } from '../components/layout/StaffPage'
@@ -12,57 +13,47 @@ import { EscalatedConversations } from '../components/overview/EscalatedConversa
 import { OnboardingChecklist } from '../components/overview/OnboardingChecklist'
 import styles from './OverviewPage.module.css'
 
-const DISMISSED_STORAGE_KEY = 'zenvyro.onboardingChecklistDismissed'
-
 const CHECKLIST_STEPS = [
-  { key: 'brandVoice', title: 'Set your brand voice', description: 'Tell the AI how your business sounds.', to: '/dashboard/settings/ai' },
-  { key: 'rule', title: 'Add your first business rule', description: 'A rule the AI and your replies must follow.', to: '/dashboard/rules' },
-  { key: 'article', title: 'Add a knowledge article', description: 'What the AI may use to answer customers.', to: '/dashboard/knowledge' },
-  { key: 'widget', title: 'Install the chat widget', description: 'Add the chat to your website. Done when your first customer conversation arrives.', to: '/dashboard/install' },
-  { key: 'teammate', title: 'Invite a teammate', description: 'Share the inbox with your team.', to: '/dashboard/team' },
+  { key: 'brandVoice', title: t('Set your brand voice'), description: t('Tell the AI how your business sounds.'), to: '/dashboard/settings/ai' },
+  { key: 'rule', title: t('Add your first business rule'), description: t('A rule the AI and your replies must follow.'), to: '/dashboard/rules' },
+  { key: 'article', title: t('Add a knowledge article'), description: t('What the AI may use to answer customers.'), to: '/dashboard/knowledge' },
+  { key: 'widget', title: t('Install the chat widget'), description: t('Add the chat to your website. Done when a page with the chat is opened.'), to: '/dashboard/install' },
+  { key: 'teammate', title: t('Invite a teammate'), description: t('Share the inbox with your team.'), to: '/dashboard/team' },
 ]
-
-function readDismissed() {
-  try {
-    return localStorage.getItem(DISMISSED_STORAGE_KEY) === 'true'
-  } catch {
-    return false
-  }
-}
 
 // Overview: who is waiting for a person, then the conversation counts, then the setup checklist. The KPI change lines, volume chart, AI activity and
 // rule hits wait for the analytics endpoint (DESIGN_GUIDELINES.md §11), so they are not shown with made-up numbers.
 export function OverviewPage() {
-  useDocumentTitle('Overview')
+  useDocumentTitle(t('Overview'))
   const { currentUser } = useCurrentUser()
   const firstName = currentUser?.name?.split(' ')[0] || ''
   const canDismiss = isStaffManager(currentUser)
-  const [isDismissed, setIsDismissed] = useState(readDismissed)
-  const onboardingProgress = useOnboardingProgress()
+  const { showToast } = useToast()
+  const { onboarding, dismiss } = useOnboardingProgress()
   const { counts, rating, escalatedConversations, isLoading: isLoadingCounts } = useConversationCounts()
   const navigate = useNavigate()
 
-  const steps = CHECKLIST_STEPS.map((step) => ({ ...step, isDone: onboardingProgress.steps[step.key] ?? null }))
+  const steps = CHECKLIST_STEPS.map((step) => ({ ...step, isDone: onboarding?.steps[step.key] ?? null }))
   const isEverythingDone = steps.every((step) => step.isDone === true)
-  const showChecklist = !onboardingProgress.isLoading && !isEverythingDone && !isDismissed
+  const showChecklist = onboarding !== null && !isEverythingDone && !onboarding.isDismissed
 
-  const dismissChecklist = () => {
-    setIsDismissed(true)
+  const dismissChecklist = async () => {
     try {
-      localStorage.setItem(DISMISSED_STORAGE_KEY, 'true')
-    } catch {
-      // Private mode can block storage; the checklist is then hidden until the next visit.
+      await dismiss()
+      showToast({ tone: 'success', message: t('Checklist hidden for your whole team.') })
+    } catch (error) {
+      showToast({ tone: 'error', message: error.message })
     }
   }
 
   const countCards = [
-    { key: 'open', label: 'Open conversations', to: '/agent?status=open', count: counts?.open ?? null },
-    { key: 'pending', label: 'Pending', to: '/agent?status=pending', count: counts?.pending ?? null },
-    { key: 'escalated', label: 'Escalated now', to: '/agent?status=escalated', count: counts?.escalated ?? null },
+    { key: 'open', label: t('Open conversations'), to: '/agent?status=open', count: counts?.open ?? null },
+    { key: 'pending', label: t('Pending'), to: '/agent?status=pending', count: counts?.pending ?? null },
+    { key: 'escalated', label: t('Escalated now'), to: '/agent?status=escalated', count: counts?.escalated ?? null },
   ]
 
   return (
-    <StaffPage title={`${readGreeting()}, ${firstName}`} subtitle="Here's what's happening with your support team today.">
+    <StaffPage title={`${readGreeting()}, ${firstName}`} subtitle={t("Here's what's happening with your support team today.")}>
       <div className={styles.page}>
         <EscalatedConversations
           conversations={escalatedConversations}

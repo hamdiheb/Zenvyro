@@ -1,3 +1,4 @@
+import { t } from '../../../i18n/staffTexts.js'
 import {
   SAMPLE_ACTIVITY,
   SAMPLE_ARTICLES,
@@ -33,8 +34,8 @@ export function FeaturesSection({ id, title, description }) {
       <ul className={styles.grid}>
         <FeaturePanel
           isWide
-          title="Your rules, in plain language"
-          description="Owners and admins write them, everyone can read them, and every reply is checked against them."
+          title={t('Your rules, in plain language')}
+          description={t('Owners and admins write them, everyone can read them, and every reply is checked against them.')}
         >
           <ul className={styles.rows}>
             {SAMPLE_RULES.map((rule) => (
@@ -45,17 +46,17 @@ export function FeaturesSection({ id, title, description }) {
             ))}
           </ul>
         </FeaturePanel>
-        <FeaturePanel title="Know who is writing" description="See the visitor's country, languages and currency at a glance.">
+        <FeaturePanel title={t('Know who is writing')} description={t("See the visitor's country, languages and currency at a glance.")}>
           <CustomerOriginCard origin={SAMPLE_ORIGIN} />
         </FeaturePanel>
-        <FeaturePanel title="One shared inbox" description="Assign, label and filter conversations. New messages arrive live.">
+        <FeaturePanel title={t('One shared inbox')} description={t('Assign, label and filter conversations. New messages arrive live.')}>
           <ul className={styles.rows}>
             {SAMPLE_CONVERSATIONS.map((conversation) => (
               <ConversationListItem key={conversation.id} conversation={conversation} isSelected={false} onSelect={() => {}} />
             ))}
           </ul>
         </FeaturePanel>
-        <FeaturePanel title="Answers from your knowledge" description="Give the AI your FAQs, return policy and shipping information.">
+        <FeaturePanel title={t('Answers from your knowledge')} description={t('Give the AI your FAQs, return policy and shipping information.')}>
           <ul className={styles.rows}>
             {SAMPLE_ARTICLES.map((article) => (
               <li key={article.title} className={styles.article}>
@@ -65,7 +66,7 @@ export function FeaturesSection({ id, title, description }) {
             ))}
           </ul>
         </FeaturePanel>
-        <FeaturePanel title="A record of every decision" description="Who took over, who approved what, and when. Settings keep their history too.">
+        <FeaturePanel title={t('A record of every decision')} description={t('Who took over, who approved what, and when. Settings keep their history too.')}>
           <ConversationActivityCard events={SAMPLE_ACTIVITY} isLoading={false} errorMessage="" nameFor={sampleNameFor} />
         </FeaturePanel>
       </ul>

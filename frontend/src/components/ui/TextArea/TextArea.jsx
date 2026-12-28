@@ -2,6 +2,7 @@ import { forwardRef, useId } from 'react'
 import styles from './TextArea.module.css'
 
 export const TextArea = forwardRef(function TextArea(
+  /** @type {import('react').ComponentPropsWithoutRef<'textarea'> & { label?: import('react').ReactNode, errorMessage?: string }} */
   { label, errorMessage = '', className = '', id, ...textAreaProperties },
   forwardedRef,
 ) {

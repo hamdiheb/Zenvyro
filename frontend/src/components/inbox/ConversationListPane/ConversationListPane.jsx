@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Inbox, Search, SlidersHorizontal } from 'lucide-react'
+import { t } from '../../../i18n/staffTexts.js'
 import { Tabs } from '../../ui/Tabs'
 import { Select } from '../../ui/Select'
 import { TextInput } from '../../ui/TextInput'
@@ -13,17 +14,17 @@ import styles from './ConversationListPane.module.css'
 const SEARCH_MAXIMUM_LENGTH = 100
 
 const VIEW_TABS = [
-  { value: 'mine', label: 'Mine' },
-  { value: 'unassigned', label: 'Unassigned' },
-  { value: 'all', label: 'All' },
+  { value: 'mine', label: t('Mine') },
+  { value: 'unassigned', label: t('Unassigned') },
+  { value: 'all', label: t('All') },
 ]
 
 const STATUS_OPTIONS = [
-  { value: '', label: 'All statuses' },
-  { value: 'open', label: 'Open' },
-  { value: 'pending', label: 'Pending' },
-  { value: 'resolved', label: 'Resolved' },
-  { value: 'escalated', label: 'Escalated' },
+  { value: '', label: t('All statuses') },
+  { value: 'open', label: t('Open') },
+  { value: 'pending', label: t('Pending') },
+  { value: 'resolved', label: t('Resolved') },
+  { value: 'escalated', label: t('Escalated') },
 ]
 
 // The left inbox pane: search over every conversation, Mine / Unassigned / All tabs, a status filter, more filters
@@ -40,6 +41,7 @@ export function ConversationListPane({
   onMoreFiltersChange,
   labels,
   staffMembers,
+  teams,
   conversations,
   unreadCounts,
   isLoading,
@@ -60,12 +62,12 @@ export function ConversationListPane({
   }))
 
   return (
-    <section className={styles.pane} aria-label="Conversations">
+    <section className={styles.pane} aria-label={t('Conversations')}>
       <div className={styles.header}>
         <div className={styles.titleRow}>
-          <h2 className={styles.title}>Conversations</h2>
+          <h2 className={styles.title}>{t('Conversations')}</h2>
           <Select
-            label="Filter by status"
+            label={t('Filter by status')}
             size="small"
             options={STATUS_OPTIONS}
             value={status}
@@ -73,8 +75,8 @@ export function ConversationListPane({
           />
         </div>
         <TextInput
-          aria-label="Search conversations"
-          placeholder="Search names and messages"
+          aria-label={t('Search conversations')}
+          placeholder={t('Search names and messages')}
           leadingIcon={<Search size={16} />}
           value={searchText}
           maxLength={SEARCH_MAXIMUM_LENGTH}
@@ -87,20 +89,20 @@ export function ConversationListPane({
               onClick={() => setIsFiltersOpen((isOpen) => !isOpen)}
             >
               <SlidersHorizontal size={16} aria-hidden="true" />
-              <span className="visuallyHidden">More filters</span>
+              <span className="visuallyHidden">{t('More filters')}</span>
               {activeFilterCount > 0 && (
                 <span className={styles.filterCount}>
                   {activeFilterCount}
-                  <span className="visuallyHidden"> active</span>
+                  <span className="visuallyHidden"> {' '}{t('active')}</span>
                 </span>
               )}
             </button>
           }
         />
         {isFiltersOpen && (
-          <ConversationFilters filters={moreFilters} labels={labels} staffMembers={staffMembers} onChange={onMoreFiltersChange} />
+          <ConversationFilters filters={moreFilters} labels={labels} staffMembers={staffMembers} teams={teams} onChange={onMoreFiltersChange} />
         )}
-        <Tabs tabs={viewTabs} activeValue={view} onChange={onViewChange} label="Conversation views" />
+        <Tabs tabs={viewTabs} activeValue={view} onChange={onViewChange} label={t('Conversation views')} />
       </div>
 
       <div className={styles.listArea}>
@@ -117,9 +119,9 @@ export function ConversationListPane({
         {!isLoading && !errorMessage && conversations.length === 0 && (
           <EmptyState
             icon={<Inbox size={24} />}
-            title={isFiltered ? 'No matching conversations' : 'No conversations in this view'}
+            title={isFiltered ? t('No matching conversations') : t('No conversations in this view')}
             description={
-              isFiltered ? 'Try other words, or fewer filters.' : 'New chats from your website will show up here.'
+              isFiltered ? t('Try other words, or fewer filters.') : t('New chats from your website will show up here.')
             }
           />
         )}
@@ -139,7 +141,7 @@ export function ConversationListPane({
         {!isLoading && hasMore && (
           <div className={styles.loadMore}>
             <Button variant="ghost" size="small" onClick={onLoadMore} isLoading={isLoadingMore}>
-              Load more conversations
+              {t('Load more conversations')}
             </Button>
           </div>
         )}

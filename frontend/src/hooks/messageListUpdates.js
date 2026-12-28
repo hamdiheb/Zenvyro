@@ -7,6 +7,6 @@ export function mergeMessagesById(currentMessages, incomingMessages) {
     return currentMessages
   }
   return [...currentMessages, ...newMessages].sort(
-    (firstMessage, secondMessage) => new Date(firstMessage.createdAt) - new Date(secondMessage.createdAt),
+    (firstMessage, secondMessage) => new Date(firstMessage.createdAt).getTime() - new Date(secondMessage.createdAt).getTime(),
   )
 }

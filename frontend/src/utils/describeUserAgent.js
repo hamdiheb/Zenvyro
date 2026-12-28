@@ -1,3 +1,5 @@
+import { t } from '../i18n/staffTexts.js'
+
 // Turns a browser's user agent into a short label for the sessions list (#206), such as "Firefox on Linux".
 // Order matters: Edge and Opera also say Chrome, and Chrome also says Safari.
 const BROWSERS = [
@@ -24,12 +26,12 @@ function findLabel(candidates, userAgent) {
 
 export function describeUserAgent(userAgent) {
   if (!userAgent) {
-    return 'Unknown device'
+    return t('Unknown device')
   }
   const browser = findLabel(BROWSERS, userAgent)
   const system = findLabel(SYSTEMS, userAgent)
   if (browser && system) {
-    return `${browser} on ${system}`
+    return t('{{browser}} on {{system}}', { browser, system })
   }
-  return browser || system || 'Unknown device'
+  return browser || system || t('Unknown device')
 }

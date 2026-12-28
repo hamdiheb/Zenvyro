@@ -276,7 +276,7 @@ With `AI_PROVIDER=mock` no text leaves your computer, and every AI answer is a f
 - **Data protection:** export, deletion and blocking of a customer, retention, and deletion of the workspace ([docs/data-requests.md](docs/data-requests.md)).
 - **For developers:** API keys for a read-only API, and signed webhooks.
 
-Still open: the legal texts (`/privacy`, `/terms`), billing, and the staff app in other languages. See the [issues](https://github.com/hamdiheb/Zenvyro/issues).
+Still open: the legal texts (`/privacy`, `/terms`), and billing. The app is in English, Spanish and Catalan. See the [issues](https://github.com/hamdiheb/Zenvyro/issues).
 
 ---
 

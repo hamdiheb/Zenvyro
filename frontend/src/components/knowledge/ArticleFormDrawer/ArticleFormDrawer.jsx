@@ -1,9 +1,11 @@
 import { useRef, useState } from 'react'
+import { t } from '../../../i18n/staffTexts.js'
 import { useFocusFirstInvalidField } from '../../../hooks/useFocusFirstInvalidField.js'
 import { Trash2 } from 'lucide-react'
 import { Button } from '../../ui/Button'
 import { CharacterCounter } from '../../ui/CharacterCounter'
 import { Drawer } from '../../ui/Drawer'
+import { Switch } from '../../ui/Switch'
 import { TagInput } from '../../ui/TagInput'
 import { TextArea } from '../../ui/TextArea'
 import { TextInput } from '../../ui/TextInput'
@@ -14,19 +16,20 @@ const BODY_MAXIMUM_LENGTH = 20000
 const LANGUAGE_PATTERN = /^[a-z]{2}$/
 
 function findArticleFieldErrors({ title, body, language }) {
+  /** @type {Record<string, string>} */
   const fieldErrors = {}
   if (!title.trim()) {
-    fieldErrors.title = 'Give the article a title.'
+    fieldErrors.title = t('Give the article a title.')
   } else if (title.trim().length > TITLE_MAXIMUM_LENGTH) {
-    fieldErrors.title = `Title must be at most ${TITLE_MAXIMUM_LENGTH} characters.`
+    fieldErrors.title = t('Title must be at most {{limit}} characters.', { limit: TITLE_MAXIMUM_LENGTH })
   }
   if (!body.trim()) {
-    fieldErrors.body = 'Write the article text. The AI answers from it.'
+    fieldErrors.body = t('Write the article text. The AI answers from it.')
   } else if (body.trim().length > BODY_MAXIMUM_LENGTH) {
-    fieldErrors.body = `Text must be at most ${BODY_MAXIMUM_LENGTH} characters.`
+    fieldErrors.body = t('Text must be at most {{limit}} characters.', { limit: BODY_MAXIMUM_LENGTH })
   }
   if (!LANGUAGE_PATTERN.test(language.trim())) {
-    fieldErrors.language = 'Use a two-letter lowercase code such as en, es or ca.'
+    fieldErrors.language = t('Use a two-letter lowercase code such as en, es or ca.')
   }
   return fieldErrors
 }
@@ -40,8 +43,9 @@ export function ArticleFormDrawer({ article, isOpen, onClose, onSave, onDelete }
     body: article?.body ?? '',
     tags: article?.tags ?? [],
     language: article?.language ?? 'en',
+    isPublic: article?.isPublic ?? false,
   })
-  const [fieldErrors, setFieldErrors] = useState({})
+  const [fieldErrors, setFieldErrors] = useState(/** @type {Record<string, string>} */ ({}))
   const [failedSubmitCount, setFailedSubmitCount] = useState(0)
   const [isSaving, setIsSaving] = useState(false)
   useFocusFirstInvalidField(formReference, failedSubmitCount)
@@ -65,6 +69,7 @@ export function ArticleFormDrawer({ article, isOpen, onClose, onSave, onDelete }
       body: formValues.body.trim(),
       tags: formValues.tags,
       language: formValues.language.trim(),
+      isPublic: formValues.isPublic,
     })
     setIsSaving(false)
   }
@@ -73,28 +78,28 @@ export function ArticleFormDrawer({ article, isOpen, onClose, onSave, onDelete }
     <Drawer
       isOpen={isOpen}
       onClose={onClose}
-      title={article ? 'Edit article' : 'New article'}
-      description="The AI uses your articles to answer customers. Write what you would tell a new teammate."
+      title={article ? t('Edit article') : t('New article')}
+      description={t('The AI uses your articles to answer customers. Write what you would tell a new teammate.')}
       footer={
         <>
           {article && (
             <Button variant="danger" leadingIcon={<Trash2 size={16} aria-hidden="true" />} onClick={onDelete} disabled={isSaving} className={styles.deleteButton}>
-              Delete
+              {t('Delete')}
             </Button>
           )}
           <Button variant="secondary" onClick={onClose} disabled={isSaving}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button type="submit" form="article-form" isLoading={isSaving}>
-            {article ? 'Save changes' : 'Add article'}
+            {article ? t('Save changes') : t('Add article')}
           </Button>
         </>
       }
     >
       <form id="article-form" ref={formReference} className={styles.form} onSubmit={handleSubmit} noValidate>
         <TextInput
-          label="Title"
-          placeholder="Return policy"
+          label={t('Title')}
+          placeholder={t('Return policy')}
           value={formValues.title}
           onChange={updateField('title')}
           errorMessage={fieldErrors.title}
@@ -102,9 +107,9 @@ export function ArticleFormDrawer({ article, isOpen, onClose, onSave, onDelete }
         />
         <div>
           <TextArea
-            label="Text"
+            label={t('Text')}
             rows={12}
-            placeholder="Customers can return items within 30 days of delivery..."
+            placeholder={t('Customers can return items within 30 days of delivery...')}
             value={formValues.body}
             onChange={updateField('body')}
             errorMessage={fieldErrors.body}
@@ -114,20 +119,31 @@ export function ArticleFormDrawer({ article, isOpen, onClose, onSave, onDelete }
           </div>
         </div>
         <TagInput
-          label="Tags"
+          label={t('Tags')}
           tags={formValues.tags}
           onChange={(tags) => setFormValues((currentValues) => ({ ...currentValues, tags }))}
-          hint="Up to 20 tags. Press Enter after each one."
+          hint={t('Up to 20 tags. Press Enter after each one.')}
         />
         <TextInput
-          label="Language"
+          label={t('Language')}
           value={formValues.language}
           onChange={updateField('language')}
           errorMessage={fieldErrors.language}
-          hint="Two letters, for example en, es or ca."
+          hint={t('Two letters, for example en, es or ca.')}
           maxLength={2}
           className={styles.languageField}
         />
+        <div>
+          <Switch
+            label={t('Public')}
+            isLabelVisible
+            isChecked={formValues.isPublic}
+            onChange={(isPublic) => setFormValues((currentValues) => ({ ...currentValues, isPublic }))}
+          />
+          <p className={styles.publicHint}>
+            {t('Visitors can read it in the Help tab of the chat, once that tab is on in the widget settings. The AI uses every article, public or not.')}
+          </p>
+        </div>
       </form>
     </Drawer>
   )

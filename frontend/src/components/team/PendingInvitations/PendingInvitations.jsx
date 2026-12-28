@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { t } from '../../../i18n/staffTexts.js'
 import { cancelInvitation, listInvitations, resendInvitation } from '../../../api/usersApi.js'
 import { useToast } from '../../../hooks/useToast.jsx'
 import { formatEuropeanDate } from '../../../utils/dateFormatting.js'
@@ -44,7 +45,7 @@ export function PendingInvitations({ reloadKey = 0 }) {
       if (resendResponse.invitationLink) {
         setResentLink({ email: invitation.email, link: resendResponse.invitationLink })
       } else {
-        showToast({ tone: 'success', message: `We emailed a new invitation to ${invitation.email}.` })
+        showToast({ tone: 'success', message: t('We emailed a new invitation to {{email}}.', { email: invitation.email }) })
       }
       await loadInvitations()
     } catch (error) {
@@ -59,7 +60,7 @@ export function PendingInvitations({ reloadKey = 0 }) {
     setBusyInvitationId(invitation.id)
     try {
       await cancelInvitation(invitation.id)
-      showToast({ tone: 'success', message: `The invitation for ${invitation.email} was cancelled.` })
+      showToast({ tone: 'success', message: t('The invitation for {{email}} was cancelled.', { email: invitation.email }) })
       setInvitationToCancel(null)
       await loadInvitations()
     } catch (error) {
@@ -76,22 +77,22 @@ export function PendingInvitations({ reloadKey = 0 }) {
   }
 
   const columns = [
-    { key: 'email', header: 'Email', render: (invitation) => <span className={styles.primaryText}>{invitation.email}</span> },
-    { key: 'role', header: 'Role', width: 110, render: (invitation) => ROLE_LABELS[invitation.role] || invitation.role },
+    { key: 'email', header: t('Email'), render: (invitation) => <span className={styles.primaryText}>{invitation.email}</span> },
+    { key: 'role', header: t('Role'), width: 110, render: (invitation) => ROLE_LABELS[invitation.role] || invitation.role },
     {
       key: 'expires',
-      header: 'Link valid until',
+      header: t('Link valid until'),
       width: 160,
       render: (invitation) =>
         invitation.isExpired ? (
-          <span className={styles.expiredTag}>Expired</span>
+          <span className={styles.expiredTag}>{t('Expired')}</span>
         ) : (
           <span className={styles.secondaryText}>{formatEuropeanDate(invitation.expiresAt)}</span>
         ),
     },
     {
       key: 'actions',
-      header: <span className="visuallyHidden">Actions</span>,
+      header: <span className="visuallyHidden">{t('Actions')}</span>,
       width: 200,
       align: 'end',
       render: (invitation) => (
@@ -102,18 +103,18 @@ export function PendingInvitations({ reloadKey = 0 }) {
             onClick={() => resend(invitation)}
             isLoading={busyInvitationId === invitation.id && !invitationToCancel}
             disabled={busyInvitationId !== null}
-            aria-label={`Send the invitation for ${invitation.email} again`}
+            aria-label={t('Send the invitation for {{email}} again', { email: invitation.email })}
           >
-            Send again
+            {t('Send again')}
           </Button>
           <Button
             variant="ghost"
             size="small"
             onClick={() => setInvitationToCancel(invitation)}
             disabled={busyInvitationId !== null}
-            aria-label={`Cancel the invitation for ${invitation.email}`}
+            aria-label={t('Cancel the invitation for {{email}}', { email: invitation.email })}
           >
-            Cancel
+            {t('Cancel')}
           </Button>
         </div>
       ),
@@ -123,16 +124,16 @@ export function PendingInvitations({ reloadKey = 0 }) {
   return (
     <section className={styles.section} aria-labelledby="pending-invitations-title">
       <h2 id="pending-invitations-title" className={styles.sectionTitle}>
-        Pending invitations
+        {t('Pending invitations')}
       </h2>
       <Card padding="none">
         {errorMessage ? (
           <p className={styles.errorText} role="alert">
-            The invitations could not be loaded: {errorMessage}
+            {t('The invitations could not be loaded: {{errorMessage}}', { errorMessage })}
           </p>
         ) : (
           <DataTable
-            caption="Pending invitations"
+            caption={t('Pending invitations')}
             columns={columns}
             rows={invitations}
             getRowId={(invitation) => invitation.id}
@@ -142,10 +143,10 @@ export function PendingInvitations({ reloadKey = 0 }) {
 
       <ConfirmDialog
         isOpen={Boolean(invitationToCancel)}
-        title={`Cancel the invitation for ${invitationToCancel?.email || 'this person'}?`}
-        description="The link in it stops working straight away. You can invite them again later."
-        confirmLabel="Cancel invitation"
-        cancelLabel="Keep it"
+        title={t('Cancel the invitation for {{email}}?', { email: invitationToCancel?.email ?? '' })}
+        description={t('The link in it stops working straight away. You can invite them again later.')}
+        confirmLabel={t('Cancel invitation')}
+        cancelLabel={t('Keep it')}
         onConfirm={confirmCancel}
         onCancel={() => setInvitationToCancel(null)}
         isWorking={Boolean(invitationToCancel) && busyInvitationId === invitationToCancel?.id}
@@ -153,18 +154,18 @@ export function PendingInvitations({ reloadKey = 0 }) {
       <Dialog
         isOpen={Boolean(resentLink)}
         onClose={() => setResentLink(null)}
-        title="New invitation link"
-        description={`For ${resentLink?.email || ''}. The old link no longer works.`}
+        title={t('New invitation link')}
+        description={t('For {{value}}. The old link no longer works.', { value: resentLink?.email || '' })}
         footer={
           <Button onClick={() => setResentLink(null)} data-autofocus>
-            Done
+            {t('Done')}
           </Button>
         }
       >
         {resentLink && (
           <div className={styles.linkStep}>
-            <CodeBlock code={resentLink.link} label="Invitation link" isWrapped />
-            <p className={styles.secondaryText}>Send this link to your teammate. It is valid for 7 days.</p>
+            <CodeBlock code={resentLink.link} label={t('Invitation link')} isWrapped />
+            <p className={styles.secondaryText}>{t('Send this link to your teammate. It is valid for 7 days.')}</p>
           </div>
         )}
       </Dialog>

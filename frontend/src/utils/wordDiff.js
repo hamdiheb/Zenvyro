@@ -1,15 +1,13 @@
 // A word-level diff for the Copilot review: which words the suggestion removed and which it added.
 // Longest common subsequence over words; replies are at most 5000 characters, so this stays small.
+// Capitals are ignored unless isCaseSensitive is true.
 // Returns [{ type: 'same' | 'removed' | 'added', text }], with neighbouring parts of one type merged.
 function splitIntoWords(text) {
   return text.split(/\s+/).filter(Boolean)
 }
 
-function normaliseWord(word) {
-  return word.toLowerCase()
-}
-
-export function computeWordDiff(originalText, suggestedText) {
+export function computeWordDiff(originalText, suggestedText, { isCaseSensitive = false } = {}) {
+  const normaliseWord = (word) => (isCaseSensitive ? word : word.toLowerCase())
   const originalWords = splitIntoWords(originalText || '')
   const suggestedWords = splitIntoWords(suggestedText || '')
   const originalCount = originalWords.length

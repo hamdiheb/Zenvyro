@@ -1,5 +1,6 @@
 import { CheckCircle2, AlertCircle, X } from 'lucide-react'
 import styles from './Toast.module.css'
+import { t } from '../../../i18n/staffTexts.js'
 
 // tone: success | error | info. ToastProvider (hooks/useToast) positions and times these.
 export function Toast({ tone = 'info', message, action = null, onDismiss }) {
@@ -20,7 +21,7 @@ export function Toast({ tone = 'info', message, action = null, onDismiss }) {
           {action.label}
         </button>
       )}
-      <button type="button" className={styles.dismissButton} onClick={onDismiss} aria-label="Dismiss">
+      <button type="button" className={styles.dismissButton} onClick={onDismiss} aria-label={t('Dismiss')}>
         <X size={14} aria-hidden="true" />
       </button>
     </div>

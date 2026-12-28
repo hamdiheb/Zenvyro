@@ -4,7 +4,9 @@ import { getWidgetSettings } from '../api/widgetApi.js'
 // How the business wants the chat to look and behave (#208), as the widget settings endpoint answers it. Until it
 // answers, and when it cannot be reached, the chat uses its own defaults. refresh asks again: whether the team is
 // online changes during the day.
+/** @type {Readonly<Record<string, any>>} */
 const DEFAULT_SETTINGS = Object.freeze({
+  businessName: null,
   privacyNoticeUrl: null,
   brandColor: null,
   position: 'right',
@@ -15,6 +17,8 @@ const DEFAULT_SETTINGS = Object.freeze({
   requireEmail: false,
   offlineMessage: null,
   showOnlineStatus: true,
+  emailReplies: false,
+  showHelpCenter: false,
   isOnline: true,
 })
 const REFRESH_INTERVAL_MILLISECONDS = 5 * 60_000
@@ -25,7 +29,12 @@ export function useWidgetSettings(widgetKey) {
   const refresh = useCallback(async () => {
     try {
       const { business, widget } = await getWidgetSettings(widgetKey)
-      setSettings({ ...DEFAULT_SETTINGS, ...widget, privacyNoticeUrl: business?.privacyNoticeUrl ?? null })
+      setSettings({
+        ...DEFAULT_SETTINGS,
+        ...widget,
+        businessName: business?.name ?? null,
+        privacyNoticeUrl: business?.privacyNoticeUrl ?? null,
+      })
     } catch {
       // The chat still works without them.
     }

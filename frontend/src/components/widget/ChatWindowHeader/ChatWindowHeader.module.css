@@ -22,7 +22,35 @@
   font-weight: var(--font-weight-semibold);
 }
 
-.minimizeButton {
+.tabs,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.tabButton {
+  border: 0;
+  color: inherit;
+}
+
+.inactiveTab {
+  background: transparent;
+}
+
+.inactiveTab:hover {
+  background: rgba(20, 22, 43, 0.16);
+}
+
+.unreadDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-danger);
+  box-shadow: 0 0 0 2px var(--color-surface);
+}
+
+.headerButton {
   display: flex;
   padding: var(--space-1);
   border: 0;
@@ -31,7 +59,7 @@
   color: inherit;
 }
 
-.minimizeButton:hover {
+.headerButton:hover {
   background: rgba(20, 22, 43, 0.24);
 }
 

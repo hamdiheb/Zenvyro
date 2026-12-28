@@ -94,3 +94,8 @@
   border-color: var(--color-primary);
   color: var(--color-primary-text);
 }
+
+.teamSelect,
+.teamSelect select {
+  width: 100%;
+}

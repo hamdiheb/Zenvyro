@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Eye, EyeOff, Lock } from 'lucide-react'
+import { t } from '../../../i18n/staffTexts.js'
 import { TextInput } from '../TextInput'
 import styles from './PasswordInput.module.css'
 
@@ -16,7 +17,7 @@ export function PasswordInput({ leadingIcon = <Lock size={16} />, ...textInputPr
           type="button"
           className={styles.toggle}
           onClick={() => setIsVisible((wasVisible) => !wasVisible)}
-          aria-label={isVisible ? 'Hide password' : 'Show password'}
+          aria-label={isVisible ? t('Hide password') : t('Show password')}
           aria-pressed={isVisible}
         >
           {isVisible ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}

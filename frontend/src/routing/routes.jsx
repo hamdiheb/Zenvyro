@@ -43,6 +43,10 @@ const staffRoutes = [
     path: '/dashboard/canned-responses',
     lazy: loadPage(() => import('../dashboard/CannedResponsesPage.jsx'), 'CannedResponsesPage'),
   },
+  { path: '/dashboard/requests', lazy: loadPage(() => import('../dashboard/RequestsPage.jsx'), 'RequestsPage') },
+  { path: '/dashboard/customers', lazy: loadPage(() => import('../dashboard/CustomersPage.jsx'), 'CustomersPage') },
+  { path: '/dashboard/customers/:customerId', lazy: loadPage(() => import('../dashboard/CustomerPage.jsx'), 'CustomerPage') },
+  { path: '/dashboard/labels', lazy: loadPage(() => import('../dashboard/LabelsPage.jsx'), 'LabelsPage') },
   { path: '/dashboard/settings/ai', lazy: loadPage(() => import('../dashboard/AiSettingsPage.jsx'), 'AiSettingsPage') },
   {
     path: '/dashboard/settings/versions',
@@ -50,6 +54,7 @@ const staffRoutes = [
   },
   { path: '/dashboard/team', lazy: loadPage(() => import('../dashboard/TeamPage.jsx'), 'TeamPage') },
   { path: '/dashboard/install', lazy: loadPage(() => import('../dashboard/InstallWidgetPage.jsx'), 'InstallWidgetPage') },
+  { path: '/dashboard/integrations', lazy: loadPage(() => import('../dashboard/IntegrationsPage.jsx'), 'IntegrationsPage') },
   { path: '/dashboard/analytics', lazy: loadPage(() => import('../dashboard/AnalyticsPage.jsx'), 'AnalyticsPage') },
   { path: '/dashboard/audit-log', lazy: loadPage(() => import('../dashboard/AuditLogPage.jsx'), 'AuditLogPage') },
   { path: '/dashboard/data-privacy', lazy: loadPage(() => import('../dashboard/DataPrivacyPage.jsx'), 'DataPrivacyPage') },

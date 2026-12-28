@@ -1,7 +1,8 @@
 import { useEffect } from 'react'
+import { t } from '../i18n/staffTexts.js'
 
 const PRODUCT_NAME = 'Zenvyro'
-export const HOME_DOCUMENT_TITLE = 'Zenvyro: AI support that follows your rules'
+export const readHomeDocumentTitle = () => t('Zenvyro: AI support that follows your rules')
 
 // "{Page} · Zenvyro" on every page (DESIGN_GUIDELINES.md §9). Pass isExact to use the text as is.
 export function useDocumentTitle(pageTitle, { isExact = false } = {}) {

@@ -20,7 +20,7 @@ async function loadPages({ filters, pageCount }) {
 }
 
 // Loads the inbox list, with cursor pagination. givenFilters: view (mine | unassigned | all) and, optionally, status,
-// search, labelId, assignedAgentId, activeFrom and activeTo (#223). The list is "loading" until a response for the current
+// search, labelId, assignedAgentId, teamId, activeFrom and activeTo (#223). The list is "loading" until a response for the current
 // filters arrives.
 // Live events keep it up to date (#193): the page passes them to storeConversation and dropConversation, and calls
 // refresh when the connection comes back. There is no polling.

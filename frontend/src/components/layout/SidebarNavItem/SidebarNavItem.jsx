@@ -3,6 +3,7 @@ import styles from './SidebarNavItem.module.css'
 
 // A sidebar link. isActive can be forced when the active state depends on the query string
 // (Inbox vs Assigned to me share /agent). badgeTone: urgent (red) | info. A disabled item shows a "Soon" tag and is not a link.
+/** @param {{ to: string, icon: import('react').ElementType, label: string, isActive?: boolean, isDisabled?: boolean, isCollapsed?: boolean, tag?: string, badgeCount?: number, badgeDescription?: string, badgeTone?: string }} props */
 export function SidebarNavItem({ to, icon: ItemIcon, label, isActive, isDisabled = false, isCollapsed = false, tag = '', badgeCount = 0, badgeDescription = '', badgeTone = 'urgent' }) {
   const content = (
     <>

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { AlertTriangle, PenLine, SendHorizontal, ShieldAlert, Sparkles, Trash2 } from 'lucide-react'
+import { t } from '../../../i18n/staffTexts.js'
 import { Button } from '../../ui/Button'
 import { SeverityPill } from '../../ui/SeverityPill'
 import { Skeleton } from '../../ui/Skeleton'
@@ -7,8 +8,8 @@ import { VerdictBadge } from '../VerdictBadge'
 import { WordDiff } from '../WordDiff'
 import styles from './SuggestedReplyReviewPanel.module.css'
 
-const NO_SUGGESTION_MESSAGE = 'There is no suggested text to send. Edit your reply and review it again.'
-const BLOCKING_MESSAGE = 'This reply breaks a business rule and cannot be sent. Edit it and submit it again.'
+const NO_SUGGESTION_MESSAGE = t('There is no suggested text to send. Edit your reply and review it again.')
+const BLOCKING_MESSAGE = t('This reply breaks a business rule and cannot be sent. Edit it and submit it again.')
 
 // The Human Copilot review above the composer. It has three looks, from the draft's current revision:
 //  - queued: a skeleton while the AI reviews;
@@ -32,13 +33,13 @@ export function SuggestedReplyReviewPanel({
 
   if (isReviewing) {
     return (
-      <section className={styles.panel} aria-label="AI review" aria-busy="true">
+      <section className={styles.panel} aria-label={t('AI review')} aria-busy="true">
         <p className={styles.title}>
           <Sparkles size={16} aria-hidden="true" />
-          Reviewing your reply…
+          {t('Reviewing your reply…')}
         </p>
         <div className={styles.skeletons} role="status">
-          <span className="visuallyHidden">Reviewing your reply</span>
+          <span className="visuallyHidden">{t('Reviewing your reply')}</span>
           <div className={styles.skeletonBadges}>
             <Skeleton width={120} height={28} shape="block" />
             <Skeleton width={150} height={28} shape="block" />
@@ -49,7 +50,7 @@ export function SuggestedReplyReviewPanel({
         </div>
         <div className={styles.actions}>
           <Button variant="ghost" size="small" leadingIcon={<Trash2 size={14} aria-hidden="true" />} onClick={onDiscard} disabled={isBusy}>
-            Discard
+            {t('Discard')}
           </Button>
         </div>
       </section>
@@ -58,27 +59,28 @@ export function SuggestedReplyReviewPanel({
 
   if (isFailed) {
     return (
-      <section className={styles.panel} aria-label="AI review">
+      <section className={styles.panel} aria-label={t('AI review')}>
         <p className={`${styles.title} ${styles.failedTitle}`} role="alert">
           <AlertTriangle size={16} aria-hidden="true" />
-          The AI review could not run.
+          {t('The AI review could not run.')}
         </p>
         <p className={styles.note}>
-          Your reply has not been sent. You can edit it and review it again
-          {canSendWithoutReview && draft.canSendUnreviewed ? ', or send it as it is.' : '.'}
+          {canSendWithoutReview && draft.canSendUnreviewed
+            ? t('Your reply has not been sent. You can edit it and review it again, or send it as it is.')
+            : t('Your reply has not been sent. You can edit it and review it again.')}
         </p>
         <blockquote className={styles.original}>{revision?.inputBody}</blockquote>
         <div className={styles.actions}>
           <Button variant="secondary" size="small" leadingIcon={<PenLine size={14} aria-hidden="true" />} onClick={onEdit} disabled={isBusy}>
-            Edit
+            {t('Edit')}
           </Button>
           {canSendWithoutReview && draft.canSendUnreviewed && (
             <Button variant="secondary" size="small" onClick={onSendUnreviewed} isLoading={isBusy}>
-              Send without review
+              {t('Send without review')}
             </Button>
           )}
           <Button variant="ghost" size="small" leadingIcon={<Trash2 size={14} aria-hidden="true" />} onClick={onDiscard} disabled={isBusy}>
-            Discard
+            {t('Discard')}
           </Button>
         </div>
       </section>
@@ -90,29 +92,29 @@ export function SuggestedReplyReviewPanel({
   const hasSuggestion = Boolean(revision?.suggestedBody)
   const cannotSendMessage = revision?.isBlocking ? BLOCKING_MESSAGE : hasSuggestion ? '' : NO_SUGGESTION_MESSAGE
   return (
-    <section className={styles.panel} aria-label="AI review">
+    <section className={styles.panel} aria-label={t('AI review')}>
       <p className={styles.title}>
         <Sparkles size={16} aria-hidden="true" />
-        Zenvyro review
+        {t('Zenvyro review')}
       </p>
       <div className={styles.verdicts}>
-        <VerdictBadge category="Grammar" verdict={revision?.verdicts?.grammar} />
-        <VerdictBadge category="Policy" verdict={revision?.verdicts?.policy} />
-        <VerdictBadge category="Tone" verdict={revision?.verdicts?.tone} />
+        <VerdictBadge category={t('Grammar')} verdict={revision?.verdicts?.grammar} />
+        <VerdictBadge category={t('Policy')} verdict={revision?.verdicts?.policy} />
+        <VerdictBadge category={t('Tone')} verdict={revision?.verdicts?.tone} />
       </div>
 
       {revision?.reviewCoverage === 'deterministic_only' && (
-        <p className={styles.note}>Only the automatic checks ran. The AI part of the review was not available.</p>
+        <p className={styles.note}>{t('Only the automatic checks ran. The AI part of the review was not available.')}</p>
       )}
       {draft.hasCustomerWrittenSinceReview && (
         <p className={styles.warning} role="status">
           <AlertTriangle size={14} aria-hidden="true" />
-          The customer wrote again after this review. Read their new message before you send.
+          {t('The customer wrote again after this review. Read their new message before you send.')}
         </p>
       )}
 
       {issues.length > 0 && (
-        <ul className={styles.issues} aria-label="Issues found">
+        <ul className={styles.issues} aria-label={t('Issues found')}>
           {issues.map((issue, issueIndex) => (
             <li key={`${issue.code}-${issueIndex}`} className={styles.issue}>
               <SeverityPill severity={issue.severity} />
@@ -129,7 +131,7 @@ export function SuggestedReplyReviewPanel({
           <div className={styles.columnHeader}>
             <p className={`${styles.columnLabel} ${styles.suggestionLabel}`}>
               <Sparkles size={12} aria-hidden="true" />
-              {isUnchanged ? 'Your reply, no changes needed' : 'Suggested reply'}
+              {isUnchanged ? t('Your reply, no changes needed') : t('Suggested reply')}
             </p>
             {!isUnchanged && (
               <button
@@ -138,7 +140,7 @@ export function SuggestedReplyReviewPanel({
                 aria-expanded={isDraftShown}
                 onClick={() => setIsDraftShown((isShown) => !isShown)}
               >
-                {isDraftShown ? 'Hide my draft' : 'Show my draft'}
+                {isDraftShown ? t('Hide my draft') : t('Show my draft')}
               </button>
             )}
           </div>
@@ -151,7 +153,7 @@ export function SuggestedReplyReviewPanel({
       )}
       {(isDraftShown || !hasSuggestion) && !isUnchanged && (
         <div className={styles.column}>
-          <p className={styles.columnLabel}>Your draft</p>
+          <p className={styles.columnLabel}>{t('Your draft')}</p>
           <p className={styles.originalText}>{revision?.inputBody}</p>
         </div>
       )}
@@ -170,13 +172,13 @@ export function SuggestedReplyReviewPanel({
           isLoading={isBusy}
           disabled={!draft.canApprove}
         >
-          Approve and send
+          {t('Approve and send')}
         </Button>
         <Button variant="secondary" size="small" leadingIcon={<PenLine size={14} aria-hidden="true" />} onClick={onEdit} disabled={isBusy}>
-          Edit
+          {t('Edit')}
         </Button>
         <Button variant="ghost" size="small" leadingIcon={<Trash2 size={14} aria-hidden="true" />} onClick={onDiscard} disabled={isBusy}>
-          Discard
+          {t('Discard')}
         </Button>
       </div>
     </section>

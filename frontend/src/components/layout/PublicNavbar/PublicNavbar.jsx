@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { LayoutGrid, Menu } from 'lucide-react'
+import { t } from '../../../i18n/staffTexts.js'
 import { useCurrentUser } from '../../../hooks/useCurrentUser.jsx'
 import { BrandLogo } from '../../ui/BrandLogo'
 import { ButtonLink } from '../../ui/Button'
@@ -28,15 +29,15 @@ export function PublicNavbar({ links }) {
   // While /me is loading, show nothing on the right rather than flashing the wrong buttons.
   const accountActions = isSessionLoading ? null : isSignedIn ? (
     <ButtonLink to="/dashboard" size="small" leadingIcon={<LayoutGrid size={16} aria-hidden="true" />}>
-      Open dashboard
+      {t('Open dashboard')}
     </ButtonLink>
   ) : (
     <>
       <ButtonLink to="/sign-in" variant="ghost" size="small" className={styles.signInLink}>
-        Sign in
+        {t('Sign in')}
       </ButtonLink>
       <ButtonLink to="/sign-up" size="small">
-        Start free
+        {t('Start free')}
       </ButtonLink>
     </>
   )
@@ -44,10 +45,10 @@ export function PublicNavbar({ links }) {
   return (
     <header className={`${styles.navbar} ${isScrolled ? styles.scrolled : ''}`}>
       <div className={styles.inner}>
-        <Link to="/" className={styles.brandLink} aria-label="Zenvyro home">
+        <Link to="/" className={styles.brandLink} aria-label={t('Zenvyro home')}>
           <BrandLogo />
         </Link>
-        <nav className={styles.links} aria-label="Website sections">
+        <nav className={styles.links} aria-label={t('Website sections')}>
           {links.map((link) => (
             <a key={link.href} href={link.href} className={styles.link}>
               {link.label}
@@ -58,10 +59,10 @@ export function PublicNavbar({ links }) {
         <div className={styles.mobileActions}>
           {!isSessionLoading && !isSignedIn && (
             <ButtonLink to="/sign-up" size="small">
-              Start free
+              {t('Start free')}
             </ButtonLink>
           )}
-          <IconButton label="Open menu" onClick={() => setIsMenuOpen(true)} aria-haspopup="dialog" aria-expanded={isMenuOpen}>
+          <IconButton label={t('Open menu')} onClick={() => setIsMenuOpen(true)} aria-haspopup="dialog" aria-expanded={isMenuOpen}>
             <Menu size={20} aria-hidden="true" />
           </IconButton>
         </div>
@@ -73,15 +74,15 @@ export function PublicNavbar({ links }) {
         footer={
           isSignedIn ? (
             <ButtonLink to="/dashboard" size="large" isFullWidth>
-              Open dashboard
+              {t('Open dashboard')}
             </ButtonLink>
           ) : (
             <>
               <ButtonLink to="/sign-up" size="large" isFullWidth>
-                Start free
+                {t('Start free')}
               </ButtonLink>
               <ButtonLink to="/sign-in" variant="secondary" size="large" isFullWidth>
-                Sign in
+                {t('Sign in')}
               </ButtonLink>
             </>
           )

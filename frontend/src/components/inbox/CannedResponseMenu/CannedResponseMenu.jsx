@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import styles from './CannedResponseMenu.module.css'
+import { t } from '../../../i18n/staffTexts.js'
 
 export function buildCannedResponseOptionId(menuId, cannedResponseId) {
   return `${menuId}-${cannedResponseId}`
@@ -15,8 +16,10 @@ export function CannedResponseMenu({ menuId, options, activeIndex, onSelect, onA
   }, [activeIndex])
 
   return (
-    <ul id={menuId} className={styles.menu} role="listbox" aria-label="Canned responses">
+    <ul id={menuId} className={styles.menu} role="listbox" aria-label={t('Canned responses')}>
       {options.map((option, index) => (
+        // The text box handles the keys.
+        // eslint-disable-next-line jsx-a11y/click-events-have-key-events
         <li
           key={option.id}
           id={buildCannedResponseOptionId(menuId, option.id)}

@@ -1,3 +1,5 @@
+import { t } from '../i18n/staffTexts.js'
+
 // The notifications of the computer itself (#224), for when Zenvyro is in the background. Permission belongs to the browser,
 // and a page cannot give it back, so switching them off is remembered here, for this browser only.
 const STORAGE_KEY = 'zenvyro.deviceNotifications'
@@ -30,12 +32,13 @@ export function readDeviceNotificationState() {
 }
 
 // Returns whether it was shown. Phones have Notification but refuse this way of using it.
+/** @param {{ title: string, tag: string, onClick?: () => void }} notice */
 export function showDeviceNotification({ title, tag, onClick }) {
   if (readDeviceNotificationState() !== 'on') {
     return false
   }
   try {
-    const notification = new Notification(title, { body: 'Open Zenvyro to answer.', tag })
+    const notification = new Notification(title, { body: t('Open Zenvyro to answer.'), tag })
     notification.onclick = () => {
       window.focus()
       notification.close()
@@ -56,7 +59,7 @@ export async function switchOnDeviceNotifications() {
     return readDeviceNotificationState()
   }
   saveIsSwitchedOn(true)
-  if (!showDeviceNotification({ title: 'Notifications are on.', tag: 'switched-on' })) {
+  if (!showDeviceNotification({ title: t('Notifications are on.'), tag: 'switched-on' })) {
     saveIsSwitchedOn(false)
     return 'unsupported'
   }

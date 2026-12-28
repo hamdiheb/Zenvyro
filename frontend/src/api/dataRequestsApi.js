@@ -13,6 +13,11 @@ export function deleteCustomer(customerId, customerName) {
   return requestJson(`/api/customers/${encodeURIComponent(customerId)}`, { method: 'DELETE', body: { customerName } })
 }
 
+// Closes the customer's chat until they are unblocked (#166). Returns { customer: { id, isBlocked } }.
+export function setCustomerBlocked(customerId, isBlocked) {
+  return requestJson(`/api/customers/${encodeURIComponent(customerId)}/block`, { method: isBlocked ? 'PUT' : 'DELETE' })
+}
+
 // { entries: [{ id, action, actorUserId, actorName, customerId, details, createdAt }] }, newest first (100 at most).
 export function listDataRequests() {
   return requestJson('/api/data-requests')

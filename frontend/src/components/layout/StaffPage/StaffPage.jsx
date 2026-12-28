@@ -1,5 +1,6 @@
 import { useContext } from 'react'
 import { Menu } from 'lucide-react'
+import { t } from '../../../i18n/staffTexts.js'
 import { useCurrentUser } from '../../../hooks/useCurrentUser.jsx'
 import { IconButton } from '../../ui/IconButton'
 import { StaffMenuContext } from '../AppShell/staffMenuContext.js'
@@ -21,7 +22,7 @@ export function StaffPage({ title, subtitle = '', navbarActions = null, isBodyFl
         subtitle={subtitle}
         leading={
           <IconButton
-            label="Open menu"
+            label={t('Open menu')}
             variant="outlined"
             className={styles.menuButton}
             onClick={openMenu}

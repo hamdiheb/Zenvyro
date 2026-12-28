@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
-import { AlertTriangle, ArrowLeft, CheckCircle2, ChevronDown, Clock, PanelRight, RotateCcw } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, BadgeCheck, Ban, CheckCircle2, CircleHelp, ChevronDown, Clock, PanelRight, RotateCcw } from 'lucide-react'
+import { t } from '../../../i18n/staffTexts.js'
+import { useMenu } from '../../../hooks/useMenu.js'
 import { Avatar } from '../../ui/Avatar'
 import { Button } from '../../ui/Button'
 import { CountryFlag } from '../../ui/CountryFlag'
@@ -17,18 +18,32 @@ const ALLOWED_STATUS_MOVES = {
 }
 
 const STATUS_ACTIONS = {
-  open: { label: 'Mark as open', icon: RotateCcw },
-  pending: { label: 'Mark as pending', icon: Clock },
-  escalated: { label: 'Escalate', icon: AlertTriangle },
-  resolved: { label: 'Resolve', icon: CheckCircle2 },
+  open: { label: t('Mark as open'), icon: RotateCcw },
+  pending: { label: t('Mark as pending'), icon: Clock },
+  escalated: { label: t('Escalate'), icon: AlertTriangle },
+  resolved: { label: t('Resolve'), icon: CheckCircle2 },
 }
 
 function buildStatusActions(currentStatus) {
   return (ALLOWED_STATUS_MOVES[currentStatus] || []).map((targetStatus) => ({
     status: targetStatus,
     ...STATUS_ACTIONS[targetStatus],
-    label: currentStatus === 'resolved' ? 'Reopen' : STATUS_ACTIONS[targetStatus].label,
+    label: currentStatus === 'resolved' ? t('Reopen') : STATUS_ACTIONS[targetStatus].label,
   }))
+}
+
+// A visitor can type any name and email (#164), so the thread always says whether the website vouched for them (#217).
+function IdentityMark({ isVerified }) {
+  const MarkIcon = isVerified ? BadgeCheck : CircleHelp
+  return (
+    <span
+      className={isVerified ? styles.verified : styles.unverified}
+      title={isVerified ? t("Signed in on the business's website") : t('The visitor typed this name and email. Nobody checked them.')}
+    >
+      <MarkIcon size={14} aria-hidden="true" />
+      {isVerified ? t('Verified') : t('Not verified')}
+    </span>
+  )
 }
 
 // modeControls is the Take over / Hand back to AI button (ModeControls), passed in by the page.
@@ -42,29 +57,15 @@ export function ThreadHeader({
   isDetailsOpen,
   modeControls = null,
 }) {
-  const [isMenuOpen, setIsMenuOpen] = useState(false)
-  const menuReference = useRef(null)
+  const { isOpen: isMenuOpen, close, containerReference, buttonProps, menuProps } = useMenu()
   const statusActions = buildStatusActions(conversation.status)
   const [primaryAction, ...otherActions] = statusActions
   const PrimaryIcon = primaryAction.icon
   const origin = conversation.origin || {}
 
-  useEffect(() => {
-    if (!isMenuOpen) {
-      return undefined
-    }
-    const closeOnOutsideClick = (event) => {
-      if (!menuReference.current?.contains(event.target)) {
-        setIsMenuOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', closeOnOutsideClick)
-    return () => document.removeEventListener('mousedown', closeOnOutsideClick)
-  }, [isMenuOpen])
-
   // Escalating asks for an optional reason first, so it opens a dialog instead of changing the status.
   const chooseStatus = (nextStatus) => {
-    setIsMenuOpen(false)
+    close()
     if (nextStatus === 'escalated') {
       onEscalate()
     } else {
@@ -74,23 +75,30 @@ export function ThreadHeader({
 
   return (
     <header className={styles.threadHeader}>
-      <IconButton label="Back to conversations" className={styles.backButton} onClick={onBack}>
+      <IconButton label={t('Back to conversations')} className={styles.backButton} onClick={onBack}>
         <ArrowLeft size={18} aria-hidden="true" />
       </IconButton>
       <Avatar name={conversation.customerName} size="large" />
       <div className={styles.identity}>
-        <h2 className={styles.customerName}>{conversation.customerName || 'Website visitor'}</h2>
+        <h2 className={styles.customerName}>{conversation.customerName || t('Website visitor')}</h2>
         <p className={styles.meta}>
           <CountryFlag flagImageUrl={origin.flagImageUrl} countryCode={origin.countryCode} countryName={origin.countryName} />
-          <span>{origin.status === 'detected' ? origin.countryName : 'Location unavailable'}</span>
+          <span>{origin.status === 'detected' ? origin.countryName : t('Location unavailable')}</span>
           <StatusPill status={conversation.status} />
           <ModeBadge mode={conversation.mode} />
+          <IdentityMark isVerified={Boolean(conversation.isCustomerVerified)} />
+          {conversation.isCustomerBlocked && (
+            <span className={styles.blocked} title={t('This customer cannot write or read the chat until they are unblocked.')}>
+              <Ban size={14} aria-hidden="true" />
+              {t('Blocked')}
+            </span>
+          )}
         </p>
       </div>
 
       <div className={styles.actions}>
         {modeControls}
-        <div className={styles.splitButton} ref={menuReference}>
+        <div className={styles.splitButton} ref={containerReference}>
           <Button
             variant={primaryAction.status === 'resolved' ? 'primary' : 'secondary'}
             size="small"
@@ -105,17 +113,15 @@ export function ThreadHeader({
             <button
               type="button"
               className={styles.splitToggle}
-              aria-label="More status actions"
-              aria-haspopup="menu"
-              aria-expanded={isMenuOpen}
-              onClick={() => setIsMenuOpen((isOpen) => !isOpen)}
+              aria-label={t('More status actions')}
+              {...buttonProps}
               disabled={isUpdatingStatus}
             >
               <ChevronDown size={16} aria-hidden="true" />
             </button>
           )}
           {isMenuOpen && (
-            <div className={styles.menu} role="menu">
+            <div className={styles.menu} aria-label={t('More status actions')} {...menuProps}>
               {otherActions.map((statusAction) => {
                 const ActionIcon = statusAction.icon
                 return (
@@ -123,6 +129,7 @@ export function ThreadHeader({
                     key={statusAction.status}
                     type="button"
                     role="menuitem"
+                    tabIndex={-1}
                     className={styles.menuItem}
                     onClick={() => chooseStatus(statusAction.status)}
                   >
@@ -136,7 +143,7 @@ export function ThreadHeader({
         </div>
         {onToggleDetails && (
           <IconButton
-            label={isDetailsOpen ? 'Hide details' : 'Show details'}
+            label={isDetailsOpen ? t('Hide details') : t('Show details')}
             variant={isDetailsOpen ? 'ghost' : 'outlined'}
             onClick={onToggleDetails}
           >

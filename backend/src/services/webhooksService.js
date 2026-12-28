@@ -3,7 +3,7 @@ import { environmentConfig } from '../config/environmentConfig.js'
 import { pool } from '../db/databasePool.js'
 import { runInTransaction } from '../db/runInTransaction.js'
 import { normalizeWebhookUrl } from '../integrations/webhooks/publicAddress.js'
-import { enqueueWebhookDelivery } from '../jobs/webhookDeliveryJob.js'
+import { enqueueWebhookDelivery } from '../jobs/jobRequests.js'
 import {
   deleteWebhookEndpoint,
   findWebhookDeliveries,

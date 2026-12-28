@@ -177,10 +177,7 @@ export async function findConversationsPageForBusiness(
           SELECT matching_customers.id FROM customers AS matching_customers
           WHERE matching_customers.business_id = $1
             AND (matching_customers.name ILIKE ${containsPlaceholder} OR matching_customers.email ILIKE ${containsPlaceholder}))
-        OR conversations.id IN (
-          SELECT messages.conversation_id FROM messages
-          WHERE messages.business_id = $1
-            AND to_tsvector('simple', messages.body) @@ to_tsquery('simple', ${wordsPlaceholder})))`,
+        OR conversations.id IN (SELECT search_message_conversation_ids($1, ${wordsPlaceholder})))`,
     )
   }
   if (cursor) {

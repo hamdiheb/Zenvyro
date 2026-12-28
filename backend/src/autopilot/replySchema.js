@@ -1,3 +1,5 @@
+import { z } from 'zod'
+
 // The JSON the autopilot model must answer with (#44): one generation call gives the reply and the signals the
 // escalation policy reads. No separate intent classifier call (C5).
 
@@ -19,38 +21,21 @@ export const REPLY_SENTIMENTS = ['neutral', 'positive', 'negative']
 export const REQUESTED_ACTIONS = ['none', 'refund', 'cancellation']
 export const REPLY_MAXIMUM_LENGTH = 1_500
 
-export const autopilotReplyJsonSchema = {
-  type: 'object',
-  properties: {
-    reply: { type: 'string', maxLength: REPLY_MAXIMUM_LENGTH },
-    intent: { type: 'string', enum: REPLY_INTENTS },
-    needsHuman: { type: 'boolean' },
-    needsHumanReason: { type: 'string', maxLength: 300 },
-    citedArticleIds: { type: 'array', items: { type: 'string' } },
-    // The business rules the reply follows. A rule is a source of facts, like an article.
-    citedRuleIds: { type: 'array', items: { type: 'string' } },
-    sentiment: { type: 'string', enum: REPLY_SENTIMENTS },
-    confidence: { type: 'number', minimum: 0, maximum: 1 },
-    requestedAction: { type: 'string', enum: REQUESTED_ACTIONS },
-    requestedActionOrder: { type: 'string', maxLength: 60 },
-    // The language of the customer's latest message, as a two-letter code (#219).
-    language: { type: 'string', maxLength: 5 },
-  },
-  required: [
-    'reply',
-    'intent',
-    'needsHuman',
-    'needsHumanReason',
-    'citedArticleIds',
-    'citedRuleIds',
-    'sentiment',
-    'confidence',
-    'requestedAction',
-    'requestedActionOrder',
-    'language',
-  ],
-  additionalProperties: false,
-}
+export const autopilotReplySchema = z.strictObject({
+  reply: z.string().max(REPLY_MAXIMUM_LENGTH),
+  intent: z.enum(REPLY_INTENTS),
+  needsHuman: z.boolean(),
+  needsHumanReason: z.string().max(300),
+  citedArticleIds: z.array(z.string()),
+  // The business rules the reply follows. A rule is a source of facts, like an article.
+  citedRuleIds: z.array(z.string()),
+  sentiment: z.enum(REPLY_SENTIMENTS),
+  confidence: z.number().min(0).max(1),
+  requestedAction: z.enum(REQUESTED_ACTIONS),
+  requestedActionOrder: z.string().max(60),
+  // The language of the customer's latest message, as a two-letter code (#219).
+  language: z.string().max(5),
+})
 
 const ORDER_NAME_PATTERN = /^#?[A-Za-z0-9][A-Za-z0-9-]{0,29}$/
 

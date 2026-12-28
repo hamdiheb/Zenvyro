@@ -2,7 +2,7 @@ import request from 'supertest'
 import { app } from './helpers/testApp.js'
 import { pool } from '../src/db/databasePool.js'
 import { createBusinessWithStaff } from './helpers/staffTestHelper.js'
-import { clearTestDatabase, closeTestDatabase, prepareTestDatabase } from './helpers/databaseTestHelper.js'
+import { clearTestDatabase, closeTestDatabase, prepareTestDatabase, ownerPool } from './helpers/databaseTestHelper.js'
 
 // Search and filters of the inbox, over every conversation of the business (#223).
 
@@ -83,8 +83,10 @@ describe('search', () => {
     expect(names).toEqual(['Customer 1', 'Customer 2', 'Customer 3', 'Customer 4', 'Customer 5'])
   })
 
+  // The app searches through search_message_conversation_ids, which runs as the database owner (migration 058), so
+  // this explains its query as the owner.
   it('uses the search index', async () => {
-    const client = await pool.connect()
+    const client = await ownerPool.connect()
     try {
       await client.query('BEGIN')
       await client.query('SET LOCAL enable_seqscan = off')

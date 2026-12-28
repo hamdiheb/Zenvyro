@@ -12,6 +12,7 @@ import { JOBS_QUEUED_CHANNEL, toJob } from './jobQueue.js'
 import { logger as applicationLogger } from '../observability/logger.js'
 import { recordJobAttempt } from '../observability/metrics.js'
 import { ConflictError, NotFoundError, PermanentJobError } from '../shared/errors.js'
+import { runForBusiness } from '../db/tenantContext.js'
 
 // Runs jobs from the jobs table. One worker can serve several queues; each queue has its own handler and
 // its own limits, so a slow queue cannot take the slots of another (bulkhead).
@@ -178,7 +179,11 @@ export function createJobWorker({
 
     try {
       const handled = await Promise.race([
-        completeOnConflict(queue, jobRow, queue.handle(toJob(jobRow), { signal: abortController.signal })),
+        completeOnConflict(
+          queue,
+          jobRow,
+          runForBusiness(jobRow.business_id, () => queue.handle(toJob(jobRow), { signal: abortController.signal })),
+        ),
         timeoutPromise,
       ])
       const isRecorded = await completeJob(pool, { jobId: jobRow.id, leaseToken })
@@ -246,7 +251,7 @@ export function createJobWorker({
       return
     }
     try {
-      await queue.onPermanentFailure(job)
+      await runForBusiness(job.businessId, () => queue.onPermanentFailure(job))
     } catch (error) {
       logger.error(`The permanent-failure hook of job ${job.id} (${job.queueName}) failed:`, error)
     }

@@ -2,7 +2,12 @@ import { createHmac } from 'node:crypto'
 import request from 'supertest'
 import { pool } from '../src/db/databasePool.js'
 import { toJob } from '../src/jobs/jobQueue.js'
-import { createWebhookDeliveryQueue, WEBHOOK_DELIVERY_QUEUE_NAME, WEBHOOK_MAXIMUM_ATTEMPTS, WEBHOOK_MAXIMUM_FAILURES } from '../src/jobs/webhookDeliveryJob.js'
+import {
+  createWebhookDeliveryQueue,
+  WEBHOOK_MAXIMUM_ATTEMPTS,
+  WEBHOOK_MAXIMUM_FAILURES,
+} from '../src/jobs/webhookDeliveryJob.js'
+import { WEBHOOK_DELIVERY_QUEUE_NAME } from '../src/jobs/queueNames.js'
 import { clearTestDatabase, closeTestDatabase, prepareTestDatabase } from './helpers/databaseTestHelper.js'
 import { createBusinessWithStaff } from './helpers/staffTestHelper.js'
 import { app } from './helpers/testApp.js'

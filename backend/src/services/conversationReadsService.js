@@ -1,8 +1,7 @@
 import { pool } from '../db/databasePool.js'
 import { NotFoundError } from '../shared/errors.js'
 import { countUnreadMessages, saveConversationRead } from '../repositories/conversationReadsRepository.js'
-
-const CONVERSATION_NOT_FOUND_MESSAGE = 'Conversation not found.'
+import { CONVERSATION_NOT_FOUND_MESSAGE } from '../shared/messages.js'
 
 // Unread customer messages for one staff member (#224): { [conversationId]: count }.
 export async function getUnreadCounts({ businessId, userId }) {

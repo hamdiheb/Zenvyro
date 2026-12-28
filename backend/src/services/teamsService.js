@@ -12,13 +12,13 @@ import {
   updateTeamName,
 } from '../repositories/teamsRepository.js'
 import { recordAuditEvent } from './auditLogService.js'
+import { UNIQUE_VIOLATION_CODE } from '../db/databaseErrors.js'
 
 // Teams of staff members and the automatic assignment settings (#230).
 const TEAM_NOT_FOUND_MESSAGE = 'Team not found.'
 const TEAM_NAME_TAKEN_MESSAGE = 'A team with this name already exists.'
 const UNKNOWN_MEMBER_MESSAGE = 'Every member must be a staff member of this business.'
 const UNKNOWN_TEAM_MESSAGE = 'defaultTeamId must be a team of this business.'
-const UNIQUE_VIOLATION_CODE = '23505'
 const TEAM_NAME_CONSTRAINT_NAME = 'teams_business_id_name_key'
 
 const toPublicTeam = (row) => ({ id: row.id, name: row.name, memberIds: row.member_ids })

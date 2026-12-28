@@ -1,7 +1,7 @@
 import { runInTransaction } from '../db/runInTransaction.js'
 import { NotFoundError } from '../shared/errors.js'
 import { cancelQueuedJobs } from '../jobs/jobQueue.js'
-import { AUTOPILOT_REPLY_QUEUE_NAME } from './conversationStateMachine.js'
+import { AUTOPILOT_REPLY_QUEUE_NAME } from '../jobs/queueNames.js'
 import { setCustomerBlocked } from '../repositories/customersRepository.js'
 import { findConversationForBusiness } from '../repositories/conversationsRepository.js'
 import { findConversationIdsForCustomer } from '../repositories/dataRequestsRepository.js'

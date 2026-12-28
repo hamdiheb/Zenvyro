@@ -1,4 +1,4 @@
-import { HUMAN_MODE } from './conversationStateMachine.js'
+import { HUMAN_MODE } from '../utils/conversationValues.js'
 
 // The live notices for staff (#224), as events for the realtime publisher. Every notice goes to staff rooms only, and never
 // to the person who caused it. What a person wants to see is their own setting, applied by their browser.

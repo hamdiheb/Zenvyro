@@ -4,15 +4,15 @@ Express 5 API for the support platform. Raw SQL on PostgreSQL through `pg`, no O
 
 ## Setup
 
-1. Copy `../.env.example` to `../.env` (the `saas/` folder) and fill in real values. Never commit `.env`.
-2. Start Postgres from `saas/`: `docker compose up -d postgres`. Wait until `docker compose ps` shows the container as `healthy`.
-   - The compose file publishes Postgres on host port 3333 (container port 5432) and the test database on 3332. Make sure nothing else uses them.
-   - The `saad_test` database is created only when the data volume is first created. If it is missing, run `docker compose down -v` and then `docker compose up -d postgres` again. That deletes the volume's data.
+1. Copy `../.env.example` to `../.env` (the repository root); the example values work locally. Never commit `.env`.
+2. Start both databases from the repository root: `docker compose up -d db db_test`. Wait until `docker compose ps` shows them as `healthy`.
+   - `db` is the development database on host port 3333. `db_test` (`saad_test`) is on 3332 and lives in memory, so it is empty after a restart. Make sure nothing else uses these ports.
+   - Create the tables with `docker compose run --rm migrate`.
 3. Run tests from `backend/`: `npm test`. `npm run test:unit` runs only `tests/unit/`, in seconds and without Postgres; put a test there when the code it tests needs no database. `npm run test:coverage` also checks the coverage threshold in `jest.config.js`, as CI does. Tests run against `TEST_DATABASE_URL` (the `saad_test` database). That URL is the database owner; the app under test runs with the rights of `zenvyro_app`, as in production (#168). Use `ownerPool` from `tests/helpers/databaseTestHelper.js` for the rare step that needs the owner. The test setup brings that database up to date with the same migration runner as a deploy (`src/db/migrationRunner.js`, see [docs/migrations.md](../docs/migrations.md)).
 
-`src/config/loadProjectEnvironmentFile.js` loads `saas/.env` whatever folder the command runs from. Values already set in the environment (for example by docker compose) take priority over the file.
+`src/config/loadProjectEnvironmentFile.js` loads `.env` from the repository root whatever folder the command runs from. Values already set in the environment (for example by docker compose) take priority over the file.
 
-`docker compose up` from `saas/` starts Postgres, applies the migrations and then starts the API.
+`docker compose up` starts Postgres, applies the migrations and then starts the API.
 
 ## Authentication
 
@@ -49,7 +49,12 @@ Every response has an `X-Request-Id` header (a safe incoming value is kept, othe
 
 ### Layout
 
-- `middleware/validateSignUpMiddleware.js`, `validateSignInMiddleware.js`: plain checks on the request body (no validation library), using helpers in `utils/inputValidation.js`. Each check returns a 400 with a readable message.
+Routes call controllers, controllers call services, services call repositories. Which folder may import which is a list in `eslint.config.js`, checked by `npm run lint` and in CI ([decision 0008](../docs/adr/0008-module-boundaries.md)).
+
+- `modules/<name>/`: everything of one topic together. Other code imports only its `index.js`, and `app.js` its `routes.js`. `businessConfig` is the first one.
+- `authorization/policies.js`: who may do what, when it depends on more than the role.
+- `utils/*Values.js`, `jobs/queueNames.js`, `shared/messages.js`: each fixed value once. A test finds copies.
+- `validation/`: zod schemas for request bodies and query strings, used in the routes as `validate({ query, body })` (#183). New routes go here. A bad value answers 400 with a readable message. The older `middleware/validate*Middleware.js` files do the same by hand, until they are moved.
 - `middleware/errorHandlerMiddleware.js`: turns expected errors into JSON. Unexpected errors become a generic 500, so SQL and stack details are never sent to the client.
 - `middleware/requireSessionMiddleware.js`: session check for protected routes. Sets `request.authenticatedUser`.
 - `controllers/authenticationController.js`: HTTP handling and cookie setting.
@@ -59,13 +64,13 @@ Every response has an `X-Request-Id` header (a safe incoming value is kept, othe
 
 ## AI provider port
 
-Business code calls one function: `completeJson` from `src/ai/aiClient.js`. It never imports an adapter (`tests/unit/aiBoundary.test.js` checks this).
+The API and the worker are put together in one place, `src/bootstrap/createContainer.js` ([decision 0007](../docs/adr/0007-composition-root.md)). It builds one AI client per process and passes its `completeJson` to the jobs and the rule enforcement. Business code never imports an adapter (`tests/unit/aiBoundary.test.js` checks this).
 
 ```js
 const { parsedOutput, usage, modelName, latency } = await completeJson({
   purpose: 'draft_review',           // an ai_runs purpose
   messages,                          // [{ role, content }]
-  jsonSchema,                        // strict JSON schema; the output is validated in code
+  outputSchema,                      // zod: becomes the provider's JSON schema, and checks the answer
   task: 'review',                    // review | reply | summary
   modelTier: settings.modelTier,     // the business's setting: economy | standard | premium
   timeoutInMilliseconds,             // optional; default 12 s review, 15 s reply and summary
@@ -84,7 +89,7 @@ const { parsedOutput, usage, modelName, latency } = await completeJson({
 One module, `src/enforcement`, checks any text against a business's rules before it reaches a customer. Agent drafts and AI replies use the same function, so the two can never drift. It knows nothing about drafts or autopilot (a test checks its imports); the caller decides what to do with the verdict.
 
 ```js
-import { reviewText } from '../enforcement/index.js'
+const { reviewText } = createContainer().ruleEnforcement   // jobs get reviewText as an argument
 
 const verdict = await reviewText({
   businessId,
@@ -113,7 +118,7 @@ How the verdict is built:
 - A suggestion is only offered if it passes the deterministic checks itself; otherwise `suggestion` is `null`.
 - When the AI provider fails, `review_coverage` is `deterministic_only` and the statuses the AI would set are `null`. Callers must not treat that as compliant.
 
-**Prompts** are versioned files in `src/enforcement/prompts` (`ruleReview.v1.txt`). The version is stored on every `ai_runs` row. A prompt change is a new file and a new version.
+**Prompts** are versioned files in `src/ai/prompts` (`ruleReview.v1.txt`), loaded through `src/ai/promptRegistry.js`. The version is stored on every `ai_runs` row. A prompt change is a new file and a new version.
 
 **Golden set** (`tests/golden/ruleEnforcementGoldenCases.json`), starting with the refund and delivery example from `Plan.md`: `npm test` runs it on the mock adapter. Before shipping any prompt or model change, run it against the real models with `npm run test:ai-live` (needs `OPENROUTER_API_KEY` and `AI_MODELS_REVIEW` or `OPENROUTER_MODEL`; costs tokens, writes no `ai_runs` rows, never runs in CI).
 
@@ -160,7 +165,7 @@ In a conversation whose `mode` is `ai`, the AI answers the customer on its own a
 1. Still to answer? Mode `ai`, not resolved, and the job's message is still the newest message. Otherwise stop.
 2. `conversation:ai_typing { isTyping: true }` to the staff and visitor rooms (`false` when done).
 3. Business keyword escalation rules and repetition checks, before any AI call.
-4. Knowledge retrieval for this business only (`src/autopilot/knowledgeRetrieval.js`: full-text search over the customer's words, best 4 articles), then **one** generation call (`completeJson`, tier `reply`, prompt `src/autopilot/prompts/autopilotReply.v1.txt`) returning `reply`, `intent`, `needsHuman`, `citedArticleIds`, `sentiment`, `confidence`.
+4. Knowledge retrieval for this business only (`src/autopilot/knowledgeRetrieval.js`: full-text search over the customer's words, best 4 articles), then **one** generation call (`completeJson`, tier `reply`, prompt: the newest `src/ai/prompts/autopilotReply.v*.txt`) returning `reply`, `intent`, `needsHuman`, `citedArticleIds`, `sentiment`, `confidence`.
 5. Escalation policy (`src/autopilot/escalationPolicy.js`), then `reviewText({ purpose: 'ai_reply' })`. Compliant: send the reply. Needs improvement with a suggestion that keeps the meaning: send the suggestion. Anything else: escalate.
 6. Under the conversation's row lock, re-check step 1 (**I-A2**) and insert the `ai` message with its `ai_run_id` (unique, **I-A3**). Or escalate.
 
@@ -170,8 +175,8 @@ In a conversation whose `mode` is `ai`, the AI answers the customer on its own a
 
 | Signal | Code |
 |---|---|
-| Account or order question (Q4: the AI uses no customer data) | `account_or_order` |
-| Refund, cancellation or exception (Q9) | `refund_or_cancellation` |
+| Account or order question the AI has no data for (it reads orders only of a verified customer, #218) | `account_or_order` |
+| Refund, cancellation or exception (Q9). It can also open a request for the team, #236 | `refund_or_cancellation` |
 | Complaint, or the customer asks for a person | `complaint`, `human_request` |
 | The model sets `needsHuman` (staff see a fixed sentence, never the model's words) | `needs_human` |
 | A factual question with no citation of a retrieved article | `no_grounding` |
@@ -187,8 +192,6 @@ In a conversation whose `mode` is `ai`, the AI answers the customer on its own a
 
 **Running it.** The worker must run: `JOB_WORKER_IN_PROCESS=true` (the default) or `npm run worker`. A separate worker's replies reach open widgets live through Postgres (#179). Set `AI_PROVIDER=openrouter` with a chat model in `OPENROUTER_MODEL` or `AI_MODELS_REPLY` / `AI_MODELS_REVIEW` for real answers. With `AI_PROVIDER=mock` every reply is the text `mock`.
 
-Not yet: the `handoff_summary` job (an internal note for the agent who takes over) and per-tenant AI quotas (#48).
-
 **Signals (#212).** The generation call also says what the customer wants and in what mood. They are stored on the conversation as `category` and `sentiment`, together with the reply or the hand-over. A greeting or "other" never replaces a category that is already there.
 
 **Hand-over summary (#213).** The hand-over queues a `handoff_summary` job. It writes at most 3 sentences for the agent (`handoffSummary` on the conversation) and publishes `conversation:updated`. No note when the conversation is short, the AI budget is used up, or the AI stays down for 4 attempts. The hand-over itself never waits.
@@ -201,7 +204,7 @@ Each business configures how its AI behaves. Everything an AI call reads is comp
 
 - **Settings** (`business_ai_settings`, one row per business): `brandVoiceGuidelines`, `aiInstructions`, `escalationRules`, `defaultMode` (`ai` | `human`), `copilotBypassPolicy` (`not_allowed` | `managers_only` | `all_staff`), `modelTier` (`economy` | `standard` | `premium`), `handBackPolicy` (`all_staff` | `managers_only`, optional on save: left out keeps the stored value; see #43). An escalation rule is `{ condition: 'keyword' | 'sentiment', value, action: 'switch_to_human' | 'escalate_conversation' }`, at most 20, validated on save. `businesses.brand_tone` and `businesses.settings` were removed.
 - **Versions** (`business_config_versions`): every save of the settings or of a rule (create, update, delete) runs in one transaction that locks the business row, applies the change, writes a new version (`versionNumber` 1, 2, 3, ...) with a snapshot of the settings and all rules, and moves `businesses.active_config_version_id`. A database trigger refuses any update of a saved version. Sign-up writes version 1. `ai_runs.config_version_id` is a composite foreign key to this table. Knowledge articles are not snapshotted: `ai_runs.retrieved_article_ids` records what a run used.
-- **Cache** (`services/configSnapshotCache.js`): an in-process LRU (500 entries) keyed by `config_version_id`. A version never changes, so there is nothing to invalidate across instances: a new save is a new id. Use `getActiveConfigForBusiness({ businessId })` or `getConfigVersionForBusiness({ businessId, configVersionId })`.
+- **Cache** (`modules/businessConfig/configSnapshotCache.js`): an in-process LRU (500 entries) keyed by `config_version_id`. A version never changes, so there is nothing to invalidate across instances: a new save is a new id. Use `getActiveConfigForBusiness({ businessId })` or `getConfigVersionForBusiness({ businessId, configVersionId })`.
 - **Default mode:** a new conversation (staff or widget) starts in `defaultMode`, and a resolved conversation that is reopened (by staff or by a customer message) goes back to it. A business with no settings row uses `human`.
 
 | Method and path | Who | What |
@@ -437,7 +440,7 @@ Every conversation object also includes `lastMessage: { preview, senderType, cre
 ### Layout
 
 - `routes/labelsRoutes.js`, `controllers/labelsController.js`, `services/labelsService.js`, `repositories/labelsRepository.js`
-- `middleware/validateCreateLabelMiddleware.js`, `validateSetConversationLabelsMiddleware.js`
+- `validation/inboxSchemas.js`
 - `utils/labelValues.js`
 
 ## Customers (#231)
@@ -490,9 +493,9 @@ Live Socket.IO connections of a removed or re-roled user are not cut yet (#50). 
 ### Layout
 
 - `middleware/requireRoleMiddleware.js`: `requireRoleMiddleware(allowedRoles)`, placed after `requireSessionMiddleware`. Use it with `STAFF_MANAGER_ROLES` from `utils/userRoles.js` on every new configuration, rules, knowledge or widget-settings write route.
-- `middleware/requireRoleToHandBackToAiMiddleware.js`, `validateCreateInvitationMiddleware.js`, `validateAcceptInvitationMiddleware.js`, `validateUserIdMiddleware.js`, `validateUpdateUserRoleMiddleware.js`
+- `middleware/requireRoleToHandBackToAiMiddleware.js`, `validateAcceptInvitationMiddleware.js`
 - `services/usersService.js`, `services/ownershipTransferService.js`, `repositories/userInvitationsRepository.js`
-- `middleware/validateInvitationIdMiddleware.js`, `validateTransferOwnershipMiddleware.js`
+- `validation/workspaceSchemas.js`
 - `db/migrations/021_single_owner.sql`: one owner per business
 - `db/migrations/002_user_invitations.sql`
 
@@ -546,7 +549,7 @@ The job commits or rolls back with the message. `NOTIFY` wakes the workers, and 
 
 Handlers may run a job more than once (a worker can die after the work but before recording it). Make each one idempotent, for example with a unique key on what it writes (`messages.ai_run_id`).
 
-**Running the worker:** `JOB_WORKER_IN_PROCESS=true` runs it inside the API process (Phase 1, one instance; the default when the variable is unset), or `npm run worker` (`src/worker.js`, the worker role) with `JOB_WORKER_IN_PROCESS=false` in the API. Live events then travel through Postgres `LISTEN/NOTIFY` (`realtime/realtimeCluster.js`, `@socket.io/postgres-adapter`); each process uses two extra database connections for it. Several API instances need `REALTIME_SHARED=true`, and sticky sessions if clients use long-polling. Without a worker no Copilot review finishes and the AI never replies. Queues are registered in `src/jobs/jobHandlers.js`: `draft_review` (#42) and `autopilot_reply` (#44).
+**Running the worker:** `JOB_WORKER_IN_PROCESS=true` runs it inside the API process (Phase 1, one instance; the default when the variable is unset), or `npm run worker` (`src/worker.js`, the worker role) with `JOB_WORKER_IN_PROCESS=false` in the API. Live events then travel through Postgres `LISTEN/NOTIFY` (`realtime/realtimeCluster.js`, `@socket.io/postgres-adapter`); each process uses two extra database connections for it. Several API instances need `REALTIME_SHARED=true`, and sticky sessions if clients use long-polling. Without a worker no Copilot review finishes and the AI never replies. Both start from the same container. Services ask for work through `src/jobs/jobRequests.js` or `jobQueue.js`. Queues are registered in `src/jobs/jobHandlers.js`: `draft_review` (#42) and `autopilot_reply` (#44).
 
 **Why not a library:** graphile-worker and pg-boss both enqueue inside a transaction, but neither has a per-tenant in-flight cap. Neither can cancel or supersede by business or conversation without querying its own internal tables. Both also manage their own schema outside `db/migrations`. One table fits the raw-SQL style and the tenant rules. Switching later stays possible: callers only use `enqueueJob`, `cancelQueuedJobs` and `supersedeQueuedJobs`.
 

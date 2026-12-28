@@ -1,6 +1,6 @@
 import { runInTransaction } from '../db/runInTransaction.js'
 import { ConflictError, DomainError, NotFoundError, OperationFailedError } from '../shared/errors.js'
-import { RESOLVED_CONVERSATION_STATUS } from '../utils/conversationValues.js'
+import { RESOLVED_STATUS, AI_MODE } from '../utils/conversationValues.js'
 import {
   findConversationForBusiness,
   lockConversationForBusiness,
@@ -8,10 +8,12 @@ import {
 } from '../repositories/conversationsRepository.js'
 import { findMessageByClientMessageId, insertMessage } from '../repositories/messagesRepository.js'
 import { toPublicConversation } from './conversationViews.js'
-import { writeConversationTransition, readConversationPolicies } from './conversationStateService.js'
-import { AI_MODE, statusAfterMessage } from './conversationStateMachine.js'
+import { writeConversationTransition } from './conversationStateService.js'
+import { statusAfterMessage } from './conversationStateMachine.js'
 import { enqueueAutopilotReply } from './autopilotTrigger.js'
-import { enqueueReplyEmail } from '../jobs/replyEmailJob.js'
+import { enqueueReplyEmail } from '../jobs/jobRequests.js'
+import { CONVERSATION_NOT_FOUND_MESSAGE } from '../shared/messages.js'
+import { readAiPolicies } from '../modules/businessConfig/index.js'
 
 // The one place where a message is written. Every sender (staff, website visitor, the autopilot worker and
 // draft approval) goes through appendMessageInTransaction, so the rules below apply everywhere.
@@ -28,7 +30,6 @@ const SENDER_POLICIES = {
   'ai': { whenResolved: 'reject', isDraftRequired: false, isAiModeRequired: true },
 }
 
-const CONVERSATION_NOT_FOUND_MESSAGE = 'Conversation not found.'
 const CONVERSATION_RESOLVED_MESSAGE = 'This conversation is resolved. Reopen it before sending a message.'
 // One answer for every reuse of a clientMessageId that is not a true retry, so it reveals nothing
 // about the stored message (who sent it or what it says).
@@ -113,7 +114,7 @@ export async function appendMessageInTransaction(
     throw new ConflictError(AI_MODE_REQUIRED_MESSAGE)
   }
 
-  if (lockedConversationRow.status === RESOLVED_CONVERSATION_STATUS && senderPolicy.whenResolved === 'reject') {
+  if (lockedConversationRow.status === RESOLVED_STATUS && senderPolicy.whenResolved === 'reject') {
     throw new ConflictError(CONVERSATION_RESOLVED_MESSAGE)
   }
 
@@ -123,8 +124,8 @@ export async function appendMessageInTransaction(
   const nextStatus = statusAfterMessage({ senderType, status: lockedConversationRow.status })
   if (nextStatus) {
     const target = { status: nextStatus }
-    if (lockedConversationRow.status === RESOLVED_CONVERSATION_STATUS) {
-      target.mode = (await readConversationPolicies(transactionClient, { businessId })).defaultMode
+    if (lockedConversationRow.status === RESOLVED_STATUS) {
+      target.mode = (await readAiPolicies(transactionClient, { businessId })).defaultMode
     }
     const transition = await writeConversationTransition(transactionClient, {
       businessId,
@@ -155,7 +156,7 @@ export async function appendMessageInTransaction(
 
   // AI Mode: the customer's message asks for an AI reply, queued with this commit (#44). Read after the
   // transition, so a resolved conversation that reopened in AI Mode is answered too.
-  if (senderType === 'customer' && conversationRow.mode === AI_MODE && conversationRow.status !== RESOLVED_CONVERSATION_STATUS) {
+  if (senderType === 'customer' && conversationRow.mode === AI_MODE && conversationRow.status !== RESOLVED_STATUS) {
     await enqueueAutopilotReply(transactionClient, { businessId, conversationId, customerMessageId: messageRow.id })
   }
   // The visitor may have left: the reply is emailed when they are not back in two minutes (#228).

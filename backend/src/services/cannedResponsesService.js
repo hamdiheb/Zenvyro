@@ -6,10 +6,10 @@ import {
   insertCannedResponse,
   updateCannedResponse,
 } from '../repositories/cannedResponsesRepository.js'
+import { UNIQUE_VIOLATION_CODE } from '../db/databaseErrors.js'
 
 const NOT_FOUND_MESSAGE = 'Canned response not found.'
 const SHORTCUT_TAKEN_MESSAGE = 'A canned response with this shortcut already exists.'
-const UNIQUE_VIOLATION_CODE = '23505'
 const SHORTCUT_CONSTRAINT_NAME = 'canned_responses_business_id_shortcut_text_key'
 
 function toPublicCannedResponse(row) {

@@ -3,6 +3,7 @@ import { pool } from '../db/databasePool.js'
 import { UnauthenticatedError } from '../shared/errors.js'
 import { findLiveSessionByTokenHash, touchSessionLastSeen } from '../repositories/sessionsRepository.js'
 import { hashSessionToken } from '../services/sessionTokenService.js'
+import { runForBusiness } from '../db/tenantContext.js'
 
 // "Last active" on the sessions list (#206) is refreshed at most this often, so most requests write nothing.
 const LAST_SEEN_REFRESH_SECONDS = 5 * 60
@@ -51,5 +52,6 @@ export async function requireSessionMiddleware(request, response, nextFunction) 
   }
   request.sessionTokenHash = sessionTokenHash
   request.sessionId = sessionRow.session_id
-  return nextFunction()
+  // The rest of the request sees this business's rows only (#243).
+  return runForBusiness(sessionRow.business_id, () => nextFunction())
 }

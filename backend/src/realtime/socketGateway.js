@@ -26,12 +26,13 @@ import { registerAgentTyping } from './agentTyping.js'
 import { createStaffPresence } from './staffPresence.js'
 import { logger } from '../observability/logger.js'
 import { recordSocketConnected, recordSocketDisconnected } from '../observability/metrics.js'
+import { CONVERSATION_NOT_FOUND_MESSAGE } from '../shared/messages.js'
+import { runForBusiness } from '../db/tenantContext.js'
 
 const NOT_SIGNED_IN_MESSAGE = 'You must be signed in.'
 const SESSION_ENDED_MESSAGE = 'Your session has ended. Please sign in again.'
 const SESSION_CHECK_FAILED_MESSAGE = 'Could not verify your session.'
 const WIDGET_SESSION_ENDED_MESSAGE = 'Your chat session has ended. Start a new chat.'
-const CONVERSATION_NOT_FOUND_MESSAGE = 'Conversation not found.'
 const JOIN_FAILED_MESSAGE = 'Could not join the conversation.'
 const TOO_MANY_JOINS_MESSAGE = 'Too many requests. Please wait a moment.'
 const ORIGIN_NOT_ALLOWED_MESSAGE = 'Origin not allowed.'
@@ -68,10 +69,8 @@ async function joinConversationRoom(socket, joinRequest, acknowledgeCallback) {
       return undefined
     }
 
-    const conversationRow = await findConversationForBusiness(pool, {
-      businessId: socket.data.authenticatedUser.businessId,
-      conversationId,
-    })
+    const { businessId } = socket.data.authenticatedUser
+    const conversationRow = await runForBusiness(businessId, () => findConversationForBusiness(pool, { businessId, conversationId }))
     if (!conversationRow) {
       return acknowledgeRequest(acknowledgeCallback, { isSuccessful: false, error: CONVERSATION_NOT_FOUND_MESSAGE })
     }
@@ -234,7 +233,7 @@ export function createSocketGateway(
     },
     // `cors` only covers long-polling: browsers do not apply CORS to WebSocket upgrades, so the origin is checked here (#169).
     allowRequest: (request, callback) => {
-      const isAllowed = isTrustedOrigin(request.headers.origin)
+      const isAllowed = isTrustedOrigin(request.headers.origin, environmentConfig.corsAllowedOrigins)
       callback(isAllowed ? null : ORIGIN_NOT_ALLOWED_MESSAGE, isAllowed)
     },
   })

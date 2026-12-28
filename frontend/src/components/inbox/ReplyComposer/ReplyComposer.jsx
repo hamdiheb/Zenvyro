@@ -76,7 +76,7 @@ function ComposerEditor({
 
   const handleChange = (event) => {
     onTextChange(event.target.value)
-    setCaretPosition(event.target.selectionStart)
+    setCaretPosition(event.currentTarget.selectionStart)
     setActiveOptionIndex(0)
     setIsMenuDismissed(false)
   }
@@ -137,7 +137,7 @@ function ComposerEditor({
         value={text}
         maxLength={BODY_MAXIMUM_LENGTH}
         onChange={handleChange}
-        onSelect={(event) => setCaretPosition(event.target.selectionStart)}
+        onSelect={(event) => setCaretPosition(event.currentTarget.selectionStart)}
         onBlur={() => setIsMenuDismissed(true)}
         onKeyDown={handleKeyDown}
         aria-label={label}

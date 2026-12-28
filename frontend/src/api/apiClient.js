@@ -31,6 +31,11 @@ async function readResponseJson(response) {
 
 // signal: an optional AbortSignal. An aborted request rejects with the browser's AbortError (not an
 // ApiRequestError), so callers can tell "cancelled on purpose" from a failure; see isAbortError.
+/**
+ * @param {string} path
+ * @param {{ method?: string, body?: unknown, headers?: Record<string, string>, credentials?: RequestCredentials, signal?: AbortSignal }} [options]
+ * @returns {Promise<any>}
+ */
 export async function requestJson(path, { method = 'GET', body, headers = {}, credentials = 'include', signal } = {}) {
   const requestHeaders = { Accept: 'application/json', ...headers }
   if (body !== undefined) {

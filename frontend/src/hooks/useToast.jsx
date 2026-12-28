@@ -5,6 +5,7 @@ const TOAST_DURATION_MILLISECONDS = 4500
 const ToastContext = createContext(null)
 
 // At the top: at the bottom they would cover the reply button of the inbox.
+/** @type {import('react').CSSProperties} */
 const toastStackStyle = {
   position: 'fixed',
   right: 16,

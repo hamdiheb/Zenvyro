@@ -9,5 +9,5 @@ export function buildThreadTimeline(messages, notes, { hasOlderMessages }) {
   return [
     ...messages.map((message) => ({ ...message, kind: 'message' })),
     ...visibleNotes.map((note) => ({ ...note, kind: 'note' })),
-  ].sort((firstEntry, secondEntry) => new Date(firstEntry.createdAt) - new Date(secondEntry.createdAt))
+  ].sort((firstEntry, secondEntry) => new Date(firstEntry.createdAt).getTime() - new Date(secondEntry.createdAt).getTime())
 }

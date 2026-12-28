@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ChevronUp, LogOut, UserCog } from 'lucide-react'
+import { useMenu } from '../../../hooks/useMenu.js'
 import { Avatar } from '../../ui/Avatar'
 import styles from './UserMenu.module.css'
 
@@ -8,40 +8,15 @@ const ROLE_LABELS = { owner: 'Owner', admin: 'Admin', agent: 'Agent' }
 
 // The user card at the bottom of the sidebar. Clicking it opens a small menu: account settings (#206) and sign out.
 export function UserMenu({ userName, userRole, onSignOut, isCollapsed = false }) {
-  const [isMenuOpen, setIsMenuOpen] = useState(false)
-  const menuReference = useRef(null)
+  const { isOpen: isMenuOpen, close, containerReference, buttonProps, menuProps } = useMenu()
   const navigate = useNavigate()
 
-  useEffect(() => {
-    if (!isMenuOpen) {
-      return undefined
-    }
-    const closeOnOutsideClick = (event) => {
-      if (!menuReference.current?.contains(event.target)) {
-        setIsMenuOpen(false)
-      }
-    }
-    const closeOnEscape = (event) => {
-      if (event.key === 'Escape') {
-        setIsMenuOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', closeOnOutsideClick)
-    document.addEventListener('keydown', closeOnEscape)
-    return () => {
-      document.removeEventListener('mousedown', closeOnOutsideClick)
-      document.removeEventListener('keydown', closeOnEscape)
-    }
-  }, [isMenuOpen])
-
   return (
-    <div className={styles.userMenu} ref={menuReference}>
+    <div className={styles.userMenu} ref={containerReference}>
       <button
         type="button"
         className={`${styles.userCard} ${isCollapsed ? styles.collapsed : ''}`}
-        onClick={() => setIsMenuOpen((isOpen) => !isOpen)}
-        aria-haspopup="menu"
-        aria-expanded={isMenuOpen}
+        {...buttonProps}
         title={isCollapsed ? userName : undefined}
       >
         <Avatar name={userName} size="medium" isOnline />
@@ -56,20 +31,21 @@ export function UserMenu({ userName, userRole, onSignOut, isCollapsed = false })
         )}
       </button>
       {isMenuOpen && (
-        <div className={styles.menu} role="menu">
+        <div className={styles.menu} aria-label="Your account" {...menuProps}>
           <button
             type="button"
             role="menuitem"
+            tabIndex={-1}
             className={`${styles.menuItem} ${styles.menuItemNeutral}`}
             onClick={() => {
-              setIsMenuOpen(false)
+              close()
               navigate('/account')
             }}
           >
             <UserCog size={16} aria-hidden="true" />
             Account settings
           </button>
-          <button type="button" role="menuitem" className={styles.menuItem} onClick={onSignOut}>
+          <button type="button" role="menuitem" tabIndex={-1} className={styles.menuItem} onClick={onSignOut}>
             <LogOut size={16} aria-hidden="true" />
             Sign out
           </button>

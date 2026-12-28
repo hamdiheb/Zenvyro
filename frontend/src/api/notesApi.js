@@ -6,6 +6,10 @@ function buildNotesPath(conversationId) {
 }
 
 // One page: { notes, nextCursor }. The newest page comes first; the notes in it are oldest first.
+/**
+ * @param {string} conversationId
+ * @param {{ cursor?: string | null, limit?: number, signal?: AbortSignal }} [page]
+ */
 export function listInternalNotes(conversationId, { cursor, limit, signal } = {}) {
   return requestJson(`${buildNotesPath(conversationId)}${buildQueryString({ cursor, limit })}`, { signal })
 }

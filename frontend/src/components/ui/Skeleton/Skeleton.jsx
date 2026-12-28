@@ -2,6 +2,7 @@ import styles from './Skeleton.module.css'
 
 // A shimmering placeholder in the shape of the content that is loading. Pages compose several
 // of these instead of showing a full-page spinner. shape: line | block | circle.
+/** @param {{ width?: string | number, height?: string | number, shape?: string, className?: string }} props */
 export function Skeleton({ width = '100%', height = 14, shape = 'line', className = '' }) {
   return (
     <span

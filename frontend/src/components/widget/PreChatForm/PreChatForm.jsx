@@ -93,6 +93,7 @@ export function PreChatForm({ businessName, settings, onStart, isStarting, error
               <Trans
                 i18nKey="widget.preChat.privacy"
                 values={{ businessName }}
+                // eslint-disable-next-line jsx-a11y/anchor-has-content -- the translation is the content
                 components={{ policy: <a href={privacyNoticeUrl} target="_blank" rel="noopener noreferrer" /> }}
               />
             </>

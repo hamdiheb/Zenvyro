@@ -58,3 +58,9 @@
     width: 100%;
   }
 }
+
+.profileLink {
+  font-size: var(--font-size-small);
+  color: var(--color-text);
+  text-decoration: underline;
+}

@@ -9,6 +9,7 @@ import styles from './ConversationActivityCard.module.css'
 
 // The audit trail in plain sentences, newest first: "Ada took over · 14:05", "Status: escalated to open".
 // onLoadEarlier: adds the next older page; it rejects when that fails.
+/** @param {{ events: any[], isLoading: boolean, errorMessage: string, nameFor: (userId: string) => string, hasEarlier?: boolean, isLoadingEarlier?: boolean, onLoadEarlier?: () => void }} props */
 export function ConversationActivityCard({
   events,
   isLoading,

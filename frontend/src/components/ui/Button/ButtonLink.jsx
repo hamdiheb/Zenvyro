@@ -4,6 +4,7 @@ import styles from './Button.module.css'
 // A link that looks like a Button, for navigation calls to action ("Start free now").
 // A <button> inside an <a> is invalid HTML, so links get their own element.
 // Pass `to` for app routes, or `href` for anchors, mailto and external pages.
+/** @param {import('react').ComponentProps<'a'> & { to?: string, variant?: string, size?: string, isFullWidth?: boolean, leadingIcon?: import('react').ReactNode, trailingIcon?: import('react').ReactNode }} props */
 export function ButtonLink({
   to,
   href,

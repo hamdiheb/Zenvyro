@@ -11,7 +11,7 @@ export function WidgetErrorPage() {
   useReloadAfterPageLoadError()
   useEffect(() => {
     makePageTransparent()
-    reportWidgetState(false)
+    reportWidgetState({ isOpen: false })
   }, [])
 
   return (

@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { X } from 'lucide-react'
 import { IconButton } from '../../ui/IconButton'
 import { AiSignalsCard } from '../AiSignalsCard'
@@ -31,7 +32,10 @@ export function ConversationDetailsPane({
         </IconButton>
       </div>
       <div className={styles.cards}>
-        <ConversationActionsCard conversation={conversation} nameFor={nameFor} {...actionsCardProperties} />
+        <Link to={`/dashboard/customers/${conversation.customerId}`} className={styles.profileLink}>
+          Customer profile and past conversations
+        </Link>
+        <ConversationActionsCard conversation={conversation} nameFor={nameFor} {.../** @type {any} */ (actionsCardProperties)} />
         <CustomerRatingCard
           score={conversation.csatScore}
           comment={conversation.csatComment}

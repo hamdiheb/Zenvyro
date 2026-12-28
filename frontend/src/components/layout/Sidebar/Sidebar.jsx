@@ -5,6 +5,7 @@ import {
   BarChart3,
   ClipboardList,
   Code2,
+  Contact,
   History,
   Inbox,
   LayoutGrid,
@@ -13,6 +14,7 @@ import {
   PanelLeft,
   ShieldCheck,
   Sparkles,
+  Tag,
   UserCheck,
   Users,
   Workflow,
@@ -29,6 +31,7 @@ import styles from './Sidebar.module.css'
 // Left navigation (DESIGN_GUIDELINES.md §6.1). Items without a page yet stay disabled with a "Soon" tag;
 // the tag goes when the page ships. Inside the small-screen menu it gets onClose instead of onToggleCollapsed.
 // Email and WhatsApp are post-MVP channels, so only Website Chat is listed.
+/** @param {{ businessName: string, currentUser: any, isCollapsed?: boolean, onToggleCollapsed?: () => void, onClose?: (() => void) | null, onSignOut: () => void }} props */
 export function Sidebar({ businessName, currentUser, isCollapsed = false, onToggleCollapsed, onClose = null, onSignOut }) {
   const { pathname, search } = useLocation()
   const { escalatedCount } = useEscalatedCount()
@@ -90,6 +93,13 @@ export function Sidebar({ businessName, currentUser, isCollapsed = false, onTogg
           badgeCount={escalatedCount}
           badgeDescription="escalated conversations"
         />
+        <SidebarNavItem
+          to="/dashboard/customers"
+          icon={Contact}
+          label="Customers"
+          isCollapsed={isCollapsed}
+          isActive={pathname.startsWith('/dashboard/customers')}
+        />
 
         {sectionTitle('AI and knowledge')}
         <SidebarNavItem to="/dashboard/rules" icon={Workflow} label="Business rules" isCollapsed={isCollapsed} />
@@ -98,6 +108,7 @@ export function Sidebar({ businessName, currentUser, isCollapsed = false, onTogg
 
         {sectionTitle('Workspace')}
         <SidebarNavItem to="/dashboard/canned-responses" icon={MessageSquareText} label="Canned responses" isCollapsed={isCollapsed} />
+        <SidebarNavItem to="/dashboard/labels" icon={Tag} label="Labels" isCollapsed={isCollapsed} />
         <SidebarNavItem to="/dashboard/team" icon={Users} label="Team" isCollapsed={isCollapsed} />
         <SidebarNavItem to="/dashboard/install" icon={Code2} label="Install widget" isCollapsed={isCollapsed} />
         <SidebarNavItem to="/dashboard/settings/versions" icon={History} label="Configuration history" isCollapsed={isCollapsed} />

@@ -14,7 +14,7 @@ export function NavigationDrawer({ isOpen, onClose, children }) {
   return createPortal(
     // The backdrop is an extra for the mouse. With the keyboard, Escape closes it (useModalFocus).
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events
-    <div className={styles.backdrop} onClick={(event) => (event.target === event.currentTarget || event.target.closest('a')) && onClose()}>
+    <div className={styles.backdrop} onClick={(event) => (event.target === event.currentTarget || /** @type {Element} */ (event.target).closest('a')) && onClose()}>
       <div
         ref={drawerReference}
         className={styles.drawer}

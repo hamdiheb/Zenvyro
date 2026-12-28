@@ -30,6 +30,7 @@ export function readDeviceNotificationState() {
 }
 
 // Returns whether it was shown. Phones have Notification but refuse this way of using it.
+/** @param {{ title: string, tag: string, onClick?: () => void }} notice */
 export function showDeviceNotification({ title, tag, onClick }) {
   if (readDeviceNotificationState() !== 'on') {
     return false

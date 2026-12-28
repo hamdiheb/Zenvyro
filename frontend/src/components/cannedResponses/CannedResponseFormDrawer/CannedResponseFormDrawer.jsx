@@ -15,6 +15,7 @@ const SHORTCUT_PATTERN = /^[\p{L}\p{N}][\p{L}\p{N}_-]{0,39}$/u
 const readShortcut = (text) => text.trim().replace(/^\//, '').normalize('NFC')
 
 function findFieldErrors({ shortcutText, body }) {
+  /** @type {Record<string, string>} */
   const fieldErrors = {}
   if (!SHORTCUT_PATTERN.test(readShortcut(shortcutText))) {
     fieldErrors.shortcutText = 'Use 1 to 40 letters, numbers, hyphens or underscores, without spaces.'
@@ -34,7 +35,7 @@ export function CannedResponseFormDrawer({ cannedResponse, isOpen, onClose, onSa
     shortcutText: cannedResponse?.shortcutText ?? '',
     body: cannedResponse?.body ?? '',
   })
-  const [fieldErrors, setFieldErrors] = useState({})
+  const [fieldErrors, setFieldErrors] = useState(/** @type {Record<string, string>} */ ({}))
   const [failedSubmitCount, setFailedSubmitCount] = useState(0)
   const [isSaving, setIsSaving] = useState(false)
   useFocusFirstInvalidField(formReference, failedSubmitCount)

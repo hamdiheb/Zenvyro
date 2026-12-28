@@ -4,6 +4,7 @@ import { getWidgetSettings } from '../api/widgetApi.js'
 // How the business wants the chat to look and behave (#208), as the widget settings endpoint answers it. Until it
 // answers, and when it cannot be reached, the chat uses its own defaults. refresh asks again: whether the team is
 // online changes during the day.
+/** @type {Readonly<Record<string, any>>} */
 const DEFAULT_SETTINGS = Object.freeze({
   businessName: null,
   privacyNoticeUrl: null,

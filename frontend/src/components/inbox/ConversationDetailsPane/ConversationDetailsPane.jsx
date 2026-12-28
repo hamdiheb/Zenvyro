@@ -31,7 +31,7 @@ export function ConversationDetailsPane({
         </IconButton>
       </div>
       <div className={styles.cards}>
-        <ConversationActionsCard conversation={conversation} nameFor={nameFor} {...actionsCardProperties} />
+        <ConversationActionsCard conversation={conversation} nameFor={nameFor} {.../** @type {any} */ (actionsCardProperties)} />
         <CustomerRatingCard
           score={conversation.csatScore}
           comment={conversation.csatComment}

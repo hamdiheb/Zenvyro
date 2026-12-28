@@ -21,6 +21,7 @@ export const SEVERITY_OPTIONS = [
 ]
 
 function findRuleFieldErrors({ title, description }) {
+  /** @type {Record<string, string>} */
   const fieldErrors = {}
   if (!title.trim()) {
     fieldErrors.title = 'Give the rule a title.'
@@ -46,7 +47,7 @@ export function RuleFormDrawer({ rule, isOpen, onClose, onSave, onDelete }) {
     severity: rule?.severity ?? 'medium',
     isEnabled: rule?.isEnabled ?? true,
   })
-  const [fieldErrors, setFieldErrors] = useState({})
+  const [fieldErrors, setFieldErrors] = useState(/** @type {Record<string, string>} */ ({}))
   const [failedSubmitCount, setFailedSubmitCount] = useState(0)
   const [isSaving, setIsSaving] = useState(false)
   useFocusFirstInvalidField(formReference, failedSubmitCount)

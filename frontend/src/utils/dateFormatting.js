@@ -57,7 +57,7 @@ export function formatDayLabel(timestamp, currentTime = Date.now()) {
   todayStart.setHours(0, 0, 0, 0)
   const messageDayStart = new Date(messageDate)
   messageDayStart.setHours(0, 0, 0, 0)
-  const dayDifference = Math.round((todayStart - messageDayStart) / DAY_MILLISECONDS)
+  const dayDifference = Math.round((todayStart.getTime() - messageDayStart.getTime()) / DAY_MILLISECONDS)
   if (dayDifference === 0) {
     return i18n.t('time.today')
   }

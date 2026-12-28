@@ -27,6 +27,11 @@ const NOTICE_KINDS = {
     deviceText: 'A conversation was assigned to you.',
   },
 }
+/**
+ * @type {{ unreadCounts: Record<string, number>, settings: any, settingsErrorMessage: string,
+ *   changeSetting: (settingName: string, isOn: boolean) => Promise<void>,
+ *   markRead: (conversationId: string, lastReadSequence: number) => void }}
+ */
 const NO_NOTIFICATIONS = {
   unreadCounts: {},
   settings: null,
@@ -42,7 +47,7 @@ export function StaffNotificationsProvider({ children }) {
   const { showToast } = useToast()
   const realtimeSocket = useRealtimeSocket()
   const openConversationId = useMatch('/agent/conversations/:conversationId')?.params.conversationId
-  const [unreadCounts, setUnreadCounts] = useState({})
+  const [unreadCounts, setUnreadCounts] = useState(/** @type {Record<string, number>} */ ({}))
   const [settings, setSettings] = useState(null)
   const [settingsErrorMessage, setSettingsErrorMessage] = useState('')
 
@@ -79,7 +84,7 @@ export function StaffNotificationsProvider({ children }) {
     setSettings(response.notifications)
   }, [])
 
-  const markRead = useCallback(async (conversationId, lastReadSequence) => {
+  const markRead = useCallback(async (/** @type {string} */ conversationId, /** @type {number} */ lastReadSequence) => {
     setUnreadCounts(({ [conversationId]: _readCount, ...otherCounts }) => otherCounts)
     try {
       await markConversationRead(conversationId, lastReadSequence)

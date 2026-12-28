@@ -88,6 +88,7 @@ export function TeamPage() {
 
   const hasControls = (member) => canManage && member.role !== 'owner' && member.id !== currentUser?.id
 
+  /** @type {any[]} */
   const columns = [
     {
       key: 'name',

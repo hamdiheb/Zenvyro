@@ -18,11 +18,15 @@ export function extractSessionCookieHeader(response) {
 }
 
 // Signs up a business through the API. The caller is its owner, with a live session cookie.
+// With email on, sign-up signs nobody in (#153), so the owner signs in afterwards.
 export async function signUpOwner({ businessName, email, name = 'Olivia Owner' }) {
-  const response = await request(app)
+  let response = await request(app)
     .post('/api/authentication/sign-up')
     .send({ businessName, name, email, password: TEST_PASSWORD })
-  if (response.status !== 201) {
+  if (response.status === 202) {
+    response = await request(app).post('/api/authentication/sign-in').send({ email, password: TEST_PASSWORD })
+  }
+  if (response.status !== 201 && response.status !== 200) {
     throw new Error(`Sign-up failed with ${response.status}: ${JSON.stringify(response.body)}`)
   }
   return {

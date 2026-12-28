@@ -9,6 +9,7 @@ import {
 import { requestPasswordReset, resetPassword } from '../services/passwordResetService.js'
 import { resendVerificationEmail, verifyEmail } from '../services/emailVerificationService.js'
 
+const SIGN_UP_EMAIL_SENT_MESSAGE = 'Check your email to finish creating your account.'
 const FORGOT_PASSWORD_MESSAGE = 'If this email has a Zenvyro account, a reset link is on its way.'
 
 function buildSessionCookieOptions() {
@@ -25,8 +26,13 @@ function setSessionCookie(response, sessionToken) {
   response.cookie(environmentConfig.sessionCookieName, sessionToken, buildSessionCookieOptions())
 }
 
+// With email on: 202 and the same message for a new and for a known email (#153). With email off: signed in, 201.
 export async function signUp(request, response) {
-  const { user, business, sessionToken } = await signUpBusinessOwner({ ...request.validatedBody, userAgent: request.get('user-agent') })
+  const { isEmailSent, user, business, sessionToken } = await signUpBusinessOwner({ ...request.validatedBody, userAgent: request.get('user-agent') })
+  if (isEmailSent) {
+    response.status(202).json({ message: SIGN_UP_EMAIL_SENT_MESSAGE })
+    return
+  }
   setSessionCookie(response, sessionToken)
   response.status(201).json({ user, business })
 }

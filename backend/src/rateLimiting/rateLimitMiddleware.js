@@ -71,7 +71,16 @@ export const RATE_LIMIT_RULES = Object.freeze({
       countOnStatus: [401],
     },
   ],
-  signUp: [{ name: 'sign-up:ip', limit: 10, windowMilliseconds: 60 * MINUTE, key: (request) => request.ip }],
+  // Per email too: every sign-up sends that address an email (#153).
+  signUp: [
+    { name: 'sign-up:ip', limit: 10, windowMilliseconds: 60 * MINUTE, key: (request) => request.ip },
+    {
+      name: 'sign-up:email',
+      limit: 5,
+      windowMilliseconds: 60 * MINUTE,
+      key: (request) => String(request.body?.email ?? '').trim().toLowerCase(),
+    },
+  ],
   acceptInvitation: [{ name: 'accept-invitation:ip', limit: 20, windowMilliseconds: 15 * MINUTE, key: (request) => request.ip }],
   // The invitation page loads its preview once per visit (#207).
   previewInvitation: [{ name: 'invitation-preview:ip', limit: 60, windowMilliseconds: 15 * MINUTE, key: (request) => request.ip }],

@@ -2,8 +2,8 @@ import request from 'supertest'
 import { app } from './helpers/testApp.js'
 import { pool } from '../src/db/databasePool.js'
 import { createBusinessWithStaff } from './helpers/staffTestHelper.js'
-import { configSnapshotCache, createConfigSnapshotCache } from '../src/services/configSnapshotCache.js'
-import { getActiveConfigForBusiness } from '../src/services/businessConfigService.js'
+import { configSnapshotCache, createConfigSnapshotCache } from '../src/modules/businessConfig/configSnapshotCache.js'
+import { getActiveConfigForBusiness } from '../src/modules/businessConfig/businessConfigService.js'
 import {
   prepareTestDatabase,
   clearTestDatabase,

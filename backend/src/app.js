@@ -21,10 +21,7 @@ import { analyticsRoutes } from './routes/analyticsRoutes.js'
 import { createAccountRoutes } from './routes/accountRoutes.js'
 import { businessRoutes } from './routes/businessRoutes.js'
 import { createCustomersRoutes, dataRequestsRoutes } from './routes/dataRequestsRoutes.js'
-import { businessRulesRoutes } from './routes/businessRulesRoutes.js'
 import { knowledgeArticlesRoutes } from './routes/knowledgeArticlesRoutes.js'
-import { businessSettingsRoutes } from './routes/businessSettingsRoutes.js'
-import { businessConfigVersionsRoutes } from './routes/businessConfigVersionsRoutes.js'
 import { errorHandlerMiddleware } from './middleware/errorHandlerMiddleware.js'
 import { requireTrustedOriginMiddleware } from './middleware/requireTrustedOriginMiddleware.js'
 import { requestIdMiddleware, REQUEST_ID_HEADER_NAME } from './middleware/requestIdMiddleware.js'
@@ -32,6 +29,11 @@ import { NotFoundError } from './shared/errors.js'
 import { createHealthRoutes } from './routes/healthRoutes.js'
 import { createWebTelemetryRoutes } from './routes/webTelemetryRoutes.js'
 import { pool } from './db/databasePool.js'
+import {
+  businessConfigVersionsRoutes,
+  businessRulesRoutes,
+  businessSettingsRoutes,
+} from './modules/businessConfig/routes.js'
 
 const TWO_YEARS_IN_SECONDS = 2 * 365 * 24 * 60 * 60
 

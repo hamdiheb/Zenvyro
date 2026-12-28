@@ -5,17 +5,18 @@ import {
   validateCustomerIdMiddleware,
   validateDeleteCustomerMiddleware,
 } from '../middleware/validateDataRequestMiddleware.js'
-import { validateListCustomersMiddleware } from '../middleware/validateListCustomersMiddleware.js'
 import { STAFF_MANAGER_ROLES } from '../utils/userRoles.js'
 import { getCustomer, listCustomers } from '../controllers/customersController.js'
 import { createBlockCustomerHandler, createDeleteCustomerHandler, exportCustomer, getDataRequests } from '../controllers/dataRequestsController.js'
+import { validate } from '../validation/validate.js'
+import { listCustomersQuery } from '../validation/inboxSchemas.js'
 
 // The customers of the business (#231), for every staff role. Data subject requests (#203) and blocking (#166) are for
 // owners and admins only. Mounted at /api/customers in app.js.
 export function createCustomersRoutes({ realtimePublisher }) {
   const customersRoutes = Router()
   customersRoutes.use(requireSessionMiddleware)
-  customersRoutes.get('/', validateListCustomersMiddleware, listCustomers)
+  customersRoutes.get('/', validate({ query: listCustomersQuery }), listCustomers)
   customersRoutes.get('/:customerId', validateCustomerIdMiddleware, getCustomer)
 
   customersRoutes.use(requireRoleMiddleware(STAFF_MANAGER_ROLES))

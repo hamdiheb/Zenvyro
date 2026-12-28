@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { t } from '../../../i18n/staffTexts.js'
 import { useCurrentUser } from '../../../hooks/useCurrentUser.jsx'
 import { useToast } from '../../../hooks/useToast.jsx'
 import { NavigationDrawer } from '../NavigationDrawer'
@@ -9,7 +10,7 @@ import styles from './AppShell.module.css'
 
 const SIDEBAR_COLLAPSED_STORAGE_KEY = 'zenvyro.isSidebarCollapsed'
 
-const SIGN_OUT_FAILED_MESSAGE = 'You are still signed in: signing out did not work. Please try again.'
+const SIGN_OUT_FAILED_MESSAGE = t('You are still signed in: signing out did not work. Please try again.')
 
 function readStoredCollapsedState() {
   try {

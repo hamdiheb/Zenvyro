@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { RotateCcw } from 'lucide-react'
+import { t } from '../../../i18n/staffTexts.js'
 import {
   COPILOT_BYPASS_POLICY_LABELS,
   DEFAULT_MODE_LABELS,
@@ -24,7 +25,7 @@ function SettingRow({ label, children }) {
   )
 }
 
-const NOT_SET_TEXT = 'Not set'
+const NOT_SET_TEXT = t('Not set')
 
 // One past configuration version, read only: its settings and its rules exactly as they were saved.
 // The snapshot has no timestamps and no knowledge articles (those are not versioned).
@@ -37,20 +38,20 @@ function VersionContent({ version }) {
     <>
       <section aria-labelledby="version-settings-title">
         <h3 id="version-settings-title" className={styles.sectionTitle}>
-          Settings
+          {t('Settings')}
         </h3>
         <dl className={styles.list}>
-          <SettingRow label="Brand voice guidelines">{settings.brandVoiceGuidelines || NOT_SET_TEXT}</SettingRow>
-          <SettingRow label="AI instructions">{settings.aiInstructions || NOT_SET_TEXT}</SettingRow>
-          <SettingRow label="Default mode">{DEFAULT_MODE_LABELS[settings.defaultMode] || settings.defaultMode}</SettingRow>
-          <SettingRow label="Hand back to AI">{HAND_BACK_POLICY_LABELS[settings.handBackPolicy] || settings.handBackPolicy}</SettingRow>
-          <SettingRow label="Send without review">
+          <SettingRow label={t('Brand voice guidelines')}>{settings.brandVoiceGuidelines || NOT_SET_TEXT}</SettingRow>
+          <SettingRow label={t('AI instructions')}>{settings.aiInstructions || NOT_SET_TEXT}</SettingRow>
+          <SettingRow label={t('Default mode')}>{DEFAULT_MODE_LABELS[settings.defaultMode] || settings.defaultMode}</SettingRow>
+          <SettingRow label={t('Hand back to AI')}>{HAND_BACK_POLICY_LABELS[settings.handBackPolicy] || settings.handBackPolicy}</SettingRow>
+          <SettingRow label={t('Send without review')}>
             {COPILOT_BYPASS_POLICY_LABELS[settings.copilotBypassPolicy] || settings.copilotBypassPolicy}
           </SettingRow>
-          <SettingRow label="Model tier">{MODEL_TIER_LABELS[settings.modelTier] || settings.modelTier}</SettingRow>
-          <SettingRow label="Escalation rules">
+          <SettingRow label={t('Model tier')}>{MODEL_TIER_LABELS[settings.modelTier] || settings.modelTier}</SettingRow>
+          <SettingRow label={t('Escalation rules')}>
             {escalationRules.length === 0 ? (
-              'None'
+              t('None')
             ) : (
               <ul className={styles.bullets}>
                 {escalationRules.map((rule, ruleIndex) => (
@@ -66,16 +67,16 @@ function VersionContent({ version }) {
 
       <section aria-labelledby="version-rules-title">
         <h3 id="version-rules-title" className={styles.sectionTitle}>
-          Business rules ({rules.length})
+          {t('Business rules ({{length}})', { length: rules.length })}
         </h3>
-        {rules.length === 0 && <p className={styles.definition}>No rules in this version.</p>}
+        {rules.length === 0 && <p className={styles.definition}>{t('No rules in this version.')}</p>}
         <ul className={styles.ruleList}>
           {rules.map((rule) => (
             <li key={rule.id} className={styles.rule}>
               <div className={styles.ruleHeader}>
                 <span className={styles.ruleTitle}>{rule.title}</span>
                 <SeverityPill severity={rule.severity} />
-                <span className={rule.isEnabled ? styles.on : styles.off}>{rule.isEnabled ? 'On' : 'Off'}</span>
+                <span className={rule.isEnabled ? styles.on : styles.off}>{rule.isEnabled ? t('On') : t('Off')}</span>
               </div>
               <p className={styles.definition}>{rule.description}</p>
             </li>
@@ -101,12 +102,12 @@ export function ConfigVersionDrawer({ version, versions, savedByName, isOpen, on
     <Drawer
       isOpen={isOpen}
       onClose={onClose}
-      title={`Version ${version.versionNumber}`}
-      description={`Saved by ${savedByName} on ${formatEuropeanDateTime(version.createdAt)}.${version.isActive ? ' This version is in use.' : ''}`}
+      title={t('Version {{versionNumber}}', { versionNumber: version.versionNumber })}
+      description={`${t('Saved by {{savedByName}} on {{savedAt}}.', { savedByName, savedAt: formatEuropeanDateTime(version.createdAt) })}${version.isActive ? ` ${t('This version is in use.')}` : ''}`}
       footer={
         onRestore && (
           <Button leadingIcon={<RotateCcw size={16} aria-hidden="true" />} onClick={onRestore}>
-            Restore this version
+            {t('Restore this version')}
           </Button>
         )
       }
@@ -114,14 +115,16 @@ export function ConfigVersionDrawer({ version, versions, savedByName, isOpen, on
       <div className={styles.content}>
         {otherVersions.length > 0 && (
           <Select
-            label="Compare with"
+            label={t('Compare with')}
             value={compareWithId}
             onChange={setCompareWithId}
             options={[
-              { value: '', label: 'Show this version' },
+              { value: '', label: t('Show this version') },
               ...otherVersions.map((candidate) => ({
                 value: candidate.id,
-                label: `Compare with version ${candidate.versionNumber}${candidate.isActive ? ' (in use)' : ''}`,
+                label: candidate.isActive
+                  ? t('Compare with version {{versionNumber}} (in use)', { versionNumber: candidate.versionNumber })
+                  : t('Compare with version {{versionNumber}}', { versionNumber: candidate.versionNumber }),
               })),
             ]}
           />

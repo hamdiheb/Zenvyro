@@ -1,3 +1,5 @@
+> **Older document, kept for its history.** It does not describe the product as it is now. Start with the [README](README.md).
+
 Plan for Saas AI-Powered customer Support automation and AI-assisted Human communication, this saas Product is AI customer support Platform
 with Business Rule Enforcement.
 

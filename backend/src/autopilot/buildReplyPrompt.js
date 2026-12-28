@@ -1,6 +1,5 @@
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { isHoldingMessageText } from './escalationPolicy.js'
+import { AUTOPILOT_REPLY_PROMPT_VERSION, loadPrompt } from '../ai/promptRegistry.js'
 
 // Builds the messages of one autopilot generation call (#44, #45). Sections in precedence order:
 //   1. platform policy (the versioned prompt file): the business cannot override it
@@ -9,27 +8,11 @@ import { isHoldingMessageText } from './escalationPolicy.js'
 //   4. conversation history, newest last, trimmed to a budget, customer text marked as data
 // Internal notes are never part of the history: they live in another table and are not read here.
 
-// v2: the business rules are a source of answers (cited by id), not only limits on the reply.
-// v3 (#219): the reply is in the language of the customer's latest message, and the model names that language.
-// v4 (#218): a verified customer's latest shop orders may be given as data, and may be used to answer about them.
-// v5 (#236): the model says when the customer wants a refund or a cancellation carried out, so that a person can decide.
-export const AUTOPILOT_REPLY_PROMPT_VERSION = 'autopilotReply.v5'
-
 const HISTORY_MESSAGE_LIMIT = 12
 const HISTORY_MESSAGE_MAXIMUM_LENGTH = 1_000
 // A rough character budget for the history (about 1 500 tokens). The newest messages are kept.
 const HISTORY_CHARACTER_BUDGET = 6_000
 const SENDER_TYPE_TO_ROLE = { customer: 'customer', 'ai': 'assistant', agent: 'agent' }
-
-const promptsDirectory = join(import.meta.dirname, 'prompts')
-const promptTemplatesByVersion = new Map()
-
-export function loadAutopilotPrompt(promptVersion = AUTOPILOT_REPLY_PROMPT_VERSION) {
-  if (!promptTemplatesByVersion.has(promptVersion)) {
-    promptTemplatesByVersion.set(promptVersion, readFileSync(join(promptsDirectory, `${promptVersion}.txt`), 'utf8'))
-  }
-  return promptTemplatesByVersion.get(promptVersion)
-}
 
 // The AI's fixed hand-over text says nothing about the customer's question. Kept in the history, it shows the
 // model a past hand-over and pushes it to hand over again, so it is left out.
@@ -53,7 +36,7 @@ export function trimConversationHistory(messageRows) {
   return keptMessages.reverse()
 }
 
-export function buildReplyPromptMessages({ businessName, configSnapshot, articles, messageRows, promptVersion, customerOrders = [] }) {
+export function buildReplyPromptMessages({ businessName, configSnapshot, articles, messageRows, customerOrders = [], promptVersion = AUTOPILOT_REPLY_PROMPT_VERSION }) {
   const { settings, rules } = configSnapshot
   const enabledRules = rules
     .filter((rule) => rule.isEnabled)
@@ -72,7 +55,7 @@ export function buildReplyPromptMessages({ businessName, configSnapshot, article
   }
 
   return [
-    { role: 'system', content: loadAutopilotPrompt(promptVersion) },
+    { role: 'system', content: loadPrompt(promptVersion) },
     { role: 'user', content: JSON.stringify(input) },
   ]
 }

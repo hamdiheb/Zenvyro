@@ -1,6 +1,5 @@
 import { ForbiddenError } from '../shared/errors.js'
-
-export const FORBIDDEN_MESSAGE = 'You do not have permission to do this.'
+import { FORBIDDEN_MESSAGE } from '../shared/messages.js'
 
 // Builds a middleware that lets the request through only when the signed-in user has one of allowedRoles.
 // Place it after requireSessionMiddleware, which sets request.authenticatedUser.

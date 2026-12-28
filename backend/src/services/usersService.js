@@ -24,8 +24,9 @@ import { recordAuditEvent } from './auditLogService.js'
 import { generateSessionToken, hashSessionToken } from './sessionTokenService.js'
 import { enqueueEmail } from '../email/emailDeliveryJob.js'
 import { isEmailDeliveryEnabled } from '../email/emailTransport.js'
+import { UNIQUE_VIOLATION_CODE } from '../db/databaseErrors.js'
+import { runAcrossBusinesses } from '../db/tenantContext.js'
 
-const UNIQUE_VIOLATION_CODE = '23505'
 const STAFF_MEMBER_NOT_FOUND_MESSAGE = 'Staff member not found.'
 export const INVITATION_NOT_FOUND_MESSAGE = 'Invitation not found. It may have been accepted or cancelled.'
 
@@ -65,7 +66,8 @@ export async function listStaffForBusiness({ businessId }) {
 // Creates a single-use, expiring invitation. Only the token's hash is stored.
 // Each staff member belongs to one business (Q1), so an email that already has an account is refused.
 export async function inviteStaffMember({ business, inviter, email, role }) {
-  const existingUserRow = await findUserByEmail(pool, email)
+  // An account of any business counts, so this looks across them (#243).
+  const existingUserRow = await runAcrossBusinesses(() => findUserByEmail(pool, email))
   if (existingUserRow?.business_id === business.id) {
     throw new ConflictError('This person is already a staff member of your business.')
   }

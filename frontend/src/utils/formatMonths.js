@@ -1,5 +1,10 @@
+import { t } from '../i18n/staffTexts.js'
+
 // 1 -> "1 month", 6 -> "6 months", 24 -> "2 years".
 export function formatMonths(months) {
-  const [count, unit] = months % 12 === 0 ? [months / 12, 'year'] : [months, 'month']
-  return `${count} ${unit}${count === 1 ? '' : 's'}`
+  if (months % 12 === 0) {
+    const years = months / 12
+    return years === 1 ? t('1 year') : t('{{years}} years', { years })
+  }
+  return months === 1 ? t('1 month') : t('{{months}} months', { months })
 }

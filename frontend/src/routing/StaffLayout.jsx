@@ -1,4 +1,5 @@
 import { Outlet } from 'react-router-dom'
+import { t } from '../i18n/staffTexts.js'
 import { ProtectedRoute } from '../auth/ProtectedRoute.jsx'
 import { AppShell } from '../components/layout/AppShell'
 import { StaffPage } from '../components/layout/StaffPage'
@@ -21,8 +22,8 @@ export function StaffLayout() {
 // A staff page that failed, inside the shell: the menu keeps working.
 export function StaffRouteErrorPage() {
   return (
-    <StaffPage title="Something went wrong">
-      <ErrorMessage homePath="/dashboard" homeLabel="Go to the overview" />
+    <StaffPage title={t('Something went wrong')}>
+      <ErrorMessage homePath="/dashboard" homeLabel={t('Go to the overview')} />
     </StaffPage>
   )
 }

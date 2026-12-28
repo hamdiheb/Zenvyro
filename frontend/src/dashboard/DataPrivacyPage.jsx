@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ShieldCheck, Trash2 } from 'lucide-react'
+import { t, tags } from '../i18n/staffTexts.js'
 import {
   cancelWorkspaceDeletion,
   getWorkspaceDeletion,
@@ -25,74 +26,75 @@ import { TextInput } from '../components/ui/TextInput'
 import { ConversationRetentionCard } from './ConversationRetentionCard.jsx'
 import styles from './DataPrivacyPage.module.css'
 
+const WORD_STYLES = {
+  b: (words) => <strong>{words}</strong>,
+  i: (words) => <em>{words}</em>,
+}
 const ACTION_LABELS = {
-  customer_exported: 'Customer data exported',
-  customer_deleted: 'Customer deleted',
-  workspace_deletion_scheduled: 'Workspace deletion requested',
-  workspace_deletion_cancelled: 'Workspace deletion cancelled',
-  workspace_deleted: 'Workspace deleted',
-  conversation_retention_changed: 'Keeping time changed',
+  customer_exported: t('Customer data exported'),
+  customer_deleted: t('Customer deleted'),
+  workspace_deletion_scheduled: t('Workspace deletion requested'),
+  workspace_deletion_cancelled: t('Workspace deletion cancelled'),
+  workspace_deleted: t('Workspace deleted'),
+  conversation_retention_changed: t('Keeping time changed'),
 }
 
 function describeActor(entry) {
   if (entry.actorName) {
     return entry.actorName
   }
-  return entry.actorUserId ? 'Former team member' : 'Automatic'
+  return entry.actorUserId ? t('Former team member') : t('Automatic')
 }
 
 function describeDetails(entry) {
   const { conversationCount, messageCount, deletionDueAt, fromMonths, toMonths } = entry.details || {}
   if (toMonths !== undefined) {
-    return `From ${formatMonths(fromMonths)} to ${formatMonths(toMonths)}`
+    return t('From {{fromMonths}} to {{toMonths}}', { fromMonths: formatMonths(fromMonths), toMonths: formatMonths(toMonths) })
   }
   if (deletionDueAt) {
-    return `Due ${formatEuropeanDate(deletionDueAt)}`
+    return t('Due {{deletionDueAt}}', { deletionDueAt: formatEuropeanDate(deletionDueAt) })
   }
   if (conversationCount !== undefined) {
-    const conversations = `${conversationCount} conversation${conversationCount === 1 ? '' : 's'}`
-    return `${conversations}, ${messageCount} message${messageCount === 1 ? '' : 's'}`
+    const conversations = conversationCount === 1 ? t('1 conversation') : t('{{conversationCount}} conversations', { conversationCount })
+    return `${conversations}, ${messageCount === 1 ? t('1 message') : t('{{messageCount}} messages', { messageCount })}`
   }
   return ''
 }
 
 const LOG_COLUMNS = [
-  { key: 'createdAt', header: 'When', width: '170px', render: (entry) => formatEuropeanDateTime(entry.createdAt) },
-  { key: 'action', header: 'What', render: (entry) => ACTION_LABELS[entry.action] || entry.action },
-  { key: 'actor', header: 'By', render: describeActor },
+  { key: 'createdAt', header: t('When'), width: '170px', render: (entry) => formatEuropeanDateTime(entry.createdAt) },
+  { key: 'action', header: t('What'), render: (entry) => ACTION_LABELS[entry.action] || entry.action },
+  { key: 'actor', header: t('By'), render: describeActor },
   {
     key: 'customer',
-    header: 'Customer ID',
+    header: t('Customer ID'),
     render: (entry) => (entry.customerId ? <code className={styles.customerId}>{entry.customerId}</code> : ''),
   },
-  { key: 'details', header: 'Details', render: describeDetails },
+  { key: 'details', header: t('Details'), render: describeDetails },
 ]
 
 // Data and privacy (#203): how to answer a customer's data request, the log of exports and deletions, and
 // workspace deletion (owner only, 14 days later unless cancelled). Owners and admins only.
 export function DataPrivacyPage() {
-  useDocumentTitle('Data and privacy')
+  useDocumentTitle(t('Data and privacy'))
   const { currentUser } = useCurrentUser()
   // Counts up when a change here adds a log entry, so the log loads again.
   const [logVersion, setLogVersion] = useState(0)
   const isOwner = currentUser?.role === 'owner'
 
   return (
-    <StaffPage title="Data and privacy" subtitle="Answer data requests and see who exported or deleted what.">
+    <StaffPage title={t('Data and privacy')} subtitle={t('Answer data requests and see who exported or deleted what.')}>
       {isStaffManager(currentUser) ? (
         <div className={styles.layout}>
-          <Card title="When a customer asks about their data">
+          <Card title={t('When a customer asks about their data')}>
             <ul className={styles.steps}>
               <li>
-                <strong>For a copy of their data:</strong> open one of their conversations, then use{' '}
-                <em>Export data</em> in the Customer data card. Check the file before you send it: it includes
-                internal notes and AI data.
+                {tags(t('<b>For a copy of their data:</b> open one of their conversations, then use <i>Export data</i> in the Customer data card. Check the file before you send it: it includes internal notes and AI data.'), WORD_STYLES)}
               </li>
               <li>
-                <strong>To be erased:</strong> use <em>Delete customer</em> in the same card. Their conversations,
-                messages, notes and AI data are deleted at once and cannot be recovered.
+                {tags(t('<b>To be erased:</b> use <i>Delete customer</i> in the same card. Their conversations, messages, notes and AI data are deleted at once and cannot be recovered.'), WORD_STYLES)}
               </li>
-              <li>Every export and deletion is recorded below and kept for 2 years. Backups are cleared within 30 days.</li>
+              <li>{t('Every export and deletion is recorded below and kept for 2 years. Backups are cleared within 30 days.')}</li>
             </ul>
           </Card>
           <ConversationRetentionCard isOwner={isOwner} onChanged={() => setLogVersion((version) => version + 1)} />
@@ -103,8 +105,8 @@ export function DataPrivacyPage() {
         <Card>
           <EmptyState
             icon={<ShieldCheck size={24} />}
-            title="Only owners and admins can manage data requests"
-            description="If a customer asks for their data or for it to be deleted, pass the request to an owner or admin."
+            title={t('Only owners and admins can manage data requests')}
+            description={t('If a customer asks for their data or for it to be deleted, pass the request to an owner or admin.')}
           />
         </Card>
       )}
@@ -140,13 +142,13 @@ function DataRequestLogCard() {
   } else if (!entries) {
     content = <SkeletonRows rowCount={3} />
   } else if (entries.length === 0) {
-    content = <p className={styles.note}>Nothing recorded yet.</p>
+    content = <p className={styles.note}>{t('Nothing recorded yet.')}</p>
   } else {
-    content = <DataTable caption="Data request log" columns={LOG_COLUMNS} rows={entries} getRowId={(entry) => entry.id} />
+    content = <DataTable caption={t('Data request log')} columns={LOG_COLUMNS} rows={entries} getRowId={(entry) => entry.id} />
   }
 
   return (
-    <Card title="Data request log" subtitle="The newest 100 entries. Names, emails and messages are never stored here.">
+    <Card title={t('Data request log')} subtitle={t('The newest 100 entries. Names, emails and messages are never stored here.')}>
       {content}
     </Card>
   )
@@ -190,7 +192,7 @@ function WorkspaceDeletionCard({ isOwner }) {
       const response = await cancelWorkspaceDeletion()
       applyDeletion(response.deletion)
       setIsCancelConfirmOpen(false)
-      showToast({ tone: 'success', message: 'Deletion cancelled. The chat widget is back on.' })
+      showToast({ tone: 'success', message: t('Deletion cancelled. The chat widget is back on.') })
     } catch (error) {
       showToast({ tone: 'error', message: error.message })
     } finally {
@@ -207,15 +209,14 @@ function WorkspaceDeletionCard({ isOwner }) {
     content = (
       <>
         <p className={styles.dangerText}>
-          This workspace will be permanently deleted on <strong>{formatEuropeanDate(deletion.deletionDueAt)}</strong>.
-          The chat widget is off until then.
+          {tags(t('This workspace will be permanently deleted on <b>{{deletionDueAt}}</b>. The chat widget is off until then.', { deletionDueAt: formatEuropeanDate(deletion.deletionDueAt) }), WORD_STYLES)}
         </p>
         {isOwner ? (
           <Button variant="secondary" onClick={() => setIsCancelConfirmOpen(true)}>
-            Cancel deletion
+            {t('Cancel deletion')}
           </Button>
         ) : (
-          <p className={styles.note}>Only the owner can cancel it.</p>
+          <p className={styles.note}>{t('Only the owner can cancel it.')}</p>
         )}
       </>
     )
@@ -223,22 +224,21 @@ function WorkspaceDeletionCard({ isOwner }) {
     content = (
       <>
         <p className={styles.note}>
-          Deletes the workspace and everything in it: team, customers, conversations, rules, articles and settings.
-          It happens 14 days after you ask. Until then the chat widget is off and you can cancel.
+          {t('Deletes the workspace and everything in it: team, customers, conversations, rules, articles and settings. It happens 14 days after you ask. Until then the chat widget is off and you can cancel.')}
         </p>
         {isOwner ? (
           <Button variant="danger" leadingIcon={<Trash2 size={16} aria-hidden="true" />} onClick={() => setIsScheduleOpen(true)}>
-            Delete workspace
+            {t('Delete workspace')}
           </Button>
         ) : (
-          <p className={styles.note}>Only the owner can delete the workspace.</p>
+          <p className={styles.note}>{t('Only the owner can delete the workspace.')}</p>
         )}
       </>
     )
   }
 
   return (
-    <Card title="Delete workspace">
+    <Card title={t('Delete workspace')}>
       {content}
       {isOwner && (
         <ScheduleDeletionDialog
@@ -248,15 +248,15 @@ function WorkspaceDeletionCard({ isOwner }) {
           onScheduled={(nextDeletion) => {
             applyDeletion(nextDeletion)
             setIsScheduleOpen(false)
-            showToast({ tone: 'success', message: `Workspace scheduled for deletion on ${formatEuropeanDate(nextDeletion.deletionDueAt)}.` })
+            showToast({ tone: 'success', message: t('Workspace scheduled for deletion on {{deletionDueAt}}.', { deletionDueAt: formatEuropeanDate(nextDeletion.deletionDueAt) }) })
           }}
         />
       )}
       <ConfirmDialog
         isOpen={isCancelConfirmOpen}
-        title="Cancel the deletion?"
-        description="The workspace stays, and the chat widget starts working again on your website."
-        confirmLabel="Cancel deletion"
+        title={t('Cancel the deletion?')}
+        description={t('The workspace stays, and the chat widget starts working again on your website.')}
+        confirmLabel={t('Cancel deletion')}
         onConfirm={cancelDeletion}
         onCancel={() => setIsCancelConfirmOpen(false)}
         isWorking={isCancelling}
@@ -305,19 +305,19 @@ function ScheduleDeletionDialog({ isOpen, businessName, onClose, onScheduled }) 
     <Dialog
       isOpen={isOpen}
       onClose={close}
-      title="Delete this workspace?"
-      description="In 14 days the workspace and all its data are permanently deleted. Until then the chat widget is off and you can cancel. We email you to confirm."
+      title={t('Delete this workspace?')}
+      description={t('In 14 days the workspace and all its data are permanently deleted. Until then the chat widget is off and you can cancel. We email you to confirm.')}
     >
       <form className={styles.dialogForm} onSubmit={submit}>
         <TextInput
-          label={`Type "${businessName}" to confirm`}
+          label={t('Type "{{businessName}}" to confirm', { businessName })}
           value={typedName}
           onChange={(event) => setTypedName(event.target.value)}
           autoComplete="off"
           data-autofocus
         />
         <PasswordInput
-          label="Your password"
+          label={t('Your password')}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           autoComplete="current-password"
@@ -325,10 +325,10 @@ function ScheduleDeletionDialog({ isOpen, businessName, onClose, onScheduled }) 
         />
         <div className={styles.dialogActions}>
           <Button variant="secondary" onClick={close} disabled={isSubmitting}>
-            Keep workspace
+            {t('Keep workspace')}
           </Button>
           <Button type="submit" variant="danger" isLoading={isSubmitting} disabled={!isNameTyped || !password}>
-            Delete in 14 days
+            {t('Delete in 14 days')}
           </Button>
         </div>
       </form>

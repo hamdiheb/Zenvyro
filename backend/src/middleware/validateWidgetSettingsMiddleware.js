@@ -1,5 +1,5 @@
 import { ValidationError } from '../shared/errors.js'
-import { ARTICLE_SEARCH_MAXIMUM_LENGTH } from '../utils/businessConfigValues.js'
+import { ARTICLE_SEARCH_MAXIMUM_LENGTH } from '../utils/knowledgeArticleValues.js'
 import { readQueryText } from '../utils/inputValidation.js'
 import { readEmbedOrigin, WIDGET_KEY_PATTERN } from '../utils/widgetRequestValues.js'
 

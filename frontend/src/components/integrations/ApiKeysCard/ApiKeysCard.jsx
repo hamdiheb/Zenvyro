@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { t } from '../../../i18n/staffTexts.js'
 import { createApiKey, deleteApiKey, listApiKeys } from '../../../api/integrationsApi.js'
 import { useToast } from '../../../hooks/useToast.jsx'
 import { formatEuropeanDate } from '../../../utils/dateFormatting.js'
@@ -13,10 +14,10 @@ import { CheckboxGroup } from '../CheckboxGroup'
 import styles from '../integrations.module.css'
 
 const SCOPE_OPTIONS = [
-  { value: 'conversations:read', label: 'Read conversations and messages' },
-  { value: 'customers:read', label: 'Read customers, with name and email' },
+  { value: 'conversations:read', label: t('Read conversations and messages') },
+  { value: 'customers:read', label: t('Read customers, with name and email') },
 ]
-const SCOPE_SHORT_LABELS = { 'conversations:read': 'Conversations', 'customers:read': 'Customers' }
+const SCOPE_SHORT_LABELS = { 'conversations:read': t('Conversations'), 'customers:read': t('Customers') }
 
 // Keys for the public API (#240). A key is shown once, right after it is made.
 export function ApiKeysCard() {
@@ -52,7 +53,7 @@ export function ApiKeysCard() {
   const create = async (event) => {
     event.preventDefault()
     if (!name.trim() || scopes.length === 0) {
-      setFormError('Give the key a name, and choose what it can read.')
+      setFormError(t('Give the key a name, and choose what it can read.'))
       return
     }
     setIsWorking(true)
@@ -75,7 +76,7 @@ export function ApiKeysCard() {
       setApiKeys((current) => current.filter(({ id }) => id !== keyToDelete.id))
       setNewKey('')
       setKeyToDelete(null)
-      showToast({ tone: 'success', message: 'API key deleted.' })
+      showToast({ tone: 'success', message: t('API key deleted.') })
     } catch (error) {
       showToast({ tone: 'error', message: error.message })
     } finally {
@@ -84,58 +85,58 @@ export function ApiKeysCard() {
   }
 
   const columns = [
-    { key: 'name', header: 'Name', render: (apiKey) => <span className={styles.name}>{apiKey.name}</span> },
-    { key: 'start', header: 'Starts with', render: (apiKey) => <code>{apiKey.keyStart}…</code> },
-    { key: 'scopes', header: 'Can read', render: (apiKey) => apiKey.scopes.map((scope) => SCOPE_SHORT_LABELS[scope] ?? scope).join(', ') },
-    { key: 'used', header: 'Last used', render: (apiKey) => (apiKey.lastUsedAt ? formatEuropeanDate(apiKey.lastUsedAt) : 'Never') },
+    { key: 'name', header: t('Name'), render: (apiKey) => <span className={styles.name}>{apiKey.name}</span> },
+    { key: 'start', header: t('Starts with'), render: (apiKey) => <code>{apiKey.keyStart}…</code> },
+    { key: 'scopes', header: t('Can read'), render: (apiKey) => apiKey.scopes.map((scope) => SCOPE_SHORT_LABELS[scope] ?? scope).join(', ') },
+    { key: 'used', header: t('Last used'), render: (apiKey) => (apiKey.lastUsedAt ? formatEuropeanDate(apiKey.lastUsedAt) : t('Never')) },
     {
       key: 'actions',
-      header: <span className="visuallyHidden">Actions</span>,
+      header: <span className="visuallyHidden">{t('Actions')}</span>,
       align: 'end',
       render: (apiKey) => (
-        <Button variant="ghost" size="small" onClick={() => setKeyToDelete(apiKey)} aria-label={`Delete ${apiKey.name}`}>
-          Delete
+        <Button variant="ghost" size="small" onClick={() => setKeyToDelete(apiKey)} aria-label={t('Delete {{name}}', { name: apiKey.name })}>
+          {t('Delete')}
         </Button>
       ),
     },
   ]
 
   return (
-    <Card title="API keys" subtitle="Let your own systems read conversations and customers. A key cannot change anything.">
+    <Card title={t('API keys')} subtitle={t('Let your own systems read conversations and customers. A key cannot change anything.')}>
       <div className={styles.content}>
         {errorMessage && <p className={styles.errorText} role="alert">{errorMessage}</p>}
-        {!apiKeys && !errorMessage && <SkeletonRows rowCount={2} label="Loading API keys" />}
+        {!apiKeys && !errorMessage && <SkeletonRows rowCount={2} label={t('Loading API keys')} />}
         {newKey && (
           <>
             <p className={styles.warning} role="alert">
-              Copy the key now and keep it on your server. It is shown only this once.
+              {t('Copy the key now and keep it on your server. It is shown only this once.')}
             </p>
-            <CodeBlock code={newKey} label="API key" isWrapped />
+            <CodeBlock code={newKey} label={t('API key')} isWrapped />
             <CodeBlock
               code={`curl -H "Authorization: Bearer YOUR_KEY" ${window.location.origin}/api/v1/${apiKeys?.at(-1)?.scopes.includes('conversations:read') ? 'conversations' : 'customers'}`}
-              label="Try it"
+              label={t('Try it')}
               isWrapped
             />
           </>
         )}
-        {apiKeys?.length === 0 && <p className={styles.note}>No keys yet.</p>}
-        {apiKeys && apiKeys.length > 0 && <DataTable caption="API keys" columns={columns} rows={apiKeys} getRowId={(apiKey) => apiKey.id} />}
+        {apiKeys?.length === 0 && <p className={styles.note}>{t('No keys yet.')}</p>}
+        {apiKeys && apiKeys.length > 0 && <DataTable caption={t('API keys')} columns={columns} rows={apiKeys} getRowId={(apiKey) => apiKey.id} />}
         {apiKeys && !isFormOpen && (
           <Button variant="secondary" onClick={openForm}>
-            New API key
+            {t('New API key')}
           </Button>
         )}
         {isFormOpen && (
-          <form className={styles.form} onSubmit={create} noValidate aria-label="New API key">
-            <TextInput label="Name" placeholder="Monthly reports" value={name} maxLength={60} onChange={(event) => setName(event.target.value)} />
-            <CheckboxGroup legend="What it can read" options={SCOPE_OPTIONS} values={scopes} onChange={setScopes} />
+          <form className={styles.form} onSubmit={create} noValidate aria-label={t('New API key')}>
+            <TextInput label={t('Name')} placeholder={t('Monthly reports')} value={name} maxLength={60} onChange={(event) => setName(event.target.value)} />
+            <CheckboxGroup legend={t('What it can read')} options={SCOPE_OPTIONS} values={scopes} onChange={setScopes} />
             {formError && <p className={styles.errorText} role="alert">{formError}</p>}
             <div className={styles.actions}>
               <Button type="submit" isLoading={isWorking}>
-                Create key
+                {t('Create key')}
               </Button>
               <Button variant="ghost" onClick={() => setIsFormOpen(false)} disabled={isWorking}>
-                Cancel
+                {t('Cancel')}
               </Button>
             </div>
           </form>
@@ -143,9 +144,9 @@ export function ApiKeysCard() {
       </div>
       <ConfirmDialog
         isOpen={Boolean(keyToDelete)}
-        title={`Delete the key "${keyToDelete?.name ?? ''}"?`}
-        description="It stops working at once, and every system that uses it loses access. This cannot be undone."
-        confirmLabel="Delete key"
+        title={t('Delete the key "{{value}}"?', { value: keyToDelete?.name ?? '' })}
+        description={t('It stops working at once, and every system that uses it loses access. This cannot be undone.')}
+        confirmLabel={t('Delete key')}
         onConfirm={confirmDelete}
         onCancel={() => setKeyToDelete(null)}
         isWorking={isWorking}

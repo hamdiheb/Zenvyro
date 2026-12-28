@@ -6,10 +6,10 @@ import {
   updateConversationRating,
 } from '../repositories/conversationsRepository.js'
 import { runConversationCommand } from './conversationMessagesService.js'
-import { RESOLVED_STATUS } from './conversationStateMachine.js'
+import { RESOLVED_STATUS } from '../utils/conversationValues.js'
 import { toPublicConversation, toVisitorConversationState } from './conversationViews.js'
+import { CONVERSATION_NOT_FOUND_MESSAGE } from '../shared/messages.js'
 
-const CONVERSATION_NOT_FOUND_MESSAGE = 'Conversation not found.'
 const NOT_RESOLVED_MESSAGE = 'You can rate this chat when it is finished.'
 const ALREADY_RATED_MESSAGE = 'You have already rated this chat.'
 const RATING_NOT_SAVED_MESSAGE = 'Your rating could not be saved. Please try again.'

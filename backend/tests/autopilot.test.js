@@ -4,7 +4,7 @@ import { createApp } from '../src/app.js'
 import { toJob } from '../src/jobs/jobQueue.js'
 import { createAutopilotReplyQueue } from '../src/jobs/autopilotReplyJob.js'
 import { AiProviderError, AI_ERROR_CODES } from '../src/ai/aiProviderError.js'
-import { AUTOPILOT_REPLY_QUEUE_NAME } from '../src/services/conversationStateMachine.js'
+import { AUTOPILOT_REPLY_QUEUE_NAME } from '../src/jobs/queueNames.js'
 import { HOLDING_MESSAGE, holdingMessageFor } from '../src/autopilot/escalationPolicy.js'
 import { createRecordingRealtimePublisher } from './helpers/recordingRealtimePublisher.js'
 import { buildCompliantVerdict } from './helpers/draftTestHelper.js'
@@ -582,10 +582,10 @@ describe('autopilot_reply job', () => {
 
 describe('autopilot with the real wiring (mock AI provider)', () => {
   it('answers through jobHandlers, the rule enforcement and the AI client, and links the ai_runs row', async () => {
-    const { createJobHandlers } = await import('../src/jobs/jobHandlers.js')
+    const { createContainer } = await import('../src/bootstrap/createContainer.js')
     const { conversationId, sessionToken } = await startAiModeChat()
     const message = await sendVisitorMessage(sessionToken, 'Hello there')
-    const queue = createJobHandlers({ realtimePublisher })[AUTOPILOT_REPLY_QUEUE_NAME]
+    const queue = createContainer().createJobHandlers({ realtimePublisher })[AUTOPILOT_REPLY_QUEUE_NAME]
 
     await runJobFor(queue, message.id)
 

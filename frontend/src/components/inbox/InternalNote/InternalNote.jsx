@@ -1,4 +1,5 @@
 import { Lock } from 'lucide-react'
+import { t } from '../../../i18n/staffTexts.js'
 import { formatMessageTime } from '../../../utils/dateFormatting.js'
 import styles from './InternalNote.module.css'
 
@@ -6,13 +7,13 @@ import styles from './InternalNote.module.css'
 // customer can read.
 export function InternalNote({ note, currentUserId }) {
   const isOwnNote = Boolean(note.authorUserId) && note.authorUserId === currentUserId
-  const authorLabel = isOwnNote ? 'You' : note.authorName || 'Deleted account'
+  const authorLabel = isOwnNote ? t('You') : note.authorName || t('Deleted account')
 
   return (
-    <div className={styles.note} role="note" aria-label={`Private note from ${authorLabel}`}>
+    <div className={styles.note} role="note" aria-label={t('Private note from {{authorLabel}}', { authorLabel })}>
       <p className={styles.heading}>
         <Lock size={12} aria-hidden="true" />
-        <span className={styles.tag}>Private note</span>
+        <span className={styles.tag}>{t('Private note')}</span>
         <span>
           {authorLabel} · <time dateTime={note.createdAt}>{formatMessageTime(note.createdAt)}</time>
         </span>

@@ -12,12 +12,12 @@ import {
 import { encodePaginationCursor } from '../utils/paginationCursor.js'
 import { recordAuditEvent } from './auditLogService.js'
 import { buildActionRequestNotice } from './staffNotifications.js'
+import { CONVERSATION_NOT_FOUND_MESSAGE } from '../shared/messages.js'
 
 // Action requests (#236): the AI or a staff member asks for something such as a refund, an owner or admin approves or
 // rejects it, and a person carries it out and marks it as done. Nothing here executes anything. Every step writes a
 // conversation event, and the steps of staff also go to the workspace audit log, which outlives the conversation.
 const NOT_FOUND_MESSAGE = 'Action request not found.'
-const CONVERSATION_NOT_FOUND_MESSAGE = 'Conversation not found.'
 const ALREADY_DECIDED_MESSAGE = 'This request was already approved or rejected.'
 const NOT_APPROVED_MESSAGE = 'Only an approved request can be marked as done.'
 

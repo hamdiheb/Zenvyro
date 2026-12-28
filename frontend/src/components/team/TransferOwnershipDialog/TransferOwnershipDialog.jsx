@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { t } from '../../../i18n/staffTexts.js'
 import { transferOwnership } from '../../../api/usersApi.js'
 import { Button } from '../../ui/Button'
 import { Dialog } from '../../ui/Dialog'
@@ -38,12 +39,12 @@ export function TransferOwnershipDialog({ newOwner, onClose, onTransferred }) {
     <Dialog
       isOpen={Boolean(newOwner)}
       onClose={close}
-      title={`Make ${newOwner?.name || 'this admin'} the owner?`}
-      description="There is one owner per workspace. You become an admin: you can still manage the team and settings, but only the new owner can delete the workspace or hand it on. They are signed out once and sign in again as the owner."
+      title={t('Make {{name}} the owner?', { name: newOwner?.name ?? '' })}
+      description={t('There is one owner per workspace. You become an admin: you can still manage the team and settings, but only the new owner can delete the workspace or hand it on. They are signed out once and sign in again as the owner.')}
     >
       <form className={styles.form} onSubmit={submit}>
         <PasswordInput
-          label="Your password"
+          label={t('Your password')}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           autoComplete="current-password"
@@ -52,10 +53,10 @@ export function TransferOwnershipDialog({ newOwner, onClose, onTransferred }) {
         />
         <div className={styles.actions}>
           <Button variant="secondary" onClick={close} disabled={isSubmitting}>
-            Keep ownership
+            {t('Keep ownership')}
           </Button>
           <Button type="submit" variant="danger" isLoading={isSubmitting} disabled={!password}>
-            Make owner
+            {t('Make owner')}
           </Button>
         </div>
       </form>

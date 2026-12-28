@@ -1,15 +1,13 @@
 import { jest } from '@jest/globals'
+import { z } from 'zod'
+import { toProviderJsonSchema } from '../../src/ai/structuredOutput.js'
 import { createAiClient } from '../../src/ai/createAiClient.js'
 import { createMockAdapter } from '../../src/ai/adapters/mockAdapter.js'
 import { createOpenRouterAdapter } from '../../src/ai/adapters/openRouterAdapter.js'
 import { AiProviderError, AI_ERROR_CODES } from '../../src/ai/aiProviderError.js'
 
-const jsonSchema = {
-  type: 'object',
-  properties: { verdict: { type: 'string', enum: ['approve', 'reject'] }, score: { type: 'integer' } },
-  required: ['verdict', 'score'],
-  additionalProperties: false,
-}
+const outputSchema = z.strictObject({ verdict: z.enum(['approve', 'reject']), score: z.int().min(0) })
+const jsonSchema = toProviderJsonSchema(outputSchema)
 const messages = [{ role: 'user', content: 'Review this draft' }]
 const validReply = { value: { verdict: 'approve', score: 4 } }
 const rateLimited = (retryAfterInMilliseconds = null) =>
@@ -34,7 +32,7 @@ function buildClient({ script, modelNames = ['model-a'], recordRun, now, circuit
 }
 
 const call = (client, extra = {}) =>
-  client.completeJson({ purpose: 'draft_review', messages, jsonSchema, task: 'review', modelTier: 'standard', ...extra })
+  client.completeJson({ purpose: 'draft_review', messages, outputSchema, task: 'review', modelTier: 'standard', ...extra })
 
 describe('AI provider port (completeJson) with the mock adapter', () => {
   test('returns parsed output, usage, model name and latency', async () => {

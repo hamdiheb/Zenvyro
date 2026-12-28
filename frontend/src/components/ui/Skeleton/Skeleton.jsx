@@ -1,4 +1,5 @@
 import styles from './Skeleton.module.css'
+import { t } from '../../../i18n/staffTexts.js'
 
 // A shimmering placeholder in the shape of the content that is loading. Pages compose several
 // of these instead of showing a full-page spinner. shape: line | block | circle.
@@ -14,7 +15,7 @@ export function Skeleton({ width = '100%', height = 14, shape = 'line', classNam
 }
 
 // A table-shaped loading state: rowCount rows of columnCount bars, announced once to screen readers.
-export function SkeletonRows({ rowCount = 4, columnCount = 4, label = 'Loading' }) {
+export function SkeletonRows({ rowCount = 4, columnCount = 4, label = t('Loading') }) {
   return (
     <div className={styles.rows} role="status">
       <span className="visuallyHidden">{label}</span>

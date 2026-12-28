@@ -16,3 +16,6 @@ export function isDatabaseUnavailableError(error) {
   }
   return NETWORK_ERROR_CODES.has(error.code) || UNAVAILABLE_SQLSTATE_CODES.has(error.code)
 }
+
+// PostgreSQL SQLSTATE: a unique constraint refused the row.
+export const UNIQUE_VIOLATION_CODE = '23505'

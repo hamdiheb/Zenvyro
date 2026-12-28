@@ -1,12 +1,12 @@
 # Zenvyro architecture overview
 
-High-level diagrams of how Zenvyro works today. For the detailed design (API reference, full ER diagram, planned AI flows), see [system-design.md](system-design.md).
+High-level diagrams of how Zenvyro works today. The AI flows are in [system-design.md](system-design.md).
 
 1. [The big picture](#1-the-big-picture)
 2. [Inside the backend: layers](#2-inside-the-backend-layers)
 3. [Two kinds of users, two ways to log in](#3-two-kinds-of-users-two-ways-to-log-in)
 4. [A message's journey](#4-a-messages-journey-visitor-writes-agent-replies)
-5. [The data model](#5-the-data-model-tables-in-use-today)
+5. [The data model](#5-the-data-model-the-main-tables)
 6. [Conversation lifecycle](#6-conversation-lifecycle)
 
 ---
@@ -66,7 +66,7 @@ flowchart LR
         S2 --> S3["Browser keeps the token<br/>in an HttpOnly cookie for 3 days"]
     end
     subgraph Visitors["Website visitor: anonymous"]
-        V1["Widget sends the public widget key"] --> V2["Server creates customer, conversation<br/>and a 'widget_sessions' row"]
+        V1["Widget sends the public widget key"] --> V2["Server creates a 'widget_sessions' row<br/>(the first message creates the conversation)"]
         V2 --> V3["Widget keeps the token in localStorage<br/>for 30 days, sent as a Bearer header"]
     end
     S3 --> Rooms1["Socket joins room business:ID<br/>and any conversation it opens"]
@@ -85,23 +85,24 @@ sequenceDiagram
     participant A as Agent inbox
 
     V->>API: POST /api/widget/sessions with widget key
-    API->>API: Look up the visitor's country, up to 6s
-    API->>DB: One transaction: customer + conversation + session
+    API->>DB: Save a session
     API-->>V: chat token
-    API->>WS: conversation:created to the business room
 
     V->>API: POST /api/widget/messages
-    API->>DB: Lock conversation, reopen if resolved, save message
-    API->>WS: message:created to the conversation room
-    WS-->>A: new message appears if the agent has the chat open
+    API->>DB: First message: create customer and conversation. Save the message
+    API->>WS: conversation:created to the business, message:created to the chat
+    WS-->>A: the conversation appears in the inbox
 
-    A->>API: POST /api/conversations/:id/messages
+    A->>API: POST /api/conversations/:id/drafts
+    API->>DB: Save the draft, a job reviews it
+    WS-->>A: the review is ready
+    A->>API: POST /api/drafts/:id/approve
     API->>DB: Lock row, refuse if resolved, save message
     API->>WS: message:created
     WS-->>V: reply appears live
 ```
 
-## 5. The data model: tables in use today
+## 5. The data model: the main tables
 
 ```mermaid
 erDiagram
@@ -118,23 +119,11 @@ erDiagram
     USERS |o--o{ CONVERSATIONS : "assigned to"
 ```
 
-These tables exist in `backend/db/schema.sql` but no code uses them yet: `teams`, `business_rules`, `knowledge_articles`, `message_verifications`, `canned_responses`, `internal_notes`. They are reserved for the planned AI and Copilot features.
+The other tables (AI, drafts, teams, settings, jobs) are listed in the [README](../README.md#data-model).
 
 ## 6. Conversation lifecycle
 
-```mermaid
-stateDiagram-v2
-    [*] --> open : widget chat starts or agent creates it
-    open --> pending : agent
-    open --> escalated : agent
-    pending --> open : agent
-    escalated --> open : agent
-    open --> resolved : agent, sets resolved_at
-    pending --> resolved
-    escalated --> resolved
-    resolved --> open : visitor writes again, or agent reopens
-    note right of resolved : Agents cannot post here until it is reopened
-```
+See [system-design.md](system-design.md#6-conversation-lifecycle).
 
 ## 7. Tenant isolation: the rule for new tables
 
@@ -158,3 +147,7 @@ Single-column keys only confirm that a row exists. A conversation could then poi
 - Migrations `004_tenant_composite_keys.sql` and `005_message_sender_keys.sql` (see `backend/db/migrations/`).
 - `backend/db/schema.sql` shows the final state (generated, see [migrations.md](migrations.md)).
 - `backend/tests/tenantIsolation.test.js` tries each cross-business link and expects the database to reject it, and checks the schema rules for every table.
+
+### Row-level security
+
+A new table with `business_id` also needs `ENABLE ROW LEVEL SECURITY` and a `tenant_isolation` policy in its migration, copied from `058_row_level_security.sql`. `backend/tests/rowLevelSecurity.test.js` fails without them. A query that must look at all businesses while a request or job works for one goes inside `runAcrossBusinesses()` ([why](adr/0009-row-level-security.md)).

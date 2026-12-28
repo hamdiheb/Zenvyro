@@ -62,6 +62,14 @@ END;
 $$;
 
 --
+-- Name: current_business_id(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.current_business_id() RETURNS uuid
+    LANGUAGE sql STABLE
+    AS $$ SELECT nullif(current_setting('app.business_id', true), '')::uuid $$;
+
+--
 -- Name: guard_message_draft_revision_update(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -171,6 +179,20 @@ BEGIN
   RAISE EXCEPTION 'data_request_audit_log rows are append-only';
 END;
 $$;
+
+--
+-- Name: search_message_conversation_ids(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.search_message_conversation_ids(searched_business_id uuid, search_query text) RETURNS SETOF uuid
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+    SELECT conversation_id FROM messages
+    WHERE business_id = searched_business_id
+      AND (current_business_id() IS NULL OR searched_business_id = current_business_id())
+      AND to_tsvector('simple', body) @@ to_tsquery('simple', search_query)
+  $$;
 
 SET default_tablespace = '';
 
@@ -787,7 +809,6 @@ CREATE TABLE public.messages (
     conversation_id uuid NOT NULL,
     sender_type text NOT NULL,
     body text NOT NULL,
-    original_body text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     business_id uuid NOT NULL,
     sender_customer_id uuid,
@@ -2578,11 +2599,486 @@ ALTER TABLE ONLY public.widget_settings
     ADD CONSTRAINT widget_settings_business_id_fkey FOREIGN KEY (business_id) REFERENCES public.businesses(id) ON DELETE CASCADE;
 
 --
+-- Name: action_requests; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.action_requests ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: ai_runs; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.ai_runs ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: api_keys; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.api_keys ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: audit_log; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.audit_log ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: business_ai_settings; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.business_ai_settings ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: business_config_versions; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.business_config_versions ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: business_identity_secrets; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.business_identity_secrets ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: business_integrations; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.business_integrations ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: business_rules; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.business_rules ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: businesses; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.businesses ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: canned_responses; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.canned_responses ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conversation_events; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conversation_events ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conversation_labels; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conversation_labels ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conversation_reads; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conversation_reads ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conversations; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conversations ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: customers; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.customers ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: data_request_audit_log; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.data_request_audit_log ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: email_change_tokens; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.email_change_tokens ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: email_verification_tokens; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.email_verification_tokens ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: internal_notes; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.internal_notes ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: jobs; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.jobs ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: knowledge_articles; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.knowledge_articles ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: labels; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.labels ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: message_draft_revisions; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.message_draft_revisions ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: message_drafts; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.message_drafts ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: messages; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.messages ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: onboarding_state; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.onboarding_state ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: password_reset_tokens; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.password_reset_tokens ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: routing_settings; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.routing_settings ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: sign_in_challenges; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.sign_in_challenges ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: team_members; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.team_members ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: teams; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.teams ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: action_requests tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.action_requests USING (((( SELECT public.current_business_id() AS current_business_id) IS NULL) OR (business_id = ( SELECT public.current_business_id() AS current_business_id))));
+
+--
+-- Name: ai_runs tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.ai_runs USING (((( SELECT public.current_business_id() AS current_business_id) IS NULL) OR (business_id = ( SELECT public.current_business_id() AS current_business_id))));
+
+--
+-- Name: api_keys tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.api_keys USING (((( SELECT public.current_business_id() AS current_business_id) IS NULL) OR (business_id = ( SELECT public.current_business_id() AS current_business_id))));
+
+--
+-- Name: audit_log tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.audit_log USING (((( SELECT public.current_business_id() AS current_business_id) IS NULL) OR (business_id = ( SELECT public.current_business_id() AS current_business_id))));
+
+--
+-- Name: business_ai_settings tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.business_ai_settings USING (((( SELECT public.current_business_id() AS current_business_id) IS NULL) OR (business_id = ( SELECT public.current_business_id() AS current_business_id))));
+
+--
+-- Name: business_config_versions tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.business_config_versions USING (((( SELECT public.current_business_id() AS current_business_id) IS NULL) OR (business_id = ( SELECT public.current_business_id() AS current_business_id))));
+
+--
+-- Name: business_identity_secrets tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.business_identity_secrets USING (((( SELECT public.current_business_id() AS current_business_id) IS NULL) OR (business_id = ( SELECT public.current_business_id() AS current_business_id))));
+
+--
+-- Name: business_integrations tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.business_integrations USING (((( SELECT public.current_business_id() AS current_business_id) IS NULL) OR (business_id = ( SELECT public.current_business_id() AS current_business_id))));
+
+--
+-- Name: business_rules tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.business_rules USING (((( SELECT public.current_business_id() AS current_business_id) IS NULL) OR (business_id = ( SELECT public.current_business_id() AS current_business_id))));
+
+--
+-- Name: businesses tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.businesses USING (((( SELECT public.current_business_id() AS current_business_id) IS NULL) OR (id = ( SELECT public.current_business_id() AS current_business_id))));
+
+--
+-- Name: canned_responses tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.canned_responses USING (((( SELECT public.current_business_id() AS current_business_id) IS NULL) OR (business_id = ( SELECT public.current_business_id() AS current_business_id))));
+
+--
+-- Name: conversation_events tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.conversation_events USING (((( SELECT public.current_business_id() AS current_business_id) IS NULL) OR (business_id = ( SELECT public.current_business_id() AS current_business_id))));
+
+--
+-- Name: conversation_labels tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.conversation_labels USING (((( SELECT public.current_business_id() AS current_business_id) IS NULL) OR (business_id = ( SELECT public.current_business_id() AS current_business_id))));
+
+--
+-- Name: conversation_reads tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.conversation_reads USING (((( SELECT public.current_business_id() AS current_business_id) IS NULL) OR (business_id = ( SELECT public.current_business_id() AS current_business_id))));
+
+--
+-- Name: conversations tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.conversations USING (((( SELECT public.current_business_id() AS current_business_id) IS NULL) OR (business_id = ( SELECT public.current_business_id() AS current_business_id))));
+
+--
+-- Name: customers tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.customers USING (((( SELECT public.current_business_id() AS current_business_id) IS NULL) OR (business_id = ( SELECT public.current_business_id() AS current_business_id))));
+
+--
+-- Name: data_request_audit_log tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.data_request_audit_log USING (((( SELECT public.current_business_id() AS current_business_id) IS NULL) OR (business_id = ( SELECT public.current_business_id() AS current_business_id))));
+
+--
+-- Name: email_change_tokens tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.email_change_tokens USING (((( SELECT public.current_business_id() AS current_business_id) IS NULL) OR (business_id = ( SELECT public.current_business_id() AS current_business_id))));
+
+--
+-- Name: email_verification_tokens tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.email_verification_tokens USING (((( SELECT public.current_business_id() AS current_business_id) IS NULL) OR (business_id = ( SELECT public.current_business_id() AS current_business_id))));
+
+--
+-- Name: internal_notes tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.internal_notes USING (((( SELECT public.current_business_id() AS current_business_id) IS NULL) OR (business_id = ( SELECT public.current_business_id() AS current_business_id))));
+
+--
+-- Name: jobs tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.jobs USING (((business_id IS NULL) OR (( SELECT public.current_business_id() AS current_business_id) IS NULL) OR (business_id = ( SELECT public.current_business_id() AS current_business_id))));
+
+--
+-- Name: knowledge_articles tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.knowledge_articles USING (((( SELECT public.current_business_id() AS current_business_id) IS NULL) OR (business_id = ( SELECT public.current_business_id() AS current_business_id))));
+
+--
+-- Name: labels tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.labels USING (((( SELECT public.current_business_id() AS current_business_id) IS NULL) OR (business_id = ( SELECT public.current_business_id() AS current_business_id))));
+
+--
+-- Name: message_draft_revisions tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.message_draft_revisions USING (((( SELECT public.current_business_id() AS current_business_id) IS NULL) OR (business_id = ( SELECT public.current_business_id() AS current_business_id))));
+
+--
+-- Name: message_drafts tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.message_drafts USING (((( SELECT public.current_business_id() AS current_business_id) IS NULL) OR (business_id = ( SELECT public.current_business_id() AS current_business_id))));
+
+--
+-- Name: messages tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.messages USING (((( SELECT public.current_business_id() AS current_business_id) IS NULL) OR (business_id = ( SELECT public.current_business_id() AS current_business_id))));
+
+--
+-- Name: onboarding_state tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.onboarding_state USING (((( SELECT public.current_business_id() AS current_business_id) IS NULL) OR (business_id = ( SELECT public.current_business_id() AS current_business_id))));
+
+--
+-- Name: password_reset_tokens tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.password_reset_tokens USING (((( SELECT public.current_business_id() AS current_business_id) IS NULL) OR (business_id = ( SELECT public.current_business_id() AS current_business_id))));
+
+--
+-- Name: routing_settings tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.routing_settings USING (((( SELECT public.current_business_id() AS current_business_id) IS NULL) OR (business_id = ( SELECT public.current_business_id() AS current_business_id))));
+
+--
+-- Name: sign_in_challenges tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.sign_in_challenges USING (((( SELECT public.current_business_id() AS current_business_id) IS NULL) OR (business_id = ( SELECT public.current_business_id() AS current_business_id))));
+
+--
+-- Name: team_members tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.team_members USING (((( SELECT public.current_business_id() AS current_business_id) IS NULL) OR (business_id = ( SELECT public.current_business_id() AS current_business_id))));
+
+--
+-- Name: teams tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.teams USING (((( SELECT public.current_business_id() AS current_business_id) IS NULL) OR (business_id = ( SELECT public.current_business_id() AS current_business_id))));
+
+--
+-- Name: user_invitations tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.user_invitations USING (((( SELECT public.current_business_id() AS current_business_id) IS NULL) OR (business_id = ( SELECT public.current_business_id() AS current_business_id))));
+
+--
+-- Name: user_two_step tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.user_two_step USING (((( SELECT public.current_business_id() AS current_business_id) IS NULL) OR (business_id = ( SELECT public.current_business_id() AS current_business_id))));
+
+--
+-- Name: users tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.users USING (((( SELECT public.current_business_id() AS current_business_id) IS NULL) OR (business_id = ( SELECT public.current_business_id() AS current_business_id))));
+
+--
+-- Name: webhook_deliveries tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.webhook_deliveries USING (((( SELECT public.current_business_id() AS current_business_id) IS NULL) OR (business_id = ( SELECT public.current_business_id() AS current_business_id))));
+
+--
+-- Name: webhook_endpoints tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.webhook_endpoints USING (((( SELECT public.current_business_id() AS current_business_id) IS NULL) OR (business_id = ( SELECT public.current_business_id() AS current_business_id))));
+
+--
+-- Name: widget_sessions tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.widget_sessions USING (((( SELECT public.current_business_id() AS current_business_id) IS NULL) OR (business_id = ( SELECT public.current_business_id() AS current_business_id))));
+
+--
+-- Name: widget_settings tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.widget_settings USING (((( SELECT public.current_business_id() AS current_business_id) IS NULL) OR (business_id = ( SELECT public.current_business_id() AS current_business_id))));
+
+--
+-- Name: user_invitations; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.user_invitations ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: user_two_step; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.user_two_step ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: users; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: webhook_deliveries; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.webhook_deliveries ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: webhook_endpoints; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.webhook_endpoints ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: widget_sessions; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.widget_sessions ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: widget_settings; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.widget_settings ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: SCHEMA public; Type: ACL; Schema: -; Owner: -
 --
 
 GRANT USAGE ON SCHEMA public TO zenvyro_mcp;
 GRANT USAGE ON SCHEMA public TO zenvyro_app;
+
+--
+-- Name: FUNCTION search_message_conversation_ids(searched_business_id uuid, search_query text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.search_message_conversation_ids(searched_business_id uuid, search_query text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.search_message_conversation_ids(searched_business_id uuid, search_query text) TO zenvyro_app;
 
 --
 -- Name: TABLE action_requests; Type: ACL; Schema: public; Owner: -

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { t } from '../i18n/staffTexts.js'
 import { getOnboarding } from '../api/onboardingApi.js'
 import { formatEuropeanDateTime } from '../utils/dateFormatting.js'
 import { Button } from '../components/ui/Button'
@@ -33,22 +34,25 @@ export function InstallStatusCard() {
     setCheckCount((count) => count + 1)
   }
 
-  let statusText = 'Checking…'
+  let statusText = t('Checking…')
   if (errorMessage) {
     statusText = errorMessage
   } else if (widget?.firstSeenAt) {
-    statusText = `Installed. The chat was seen on ${widget.origin ?? 'your website'}, last on ${formatEuropeanDateTime(widget.lastSeenAt)}.`
+    statusText = t('Installed. The chat was seen on {{website}}, last on {{lastSeenAt}}.', {
+      website: widget.origin ?? t('your website'),
+      lastSeenAt: formatEuropeanDateTime(widget.lastSeenAt),
+    })
   } else if (widget) {
-    statusText = 'Not seen on a website yet. Open a page of your website that has the code, then check again. The test chat and your own computer (localhost) do not count.'
+    statusText = t('Not seen on a website yet. Open a page of your website that has the code, then check again. The test chat and your own computer (localhost) do not count.')
   }
 
   return (
-    <Card title="3. Check the install" subtitle="Zenvyro notices the chat when a page of your website that has the code is opened.">
+    <Card title={t('3. Check the install')} subtitle={t('Zenvyro notices the chat when a page of your website that has the code is opened.')}>
       <p className={styles.status} role="status">
         {statusText}
       </p>
       <Button variant="secondary" onClick={checkAgain} isLoading={isChecking}>
-        Check again
+        {t('Check again')}
       </Button>
     </Card>
   )

@@ -1,6 +1,8 @@
+import { t } from '../i18n/staffTexts.js'
+
 // Mirrors backend/src/utils/userRoles.js. The UI hides what a role may not do; the server's 403 is the
 // final check.
-export const ROLE_LABELS = { owner: 'Owner', admin: 'Admin', agent: 'Agent' }
+export const ROLE_LABELS = { owner: t('Owner'), admin: t('Admin'), agent: t('Agent') }
 
 export function isStaffManager(user) {
   return user?.role === 'owner' || user?.role === 'admin'
@@ -19,3 +21,6 @@ export function canSendUnreviewed(user, aiSettings) {
   }
   return bypassPolicy === 'managers_only' && isStaffManager(user)
 }
+
+// As in "joined the team as an agent".
+export const ROLES_WITH_ARTICLE = { owner: t('an owner'), admin: t('an admin'), agent: t('an agent') }

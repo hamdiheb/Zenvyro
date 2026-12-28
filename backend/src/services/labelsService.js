@@ -6,10 +6,10 @@ import {
   insertLabel,
   updateLabel,
 } from '../repositories/labelsRepository.js'
+import { UNIQUE_VIOLATION_CODE } from '../db/databaseErrors.js'
 
 const LABEL_NAME_TAKEN_MESSAGE = 'A label with this name already exists.'
 const LABEL_NOT_FOUND_MESSAGE = 'Label not found.'
-const UNIQUE_VIOLATION_CODE = '23505'
 const LABELS_NAME_CONSTRAINT_NAME = 'labels_business_id_name_key'
 
 function toPublicLabel(labelRow) {

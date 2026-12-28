@@ -5,7 +5,8 @@ import { pool } from '../src/db/databasePool.js'
 import { TEST_PASSWORD, createBusinessWithStaff } from './helpers/staffTestHelper.js'
 import { prepareTestDatabase, clearTestDatabase, closeTestDatabase } from './helpers/databaseTestHelper.js'
 import { startVisitorConversation } from './helpers/widgetTestHelper.js'
-import { createWorkspaceDeletionQueue, WORKSPACE_DELETION_QUEUE_NAME } from '../src/jobs/workspaceDeletionJob.js'
+import { createWorkspaceDeletionQueue } from '../src/jobs/workspaceDeletionJob.js'
+import { WORKSPACE_DELETION_QUEUE_NAME } from '../src/jobs/queueNames.js'
 import { formatEuropeanDate, WORKSPACE_DELETION_WAIT_SECONDS } from '../src/services/dataRequestsService.js'
 
 // Data subject requests (#203): customer export and deletion, workspace deletion after 14 days, and the audit log.

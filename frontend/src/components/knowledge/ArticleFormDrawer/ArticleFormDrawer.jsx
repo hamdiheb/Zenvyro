@@ -14,6 +14,7 @@ const BODY_MAXIMUM_LENGTH = 20000
 const LANGUAGE_PATTERN = /^[a-z]{2}$/
 
 function findArticleFieldErrors({ title, body, language }) {
+  /** @type {Record<string, string>} */
   const fieldErrors = {}
   if (!title.trim()) {
     fieldErrors.title = 'Give the article a title.'
@@ -41,7 +42,7 @@ export function ArticleFormDrawer({ article, isOpen, onClose, onSave, onDelete }
     tags: article?.tags ?? [],
     language: article?.language ?? 'en',
   })
-  const [fieldErrors, setFieldErrors] = useState({})
+  const [fieldErrors, setFieldErrors] = useState(/** @type {Record<string, string>} */ ({}))
   const [failedSubmitCount, setFailedSubmitCount] = useState(0)
   const [isSaving, setIsSaving] = useState(false)
   useFocusFirstInvalidField(formReference, failedSubmitCount)

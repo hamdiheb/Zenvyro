@@ -5,6 +5,7 @@ import styles from './AuthCardSection.module.css'
 
 // The sign-in, sign-up and invitation frame. Desktop: the form card on the left and the correction
 // on dark ink on the right: an agent's draft with the risky promises struck out. Mobile shows only the form card.
+/** @param {{ title: import('react').ReactNode, description?: import('react').ReactNode, footer?: import('react').ReactNode, children?: import('react').ReactNode }} props */
 export function AuthCardSection({ title, description, footer = null, children }) {
   return (
     <div className={styles.page}>

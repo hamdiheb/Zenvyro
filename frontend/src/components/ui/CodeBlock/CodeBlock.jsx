@@ -34,6 +34,8 @@ export function CodeBlock({ code, label = 'Code', isWrapped = false }) {
           <span aria-live="polite">{isCopied ? 'Copied' : 'Copy'}</span>
         </button>
       </figcaption>
+      {/* Focusable, so the keyboard can scroll it. */}
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
       <pre tabIndex={0} className={`${styles.pre} ${isWrapped ? styles.wrapped : ''}`}>
         <code>{code}</code>
       </pre>

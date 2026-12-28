@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Plus, Search } from 'lucide-react'
+import { pickNextLabelColor } from '../../../utils/labelColors.js'
 import styles from './LabelPickerPopover.module.css'
 
-// New labels get the next colour in this palette, so neighbouring labels look different.
-const NEW_LABEL_COLORS = ['#5B5BF6', '#06B6D4', '#16A34A', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899', '#0EA5E9']
 const LABEL_NAME_MAXIMUM_LENGTH = 40
 
 // A small popover to add an existing label or create a new one from the search text.
@@ -44,7 +43,7 @@ export function LabelPickerPopover({ allLabels, appliedLabelIds, onPickLabel, on
       return
     }
     setIsCreating(true)
-    const colorHex = NEW_LABEL_COLORS[allLabels.length % NEW_LABEL_COLORS.length]
+    const colorHex = pickNextLabelColor(allLabels.length)
     const isCreated = await onCreateLabel({ name: trimmedSearch, colorHex })
     setIsCreating(false)
     if (isCreated) {

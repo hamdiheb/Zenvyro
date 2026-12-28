@@ -50,6 +50,8 @@ Only `VITE_` variables reach the browser, so this file never holds secrets.
 | `/dashboard` | Overview: onboarding checklist and live conversation counts | Staff |
 | `/dashboard/rules` | Business rules table and form drawer | Staff read, owner and admin write |
 | `/dashboard/knowledge` | Knowledge articles with search and form drawer | Staff read, owner and admin write |
+| `/dashboard/customers`, `/dashboard/customers/:customerId` | Customer list with search, one customer with past conversations | Staff; owner and admin also block, export and delete |
+| `/dashboard/labels` | Labels table and form drawer | Staff read and add, owner and admin change and delete |
 | `/dashboard/settings/ai` | AI settings form (brand voice, modes, copilot review, escalation rules, model tier) | Staff read, owner and admin write |
 | `/dashboard/settings/versions` | Configuration history with a read-only snapshot drawer | Staff |
 | `/dashboard/team` | Team list, invitations, role changes, removal | Staff read, owner and admin write |
@@ -122,6 +124,28 @@ Notes:
   - UI helpers: `useModalFocus`, `useFocusFirstInvalidField`
 - Every rule and AI settings write returns a `configVersion`. The UI shows "Saved as configuration version N".
 - Dates are shown in European format (15/03/2027) through `utils/dateFormatting.js`.
+
+## Type checking
+
+`npm run typecheck` checks the JavaScript with TypeScript, without changing or compiling it. Shapes are written as JSDoc
+(`/** @param {{ title: string }} props */`) where they are defined; anything not described yet counts as `any`. Start with
+shared components, hooks and `src/api`. Test files are not checked.
+
+## End-to-end tests
+
+`npm run test:e2e` drives a real browser through the path every customer takes: sign up, add a rule, a visitor writes, the
+owner takes over, and the approved reply reaches the visitor. It also checks each page for accessibility problems with axe.
+
+It starts the API (port 4170, mock AI, no emails) and the app (port 5170) by itself. Give it an **empty** database of its own:
+
+```sh
+createdb zenvyro_e2e
+npx playwright install chromium
+E2E_DATABASE_URL=postgres://user:password@localhost:5432/zenvyro_e2e npm run test:e2e
+```
+
+To use the Chrome already on your computer, skip the install and add `E2E_BROWSER_CHANNEL=chrome`. Drop and create the
+database again before each run, because the test signs up the same owner every time.
 
 ## Not available yet
 

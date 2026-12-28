@@ -1,36 +1,32 @@
 import { useCallback, useEffect, useState } from 'react'
 import { createLabel, listLabels } from '../api/labelsApi.js'
 
-// The business's label catalogue for the label picker. createNewLabel adds to it in place.
+// The labels of the business, for the label picker and the labels page (#229). createNewLabel adds one in place;
+// reload asks again after a change.
 export function useLabels() {
-  const [labels, setLabels] = useState([])
-  const [errorMessage, setErrorMessage] = useState('')
+  const [state, setState] = useState({ labels: [], isLoading: true, errorMessage: '' })
+  const [reloadCount, setReloadCount] = useState(0)
 
   useEffect(() => {
     let isCancelled = false
     listLabels()
-      .then((labelsResponse) => {
-        if (!isCancelled) {
-          setLabels(labelsResponse.labels)
-        }
-      })
-      .catch((error) => {
-        if (!isCancelled) {
-          setErrorMessage(error.message)
-        }
-      })
+      .then((response) => !isCancelled && setState({ labels: response.labels, isLoading: false, errorMessage: '' }))
+      .catch((error) => !isCancelled && setState((current) => ({ ...current, isLoading: false, errorMessage: error.message })))
     return () => {
       isCancelled = true
     }
-  }, [])
+  }, [reloadCount])
+
+  const reload = useCallback(() => setReloadCount((count) => count + 1), [])
 
   const createNewLabel = useCallback(async ({ name, colorHex }) => {
-    const createResponse = await createLabel({ name, colorHex })
-    setLabels((currentLabels) =>
-      [...currentLabels, createResponse.label].sort((firstLabel, secondLabel) => firstLabel.name.localeCompare(secondLabel.name)),
-    )
-    return createResponse.label
+    const { label } = await createLabel({ name, colorHex })
+    setState((current) => ({
+      ...current,
+      labels: [...current.labels, label].sort((firstLabel, secondLabel) => firstLabel.name.localeCompare(secondLabel.name)),
+    }))
+    return label
   }, [])
 
-  return { labels, errorMessage, createNewLabel }
+  return { ...state, reload, createNewLabel }
 }

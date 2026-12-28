@@ -8,8 +8,9 @@ import { ConfirmDialog } from '../../ui/ConfirmDialog'
 import styles from './CustomerBlockCard.module.css'
 
 // Blocks a customer who misuses the chat (#166). Owners and admins only; the server checks too. The new state comes
-// back through the live conversation update, for everyone who has the inbox open.
-export function CustomerBlockCard({ customerId, isBlocked }) {
+// back through the live conversation update, for everyone who has the inbox open. Other pages pass onChanged.
+/** @param {{ customerId: string, isBlocked: boolean, onChanged?: () => void }} props */
+export function CustomerBlockCard({ customerId, isBlocked, onChanged }) {
   const { showToast } = useToast()
   const [isConfirming, setIsConfirming] = useState(false)
   const [isWorking, setIsWorking] = useState(false)
@@ -19,6 +20,7 @@ export function CustomerBlockCard({ customerId, isBlocked }) {
     try {
       await setCustomerBlocked(customerId, nextIsBlocked)
       showToast({ tone: 'success', message: nextIsBlocked ? 'Customer blocked. Their chat is closed.' : 'Customer unblocked. They can chat again.' })
+      onChanged?.()
     } catch (error) {
       showToast({ tone: 'error', message: error.message })
     } finally {

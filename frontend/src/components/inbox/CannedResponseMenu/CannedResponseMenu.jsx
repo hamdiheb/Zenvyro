@@ -17,6 +17,8 @@ export function CannedResponseMenu({ menuId, options, activeIndex, onSelect, onA
   return (
     <ul id={menuId} className={styles.menu} role="listbox" aria-label="Canned responses">
       {options.map((option, index) => (
+        // The text box handles the keys.
+        // eslint-disable-next-line jsx-a11y/click-events-have-key-events
         <li
           key={option.id}
           id={buildCannedResponseOptionId(menuId, option.id)}

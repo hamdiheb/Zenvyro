@@ -23,7 +23,7 @@ export function SignInPage() {
   const location = useLocation()
   const formReference = useRef(null)
   const [formValues, setFormValues] = useState({ email: '', password: '' })
-  const [fieldErrors, setFieldErrors] = useState({})
+  const [fieldErrors, setFieldErrors] = useState(/** @type {Record<string, string>} */ ({}))
   const [failedSubmitCount, setFailedSubmitCount] = useState(0)
   const [isSubmitting, setIsSubmitting] = useState(false)
   // Set once the password was right and a code is needed too (#162).

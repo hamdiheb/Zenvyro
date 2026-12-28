@@ -1,4 +1,4 @@
-import { Fragment, useLayoutEffect, useRef } from 'react'
+import { Fragment, useLayoutEffect, useRef, useState } from 'react'
 import { groupMessagesByDay } from '../../../utils/dateFormatting.js'
 import { ChatMessageBubble } from '../ChatMessageBubble'
 import { TypingIndicator } from '../../ui/TypingIndicator'
@@ -12,7 +12,11 @@ import { useTranslation } from 'react-i18next'
 export function ChatMessageList({ messages, businessName, welcomeText, isAiTyping = false }) {
   const { t } = useTranslation()
   const scrollAreaReference = useRef(null)
-  const newestMessageId = messages[messages.length - 1]?.id
+  const newestMessage = messages[messages.length - 1]
+  const newestMessageId = newestMessage?.id
+  // Only an answer that arrives while the chat is open is read out: not the welcome, the history or the visitor's own words.
+  const [openedWithMessageId] = useState(newestMessageId)
+  const isNewAnswer = newestMessage && newestMessage.id !== openedWithMessageId && newestMessage.senderType !== 'customer'
 
   useLayoutEffect(() => {
     const scrollArea = scrollAreaReference.current
@@ -24,7 +28,10 @@ export function ChatMessageList({ messages, businessName, welcomeText, isAiTypin
   const dayGroups = groupMessagesByDay(messages)
 
   return (
-    <div className={styles.messageList} ref={scrollAreaReference} aria-live="polite">
+    <div className={styles.messageList} ref={scrollAreaReference}>
+      <p className="visuallyHidden" aria-live="polite">
+        {isNewAnswer ? `${businessName}: ${newestMessage.body}` : ''}
+      </p>
       <ChatMessageBubble message={{ senderType: 'agent', body: welcomeText }} businessName={businessName} isFirstInGroup />
       {dayGroups.map((dayGroup) => (
         <Fragment key={dayGroup.dayKey}>

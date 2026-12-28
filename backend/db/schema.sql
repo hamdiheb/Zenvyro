@@ -1578,16 +1578,16 @@ CREATE INDEX conversations_resolved_at_idx ON public.conversations USING btree (
 CREATE UNIQUE INDEX customers_business_external_id_idx ON public.customers USING btree (business_id, external_id) WHERE (external_id IS NOT NULL);
 
 --
--- Name: customers_business_id_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX customers_business_id_idx ON public.customers USING btree (business_id);
-
---
 -- Name: customers_business_lower_email_idx; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX customers_business_lower_email_idx ON public.customers USING btree (business_id, lower(email)) WHERE (email IS NOT NULL);
+
+--
+-- Name: customers_business_newest_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX customers_business_newest_idx ON public.customers USING btree (business_id, created_at DESC, id DESC);
 
 --
 -- Name: data_request_audit_log_business_idx; Type: INDEX; Schema: public; Owner: -

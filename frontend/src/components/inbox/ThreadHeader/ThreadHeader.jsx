@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
 import { AlertTriangle, ArrowLeft, BadgeCheck, Ban, CheckCircle2, CircleHelp, ChevronDown, Clock, PanelRight, RotateCcw } from 'lucide-react'
+import { useMenu } from '../../../hooks/useMenu.js'
 import { Avatar } from '../../ui/Avatar'
 import { Button } from '../../ui/Button'
 import { CountryFlag } from '../../ui/CountryFlag'
@@ -56,29 +56,15 @@ export function ThreadHeader({
   isDetailsOpen,
   modeControls = null,
 }) {
-  const [isMenuOpen, setIsMenuOpen] = useState(false)
-  const menuReference = useRef(null)
+  const { isOpen: isMenuOpen, close, containerReference, buttonProps, menuProps } = useMenu()
   const statusActions = buildStatusActions(conversation.status)
   const [primaryAction, ...otherActions] = statusActions
   const PrimaryIcon = primaryAction.icon
   const origin = conversation.origin || {}
 
-  useEffect(() => {
-    if (!isMenuOpen) {
-      return undefined
-    }
-    const closeOnOutsideClick = (event) => {
-      if (!menuReference.current?.contains(event.target)) {
-        setIsMenuOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', closeOnOutsideClick)
-    return () => document.removeEventListener('mousedown', closeOnOutsideClick)
-  }, [isMenuOpen])
-
   // Escalating asks for an optional reason first, so it opens a dialog instead of changing the status.
   const chooseStatus = (nextStatus) => {
-    setIsMenuOpen(false)
+    close()
     if (nextStatus === 'escalated') {
       onEscalate()
     } else {
@@ -111,7 +97,7 @@ export function ThreadHeader({
 
       <div className={styles.actions}>
         {modeControls}
-        <div className={styles.splitButton} ref={menuReference}>
+        <div className={styles.splitButton} ref={containerReference}>
           <Button
             variant={primaryAction.status === 'resolved' ? 'primary' : 'secondary'}
             size="small"
@@ -127,16 +113,14 @@ export function ThreadHeader({
               type="button"
               className={styles.splitToggle}
               aria-label="More status actions"
-              aria-haspopup="menu"
-              aria-expanded={isMenuOpen}
-              onClick={() => setIsMenuOpen((isOpen) => !isOpen)}
+              {...buttonProps}
               disabled={isUpdatingStatus}
             >
               <ChevronDown size={16} aria-hidden="true" />
             </button>
           )}
           {isMenuOpen && (
-            <div className={styles.menu} role="menu">
+            <div className={styles.menu} aria-label="More status actions" {...menuProps}>
               {otherActions.map((statusAction) => {
                 const ActionIcon = statusAction.icon
                 return (
@@ -144,6 +128,7 @@ export function ThreadHeader({
                     key={statusAction.status}
                     type="button"
                     role="menuitem"
+                    tabIndex={-1}
                     className={styles.menuItem}
                     onClick={() => chooseStatus(statusAction.status)}
                   >

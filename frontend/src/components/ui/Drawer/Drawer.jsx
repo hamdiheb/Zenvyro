@@ -16,6 +16,8 @@ export function Drawer({ isOpen, onClose, title, description = '', footer = null
   }
 
   return createPortal(
+    // The backdrop is an extra for the mouse. With the keyboard, Escape closes it (useModalFocus).
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions
     <div className={styles.backdrop} onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
       <aside
         ref={drawerReference}

@@ -1,11 +1,14 @@
 import { pool } from '../db/databasePool.js'
-import { ConflictError } from '../shared/errors.js'
+import { ConflictError, NotFoundError } from '../shared/errors.js'
 import {
+  deleteLabel,
   findLabelsForBusiness,
   insertLabel,
+  updateLabel,
 } from '../repositories/labelsRepository.js'
 
 const LABEL_NAME_TAKEN_MESSAGE = 'A label with this name already exists.'
+const LABEL_NOT_FOUND_MESSAGE = 'Label not found.'
 const UNIQUE_VIOLATION_CODE = '23505'
 const LABELS_NAME_CONSTRAINT_NAME = 'labels_business_id_name_key'
 
@@ -18,14 +21,31 @@ export async function listLabelsForBusiness({ businessId }) {
   return labelRows.map(toPublicLabel)
 }
 
-export async function createLabelForBusiness({ businessId, name, colorHex }) {
+async function refuseTakenName(runWrite) {
   try {
-    const labelRow = await insertLabel(pool, { businessId, name, colorHex })
-    return toPublicLabel(labelRow)
+    return await runWrite()
   } catch (error) {
     if (error.code === UNIQUE_VIOLATION_CODE && error.constraint === LABELS_NAME_CONSTRAINT_NAME) {
       throw new ConflictError(LABEL_NAME_TAKEN_MESSAGE)
     }
     throw error
+  }
+}
+
+export async function createLabelForBusiness({ businessId, name, colorHex }) {
+  return toPublicLabel(await refuseTakenName(() => insertLabel(pool, { businessId, name, colorHex })))
+}
+
+export async function updateLabelForBusiness({ businessId, labelId, changes }) {
+  const labelRow = await refuseTakenName(() => updateLabel(pool, { businessId, labelId, changes }))
+  if (!labelRow) {
+    throw new NotFoundError(LABEL_NOT_FOUND_MESSAGE)
+  }
+  return toPublicLabel(labelRow)
+}
+
+export async function deleteLabelForBusiness({ businessId, labelId }) {
+  if (!(await deleteLabel(pool, { businessId, labelId }))) {
+    throw new NotFoundError(LABEL_NOT_FOUND_MESSAGE)
   }
 }

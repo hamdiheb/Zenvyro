@@ -59,6 +59,7 @@ async function readStoredPayload(jobId) {
 describe('email templates', () => {
   it('renders every template with a subject, text and html that contain the link', () => {
     const dataByTemplate = {
+      accountExists: { signInLink: 'https://app.test/sign-in', resetLink: 'https://app.test/forgot-password' },
       invitation: { invitationLink: 'https://app.test/i', businessName: 'Shop', inviterName: 'Ana', role: 'agent' },
       passwordReset: { resetLink: 'https://app.test/r', expiresInMinutes: 60 },
       emailVerification: { verificationLink: 'https://app.test/v' },

@@ -24,14 +24,12 @@ function isOwnViewportCompact() {
   return window.innerWidth <= COMPACT_LAYOUT_MAXIMUM_WIDTH
 }
 
-// The page inside the widget iframe: /widget?key=wk_…&name=Business. The name from the embed code is
-// only a fallback until the widget session returns the business's own name. The iframe keeps the host
-// site's CSS out. The open state is sent to the parent page, which sizes the iframe to fit.
+// The page inside the widget iframe: /widget?key=wk_…. The business name always comes from the server: widget keys are
+// public, so a name in the address could be anyone's (#158). The iframe keeps the host site's CSS out. The open state is sent to the parent page, which sizes the iframe to fit.
 // The iframe is always narrow, so when embedded the host page decides the phone layout.
 function WidgetChatPage({ hostIdentity }) {
   const [searchParameters] = useSearchParams()
   const widgetKey = searchParameters.get('key') || ''
-  const embedBusinessName = searchParameters.get('name') || ''
   const [isOpen, setIsOpen] = useState(searchParameters.get('open') === '1')
   const [hasUnread, setHasUnread] = useState(false)
   const [isCompactLayout, setIsCompactLayout] = useState(() => !isEmbedded && isOwnViewportCompact())
@@ -39,7 +37,7 @@ function WidgetChatPage({ hostIdentity }) {
   const { settings, refreshSettings } = useWidgetSettings(widgetKey)
   const isOnLeft = settings.position === 'left'
   const hasLauncherText = Boolean(settings.launcherText)
-  const businessName = chat.sessionBusinessName || embedBusinessName || 'Support'
+  const businessName = chat.sessionBusinessName || settings.businessName || 'Support'
   const newestMessage = chat.messages[chat.messages.length - 1]
 
   useEffect(makePageTransparent, [])

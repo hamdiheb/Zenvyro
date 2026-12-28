@@ -263,8 +263,9 @@ export function createAutopilotReplyQueue({
         messages: [{ role: 'customer', content: customerText.slice(-REVIEW_CUSTOMER_CONTEXT_MAXIMUM_LENGTH) }],
         retrievedArticleIds,
         citedArticleIds: output.citedArticleIds,
-        // Contact details written in the knowledge articles may be repeated to the customer.
-        allowedContactTexts: articles.map((article) => article.body),
+        // Contact details written in the knowledge articles may be repeated to the customer, and so may the tracking
+        // links of their own orders (#218): both come from the business, not from the chat.
+        allowedContactTexts: [...articles.map((article) => article.body), ...(customerOrders.length > 0 ? [JSON.stringify(customerOrders)] : [])],
         quotableTexts: [...articles.flatMap((article) => [article.title, article.body]), ...(customerOrders.length > 0 ? [JSON.stringify(customerOrders)] : [])],
       },
     })

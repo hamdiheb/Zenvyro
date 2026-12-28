@@ -20,7 +20,7 @@ Base path: `/api/authentication`. Sessions are opaque random tokens. No JWT is u
 
 | Method | Path | Session needed | Success | Notes |
 |---|---|---|---|---|
-| POST | `/sign-up` | no | 201 `{ user, business }` | Creates the business and its owner in one transaction, starts a session, sets the cookie. |
+| POST | `/sign-up` | no | 202 `{ message }` | Creates the business and its owner in one transaction and emails a confirmation link. An email that already has an account gets the same answer, and an "you already have an account" email instead (#153). With email off (development): 201 `{ user, business }` and signed in at once, or 409. |
 | POST | `/sign-in` | no | 200 `{ user, business }` | Starts a new session and sets the cookie. Wrong password and unknown email both return the same 401. |
 | GET | `/me` | yes | 200 `{ user, business }` | Returns the signed-in user and their business (`id`, `name`, `slug`). |
 | POST | `/sign-out` | yes | 204 | Deletes the session row and clears the cookie. |
@@ -34,6 +34,7 @@ Every response has an `X-Request-Id` header (a safe incoming value is kept, othe
 ### Session design
 
 - **Cookie:** `zenvyro_session`, HttpOnly, SameSite=Lax, path `/`, 3-day lifetime. Always `Secure`, unless `COOKIE_INSECURE=true` is set for local HTTP (Chrome and Firefox accept `Secure` cookies on `http://localhost`, so this is rarely needed). With `NODE_ENV=production` the API refuses to start if `COOKIE_INSECURE=true` or if any `CORS_ALLOWED_ORIGINS` entry is not `https://` (#151).
+- **Origin check (#169, #170):** a write (anything but GET, HEAD, OPTIONS) to a staff route, and every Socket.IO connection, is refused with 403 when its `Origin` header is not in `CORS_ALLOWED_ORIGINS`. `/api/widget` is open to every website: it uses a bearer token, never the cookie. This relies on one rule: **a GET never changes anything**.
 - **Token:** 32 random bytes, base64url encoded. Only the cookie holds the raw value.
 - **Database:** `sessions.token_hash` stores the SHA-256 hex of the token. The raw token is never stored.
 - **Each request** (`/me`, `/sign-out`): the middleware hashes the cookie value and loads the session only if `expires_at` is in the future. An unknown, expired or deleted session gets 401 and the cookie is cleared.
@@ -376,7 +377,7 @@ Roles are `owner` (one per business, created at sign-up, can be handed to an adm
 | Method | Path | Roles | Success | Notes |
 |---|---|---|---|---|
 | GET | `/api/users` | any | 200 `{ users }` | Agent picker (see above). |
-| POST | `/api/users/invitations` | owner, admin | 201 `{ invitation, invitationLink? }` | Body `{ email, role }`, role `admin` or `agent`. 409 when the email is already staff here, or belongs to another business. Re-inviting an email replaces its open invitation. |
+| POST | `/api/users/invitations` | owner, admin | 201 `{ invitation, invitationLink? }` | Body `{ email, role }`, role `admin` or `agent`. 409 when the email is already staff here, or cannot be invited (it has an account elsewhere; the message does not say so, #153). Re-inviting an email replaces its open invitation. |
 | GET | `/api/users/invitations` | owner, admin | 200 `{ invitations }` | Invitations not accepted yet, newest first, expired ones too (`isExpired`). Never the token (#207). |
 | DELETE | `/api/users/invitations/:invitationId` | owner, admin | 204 | Cancels the invitation; its link stops working. 404 when it was already accepted or cancelled. |
 | POST | `/api/users/invitations/:invitationId/resend` | owner, admin | 201 `{ invitation, invitationLink? }` | Same email and role, new link and expiry; the old link stops working. Answers like creating one. |

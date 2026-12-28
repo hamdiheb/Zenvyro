@@ -62,7 +62,7 @@ Unknown paths go to `/`.
 
 ```html
 <script src="https://YOUR-ZENVYRO-ORIGIN/zenvyro-widget.js"
-        data-widget-key="wk_…" data-business-name="Your shop" async></script>
+        data-widget-key="wk_…" async></script>
 ```
 
 [public/zenvyro-widget.js](public/zenvyro-widget.js) adds one fixed iframe at the bottom-right. The iframe keeps the host site's CSS out. The widget and the loader talk through `postMessage`:
@@ -71,7 +71,7 @@ Unknown paths go to `/`.
 - `zenvyro:host-viewport` (host → widget): `{ isCompactLayout }`, true at 480px wide or less. The window then fills the screen.
 - `zenvyro:widget-state` (widget → host): `{ isOpen }`. The loader resizes the iframe to 88×88 when closed and 402×660 when open (full screen on phones).
 
-`data-business-name` is optional. It is shown until the widget session returns the business's own name. `window.ZenvyroWidget.destroy()` removes the widget. The visitor's 30-day session token is stored in the iframe's `localStorage` under `zenvyro.widgetSession.{widgetKey}` and resumed with `GET /api/widget/session`. The visitor socket connects with `auth: { widgetSessionToken }`.
+It works in `<head>` or `<body>`. The chat shows the business name saved in Zenvyro; the page cannot change it (#158). `window.ZenvyroWidget.destroy()` removes the widget. The visitor's 30-day session token is stored in the iframe's `localStorage` under `zenvyro.widgetSession.{widgetKey}` and resumed with `GET /api/widget/session`. The visitor socket connects with `auth: { widgetSessionToken }`.
 
 ## Design tokens
 

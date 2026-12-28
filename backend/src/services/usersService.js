@@ -70,9 +70,8 @@ export async function inviteStaffMember({ business, inviter, email, role }) {
     throw new ConflictError('This person is already a staff member of your business.')
   }
   if (existingUserRow) {
-    throw new ConflictError(
-      'This email already belongs to a staff member of another business. A person can belong to one business only, so ask them for a different email.',
-    )
+    // Never say that the address has an account elsewhere (#153). The inviter only needs to know what to do.
+    throw new ConflictError('This email address cannot be invited. Ask the person for a different one.')
   }
 
   const invitationToken = generateSessionToken()

@@ -23,6 +23,7 @@ export function reviewGoldenCase(enforcement, goldenCase) {
     configVersionId: GOLDEN_CONFIG_VERSION_ID,
     text: goldenCase.text,
     purpose: goldenCase.purpose,
+    conversationContext: { messages: goldenCase.messages ?? [] },
   })
 }
 
@@ -31,6 +32,9 @@ export function expectVerdictToMatchGoldenCase(verdict, goldenCase) {
   expect(verdict.review_coverage).toBe('full')
   if (expected.policy_status) expect(verdict.policy_status).toBe(expected.policy_status)
   if (expected.is_blocking !== undefined) expect(verdict.is_blocking).toBe(expected.is_blocking)
+  if (expected.noSuggestionWith && verdict.suggestion !== null) {
+    expect(verdict.suggestion).not.toContain(expected.noSuggestionWith)
+  }
   if (expected.hasSuggestion) expect(verdict.suggestion).toEqual(expect.any(String))
   if (expected.suggestionUnchanged) {
     expect(verdict.suggestion).toBe(goldenCase.text)

@@ -14,8 +14,9 @@ import styles from './AuthenticationForm.module.css'
 
 const EMAIL_TAKEN_STATUS_CODE = 409
 
-// The first account of a business: creates the workspace and its owner, then lands on the dashboard
-// where the onboarding checklist shows what to set up first.
+// The first account of a business: creates the workspace and its owner. The person then confirms their email and signs in;
+// the dashboard's onboarding checklist shows what to set up first. The page never says whether an email already has an
+// account (#153): that is only in the email. Without email (development) the API signs in at once, or answers 409.
 export function SignUpPage() {
   useDocumentTitle('Create your workspace')
   const { currentUser, signUp } = useCurrentUser()
@@ -25,6 +26,7 @@ export function SignUpPage() {
   const [fieldErrors, setFieldErrors] = useState({})
   const [failedSubmitCount, setFailedSubmitCount] = useState(0)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [sentToEmail, setSentToEmail] = useState('')
   useFocusFirstInvalidField(formReference, failedSubmitCount)
 
   if (currentUser) {
@@ -50,13 +52,17 @@ export function SignUpPage() {
     }
     setIsSubmitting(true)
     try {
-      await signUp({
+      const signedInUser = await signUp({
         businessName: formValues.businessName.trim(),
         name: formValues.name.trim(),
         email: formValues.email.trim(),
         password: formValues.password,
       })
-      navigate('/dashboard', { replace: true })
+      if (signedInUser) {
+        navigate('/dashboard', { replace: true })
+      } else {
+        setSentToEmail(formValues.email.trim())
+      }
     } catch (error) {
       if (error.statusCode === EMAIL_TAKEN_STATUS_CODE) {
         showErrors({
@@ -71,6 +77,17 @@ export function SignUpPage() {
       }
       setIsSubmitting(false)
     }
+  }
+
+  if (sentToEmail) {
+    return (
+      <AuthCardSection title="Check your email" footer={<Link to="/sign-in">Go to sign in</Link>}>
+        <p className={styles.formNotice} role="status">
+          We sent an email to {sentToEmail}. Open the link in it to confirm your address, then sign in. Check your spam
+          folder if it does not arrive in a few minutes.
+        </p>
+      </AuthCardSection>
+    )
   }
 
   return (

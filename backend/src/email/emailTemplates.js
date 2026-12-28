@@ -65,6 +65,20 @@ const TEMPLATES = Object.freeze({
       footer: 'If you did not ask for this, ignore this email: your password stays the same.',
     }),
   }),
+  // data: { signInLink, resetLink }. Someone signed up with an address that already has an account (#153).
+  accountExists: ({ signInLink, resetLink }) => ({
+    subject: `You already have a ${PRODUCT_NAME} account`,
+    ...renderLayout({
+      heading: 'You already have an account',
+      paragraphs: [
+        `Someone tried to create a ${PRODUCT_NAME} account with this email address, but it already has one. Sign in instead.`,
+        `Forgot your password? Choose a new one here: ${resetLink}`,
+      ],
+      buttonLabel: 'Sign in',
+      buttonLink: signInLink,
+      footer: 'If this was not you, you can ignore this email: nothing changed in your account.',
+    }),
+  }),
   // data: { verificationLink, expiresInHours, deleteAfterDays }
   emailVerification: ({ verificationLink, expiresInHours = 24, deleteAfterDays = 7 }) => ({
     subject: `Confirm your email for ${PRODUCT_NAME}`,

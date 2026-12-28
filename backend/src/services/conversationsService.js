@@ -1,6 +1,13 @@
 import { pool } from '../db/databasePool.js'
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../shared/errors.js'
-import { CONVERSATION_STATUSES } from '../utils/conversationValues.js'
+import {
+  CONVERSATION_STATUSES,
+  AI_MODE,
+  ESCALATED_STATUS,
+  HUMAN_MODE,
+  OPEN_STATUS,
+  RESOLVED_STATUS,
+} from '../utils/conversationValues.js'
 import { encodePaginationCursor } from '../utils/paginationCursor.js'
 import { toStaffMessage } from './messageViews.js'
 import { emitConversationWebhook } from './webhooksService.js'
@@ -26,36 +33,27 @@ import { findMessagesPageForConversation, findRecentMessagesForConversation } fr
 import { enqueueAutopilotReply } from './autopilotTrigger.js'
 import { findUserInBusiness } from '../repositories/usersRepository.js'
 import { findConversationEvents } from '../repositories/conversationEventsRepository.js'
-import {
-  applyConversationTransition,
-  assertConversationFound,
-  isStaffManager,
-  readConversationPolicies,
-} from './conversationStateService.js'
-import {
-  AI_MODE,
-  ESCALATED_STATUS,
-  HUMAN_MODE,
-  OPEN_STATUS,
-  RESOLVED_STATUS,
-  canHandBackToAi,
-  invalidTransitionMessage,
-  isStaffStatusTransitionAllowed,
-} from './conversationStateMachine.js'
+import { applyConversationTransition, assertConversationFound } from './conversationStateService.js'
+import { isStaffManager, canHandBackToAi } from '../authorization/policies.js'
+import { invalidTransitionMessage, isStaffStatusTransitionAllowed } from './conversationStateMachine.js'
 import {
   countLabelsInBusiness,
   replaceConversationLabels,
 } from '../repositories/labelsRepository.js'
 import { findTeamForBusiness, isTeamMember } from '../repositories/teamsRepository.js'
 import { requireVerifiedWorkspace } from './emailVerificationService.js'
+import {
+  CUSTOMER_NOT_FOUND_MESSAGE,
+  CONVERSATION_NOT_FOUND_MESSAGE,
+  MESSAGE_NOT_SENT_MESSAGE,
+  FORBIDDEN_MESSAGE,
+} from '../shared/messages.js'
+import { readAiPolicies } from '../modules/businessConfig/index.js'
 
 const STAFF_SENDER_TYPE = 'agent'
-const CONVERSATION_NOT_FOUND_MESSAGE = 'Conversation not found.'
-const CUSTOMER_NOT_FOUND_MESSAGE = 'Customer not found.'
 const CONVERSATION_NOT_CREATED_MESSAGE = 'The conversation could not be created. Please try again.'
 const CONVERSATION_NOT_UPDATED_MESSAGE = 'The conversation could not be updated. Please try again.'
 const LABELS_NOT_UPDATED_MESSAGE = 'The labels could not be updated. Please try again.'
-const MESSAGE_NOT_SENT_MESSAGE = 'Your message could not be sent. Please try again.'
 
 // Reuses a customer in this business, otherwise creates one. Safe under concurrent requests (#28).
 // - With an external id: the external id is the identity. One atomic upsert on it; email is stored
@@ -149,7 +147,6 @@ export async function getConversationForBusiness({ businessId, conversationId })
 }
 
 const STAFF_ACTOR_TYPE = 'agent'
-const FORBIDDEN_MESSAGE = 'You do not have permission to do this.'
 const RESOLVED_COMMAND_MESSAGE = 'This conversation is resolved. Reopen it first.'
 const ASSIGNED_TO_SOMEONE_ELSE_MESSAGE = 'This conversation is assigned to another agent. Ask an admin to reassign it.'
 
@@ -196,7 +193,7 @@ export async function updateConversationForBusiness({ businessId, user, conversa
         target.mode = HUMAN_MODE
         reason = 'escalation'
       } else if (lockedConversationRow.status === RESOLVED_STATUS) {
-        target.mode = (await readConversationPolicies(client, { businessId })).defaultMode
+        target.mode = (await readAiPolicies(client, { businessId })).defaultMode
         reason = 'reopen'
       }
     }
@@ -272,8 +269,8 @@ export async function handConversationToAiForBusiness({ businessId, user, conver
   return runStaffTransition({ businessId, conversationId, realtimePublisher }, async (lockedConversationRow, client) => {
     // AI replies need a verified workspace (#205).
     await requireVerifiedWorkspace(client, { businessId })
-    const { handBackPolicy } = await readConversationPolicies(client, { businessId })
-    if (!canHandBackToAi({ handBackPolicy, isStaffManager: isStaffManager(user) })) {
+    const { handBackPolicy } = await readAiPolicies(client, { businessId })
+    if (!canHandBackToAi(user, { handBackPolicy })) {
       throw new ForbiddenError(FORBIDDEN_MESSAGE)
     }
     if (lockedConversationRow.status === RESOLVED_STATUS) {

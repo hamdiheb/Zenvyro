@@ -31,6 +31,8 @@ import { deleteSignInChallengesForUser } from '../repositories/twoStepRepository
 import { recordAuditEvent } from './auditLogService.js'
 import { generateSessionToken, hashSessionToken } from './sessionTokenService.js'
 import { disableTwoStep, getTwoStepStatus, renewRecoveryCodes, startTwoStepSetup } from './twoStepService.js'
+import { WRONG_PASSWORD_MESSAGE, SESSION_NOT_FOUND_MESSAGE } from '../shared/messages.js'
+import { UNIQUE_VIOLATION_CODE } from '../db/databaseErrors.js'
 
 // Account settings (#206): a signed-in staff member manages their own name, email, password and sessions.
 // Rules:
@@ -41,14 +43,11 @@ import { disableTwoStep, getTwoStepStatus, renewRecoveryCodes, startTwoStepSetup
 //     happens at once, the same rule as sign-up verification.
 //   - A new password ends every other session, and any open reset link, but keeps the one in use.
 
-export const WRONG_PASSWORD_MESSAGE = 'The password is not correct.'
 const USER_NOT_FOUND_MESSAGE = 'User not found.'
 const SAME_EMAIL_MESSAGE = 'This is already your email address.'
 const EMAIL_TAKEN_MESSAGE = 'This email address is already used by another account.'
 const INVALID_EMAIL_CHANGE_MESSAGE = 'This confirmation link is invalid, already used or expired. Ask for a new one.'
-const SESSION_NOT_FOUND_MESSAGE = 'Session not found. It may have ended already.'
 const CURRENT_SESSION_MESSAGE = 'This is the session you are using. Sign out instead.'
-const UNIQUE_VIOLATION_CODE = '23505'
 const SECONDS_PER_HOUR = 60 * 60
 
 function toPublicUser(userRow) {

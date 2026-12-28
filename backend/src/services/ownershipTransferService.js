@@ -13,6 +13,7 @@ import {
 import { findBusinessDeletionStatus } from '../repositories/dataRequestsRepository.js'
 import { deleteSessionsForUser } from '../repositories/sessionsRepository.js'
 import { recordAuditEvent } from './auditLogService.js'
+import { WRONG_PASSWORD_MESSAGE } from '../shared/messages.js'
 
 // Ownership transfer (#207). The owner hands the workspace to one of its admins and becomes an admin themselves.
 // Rules:
@@ -25,7 +26,6 @@ import { recordAuditEvent } from './auditLogService.js'
 //   - The new owner's sessions end, like any role change, so they sign in again with the new role. The former owner
 //     stays signed in: their role is read from the database on every request.
 
-export const WRONG_PASSWORD_MESSAGE = 'The password is not correct.'
 const NEW_OWNER_NOT_FOUND_MESSAGE = 'Staff member not found.'
 
 function toPublicStaffMember(userRow) {

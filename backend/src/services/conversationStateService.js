@@ -1,23 +1,15 @@
 import { NotFoundError } from '../shared/errors.js'
-import { DEFAULT_AI_SETTINGS } from '../utils/businessConfigValues.js'
-import { STAFF_MANAGER_ROLES } from '../utils/userRoles.js'
 import { findConversationForBusiness, updateConversationState } from '../repositories/conversationsRepository.js'
-import { findAiSettingsForBusiness } from '../repositories/businessConfigRepository.js'
 import { discardActiveDrafts } from '../repositories/messageDraftsRepository.js'
 import { insertConversationEvent } from '../repositories/conversationEventsRepository.js'
-import { enqueueEscalationEmail } from '../jobs/escalationEmailJob.js'
+import { enqueueEscalationEmail } from '../jobs/jobRequests.js'
 import { cancelQueuedJobs } from '../jobs/jobQueue.js'
 import { toPublicConversation } from './conversationViews.js'
 import { chooseAssignee, recordAutomaticAssignment } from './conversationRoutingService.js'
 import { emitConversationWebhook } from './webhooksService.js'
 import { buildTransitionNotices } from './staffNotifications.js'
-import {
-  AI_MODE,
-  AI_REPLY_QUEUE_NAMES,
-  ESCALATED_STATUS,
-  HUMAN_MODE,
-  RESOLVED_STATUS,
-} from './conversationStateMachine.js'
+import { AI_REPLY_QUEUE_NAMES } from '../jobs/queueNames.js'
+import { AI_MODE, ESCALATED_STATUS, HUMAN_MODE, RESOLVED_STATUS } from '../utils/conversationValues.js'
 
 // The one place that writes a conversation's mode, status or assignee (#43). Every caller (PATCH, takeover,
 // hand-to-ai, a new message, draft approval, later the autopilot) locks the conversation row first, decides the
@@ -26,19 +18,6 @@ import {
 // audit commit together or not at all.
 
 const WEBHOOK_EVENT_BY_STATUS = { [ESCALATED_STATUS]: 'conversation.escalated', [RESOLVED_STATUS]: 'conversation.resolved' }
-
-export function isStaffManager(user) {
-  return STAFF_MANAGER_ROLES.includes(user?.role)
-}
-
-// The business's AI settings that the state machine reads, with the defaults for a business that saved none.
-export async function readConversationPolicies(client, { businessId }) {
-  const settingsRow = await findAiSettingsForBusiness(client, { businessId })
-  return {
-    defaultMode: settingsRow?.default_mode ?? DEFAULT_AI_SETTINGS.defaultMode,
-    handBackPolicy: settingsRow?.hand_back_policy ?? DEFAULT_AI_SETTINGS.handBackPolicy,
-  }
-}
 
 // lockedConversationRow   the row from lockConversationForBusiness (status, mode, assigned_agent_id, team_id).
 // target                  { status, mode, assignedAgentId, teamId }. Leave a field out to keep it.

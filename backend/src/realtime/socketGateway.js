@@ -24,12 +24,12 @@ import { registerAgentTyping } from './agentTyping.js'
 import { createStaffPresence } from './staffPresence.js'
 import { logger } from '../observability/logger.js'
 import { recordSocketConnected, recordSocketDisconnected } from '../observability/metrics.js'
+import { CONVERSATION_NOT_FOUND_MESSAGE } from '../shared/messages.js'
 
 const NOT_SIGNED_IN_MESSAGE = 'You must be signed in.'
 const SESSION_ENDED_MESSAGE = 'Your session has ended. Please sign in again.'
 const SESSION_CHECK_FAILED_MESSAGE = 'Could not verify your session.'
 const WIDGET_SESSION_ENDED_MESSAGE = 'Your chat session has ended. Start a new chat.'
-const CONVERSATION_NOT_FOUND_MESSAGE = 'Conversation not found.'
 const JOIN_FAILED_MESSAGE = 'Could not join the conversation.'
 // How often every live socket's session is checked again (#147): an expired or revoked session that no event
 // closed (expiry, a change made in another process) loses its socket within this time.

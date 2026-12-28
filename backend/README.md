@@ -48,6 +48,11 @@ Every response has an `X-Request-Id` header (a safe incoming value is kept, othe
 
 ### Layout
 
+Routes call controllers, controllers call services, services call repositories. Which folder may import which is a list in `eslint.config.js`, checked by `npm run lint` and in CI ([decision 0008](../docs/adr/0008-module-boundaries.md)).
+
+- `modules/<name>/`: everything of one topic together. Other code imports only its `index.js`, and `app.js` its `routes.js`. `businessConfig` is the first one.
+- `authorization/policies.js`: who may do what, when it depends on more than the role.
+- `utils/*Values.js`, `jobs/queueNames.js`, `shared/messages.js`: each fixed value once. A test finds copies.
 - `validation/`: zod schemas for request bodies and query strings, used in the routes as `validate({ query, body })` (#183). New routes go here. A bad value answers 400 with a readable message. The older `middleware/validate*Middleware.js` files do the same by hand, until they are moved.
 - `middleware/errorHandlerMiddleware.js`: turns expected errors into JSON. Unexpected errors become a generic 500, so SQL and stack details are never sent to the client.
 - `middleware/requireSessionMiddleware.js`: session check for protected routes. Sets `request.authenticatedUser`.
@@ -112,7 +117,7 @@ How the verdict is built:
 - A suggestion is only offered if it passes the deterministic checks itself; otherwise `suggestion` is `null`.
 - When the AI provider fails, `review_coverage` is `deterministic_only` and the statuses the AI would set are `null`. Callers must not treat that as compliant.
 
-**Prompts** are versioned files in `src/enforcement/prompts` (`ruleReview.v1.txt`). The version is stored on every `ai_runs` row. A prompt change is a new file and a new version.
+**Prompts** are versioned files in `src/ai/prompts` (`ruleReview.v1.txt`), loaded through `src/ai/promptRegistry.js`. The version is stored on every `ai_runs` row. A prompt change is a new file and a new version.
 
 **Golden set** (`tests/golden/ruleEnforcementGoldenCases.json`), starting with the refund and delivery example from `Plan.md`: `npm test` runs it on the mock adapter. Before shipping any prompt or model change, run it against the real models with `npm run test:ai-live` (needs `OPENROUTER_API_KEY` and `AI_MODELS_REVIEW` or `OPENROUTER_MODEL`; costs tokens, writes no `ai_runs` rows, never runs in CI).
 
@@ -159,7 +164,7 @@ In a conversation whose `mode` is `ai`, the AI answers the customer on its own a
 1. Still to answer? Mode `ai`, not resolved, and the job's message is still the newest message. Otherwise stop.
 2. `conversation:ai_typing { isTyping: true }` to the staff and visitor rooms (`false` when done).
 3. Business keyword escalation rules and repetition checks, before any AI call.
-4. Knowledge retrieval for this business only (`src/autopilot/knowledgeRetrieval.js`: full-text search over the customer's words, best 4 articles), then **one** generation call (`completeJson`, tier `reply`, prompt: the newest `src/autopilot/prompts/autopilotReply.v*.txt`) returning `reply`, `intent`, `needsHuman`, `citedArticleIds`, `sentiment`, `confidence`.
+4. Knowledge retrieval for this business only (`src/autopilot/knowledgeRetrieval.js`: full-text search over the customer's words, best 4 articles), then **one** generation call (`completeJson`, tier `reply`, prompt: the newest `src/ai/prompts/autopilotReply.v*.txt`) returning `reply`, `intent`, `needsHuman`, `citedArticleIds`, `sentiment`, `confidence`.
 5. Escalation policy (`src/autopilot/escalationPolicy.js`), then `reviewText({ purpose: 'ai_reply' })`. Compliant: send the reply. Needs improvement with a suggestion that keeps the meaning: send the suggestion. Anything else: escalate.
 6. Under the conversation's row lock, re-check step 1 (**I-A2**) and insert the `ai` message with its `ai_run_id` (unique, **I-A3**). Or escalate.
 
@@ -198,7 +203,7 @@ Each business configures how its AI behaves. Everything an AI call reads is comp
 
 - **Settings** (`business_ai_settings`, one row per business): `brandVoiceGuidelines`, `aiInstructions`, `escalationRules`, `defaultMode` (`ai` | `human`), `copilotBypassPolicy` (`not_allowed` | `managers_only` | `all_staff`), `modelTier` (`economy` | `standard` | `premium`), `handBackPolicy` (`all_staff` | `managers_only`, optional on save: left out keeps the stored value; see #43). An escalation rule is `{ condition: 'keyword' | 'sentiment', value, action: 'switch_to_human' | 'escalate_conversation' }`, at most 20, validated on save. `businesses.brand_tone` and `businesses.settings` were removed.
 - **Versions** (`business_config_versions`): every save of the settings or of a rule (create, update, delete) runs in one transaction that locks the business row, applies the change, writes a new version (`versionNumber` 1, 2, 3, ...) with a snapshot of the settings and all rules, and moves `businesses.active_config_version_id`. A database trigger refuses any update of a saved version. Sign-up writes version 1. `ai_runs.config_version_id` is a composite foreign key to this table. Knowledge articles are not snapshotted: `ai_runs.retrieved_article_ids` records what a run used.
-- **Cache** (`services/configSnapshotCache.js`): an in-process LRU (500 entries) keyed by `config_version_id`. A version never changes, so there is nothing to invalidate across instances: a new save is a new id. Use `getActiveConfigForBusiness({ businessId })` or `getConfigVersionForBusiness({ businessId, configVersionId })`.
+- **Cache** (`modules/businessConfig/configSnapshotCache.js`): an in-process LRU (500 entries) keyed by `config_version_id`. A version never changes, so there is nothing to invalidate across instances: a new save is a new id. Use `getActiveConfigForBusiness({ businessId })` or `getConfigVersionForBusiness({ businessId, configVersionId })`.
 - **Default mode:** a new conversation (staff or widget) starts in `defaultMode`, and a resolved conversation that is reopened (by staff or by a customer message) goes back to it. A business with no settings row uses `human`.
 
 | Method and path | Who | What |
@@ -543,7 +548,7 @@ The job commits or rolls back with the message. `NOTIFY` wakes the workers, and 
 
 Handlers may run a job more than once (a worker can die after the work but before recording it). Make each one idempotent, for example with a unique key on what it writes (`messages.ai_run_id`).
 
-**Running the worker:** `JOB_WORKER_IN_PROCESS=true` runs it inside the API process (Phase 1, one instance; the default when the variable is unset), or `npm run worker` (`src/worker.js`, the worker role) with `JOB_WORKER_IN_PROCESS=false` in the API. Live events then travel through Postgres `LISTEN/NOTIFY` (`realtime/realtimeCluster.js`, `@socket.io/postgres-adapter`); each process uses two extra database connections for it. Several API instances need `REALTIME_SHARED=true`, and sticky sessions if clients use long-polling. Without a worker no Copilot review finishes and the AI never replies. Both start from the same container. Queues are registered in `src/jobs/jobHandlers.js`: `draft_review` (#42) and `autopilot_reply` (#44).
+**Running the worker:** `JOB_WORKER_IN_PROCESS=true` runs it inside the API process (Phase 1, one instance; the default when the variable is unset), or `npm run worker` (`src/worker.js`, the worker role) with `JOB_WORKER_IN_PROCESS=false` in the API. Live events then travel through Postgres `LISTEN/NOTIFY` (`realtime/realtimeCluster.js`, `@socket.io/postgres-adapter`); each process uses two extra database connections for it. Several API instances need `REALTIME_SHARED=true`, and sticky sessions if clients use long-polling. Without a worker no Copilot review finishes and the AI never replies. Both start from the same container. Services ask for work through `src/jobs/jobRequests.js` or `jobQueue.js`. Queues are registered in `src/jobs/jobHandlers.js`: `draft_review` (#42) and `autopilot_reply` (#44).
 
 **Why not a library:** graphile-worker and pg-boss both enqueue inside a transaction, but neither has a per-tenant in-flight cap. Neither can cancel or supersede by business or conversation without querying its own internal tables. Both also manage their own schema outside `db/migrations`. One table fits the raw-SQL style and the tenant rules. Switching later stays possible: callers only use `enqueueJob`, `cancelQueuedJobs` and `supersedeQueuedJobs`.
 

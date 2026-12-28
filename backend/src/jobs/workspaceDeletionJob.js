@@ -17,6 +17,7 @@ import {
   lockBusinessDueForDeletion,
   scheduleBusinessDeletion,
 } from '../repositories/dataRequestsRepository.js'
+import { WORKSPACE_DELETION_QUEUE_NAME } from './queueNames.js'
 
 // The workspace_deletion queue (#203). Its sweep runs every few minutes and:
 //   1. schedules the deletion, due at once, of every workspace whose owner signed up more than 7 days ago and
@@ -30,7 +31,6 @@ import {
 // The jobs are platform jobs (business_id NULL, the workspace id in the payload): a job of the business itself
 // would be deleted by the cascade while it runs.
 
-export const WORKSPACE_DELETION_QUEUE_NAME = 'workspace_deletion'
 const SWEEP_BATCH_SIZE = 20
 export const WORKSPACE_DELETION_QUEUE_DEFINITION = Object.freeze({
   concurrency: 1,

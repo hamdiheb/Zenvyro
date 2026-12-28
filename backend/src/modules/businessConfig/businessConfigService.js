@@ -1,9 +1,9 @@
-import { pool } from '../db/databasePool.js'
-import { recordAuditEvent } from './auditLogService.js'
-import { requireVerifiedWorkspace } from './emailVerificationService.js'
-import { runInTransaction } from '../db/runInTransaction.js'
-import { ConflictError, NotFoundError } from '../shared/errors.js'
-import { DEFAULT_AI_SETTINGS } from '../utils/businessConfigValues.js'
+import { pool } from '../../db/databasePool.js'
+import { recordAuditEvent } from '../../services/auditLogService.js'
+import { requireVerifiedWorkspace } from '../../services/emailVerificationService.js'
+import { runInTransaction } from '../../db/runInTransaction.js'
+import { ConflictError, NotFoundError } from '../../shared/errors.js'
+import { DEFAULT_AI_SETTINGS } from './businessConfigValues.js'
 import { configSnapshotCache } from './configSnapshotCache.js'
 import {
   findAiSettingsForBusiness,
@@ -14,10 +14,9 @@ import {
   findConfigVersionForBusiness,
   findActiveConfigVersionId,
   findConfigVersionsForBusiness,
-} from '../repositories/businessConfigRepository.js'
-import { findRulesForBusiness, replaceRulesForBusiness } from '../repositories/businessRulesRepository.js'
-
-const BUSINESS_NOT_FOUND_MESSAGE = 'Business not found.'
+} from './businessConfigRepository.js'
+import { findRulesForBusiness, replaceRulesForBusiness } from './businessRulesRepository.js'
+import { BUSINESS_NOT_FOUND_MESSAGE } from '../../shared/messages.js'
 
 export function toPublicAiSettings(settingsRow) {
   if (!settingsRow) {
@@ -33,6 +32,15 @@ export function toPublicAiSettings(settingsRow) {
     handBackPolicy: settingsRow.hand_back_policy,
     updatedAt: settingsRow.updated_at,
   }
+}
+
+// The settings that decide what staff and the AI may do in a conversation. Reads the saved settings, not the active
+// version, so call it with the transaction client of the change it guards.
+export async function readAiPolicies(databaseExecutor, { businessId }) {
+  const { defaultMode, handBackPolicy, copilotBypassPolicy } = toPublicAiSettings(
+    await findAiSettingsForBusiness(databaseExecutor, { businessId }),
+  )
+  return { defaultMode, handBackPolicy, copilotBypassPolicy }
 }
 
 export function toPublicRule(ruleRow) {

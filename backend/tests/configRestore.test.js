@@ -2,7 +2,7 @@ import request from 'supertest'
 import { app } from './helpers/testApp.js'
 import { pool } from '../src/db/databasePool.js'
 import { createBusinessWithStaff } from './helpers/staffTestHelper.js'
-import { configSnapshotCache } from '../src/services/configSnapshotCache.js'
+import { configSnapshotCache } from '../src/modules/businessConfig/configSnapshotCache.js'
 import { prepareTestDatabase, clearTestDatabase, closeTestDatabase } from './helpers/databaseTestHelper.js'
 
 // Restoring an old configuration version (#234).

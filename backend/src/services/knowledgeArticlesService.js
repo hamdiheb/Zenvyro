@@ -7,8 +7,7 @@ import {
   updateArticle,
   deleteArticle,
 } from '../repositories/knowledgeArticlesRepository.js'
-
-const ARTICLE_NOT_FOUND_MESSAGE = 'Article not found.'
+import { ARTICLE_NOT_FOUND_MESSAGE } from '../shared/messages.js'
 
 function toPublicArticle(articleRow) {
   return {

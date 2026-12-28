@@ -1,7 +1,7 @@
 import { insertConversationEvent } from '../repositories/conversationEventsRepository.js'
 import { updateConversationRouting } from '../repositories/conversationsRepository.js'
 import { lockActiveRouting, takeNextAgent } from '../repositories/teamsRepository.js'
-import { HUMAN_MODE } from './conversationStateMachine.js'
+import { HUMAN_MODE } from '../utils/conversationValues.js'
 
 // Automatic assignment (#230). While a business has it on, a conversation that needs a person and has nobody goes to the
 // next person of its team in turn, or of the default team, or of everyone when there is no team. Only someone who used

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { NOTIFICATION_SETTING_NAMES } from '../repositories/notificationSettingsRepository.js'
+import { NOTIFICATION_SETTING_NAMES } from '../utils/notificationSettingNames.js'
 import { isValidEmail, isValidUuid } from '../utils/inputValidation.js'
 import { isPossiblePassword } from '../utils/passwordRules.js'
 import { ASSIGNABLE_ROLES } from '../utils/userRoles.js'

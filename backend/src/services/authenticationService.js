@@ -7,7 +7,7 @@ import { environmentConfig } from '../config/environmentConfig.js'
 import { ConflictError, UnauthenticatedError, ValidationError } from '../shared/errors.js'
 import { isEmailDeliveryEnabled } from '../email/emailTransport.js'
 import { insertBusiness, findBusinessById } from '../repositories/businessesRepository.js'
-import { createInitialConfigForBusiness } from './businessConfigService.js'
+import { createInitialConfigForBusiness } from '../modules/businessConfig/index.js'
 import { isVerifiedWithoutEmail, queueVerificationEmail } from './emailVerificationService.js'
 import { enqueueEmail } from '../email/emailDeliveryJob.js'
 import { insertUser, findUserByEmail, findUserWithPasswordByEmail } from '../repositories/usersRepository.js'
@@ -24,13 +24,13 @@ import { OWNER_ROLE } from '../utils/userRoles.js'
 import { createWidgetKey } from '../utils/widgetKeys.js'
 import { generateSessionToken, hashSessionToken } from './sessionTokenService.js'
 import { completeSignInChallenge, createSignInChallenge } from './twoStepService.js'
+import { UNIQUE_VIOLATION_CODE } from '../db/databaseErrors.js'
 
 // Native bcrypt hashes on the libuv thread pool, so a sign-in does not block the event loop (#145).
 // Hashes made earlier by bcryptjs ($2a$/$2b$) verify unchanged.
 const PASSWORD_HASH_COST = environmentConfig.passwordHashCost
 // Unique among active users only (migration 014, #175).
 const EMAIL_UNIQUE_CONSTRAINT_NAME = 'users_active_email_key'
-const UNIQUE_VIOLATION_CODE = '23505'
 const INVALID_CREDENTIALS_MESSAGE = 'Email or password is incorrect.'
 const INVALID_INVITATION_MESSAGE = 'This invitation link is invalid, already used or expired.'
 

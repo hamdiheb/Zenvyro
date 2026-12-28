@@ -1,5 +1,5 @@
-import { pool } from '../db/databasePool.js'
-import { NotFoundError } from '../shared/errors.js'
+import { pool } from '../../db/databasePool.js'
+import { NotFoundError } from '../../shared/errors.js'
 import { saveConfigChange, toPublicRule } from './businessConfigService.js'
 import {
   findRulesForBusiness,
@@ -7,7 +7,7 @@ import {
   insertRule,
   updateRule,
   deleteRule,
-} from '../repositories/businessRulesRepository.js'
+} from './businessRulesRepository.js'
 
 const RULE_NOT_FOUND_MESSAGE = 'Rule not found.'
 

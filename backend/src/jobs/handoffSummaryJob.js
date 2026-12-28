@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { AiProviderError, AI_ERROR_CODES } from '../ai/aiProviderError.js'
-import { loadAutopilotPrompt, trimConversationHistory } from '../autopilot/buildReplyPrompt.js'
+import { trimConversationHistory } from '../autopilot/buildReplyPrompt.js'
+import { loadPrompt, HANDOFF_SUMMARY_PROMPT_VERSION } from '../ai/promptRegistry.js'
 import { pool } from '../db/databasePool.js'
 import { runInTransaction } from '../db/runInTransaction.js'
 import {
@@ -9,18 +10,17 @@ import {
   updateHandoffSummary,
 } from '../repositories/conversationsRepository.js'
 import { findRecentMessagesForConversation } from '../repositories/messagesRepository.js'
-import { HUMAN_MODE, RESOLVED_STATUS } from '../services/conversationStateMachine.js'
+import { HUMAN_MODE, RESOLVED_STATUS } from '../utils/conversationValues.js'
 import { toPublicConversation } from '../services/conversationViews.js'
 import { PermanentJobError } from '../shared/errors.js'
 import { isValidUuid } from '../utils/inputValidation.js'
 import { enqueueJob } from './jobQueue.js'
+import { HANDOFF_SUMMARY_QUEUE_NAME } from './queueNames.js'
 
 // The handoff_summary queue (#213): after the AI hands a conversation to a person, writes a short note for the agent.
 // The hand-over only queues this job and never waits for it. When the AI cannot write the note, there is none and the
 // agent reads the conversation, as before.
 
-export const HANDOFF_SUMMARY_QUEUE_NAME = 'handoff_summary'
-export const HANDOFF_SUMMARY_PROMPT_VERSION = 'handoffSummary.v1'
 const HISTORY_MESSAGE_COUNT = 20
 // A shorter conversation is read faster than a summary of it, and the AI call costs money.
 const MINIMUM_CONVERSATION_LENGTH = 300
@@ -91,7 +91,7 @@ export function createHandoffSummaryQueue({ completeJson, getActiveConfig, realt
         task: 'summary',
         modelTier: configVersion?.snapshot.settings.modelTier,
         messages: [
-          { role: 'system', content: loadAutopilotPrompt(HANDOFF_SUMMARY_PROMPT_VERSION) },
+          { role: 'system', content: loadPrompt(HANDOFF_SUMMARY_PROMPT_VERSION) },
           { role: 'user', content: JSON.stringify({ conversation }) },
         ],
         outputSchema: summarySchema,

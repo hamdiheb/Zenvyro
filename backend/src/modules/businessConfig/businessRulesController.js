@@ -4,7 +4,7 @@ import {
   createRuleForBusiness,
   updateRuleForBusiness,
   deleteRuleForBusiness,
-} from '../services/businessRulesService.js'
+} from './businessRulesService.js'
 
 export async function listBusinessRules(request, response) {
   const rules = await listRulesForBusiness({ businessId: request.authenticatedUser.businessId })

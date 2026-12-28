@@ -28,6 +28,8 @@ const SENTENCES = {
     return fields.length > 0 ? `changed ${fields.join(' and ')}` : 'changed the business settings'
   },
   'business.widget_key_rotated': () => 'replaced the widget key',
+  'customer.blocked': () => 'blocked a customer',
+  'customer.unblocked': () => 'unblocked a customer',
   'integration.shop_connected': (event) => `connected the online shop ${event.details.shopDomain ?? ''}`.trim(),
   'integration.shop_updated': (event) => `updated the online shop connection ${event.details.shopDomain ?? ''}`.trim(),
   'integration.shop_disconnected': () => 'disconnected the online shop',

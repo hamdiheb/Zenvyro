@@ -13,6 +13,7 @@
     "reconnecting": "Reconnecting... New messages will appear when you are back online."
   },
   "widget": {
+    "notAvailable": "This chat is not available.",
     "notSetUp": "This chat is not set up correctly. Please contact the website owner.",
     "welcome": "Hi! Welcome to {{businessName}}. How can we help you today?",
     "chatWith": "Chat with {{businessName}}",

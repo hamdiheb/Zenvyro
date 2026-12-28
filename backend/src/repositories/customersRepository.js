@@ -1,3 +1,5 @@
+import { buildContainsPattern } from '../utils/conversationSearch.js'
+
 // SQL for the customers table. The executor is either the pool or a transaction client.
 
 export async function findCustomerForBusiness(databaseExecutor, { businessId, customerId }) {
@@ -88,4 +90,52 @@ export async function isExternalCustomerBlocked(databaseExecutor, { businessId, 
     [businessId, externalId],
   )
   return result.rowCount > 0
+}
+
+// A customer with how many conversations they had and when the last one was active (#231). The counts are read per
+// customer, so on a page only for the customers on it.
+const SELECT_CUSTOMER_PROFILE = `
+  SELECT page.id, page.name, page.email, page.blocked_at, page.created_at, page.created_at::text AS sort_value,
+         activity.conversation_count, activity.last_conversation_at
+  FROM page
+  CROSS JOIN LATERAL (
+    SELECT COUNT(*)::int AS conversation_count, MAX(conversations.last_message_at) AS last_conversation_at
+    FROM conversations
+    WHERE conversations.customer_id = page.id AND conversations.business_id = $1
+  ) AS activity`
+
+// Newest customers first. search: the name or the email contains it.
+export async function findCustomersPageForBusiness(databaseExecutor, { businessId, search, cursor, fetchCount }) {
+  const parameters = [businessId, fetchCount]
+  const conditions = ['business_id = $1']
+  if (search) {
+    parameters.push(buildContainsPattern(search))
+    conditions.push(`(name ILIKE $${parameters.length} OR email ILIKE $${parameters.length})`)
+  }
+  if (cursor) {
+    parameters.push(cursor.sortValue, cursor.id)
+    conditions.push(`(created_at, id) < ($${parameters.length - 1}::timestamptz, $${parameters.length}::uuid)`)
+  }
+  const result = await databaseExecutor.query(
+    `WITH page AS (
+       SELECT id, name, email, blocked_at, created_at
+       FROM customers
+       WHERE ${conditions.join(' AND ')}
+       ORDER BY created_at DESC, id DESC
+       LIMIT $2
+     )
+     ${SELECT_CUSTOMER_PROFILE}
+     ORDER BY page.created_at DESC, page.id DESC`,
+    parameters,
+  )
+  return result.rows
+}
+
+export async function findCustomerProfile(databaseExecutor, { businessId, customerId }) {
+  const result = await databaseExecutor.query(
+    `WITH page AS (SELECT id, name, email, blocked_at, created_at FROM customers WHERE business_id = $1 AND id = $2)
+     ${SELECT_CUSTOMER_PROFILE}`,
+    [businessId, customerId],
+  )
+  return result.rows[0] ?? null
 }

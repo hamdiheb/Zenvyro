@@ -369,6 +369,15 @@ Every conversation object also includes `lastMessage: { preview, senderType, cre
 - `middleware/validateCreateLabelMiddleware.js`, `validateSetConversationLabelsMiddleware.js`
 - `utils/labelValues.js`
 
+## Customers (#231)
+
+| Method | Path | Roles | Success | Notes |
+|---|---|---|---|---|
+| GET | `/api/customers` | any | 200 `{ customers: [{ id, name, email, isBlocked, conversationCount, lastConversationAt, createdAt }], nextCursor }` | Newest first. `search` (2 to 100 characters) matches the name or the email. `limit` (default 20, at most 50) and `cursor`. |
+| GET | `/api/customers/:customerId` | any | 200 `{ customer }` | Their conversations: `GET /api/conversations?customerId=`. |
+
+Exporting, deleting and blocking a customer stay with owners and admins.
+
 ## Canned responses (#222)
 
 Saved texts a staff member inserts in the reply composer by typing `/` and the shortcut. Inserting only fills the text box: the reply still goes through the Copilot review like any other. There is no endpoint that sends one.

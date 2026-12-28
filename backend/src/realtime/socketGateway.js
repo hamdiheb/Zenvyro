@@ -234,7 +234,7 @@ export function createSocketGateway(
     },
     // `cors` only covers long-polling: browsers do not apply CORS to WebSocket upgrades, so the origin is checked here (#169).
     allowRequest: (request, callback) => {
-      const isAllowed = isTrustedOrigin(request.headers.origin)
+      const isAllowed = isTrustedOrigin(request.headers.origin, environmentConfig.corsAllowedOrigins)
       callback(isAllowed ? null : ORIGIN_NOT_ALLOWED_MESSAGE, isAllowed)
     },
   })

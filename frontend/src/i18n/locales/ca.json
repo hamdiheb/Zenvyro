@@ -24,7 +24,10 @@
     "header": {
       "chatTab": "Xat",
       "minimize": "Minimitza el xat",
-      "offline": "Ara mateix no som disponibles"
+      "offline": "Ara mateix no som disponibles",
+      "helpTab": "Ajuda",
+      "download": "Baixa aquest xat",
+      "newMessage": "Missatge nou"
     },
     "preChat": {
       "title": "Hola! 👋",
@@ -36,6 +39,7 @@
       "email": "Correu electrònic",
       "emailOptional": "Correu electrònic (opcional)",
       "emailPlaceholder": "tu@exemple.com",
+      "emailHint": "Si surts del xat, podem enviar-te la resposta per correu.",
       "enterName": "Escriu el teu nom.",
       "enterEmail": "Escriu el teu correu electrònic.",
       "validEmail": "Escriu un correu electrònic vàlid.",
@@ -65,6 +69,15 @@
       "stars": "{{count}} estrelles",
       "comment": "Vols afegir alguna cosa? (opcional)",
       "send": "Envia la valoració"
+    },
+    "help": {
+      "search": "Cerca ajuda",
+      "empty": "Encara no hi ha articles.",
+      "noMatch": "Cap article coincideix amb la teva cerca.",
+      "back": "Tots els articles"
+    },
+    "transcript": {
+      "you": "Tu"
     }
   }
 }

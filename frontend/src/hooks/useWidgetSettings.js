@@ -17,6 +17,8 @@ const DEFAULT_SETTINGS = Object.freeze({
   requireEmail: false,
   offlineMessage: null,
   showOnlineStatus: true,
+  emailReplies: false,
+  showHelpCenter: false,
   isOnline: true,
 })
 const REFRESH_INTERVAL_MILLISECONDS = 5 * 60_000

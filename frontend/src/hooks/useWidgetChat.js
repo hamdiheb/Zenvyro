@@ -336,6 +336,18 @@ export function useWidgetChat(widgetKey, identity = null, { isIdentityPending = 
     [loadedToken, endSession, closeBlockedChat],
   )
 
+  // Every message of the chat, for the visitor's copy (#228): the screen holds only the newest ones. null when it failed.
+  const loadAllMessages = useCallback(async () => {
+    try {
+      const allMessages = await fetchMissedMessages((afterSequence) => listWidgetMessagesAfterSequence(loadedToken, afterSequence), [])
+      setErrorMessage('')
+      return allMessages
+    } catch (error) {
+      setErrorMessage(error.message)
+      return null
+    }
+  }, [loadedToken])
+
   let phase = 'pre-chat'
   if (!isWidgetKeyValid) {
     phase = 'invalid-key'
@@ -364,5 +376,6 @@ export function useWidgetChat(widgetKey, identity = null, { isIdentityPending = 
     isResolved: conversationState?.status === 'resolved',
     isRated: Boolean(conversationState?.isRated),
     rateChat,
+    loadAllMessages,
   }
 }

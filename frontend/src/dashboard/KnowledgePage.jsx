@@ -83,7 +83,20 @@ export function KnowledgePage() {
   }
 
   const columns = [
-    { key: 'title', header: 'Article', render: (article) => <span className={styles.primaryText}>{article.title}</span> },
+    {
+      key: 'title',
+      header: 'Article',
+      render: (article) => (
+        <div className={styles.titleCell}>
+          <span className={styles.primaryText}>{article.title}</span>
+          {article.isPublic && (
+            <div className={styles.chips}>
+              <span className={styles.chip}>Public</span>
+            </div>
+          )}
+        </div>
+      ),
+    },
     {
       key: 'tags',
       header: 'Tags',

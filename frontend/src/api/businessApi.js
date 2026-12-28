@@ -31,7 +31,8 @@ export function rotateWidgetKey() {
 }
 
 // How the chat widget looks and behaves (#208). { settings: { brandColor, position, greeting, launcherText, replyTimeText,
-// requireName, requireEmail, offlineMessage, timezone, businessHours, showOnlineStatus } }. businessHours is null (always
+// requireName, requireEmail, offlineMessage, timezone, businessHours, showOnlineStatus, emailReplies,
+// showHelpCenter } }. businessHours is null (always
 // available) or { monday: { open: '09:00', close: '18:00' } | null, ... }.
 export function getWidgetAppearance() {
   return requestJson(`${BUSINESS_PATH}/widget-settings`)

@@ -15,6 +15,8 @@ import { usePendingClientMessageId } from './usePendingClientMessageId.js'
 import { watchReconnecting } from './useIsReconnecting.js'
 
 const UNAUTHORIZED_STATUS_CODE = 401
+// The business blocked this customer (#166). The session is kept, so the chat does not offer to start again.
+const BLOCKED_STATUS_CODE = 403
 // If the "typing" end never arrives (a lost socket event), the dots go away on their own.
 const AI_TYPING_TIMEOUT_MILLISECONDS = 45_000
 const SOCKET_RETRY_DELAY_MILLISECONDS = 5_000
@@ -59,7 +61,7 @@ function storeSessionToken(widgetKey, sessionToken, userId = '') {
 
 // Runs the visitor side of the chat: resume or start a session, load history, send messages,
 // and receive agent replies live over a socket authenticated with the widget session token.
-// phase: invalid-key | loading | pre-chat | ready
+// phase: invalid-key | loading | pre-chat | ready | blocked
 //
 // identity (#217) is what the host website says about its signed-in customer: null for nobody, or { userId, userHash,
 // name, email } (readHostIdentity). A signed identity starts the chat by itself, with no form. The server decides
@@ -82,6 +84,7 @@ export function useWidgetChat(widgetKey, identity = null, { isIdentityPending = 
   const [isStarting, setIsStarting] = useState(false)
   const [isAiTyping, setIsAiTyping] = useState(false)
   const [isReconnecting, setIsReconnecting] = useState(false)
+  const [isBlocked, setIsBlocked] = useState(false)
   const messagesReference = useRef(messages)
 
   useEffect(() => {
@@ -100,6 +103,14 @@ export function useWidgetChat(widgetKey, identity = null, { isIdentityPending = 
     },
     [widgetKey],
   )
+
+  // Also closes the socket, which would otherwise try to connect again and again.
+  const closeBlockedChat = useCallback(() => {
+    setIsBlocked(true)
+    setLoadedToken(null)
+    setMessages([])
+    setErrorMessage('')
+  }, [])
 
   // Loads the conversation history for the current token (a resumed or a brand-new session).
   useEffect(() => {
@@ -122,6 +133,8 @@ export function useWidgetChat(widgetKey, identity = null, { isIdentityPending = 
         }
         if (error.statusCode === UNAUTHORIZED_STATUS_CODE) {
           endSession(i18n.t('widget.chatEnded'))
+        } else if (error.statusCode === BLOCKED_STATUS_CODE) {
+          closeBlockedChat()
         } else {
           setErrorMessage(error.message)
           setLoadedToken(sessionToken)
@@ -130,7 +143,7 @@ export function useWidgetChat(widgetKey, identity = null, { isIdentityPending = 
     return () => {
       isCancelled = true
     }
-  }, [sessionToken, endSession])
+  }, [sessionToken, endSession, closeBlockedChat])
 
   // The server puts a visitor socket straight into its own conversation room on connect.
   useEffect(() => {
@@ -160,6 +173,8 @@ export function useWidgetChat(widgetKey, identity = null, { isIdentityPending = 
       } catch (error) {
         if (!isClosed && error.statusCode === UNAUTHORIZED_STATUS_CODE) {
           endSession(i18n.t('widget.sessionEnded'))
+        } else if (!isClosed && error.statusCode === BLOCKED_STATUS_CODE) {
+          closeBlockedChat()
         }
       }
     }
@@ -205,7 +220,7 @@ export function useWidgetChat(widgetKey, identity = null, { isIdentityPending = 
       setIsAiTyping(false)
       setIsReconnecting(false)
     }
-  }, [loadedToken, endSession])
+  }, [loadedToken, endSession, closeBlockedChat])
 
   useEffect(() => {
     if (!isAiTyping) {
@@ -271,13 +286,15 @@ export function useWidgetChat(widgetKey, identity = null, { isIdentityPending = 
       } catch (error) {
         if (error.statusCode === UNAUTHORIZED_STATUS_CODE) {
           endSession(i18n.t('widget.sessionEnded'))
+        } else if (error.statusCode === BLOCKED_STATUS_CODE) {
+          closeBlockedChat()
         } else {
           setErrorMessage(error.message)
         }
         return false
       }
     },
-    [loadedToken, endSession, pendingClientMessageId],
+    [loadedToken, endSession, closeBlockedChat, pendingClientMessageId],
   )
 
   const rateChat = useCallback(
@@ -290,18 +307,22 @@ export function useWidgetChat(widgetKey, identity = null, { isIdentityPending = 
       } catch (error) {
         if (error.statusCode === UNAUTHORIZED_STATUS_CODE) {
           endSession(i18n.t('widget.sessionEnded'))
+        } else if (error.statusCode === BLOCKED_STATUS_CODE) {
+          closeBlockedChat()
         } else {
           setErrorMessage(error.message)
         }
         return false
       }
     },
-    [loadedToken, endSession],
+    [loadedToken, endSession, closeBlockedChat],
   )
 
   let phase = 'pre-chat'
   if (!isWidgetKeyValid) {
     phase = 'invalid-key'
+  } else if (isBlocked && sessionToken) {
+    phase = 'blocked'
   } else if (identityUserId === undefined || (!sessionToken && identity?.userHash && !errorMessage)) {
     // Waiting for the page to say who is signed in, or for the chat of a signed-in customer to start.
     phase = 'loading'

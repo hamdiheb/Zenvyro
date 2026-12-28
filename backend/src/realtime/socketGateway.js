@@ -136,7 +136,7 @@ async function authenticateWidgetVisitor(socket, nextFunction) {
   }
 
   const widgetSession = await findLiveWidgetSessionForToken(widgetSessionToken)
-  if (!widgetSession) {
+  if (!widgetSession || widgetSession.is_blocked) {
     return nextFunction(new Error(WIDGET_SESSION_ENDED_MESSAGE))
   }
 
@@ -155,7 +155,8 @@ export async function isSocketSessionLive(socket) {
     )
   }
   if (socket.data.widgetSession) {
-    return Boolean(await findLiveWidgetSessionForToken(socket.data.widgetSessionToken))
+    const widgetSession = await findLiveWidgetSessionForToken(socket.data.widgetSessionToken)
+    return Boolean(widgetSession && !widgetSession.is_blocked)
   }
   return false
 }

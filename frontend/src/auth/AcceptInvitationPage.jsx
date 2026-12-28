@@ -151,7 +151,7 @@ export function AcceptInvitationPage() {
           onChange={updateField('password')}
           errorMessage={fieldErrors.password}
         />
-        <PasswordStrengthHint password={formValues.password} />
+        {!fieldErrors.password && <PasswordStrengthHint password={formValues.password} />}
         {fieldErrors.form && (
           <p className={styles.formError} role="alert">
             {fieldErrors.form}

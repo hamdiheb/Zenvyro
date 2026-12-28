@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { AlertTriangle, ArrowLeft, BadgeCheck, CheckCircle2, CircleHelp, ChevronDown, Clock, PanelRight, RotateCcw } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, BadgeCheck, Ban, CheckCircle2, CircleHelp, ChevronDown, Clock, PanelRight, RotateCcw } from 'lucide-react'
 import { Avatar } from '../../ui/Avatar'
 import { Button } from '../../ui/Button'
 import { CountryFlag } from '../../ui/CountryFlag'
@@ -100,6 +100,12 @@ export function ThreadHeader({
           <StatusPill status={conversation.status} />
           <ModeBadge mode={conversation.mode} />
           <IdentityMark isVerified={Boolean(conversation.isCustomerVerified)} />
+          {conversation.isCustomerBlocked && (
+            <span className={styles.blocked} title="This customer cannot write or read the chat until they are unblocked.">
+              <Ban size={14} aria-hidden="true" />
+              Blocked
+            </span>
+          )}
         </p>
       </div>
 

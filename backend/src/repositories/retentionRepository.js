@@ -14,6 +14,7 @@ const EXPIRING_TABLES = Object.freeze([
   'password_reset_tokens',
   'email_verification_tokens',
   'email_change_tokens',
+  'sign_in_challenges',
 ])
 
 export function deleteExpiredRows(databaseExecutor, { tableName, expiredForSeconds = 0, batchSize }) {

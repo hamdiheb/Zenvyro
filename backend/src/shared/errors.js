@@ -64,6 +64,13 @@ export class RuleViolationError extends DomainError {
   }
 }
 
+// Too many tries in a short time.
+export class TooManyAttemptsError extends DomainError {
+  constructor(message, options) {
+    super('too_many_attempts', message, options)
+  }
+}
+
 // Something this needs is switched off or down for now.
 export class UnavailableError extends DomainError {
   constructor(message, options) {

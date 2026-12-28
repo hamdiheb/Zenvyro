@@ -69,3 +69,9 @@ Opening the website chat creates no customer. The name and email from the chat f
 
 - Logs and traces in Grafana Cloud never hold message text, names or emails (see `backend/src/observability/logger.js`); they expire with Grafana Cloud's retention.
 - Emails already sent through Resend stay in Resend's logs for its retention period.
+
+## Blocking a customer (#166)
+
+`PUT /api/customers/:customerId/block` closes the customer's chat and `DELETE` on the same path opens it again. Owners and admins only, recorded in the activity log. Nothing is deleted.
+
+While blocked, their chat sessions answer 403, open sockets are closed, and AI replies still waiting are cancelled. A customer the website signed (#217) cannot start a new chat either. An anonymous visitor who clears their browser counts as a new visitor: we store no IP address or device id to recognise them.

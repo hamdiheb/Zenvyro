@@ -1,9 +1,10 @@
 import { useEffect } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
+import { t } from '../i18n/staffTexts.js'
 import { useCurrentUser } from '../hooks/useCurrentUser.jsx'
 import { Spinner } from '../components/ui/Spinner'
 
-const SESSION_EXPIRED_NOTICE = 'Your session has ended. Please sign in again.'
+const SESSION_EXPIRED_NOTICE = t('Your session has ended. Please sign in again.')
 const loadingScreenStyle = { display: 'grid', placeItems: 'center', height: '100vh' }
 
 // Sends signed-out visitors to /sign-in and remembers where they were going. When the session ended by itself
@@ -16,7 +17,7 @@ export function ProtectedRoute({ children }) {
   if (!isSessionChecked) {
     return (
       <div style={loadingScreenStyle}>
-        <Spinner size={28} label="Checking your session" />
+        <Spinner size={28} label={t('Checking your session')} />
       </div>
     )
   }

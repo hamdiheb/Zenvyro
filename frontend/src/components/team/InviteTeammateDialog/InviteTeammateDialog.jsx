@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { t } from '../../../i18n/staffTexts.js'
 import { createInvitation } from '../../../api/usersApi.js'
 import { EMAIL_PATTERN } from '../../../auth/authenticationFormValidation.js'
 import { useFocusFirstInvalidField } from '../../../hooks/useFocusFirstInvalidField.js'
@@ -10,12 +11,12 @@ import { TextInput } from '../../ui/TextInput'
 import styles from './InviteTeammateDialog.module.css'
 
 const ROLE_OPTIONS = [
-  { value: 'agent', label: 'Agent' },
-  { value: 'admin', label: 'Admin' },
+  { value: 'agent', label: t('Agent') },
+  { value: 'admin', label: t('Admin') },
 ]
 const ROLE_HINTS = {
-  agent: 'Agents reply to customers. They cannot change rules, articles or settings.',
-  admin: 'Admins can also manage rules, articles, settings and the team.',
+  agent: t('Agents reply to customers. They cannot change rules, articles or settings.'),
+  admin: t('Admins can also manage rules, articles, settings and the team.'),
 }
 
 // Two steps in one dialog: the form, then the invitation link to send. Mount it with a new key each time it
@@ -35,7 +36,7 @@ export function InviteTeammateDialog({ isOpen, onClose }) {
     event.preventDefault()
     const trimmedEmail = email.trim()
     if (!EMAIL_PATTERN.test(trimmedEmail)) {
-      setEmailError('Enter a valid email.')
+      setEmailError(t('Enter a valid email.'))
       setSubmitAttempt((attempt) => attempt + 1)
       return
     }
@@ -57,23 +58,22 @@ export function InviteTeammateDialog({ isOpen, onClose }) {
       <Dialog
         isOpen={isOpen}
         onClose={onClose}
-        title={createdInvitation.link ? 'Invitation created' : 'Invitation sent'}
-        description={`For ${createdInvitation.email}.`}
+        title={createdInvitation.link ? t('Invitation created') : t('Invitation sent')}
+        description={t('For {{email}}.', { email: createdInvitation.email })}
         footer={
           <Button onClick={onClose} data-autofocus>
-            Done
+            {t('Done')}
           </Button>
         }
       >
         {createdInvitation.link ? (
           <div className={styles.linkStep}>
-            <CodeBlock code={createdInvitation.link} label="Invitation link" isWrapped />
-            <p className={styles.note}>Send this link to your teammate. It is valid for 7 days.</p>
+            <CodeBlock code={createdInvitation.link} label={t('Invitation link')} isWrapped />
+            <p className={styles.note}>{t('Send this link to your teammate. It is valid for 7 days.')}</p>
           </div>
         ) : (
           <p className={styles.note}>
-            We emailed the invitation to {createdInvitation.email}. The link in it is valid for 7 days. If it does not
-            arrive, ask them to check their spam folder, or invite them again to send a new one.
+            {t('We emailed the invitation to {{email}}. The link in it is valid for 7 days. If it does not arrive, ask them to check their spam folder, or invite them again to send a new one.', { email: createdInvitation.email })}
           </p>
         )}
       </Dialog>
@@ -84,22 +84,22 @@ export function InviteTeammateDialog({ isOpen, onClose }) {
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
-      title="Invite teammate"
-      description="They will get a link to set their name and password."
+      title={t('Invite teammate')}
+      description={t('They will get a link to set their name and password.')}
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={isSending}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button type="submit" form="invite-teammate-form" isLoading={isSending}>
-            Create invitation
+            {t('Create invitation')}
           </Button>
         </>
       }
     >
       <form id="invite-teammate-form" ref={formReference} className={styles.form} onSubmit={submitInvitation} noValidate>
         <TextInput
-          label="Email"
+          label={t('Email')}
           type="email"
           autoComplete="off"
           value={email}
@@ -108,8 +108,8 @@ export function InviteTeammateDialog({ isOpen, onClose }) {
           data-autofocus
         />
         <div className={styles.roleField}>
-          <span className={styles.roleLabel}>Role</span>
-          <Select label="Role" options={ROLE_OPTIONS} value={role} onChange={setRole} />
+          <span className={styles.roleLabel}>{t('Role')}</span>
+          <Select label={t('Role')} options={ROLE_OPTIONS} value={role} onChange={setRole} />
           <p className={styles.note}>{ROLE_HINTS[role]}</p>
         </div>
         {serverMessage && (

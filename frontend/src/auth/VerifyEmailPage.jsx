@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { t } from '../i18n/staffTexts.js'
 import { useCurrentUser } from '../hooks/useCurrentUser.jsx'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import { AuthCardSection } from '../components/sections/AuthCardSection'
@@ -8,7 +9,7 @@ import { verifyEmail } from '../api/authenticationApi.js'
 import styles from './AuthenticationForm.module.css'
 
 const INVALID_LINK_MESSAGE =
-  'This confirmation link is not valid any more. Links work once, for 24 hours. Sign in to get a new one.'
+  t('This confirmation link is not valid any more. Links work once, for 24 hours. Sign in to get a new one.')
 
 // The link is /verify-email#token=... . The token lives in the URL fragment so it is never sent to a server in a
 // query string or logged by one.
@@ -28,7 +29,7 @@ function verifyOnce(token) {
 
 // Email verification (#205). Opening the link confirms the address, signed in or not.
 export function VerifyEmailPage() {
-  useDocumentTitle('Confirm your email')
+  useDocumentTitle(t('Confirm your email'))
   const { currentUser, setEmailVerifiedAt } = useCurrentUser()
   const [verificationToken] = useState(readVerificationToken)
   const [outcome, setOutcome] = useState(verificationToken ? 'checking' : 'invalid')
@@ -56,22 +57,22 @@ export function VerifyEmailPage() {
   }, [verificationToken, setEmailVerifiedAt])
 
   const nextStepLink = currentUser ? (
-    <Link to="/dashboard">Go to your dashboard</Link>
+    <Link to="/dashboard">{t('Go to your dashboard')}</Link>
   ) : (
-    <Link to="/sign-in">Sign in</Link>
+    <Link to="/sign-in">{t('Sign in')}</Link>
   )
 
   if (outcome === 'checking') {
     return (
-      <AuthCardSection title="Confirming your email">
-        <Spinner label="Confirming your email" />
+      <AuthCardSection title={t('Confirming your email')}>
+        <Spinner label={t('Confirming your email')} />
       </AuthCardSection>
     )
   }
 
   if (outcome === 'invalid') {
     return (
-      <AuthCardSection title="Confirm your email" footer={nextStepLink}>
+      <AuthCardSection title={t('Confirm your email')} footer={nextStepLink}>
         <p className={styles.formError} role="alert">
           {INVALID_LINK_MESSAGE}
         </p>
@@ -80,9 +81,9 @@ export function VerifyEmailPage() {
   }
 
   return (
-    <AuthCardSection title="Email confirmed" footer={nextStepLink}>
+    <AuthCardSection title={t('Email confirmed')} footer={nextStepLink}>
       <p className={styles.formNotice} role="status">
-        Thank you. Your chat widget and AI replies can now be switched on.
+        {t('Thank you. Your chat widget and AI replies can now be switched on.')}
       </p>
     </AuthCardSection>
   )

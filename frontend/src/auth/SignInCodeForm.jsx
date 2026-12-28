@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { KeyRound } from 'lucide-react'
+import { t } from '../i18n/staffTexts.js'
 import { useFocusFirstInvalidField } from '../hooks/useFocusFirstInvalidField.js'
 import { TextInput } from '../components/ui/TextInput'
 import { Button } from '../components/ui/Button'
@@ -27,7 +28,7 @@ export function SignInCodeForm({ onSubmitCode, onStartAgain }) {
   const handleSubmit = async (event) => {
     event.preventDefault()
     if (!code.trim()) {
-      showError('Enter your code.')
+      showError(t('Enter your code.'))
       return
     }
     setIsSubmitting(true)
@@ -53,7 +54,7 @@ export function SignInCodeForm({ onSubmitCode, onStartAgain }) {
     <form ref={formReference} className={styles.form} onSubmit={handleSubmit} noValidate>
       <TextInput
         key={isRecoveryCode ? 'recovery' : 'app'}
-        label={isRecoveryCode ? 'Recovery code' : 'Code from your authenticator app'}
+        label={isRecoveryCode ? t('Recovery code') : t('Code from your authenticator app')}
         autoComplete={isRecoveryCode ? 'off' : 'one-time-code'}
         inputMode={isRecoveryCode ? 'text' : 'numeric'}
         placeholder={isRecoveryCode ? 'abcd-efgh-ijkl-mnop' : '123456'}
@@ -68,13 +69,13 @@ export function SignInCodeForm({ onSubmitCode, onStartAgain }) {
         autoFocus
       />
       <Button type="submit" size="large" isFullWidth isLoading={isSubmitting}>
-        Sign in
+        {t('Sign in')}
       </Button>
       <Button variant="secondary" isFullWidth onClick={switchKind} disabled={isSubmitting}>
-        {isRecoveryCode ? 'Use the authenticator app' : 'Use a recovery code'}
+        {isRecoveryCode ? t('Use the authenticator app') : t('Use a recovery code')}
       </Button>
       <Button variant="secondary" isFullWidth onClick={() => onStartAgain('')} disabled={isSubmitting}>
-        Back to sign in
+        {t('Back to sign in')}
       </Button>
     </form>
   )

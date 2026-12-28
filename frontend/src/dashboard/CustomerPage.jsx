@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Contact, MessageSquare } from 'lucide-react'
+import { t } from '../i18n/staffTexts.js'
 import { useConversationList } from '../hooks/useConversationList.js'
 import { useCurrentUser } from '../hooks/useCurrentUser.jsx'
 import { useCustomer } from '../hooks/useCustomer.js'
@@ -26,23 +27,23 @@ export function CustomerPage() {
 }
 
 function CustomerProfile({ customerId }) {
-  useDocumentTitle('Customer')
+  useDocumentTitle(t('Customer'))
   const navigate = useNavigate()
   const { currentUser } = useCurrentUser()
   const { customer, isLoading, errorMessage, reload } = useCustomer(customerId)
 
   if (isLoading || !customer) {
     return (
-      <StaffPage title="Customer">
+      <StaffPage title={t('Customer')}>
         <Card padding="none">
           {isLoading ? (
-            <SkeletonRows rowCount={4} columnCount={2} label="Loading the customer" />
+            <SkeletonRows rowCount={4} columnCount={2} label={t('Loading the customer')} />
           ) : (
             <EmptyState
               icon={<Contact size={24} />}
-              title="This customer could not be opened"
+              title={t('This customer could not be opened')}
               description={errorMessage}
-              action={<Link to={CUSTOMERS_PATH}>All customers</Link>}
+              action={<Link to={CUSTOMERS_PATH}>{t('All customers')}</Link>}
             />
           )}
         </Card>
@@ -51,17 +52,17 @@ function CustomerProfile({ customerId }) {
   }
 
   return (
-    <StaffPage title={customer.name || 'Website visitor'} subtitle={customer.isBlocked ? 'Blocked. Their chat is closed.' : 'Customer'}>
+    <StaffPage title={customer.name || t('Website visitor')} subtitle={customer.isBlocked ? t('Blocked. Their chat is closed.') : t('Customer')}>
       <div className={styles.layout}>
         <CustomerConversations customerId={customerId} currentUserId={currentUser?.id} />
         <div className={styles.side}>
-          <Card title="Details" padding="small">
+          <Card title={t('Details')} padding="small">
             <dl className={styles.facts}>
-              <dt>Email</dt>
-              <dd>{customer.email ?? 'Not given'}</dd>
-              <dt>First seen</dt>
+              <dt>{t('Email')}</dt>
+              <dd>{customer.email ?? t('Not given')}</dd>
+              <dt>{t('First seen')}</dt>
               <dd>{formatEuropeanDate(customer.createdAt)}</dd>
-              <dt>Conversations</dt>
+              <dt>{t('Conversations')}</dt>
               <dd>{customer.conversationCount}</dd>
             </dl>
           </Card>
@@ -89,14 +90,14 @@ function CustomerConversations({ customerId, currentUserId }) {
   return (
     <Card padding="none" className={styles.conversations} aria-labelledby="customer-conversations-title">
       <h2 id="customer-conversations-title" className={styles.sectionTitle}>
-        Conversations
+        {t('Conversations')}
       </h2>
-      {isLoading && <SkeletonRows rowCount={3} columnCount={3} label="Loading the conversations" />}
+      {isLoading && <SkeletonRows rowCount={3} columnCount={3} label={t('Loading the conversations')} />}
       {!isLoading && errorMessage && (
-        <EmptyState icon={<MessageSquare size={24} />} title="The conversations could not be loaded" description={errorMessage} />
+        <EmptyState icon={<MessageSquare size={24} />} title={t('The conversations could not be loaded')} description={errorMessage} />
       )}
       {!isLoading && !errorMessage && conversations.length === 0 && (
-        <EmptyState icon={<MessageSquare size={24} />} title="No conversations" description="This customer has not written yet." />
+        <EmptyState icon={<MessageSquare size={24} />} title={t('No conversations')} description={t('This customer has not written yet.')} />
       )}
       <ul>
         {conversations.map((conversation) => (
@@ -111,7 +112,7 @@ function CustomerConversations({ customerId, currentUserId }) {
       {hasMore && (
         <div className={styles.more}>
           <Button variant="ghost" size="small" onClick={loadMore} isLoading={isLoadingMore}>
-            Load more conversations
+            {t('Load more conversations')}
           </Button>
         </div>
       )}

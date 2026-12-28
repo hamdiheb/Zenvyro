@@ -1,3 +1,4 @@
+import { t } from '../../../i18n/staffTexts.js'
 import { Button } from '../Button'
 import { Dialog } from '../Dialog'
 
@@ -10,7 +11,7 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
   isWorking = false,
-  cancelLabel = 'Cancel',
+  cancelLabel = t('Cancel'),
 }) {
   return (
     <Dialog

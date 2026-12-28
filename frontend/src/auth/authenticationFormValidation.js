@@ -1,3 +1,4 @@
+import { t } from '../i18n/staffTexts.js'
 import { findNewPasswordProblem } from '../utils/passwordRules.js'
 
 // Mirrors backend/src/middleware/validateSignUpMiddleware.js so most mistakes are caught before a request.
@@ -8,10 +9,10 @@ const TEXT_MAXIMUM_LENGTH = 120
 export function findSignInFieldErrors({ email, password }) {
   const fieldErrors = {}
   if (!EMAIL_PATTERN.test(email.trim())) {
-    fieldErrors.email = 'Enter a valid email.'
+    fieldErrors.email = t('Enter a valid email.')
   }
   if (!password) {
-    fieldErrors.password = 'Enter your password.'
+    fieldErrors.password = t('Enter your password.')
   }
   return fieldErrors
 }
@@ -20,17 +21,17 @@ export function findSignUpFieldErrors({ businessName, name, email, password }) {
   const fieldErrors = {}
   const trimmedBusinessName = businessName.trim()
   if (trimmedBusinessName.length < BUSINESS_NAME_MINIMUM_LENGTH) {
-    fieldErrors.businessName = 'Business name must be at least 2 characters.'
+    fieldErrors.businessName = t('Business name must be at least 2 characters.')
   } else if (trimmedBusinessName.length > TEXT_MAXIMUM_LENGTH) {
-    fieldErrors.businessName = 'Business name must be at most 120 characters.'
+    fieldErrors.businessName = t('Business name must be at most 120 characters.')
   }
   if (!name.trim()) {
-    fieldErrors.name = 'Enter your name.'
+    fieldErrors.name = t('Enter your name.')
   } else if (name.trim().length > TEXT_MAXIMUM_LENGTH) {
-    fieldErrors.name = 'Name must be at most 120 characters.'
+    fieldErrors.name = t('Name must be at most 120 characters.')
   }
   if (!EMAIL_PATTERN.test(email.trim())) {
-    fieldErrors.email = 'Enter a valid email.'
+    fieldErrors.email = t('Enter a valid email.')
   }
   const passwordProblem = findNewPasswordProblem(password)
   if (passwordProblem) {
@@ -57,25 +58,25 @@ export function findAcceptInvitationFieldErrors({ name, password }) {
 }
 
 // The API returns one message per error. Show it under the field it is about, or above the button.
-export function placeServerError(serverMessage) {
-  const lowerCaseMessage = serverMessage.toLowerCase()
+export function placeServerError({ message, englishMessage = message }) {
+  const lowerCaseMessage = englishMessage.toLowerCase()
   if (lowerCaseMessage.startsWith('business name')) {
-    return { businessName: serverMessage }
+    return { businessName: message }
   }
   if (lowerCaseMessage.startsWith('name')) {
-    return { name: serverMessage }
+    return { name: message }
   }
   if (lowerCaseMessage.includes('email') && !lowerCaseMessage.includes('password')) {
-    return { email: serverMessage }
+    return { email: message }
   }
   if (lowerCaseMessage.startsWith('password') || lowerCaseMessage.startsWith('this password')) {
-    return { password: serverMessage }
+    return { password: message }
   }
-  return { form: serverMessage }
+  return { form: message }
 }
 
 export function findForgotPasswordFieldErrors({ email }) {
-  return EMAIL_PATTERN.test(email.trim()) ? {} : { email: 'Enter a valid email.' }
+  return EMAIL_PATTERN.test(email.trim()) ? {} : { email: t('Enter a valid email.') }
 }
 
 export function findResetPasswordFieldErrors({ password }) {

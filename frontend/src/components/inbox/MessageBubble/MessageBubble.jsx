@@ -1,4 +1,5 @@
 import { Sparkles } from 'lucide-react'
+import { t } from '../../../i18n/staffTexts.js'
 import { formatMessageTime } from '../../../utils/dateFormatting.js'
 import styles from './MessageBubble.module.css'
 
@@ -15,11 +16,11 @@ export function MessageBubble({ message, customerName, currentUserId }) {
 
   const isCustomer = message.senderType === 'customer'
   const isAi = message.senderType === 'ai'
-  let senderLabel = customerName || 'Customer'
+  let senderLabel = customerName || t('Customer')
   if (isAi) {
-    senderLabel = 'Zenvyro AI'
+    senderLabel = t('Zenvyro AI')
   } else if (!isCustomer) {
-    senderLabel = message.senderId && message.senderId === currentUserId ? 'You' : 'Agent'
+    senderLabel = message.senderId && message.senderId === currentUserId ? t('You') : t('Agent')
   }
 
   return (
@@ -28,7 +29,7 @@ export function MessageBubble({ message, customerName, currentUserId }) {
         {isAi && (
           <span className={styles.aiTag}>
             <Sparkles size={12} aria-hidden="true" />
-            AI reply
+            {t('AI reply')}
           </span>
         )}
         <p className={styles.body}>{message.body}</p>

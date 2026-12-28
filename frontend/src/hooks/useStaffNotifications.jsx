@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { useMatch, useNavigate } from 'react-router-dom'
+import { t } from '../i18n/staffTexts.js'
 import { getNotificationSettings, updateNotificationSettings } from '../api/accountApi.js'
 import { getUnreadCounts, markConversationRead } from '../api/conversationsApi.js'
 import { showDeviceNotification } from '../utils/deviceNotifications.js'
@@ -14,34 +15,34 @@ import { useToast } from './useToast.jsx'
 const NOTICE_KINDS = {
   conversation_started: {
     setting: 'newConversations',
-    describe: (customerName) => `New conversation from ${customerName}.`,
-    deviceText: 'A new conversation has started.',
+    describe: (customerName) => t('New conversation from {{customerName}}.', { customerName }),
+    deviceText: t('A new conversation has started.'),
   },
   needs_person: {
     setting: 'needsPerson',
-    describe: (customerName) => `${customerName} needs a person.`,
-    deviceText: 'A customer needs a person.',
+    describe: (customerName) => t('{{customerName}} needs a person.', { customerName }),
+    deviceText: t('A customer needs a person.'),
   },
   assigned: {
     setting: 'assignments',
-    describe: (customerName) => `The conversation with ${customerName} was assigned to you.`,
-    deviceText: 'A conversation was assigned to you.',
+    describe: (customerName) => t('The conversation with {{customerName}} was assigned to you.', { customerName }),
+    deviceText: t('A conversation was assigned to you.'),
   },
   // Action requests (#236).
   action_requested: {
     setting: 'needsPerson',
-    describe: (customerName) => `A request for ${customerName} waits for a decision.`,
-    deviceText: 'A request waits for a decision.',
+    describe: (customerName) => t('A request for {{customerName}} waits for a decision.', { customerName }),
+    deviceText: t('A request waits for a decision.'),
   },
   action_approved: {
     setting: 'assignments',
-    describe: (customerName) => `Your request for ${customerName} was approved.`,
-    deviceText: 'Your request was approved.',
+    describe: (customerName) => t('Your request for {{customerName}} was approved.', { customerName }),
+    deviceText: t('Your request was approved.'),
   },
   action_rejected: {
     setting: 'assignments',
-    describe: (customerName) => `Your request for ${customerName} was rejected.`,
-    deviceText: 'Your request was rejected.',
+    describe: (customerName) => t('Your request for {{customerName}} was rejected.', { customerName }),
+    deviceText: t('Your request was rejected.'),
   },
 }
 /**
@@ -129,8 +130,8 @@ export function StaffNotificationsProvider({ children }) {
     }
     if (document.visibilityState === 'hidden' || conversationId !== openConversationId) {
       showToast({
-        message: noticeKind.describe(customerName || 'Website visitor'),
-        action: { label: 'Open', onClick: openConversation },
+        message: noticeKind.describe(customerName || t('Website visitor')),
+        action: { label: t('Open', { context: 'button' }), onClick: openConversation },
       })
     }
   })

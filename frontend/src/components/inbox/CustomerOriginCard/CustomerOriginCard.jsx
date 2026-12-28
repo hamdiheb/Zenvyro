@@ -1,4 +1,5 @@
 import { MapPinOff } from 'lucide-react'
+import { t } from '../../../i18n/staffTexts.js'
 import { Card } from '../../ui/Card'
 import { CountryFlag } from '../../ui/CountryFlag'
 import { formatFullDateTime } from '../../../utils/dateFormatting.js'
@@ -24,7 +25,7 @@ export function CustomerOriginCard({ origin }) {
   const isDetected = origin?.status === 'detected'
 
   return (
-    <Card title="Customer origin" padding="small">
+    <Card title={t('Customer origin')} padding="small">
       {isDetected ? (
         <>
           <div className={styles.countryRow}>
@@ -40,11 +41,11 @@ export function CustomerOriginCard({ origin }) {
             </div>
           </div>
           <dl className={styles.facts}>
-            <dt>Languages</dt>
+            <dt>{t('Languages')}</dt>
             <dd>{joinList(origin.languages)}</dd>
-            <dt>Currencies</dt>
+            <dt>{t('Currencies')}</dt>
             <dd>{formatCurrencies(origin.currencies)}</dd>
-            <dt>Detected</dt>
+            <dt>{t('Detected')}</dt>
             <dd>{origin.detectedAt ? formatFullDateTime(origin.detectedAt) : '-'}</dd>
           </dl>
         </>
@@ -52,8 +53,8 @@ export function CustomerOriginCard({ origin }) {
         <div className={styles.unavailable}>
           <MapPinOff size={18} aria-hidden="true" />
           <div>
-            <p className={styles.unavailableTitle}>Location unavailable</p>
-            <p className={styles.unavailableText}>We could not detect where this visitor is writing from.</p>
+            <p className={styles.unavailableTitle}>{t('Location unavailable')}</p>
+            <p className={styles.unavailableText}>{t('We could not detect where this visitor is writing from.')}</p>
           </div>
         </div>
       )}

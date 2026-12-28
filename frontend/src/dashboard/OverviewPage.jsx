@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom'
+import { t } from '../i18n/staffTexts.js'
 import { useCurrentUser } from '../hooks/useCurrentUser.jsx'
 import { useConversationCounts } from '../hooks/useConversationCounts.js'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
@@ -13,17 +14,17 @@ import { OnboardingChecklist } from '../components/overview/OnboardingChecklist'
 import styles from './OverviewPage.module.css'
 
 const CHECKLIST_STEPS = [
-  { key: 'brandVoice', title: 'Set your brand voice', description: 'Tell the AI how your business sounds.', to: '/dashboard/settings/ai' },
-  { key: 'rule', title: 'Add your first business rule', description: 'A rule the AI and your replies must follow.', to: '/dashboard/rules' },
-  { key: 'article', title: 'Add a knowledge article', description: 'What the AI may use to answer customers.', to: '/dashboard/knowledge' },
-  { key: 'widget', title: 'Install the chat widget', description: 'Add the chat to your website. Done when a page with the chat is opened.', to: '/dashboard/install' },
-  { key: 'teammate', title: 'Invite a teammate', description: 'Share the inbox with your team.', to: '/dashboard/team' },
+  { key: 'brandVoice', title: t('Set your brand voice'), description: t('Tell the AI how your business sounds.'), to: '/dashboard/settings/ai' },
+  { key: 'rule', title: t('Add your first business rule'), description: t('A rule the AI and your replies must follow.'), to: '/dashboard/rules' },
+  { key: 'article', title: t('Add a knowledge article'), description: t('What the AI may use to answer customers.'), to: '/dashboard/knowledge' },
+  { key: 'widget', title: t('Install the chat widget'), description: t('Add the chat to your website. Done when a page with the chat is opened.'), to: '/dashboard/install' },
+  { key: 'teammate', title: t('Invite a teammate'), description: t('Share the inbox with your team.'), to: '/dashboard/team' },
 ]
 
 // Overview: who is waiting for a person, then the conversation counts, then the setup checklist. The KPI change lines, volume chart, AI activity and
 // rule hits wait for the analytics endpoint (DESIGN_GUIDELINES.md §11), so they are not shown with made-up numbers.
 export function OverviewPage() {
-  useDocumentTitle('Overview')
+  useDocumentTitle(t('Overview'))
   const { currentUser } = useCurrentUser()
   const firstName = currentUser?.name?.split(' ')[0] || ''
   const canDismiss = isStaffManager(currentUser)
@@ -39,20 +40,20 @@ export function OverviewPage() {
   const dismissChecklist = async () => {
     try {
       await dismiss()
-      showToast({ tone: 'success', message: 'Checklist hidden for your whole team.' })
+      showToast({ tone: 'success', message: t('Checklist hidden for your whole team.') })
     } catch (error) {
       showToast({ tone: 'error', message: error.message })
     }
   }
 
   const countCards = [
-    { key: 'open', label: 'Open conversations', to: '/agent?status=open', count: counts?.open ?? null },
-    { key: 'pending', label: 'Pending', to: '/agent?status=pending', count: counts?.pending ?? null },
-    { key: 'escalated', label: 'Escalated now', to: '/agent?status=escalated', count: counts?.escalated ?? null },
+    { key: 'open', label: t('Open conversations'), to: '/agent?status=open', count: counts?.open ?? null },
+    { key: 'pending', label: t('Pending'), to: '/agent?status=pending', count: counts?.pending ?? null },
+    { key: 'escalated', label: t('Escalated now'), to: '/agent?status=escalated', count: counts?.escalated ?? null },
   ]
 
   return (
-    <StaffPage title={`${readGreeting()}, ${firstName}`} subtitle="Here's what's happening with your support team today.">
+    <StaffPage title={`${readGreeting()}, ${firstName}`} subtitle={t("Here's what's happening with your support team today.")}>
       <div className={styles.page}>
         <EscalatedConversations
           conversations={escalatedConversations}

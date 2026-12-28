@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { MailWarning } from 'lucide-react'
+import { t, tags } from '../../../i18n/staffTexts.js'
 import { resendVerificationEmail } from '../../../api/authenticationApi.js'
 import { useToast } from '../../../hooks/useToast.jsx'
 import styles from './EmailVerificationBanner.module.css'
@@ -14,7 +15,7 @@ export function EmailVerificationBanner({ email, isOwner }) {
     setIsSending(true)
     try {
       await resendVerificationEmail()
-      showToast({ tone: 'success', message: `A new link is on its way to ${email}.` })
+      showToast({ tone: 'success', message: t('A new link is on its way to {{email}}.', { email }) })
     } catch (error) {
       showToast({ tone: 'error', message: error.message })
     } finally {
@@ -26,11 +27,10 @@ export function EmailVerificationBanner({ email, isOwner }) {
     <div className={styles.banner} role="status">
       <MailWarning size={16} className={styles.icon} aria-hidden="true" />
       <p className={styles.text}>
-        Confirm your email: we sent a link to <strong>{email}</strong>.
-        {isOwner &&
-          ' Until you confirm, your chat widget and AI replies stay off, and an account not confirmed within 7 days is deleted.'}{' '}
+        {tags(t('Confirm your email: we sent a link to <b>{{email}}</b>.', { email }), { b: (words) => <strong>{words}</strong> })}
+        {isOwner && ` ${t('Until you confirm, your chat widget and AI replies stay off, and an account not confirmed within 7 days is deleted.')}`}{' '}
         <button type="button" className={styles.action} onClick={sendAgain} disabled={isSending}>
-          {isSending ? 'Sending…' : 'Send the link again'}
+          {isSending ? t('Sending…') : t('Send the link again')}
         </button>
       </p>
     </div>

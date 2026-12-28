@@ -1,19 +1,21 @@
+import { t } from '../i18n/staffTexts.js'
+
 // Turns an audit event (GET /api/conversations/:id/events) into one plain sentence for the Activity card.
-const STATUS_LABELS = { open: 'open', pending: 'pending', escalated: 'escalated', resolved: 'resolved' }
-const ACTION_NOUNS = { refund: 'a refund', cancellation: 'a cancellation', other: 'a request' }
-const MODE_LABELS = { ai: 'AI Autopilot', human: 'Human Copilot' }
+const STATUS_LABELS = { open: t('open'), pending: t('pending'), escalated: t('escalated'), resolved: t('resolved') }
+const ACTION_NOUNS = { refund: t('a refund'), cancellation: t('a cancellation'), other: t('a request') }
+const MODE_LABELS = { ai: t('AI Autopilot'), human: t('Human Copilot') }
 
 function describeActor(event, nameFor) {
   if (event.actorType === 'ai') {
-    return 'Zenvyro AI'
+    return t('Zenvyro AI')
   }
   if (event.actorType === 'customer') {
-    return 'The customer'
+    return t('The customer')
   }
   if (event.actorType === 'system') {
-    return 'Zenvyro'
+    return t('Zenvyro')
   }
-  return nameFor(event.actorUserId) || 'A teammate'
+  return nameFor(event.actorUserId) || t('A teammate')
 }
 
 export function describeConversationEvent(event, nameFor) {
@@ -23,11 +25,11 @@ export function describeConversationEvent(event, nameFor) {
 
   switch (event.type) {
     case 'status_changed':
-      return `Status: ${STATUS_LABELS[details.previousStatus] || details.previousStatus} to ${STATUS_LABELS[details.newStatus] || details.newStatus}`
+      return t('Status: {{value}} to {{value2}}', { value: STATUS_LABELS[details.previousStatus] || details.previousStatus, value2: STATUS_LABELS[details.newStatus] || details.newStatus })
     case 'escalated':
       return details.escalationReason
-        ? `${actorName} escalated the conversation: ${details.escalationReason}`
-        : `${actorName} escalated the conversation`
+        ? t('{{actorName}} escalated the conversation: {{escalationReason}}', { actorName, escalationReason: details.escalationReason })
+        : t('{{actorName}} escalated the conversation', { actorName })
     case 'mode_changed':
       return describeModeChange(details, actorName)
     case 'assigned':
@@ -35,61 +37,61 @@ export function describeConversationEvent(event, nameFor) {
     case 'team_changed':
       return describeTeamChange(details, actorName)
     case 'action_requested':
-      return details.kind === 'other' ? `${actorName} made a request` : `${actorName} asked for ${actionNoun}`
+      return details.kind === 'other' ? t('{{actorName}} made a request', { actorName }) : t('{{actorName}} asked for {{actionNoun}}', { actorName, actionNoun })
     case 'action_approved':
-      return `${actorName} approved ${actionNoun}`
+      return t('{{actorName}} approved {{actionNoun}}', { actorName, actionNoun })
     case 'action_rejected':
-      return `${actorName} rejected ${actionNoun}`
+      return t('{{actorName}} rejected {{actionNoun}}', { actorName, actionNoun })
     case 'action_completed':
-      return `${actorName} marked ${actionNoun} as done`
+      return t('{{actorName}} marked {{actionNoun}} as done', { actorName, actionNoun })
     case 'draft_sent':
-      return `${actorName} approved a draft and sent it`
+      return t('{{actorName}} approved a draft and sent it', { actorName })
     case 'review_bypassed':
-      return `${actorName} sent a reply without review`
+      return t('{{actorName}} sent a reply without review', { actorName })
     case 'csat_rated':
-      return `${actorName} rated the conversation ${details.score} of 5`
+      return t('{{actorName}} rated the conversation {{score}} of 5', { actorName, score: details.score })
     default:
-      return `${actorName} updated the conversation`
+      return t('{{actorName}} updated the conversation', { actorName })
   }
 }
 
 function describeModeChange(details, actorName) {
   switch (details.reason) {
     case 'takeover':
-      return `${actorName} took over`
+      return t('{{actorName}} took over', { actorName })
     case 'hand_back':
-      return `${actorName} handed the conversation back to the AI`
+      return t('{{actorName}} handed the conversation back to the AI', { actorName })
     case 'escalation':
-      return 'Switched to Human Copilot because it was escalated'
+      return t('Switched to Human Copilot because it was escalated')
     case 'ai_handoff':
       return details.escalationReason
-        ? `${actorName} handed the conversation to a person: ${details.escalationReason}`
-        : `${actorName} handed the conversation to a person`
+        ? t('{{actorName}} handed the conversation to a person: {{escalationReason}}', { actorName, escalationReason: details.escalationReason })
+        : t('{{actorName}} handed the conversation to a person', { actorName })
     case 'reopen':
-      return `Reopened in ${MODE_LABELS[details.newMode] || details.newMode}`
+      return t('Reopened in {{value}}', { value: MODE_LABELS[details.newMode] || details.newMode })
     case 'customer_message':
-      return `The customer wrote again: switched to ${MODE_LABELS[details.newMode] || details.newMode}`
+      return t('The customer wrote again: switched to {{value}}', { value: MODE_LABELS[details.newMode] || details.newMode })
     default:
-      return `Mode changed to ${MODE_LABELS[details.newMode] || details.newMode}`
+      return t('Mode changed to {{value}}', { value: MODE_LABELS[details.newMode] || details.newMode })
   }
 }
 
 function describeTeamChange(details, actorName) {
   if (!details.newTeamId) {
-    return `${actorName} took it off its team`
+    return t('{{actorName}} took it off its team', { actorName })
   }
-  return details.previousTeamId ? `${actorName} moved it to another team` : `${actorName} gave it to a team`
+  return details.previousTeamId ? t('{{actorName}} moved it to another team', { actorName }) : t('{{actorName}} gave it to a team', { actorName })
 }
 
 function describeAssignment(event, details, actorName, nameFor) {
   if (!details.newAssigneeId) {
-    return `${actorName} unassigned the conversation`
+    return t('{{actorName}} unassigned the conversation', { actorName })
   }
   if (details.isAutomatic) {
-    return `Assigned automatically to ${nameFor(details.newAssigneeId) || 'a teammate'}`
+    return t('Assigned automatically to {{name}}', { name: nameFor(details.newAssigneeId) || t('a teammate') })
   }
   if (details.newAssigneeId === event.actorUserId) {
-    return `${actorName} assigned it to themselves`
+    return t('{{actorName}} assigned it to themselves', { actorName })
   }
-  return `${actorName} assigned it to ${nameFor(details.newAssigneeId) || 'a teammate'}`
+  return t('{{actorName}} assigned it to {{name}}', { actorName, name: nameFor(details.newAssigneeId) || t('a teammate') })
 }

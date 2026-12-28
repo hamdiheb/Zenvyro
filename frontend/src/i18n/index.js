@@ -22,15 +22,37 @@ export function pickLanguage(candidates) {
   return DEFAULT_LANGUAGE
 }
 
+// The language a person chose for the staff app, on this device. Empty when they never did: then the browser decides.
+const STORAGE_KEY = 'zenvyro.language'
+
+function readChosenLanguage() {
+  try {
+    return localStorage.getItem(STORAGE_KEY)
+  } catch {
+    return null
+  }
+}
+
+// Saves the choice and loads the app again, so every text is in the new language, also the ones made at start.
+export function chooseLanguage(language) {
+  try {
+    localStorage.setItem(STORAGE_KEY, language)
+  } catch {
+    // Storage is blocked: the browser's language stays in use.
+  }
+  window.location.reload()
+}
+
 function readBrowserLanguages() {
   return typeof navigator === 'undefined' ? [] : [...(navigator.languages ?? []), navigator.language]
 }
 
 // The chat widget (/widget) takes the language of the website that embeds it (data-language on the embed code, passed as
-// ?lang=), then the visitor's browser. The rest of the app takes the browser's language.
+// ?lang=), then the visitor's browser. The rest of the app takes the language the person chose, then the browser's.
+export const isWidgetPage = typeof window !== 'undefined' && window.location.pathname.startsWith('/widget')
+
 function readInitialLanguage() {
-  const isWidgetPage = typeof window !== 'undefined' && window.location.pathname.startsWith('/widget')
-  const requested = isWidgetPage ? new URLSearchParams(window.location.search).get('lang') : null
+  const requested = isWidgetPage ? new URLSearchParams(window.location.search).get('lang') : readChosenLanguage()
   return pickLanguage([requested, ...readBrowserLanguages()])
 }
 
@@ -44,6 +66,11 @@ i18next.use(initReactI18next).init({
 })
 
 export const i18n = i18next
+
+// Screen readers choose their voice by it. The widget page sits in a frame of its own, so it is right there too.
+if (typeof document !== 'undefined') {
+  document.documentElement.lang = i18next.language
+}
 
 export function getIntlLocale() {
   return INTL_LOCALES[i18next.language] ?? INTL_LOCALES[DEFAULT_LANGUAGE]

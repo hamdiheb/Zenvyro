@@ -1,3 +1,4 @@
+import { t } from '../../../i18n/staffTexts.js'
 import { Card } from '../../ui/Card'
 import { labelForCategory, labelForSentiment } from '../../../utils/aiSignalLabels.js'
 import styles from './AiSignalsCard.module.css'
@@ -8,17 +9,17 @@ export function AiSignalsCard({ category, sentiment }) {
     return null
   }
   return (
-    <Card title="Read by the AI" padding="small">
+    <Card title={t('Read by the AI')} padding="small">
       <dl className={styles.facts}>
         {category && (
           <>
-            <dt>Topic</dt>
+            <dt>{t('Topic')}</dt>
             <dd>{labelForCategory(category)}</dd>
           </>
         )}
         {sentiment && (
           <>
-            <dt>Mood</dt>
+            <dt>{t('Mood')}</dt>
             <dd>{labelForSentiment(sentiment)}</dd>
           </>
         )}

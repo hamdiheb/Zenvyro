@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { t } from '../../../i18n/staffTexts.js'
 import { createActionRequest } from '../../../api/actionRequestsApi.js'
 import { useToast } from '../../../hooks/useToast.jsx'
 import { ACTION_REQUEST_KIND_LABELS } from '../../../utils/actionRequestTexts.js'
@@ -22,14 +23,14 @@ export function NewActionRequestDialog({ conversationId, isOpen, onClose, onCrea
 
   const submit = async () => {
     if (!details.trim()) {
-      setDetailsError('Say what should be done, and why.')
+      setDetailsError(t('Say what should be done, and why.'))
       return
     }
     setIsSaving(true)
     try {
       const { actionRequest } = await createActionRequest(conversationId, { kind, details: details.trim(), orderName: orderName.trim() })
       onCreated(actionRequest)
-      showToast({ tone: 'success', message: 'Request sent.' })
+      showToast({ tone: 'success', message: t('Request sent.') })
       onClose()
     } catch (error) {
       showToast({ tone: 'error', message: error.message })
@@ -42,24 +43,24 @@ export function NewActionRequestDialog({ conversationId, isOpen, onClose, onCrea
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
-      title="New request"
-      description="An owner or admin approves or rejects it. The customer does not see it."
+      title={t('New request')}
+      description={t('An owner or admin approves or rejects it. The customer does not see it.')}
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={isSaving}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button onClick={submit} isLoading={isSaving}>
-            Send request
+            {t('Send request')}
           </Button>
         </>
       }
     >
       <div className={styles.fields}>
-        <Select label="What is needed" options={KIND_OPTIONS} value={kind} onChange={setKind} />
-        <TextInput label="Order number (optional)" value={orderName} maxLength={40} onChange={(event) => setOrderName(event.target.value)} />
+        <Select label={t('What is needed')} options={KIND_OPTIONS} value={kind} onChange={setKind} />
+        <TextInput label={t('Order number (optional)')} value={orderName} maxLength={40} onChange={(event) => setOrderName(event.target.value)} />
         <TextArea
-          label="What should be done, and why"
+          label={t('What should be done, and why')}
           rows={4}
           value={details}
           maxLength={500}

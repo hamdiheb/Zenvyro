@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { MessageCircle } from 'lucide-react'
+import { t } from '../i18n/staffTexts.js'
 import { getWidgetAppearance, saveWidgetAppearance } from '../api/businessApi.js'
 import { useToast } from '../hooks/useToast.jsx'
 import { buildBrandStyle, isBrandColor } from '../utils/brandColor.js'
@@ -13,20 +14,20 @@ import { TextInput } from '../components/ui/TextInput'
 import styles from './WidgetAppearanceCard.module.css'
 
 const DAYS = [
-  { name: 'monday', label: 'Monday' },
-  { name: 'tuesday', label: 'Tuesday' },
-  { name: 'wednesday', label: 'Wednesday' },
-  { name: 'thursday', label: 'Thursday' },
-  { name: 'friday', label: 'Friday' },
-  { name: 'saturday', label: 'Saturday' },
-  { name: 'sunday', label: 'Sunday' },
+  { name: 'monday', label: t('Monday') },
+  { name: 'tuesday', label: t('Tuesday') },
+  { name: 'wednesday', label: t('Wednesday') },
+  { name: 'thursday', label: t('Thursday') },
+  { name: 'friday', label: t('Friday') },
+  { name: 'saturday', label: t('Saturday') },
+  { name: 'sunday', label: t('Sunday') },
 ]
 const WORKING_WEEK = Object.fromEntries(
   DAYS.map(({ name }, index) => [name, index < 5 ? { open: '09:00', close: '18:00' } : null]),
 )
 const POSITION_OPTIONS = [
-  { value: 'right', label: 'Bottom right' },
-  { value: 'left', label: 'Bottom left' },
+  { value: 'right', label: t('Bottom right') },
+  { value: 'left', label: t('Bottom left') },
 ]
 
 function readBrowserTimeZone() {
@@ -51,10 +52,10 @@ function Preview({ settings }) {
   return (
     <div className={`${styles.preview} ${settings.position === 'left' ? styles.previewLeft : ''}`} style={brandStyle} aria-hidden="true">
       <div className={styles.previewHeader}>
-        <strong>Your business</strong>
-        <span>{settings.replyTimeText || (settings.showOnlineStatus ? 'Online' : '')}</span>
+        <strong>{t('Your business')}</strong>
+        <span>{settings.replyTimeText || (settings.showOnlineStatus ? t('Online') : '')}</span>
       </div>
-      <p className={styles.previewGreeting}>{settings.greeting || 'Hi! Welcome. How can we help you today?'}</p>
+      <p className={styles.previewGreeting}>{settings.greeting || t('Hi! Welcome. How can we help you today?')}</p>
       <span className={styles.previewLauncher}>
         <MessageCircle size={18} />
         {settings.launcherText && <span>{settings.launcherText}</span>}
@@ -90,10 +91,10 @@ export function WidgetAppearanceCard() {
     }
   }, [])
 
-  const subtitle = 'The colour, words and opening hours of the chat on your website.'
+  const subtitle = t('The colour, words and opening hours of the chat on your website.')
   if (!draft) {
     return (
-      <Card title="Look and availability" subtitle={subtitle}>
+      <Card title={t('Look and availability')} subtitle={subtitle}>
         {loadErrorMessage ? <p role="alert">{loadErrorMessage}</p> : <SkeletonRows />}
       </Card>
     )
@@ -117,7 +118,7 @@ export function WidgetAppearanceCard() {
       const { settings } = await saveWidgetAppearance({ ...draft, brandColor: draft.brandColor || null })
       setSaved(settings)
       setDraft(settings)
-      showToast({ tone: 'success', message: 'Chat settings saved' })
+      showToast({ tone: 'success', message: t('Chat settings saved') })
     } catch (error) {
       setErrorMessage(error.message)
     } finally {
@@ -145,62 +146,62 @@ export function WidgetAppearanceCard() {
   )
 
   return (
-    <Card title="Look and availability" subtitle={subtitle}>
+    <Card title={t('Look and availability')} subtitle={subtitle}>
       <form className={styles.form} onSubmit={submit} noValidate>
         <Preview settings={draft} />
 
         <div className={styles.colorRow}>
           <TextInput
-            label="Brand colour"
+            label={t('Brand colour')}
             placeholder="#5b5bf6"
             value={draft.brandColor ?? ''}
             maxLength={7}
             onChange={(event) => change({ brandColor: event.target.value })}
-            errorMessage={isColorInvalid ? 'Use a colour like #5b5bf6, or leave it empty for the Zenvyro colour.' : ''}
+            errorMessage={isColorInvalid ? t('Use a colour like #5b5bf6, or leave it empty for the Zenvyro colour.') : ''}
           />
           <input
             type="color"
             className={styles.colorPicker}
-            aria-label="Pick the brand colour"
+            aria-label={t('Pick the brand colour')}
             value={isBrandColor(draft.brandColor) ? draft.brandColor.toLowerCase() : '#5b5bf6'}
             onChange={(event) => change({ brandColor: event.target.value })}
           />
         </div>
         <div className={styles.selectField}>
-          <span className={styles.fieldLabel}>Position on the page</span>
-          <Select label="Position on the page" options={POSITION_OPTIONS} value={draft.position} onChange={(position) => change({ position })} />
+          <span className={styles.fieldLabel}>{t('Position on the page')}</span>
+          <Select label={t('Position on the page')} options={POSITION_OPTIONS} value={draft.position} onChange={(position) => change({ position })} />
         </div>
 
-        {textField('launcherText', 'Words next to the chat button', 40, 'For example "Need help?". Leave it empty to show only the button.')}
+        {textField('launcherText', t('Words next to the chat button'), 40, t('For example "Need help?". Leave it empty to show only the button.'))}
         <TextArea
-          label="Greeting"
+          label={t('Greeting')}
           rows={2}
           maxLength={300}
-          placeholder="Hi! Welcome. How can we help you today?"
+          placeholder={t('Hi! Welcome. How can we help you today?')}
           value={draft.greeting ?? ''}
           onChange={(event) => change({ greeting: event.target.value })}
         />
-        {textField('replyTimeText', 'Reply time', 80, 'For example "We usually reply within an hour". Shown only while your team is online. Leave it empty to promise nothing.')}
+        {textField('replyTimeText', t('Reply time'), 80, t('For example "We usually reply within an hour". Shown only while your team is online. Leave it empty to promise nothing.'))}
 
-        {switchRow('requireName', 'Ask for the name', 'Visitors must give their name before they can start a chat.')}
-        {switchRow('requireEmail', 'Ask for the email', 'Visitors must give their email before they can start a chat.')}
+        {switchRow('requireName', t('Ask for the name'), t('Visitors must give their name before they can start a chat.'))}
+        {switchRow('requireEmail', t('Ask for the email'), t('Visitors must give their email before they can start a chat.'))}
 
         {switchRow(
           'emailReplies',
-          'Email missed replies',
-          'When a visitor has left and someone of your team replies, the reply goes to the email they gave. AI replies are never emailed. Mention it in your privacy notice.',
+          t('Email missed replies'),
+          t('When a visitor has left and someone of your team replies, the reply goes to the email they gave. AI replies are never emailed. Mention it in your privacy notice.'),
         )}
-        {switchRow('showHelpCenter', 'Show the Help tab', 'Visitors can read the knowledge base articles you marked as public.')}
+        {switchRow('showHelpCenter', t('Show the Help tab'), t('Visitors can read the knowledge base articles you marked as public.'))}
 
-        <h4 className={styles.sectionTitle}>Availability</h4>
-        {switchRow('showOnlineStatus', 'Show the online dot', 'Green only while your team can answer: inside the hours below, and someone used Zenvyro in the last 30 minutes.')}
+        <h4 className={styles.sectionTitle}>{t('Availability')}</h4>
+        {switchRow('showOnlineStatus', t('Show the online dot'), t('Green only while your team can answer: inside the hours below, and someone used Zenvyro in the last 30 minutes.'))}
         <div className={styles.switchRow}>
           <div>
-            <p className={styles.switchLabel}>Only available at set hours</p>
-            <p className={styles.hint}>Outside them the chat says you are offline, and messages wait in the inbox.</p>
+            <p className={styles.switchLabel}>{t('Only available at set hours')}</p>
+            <p className={styles.hint}>{t('Outside them the chat says you are offline, and messages wait in the inbox.')}</p>
           </div>
           <Switch
-            label="Only available at set hours"
+            label={t('Only available at set hours')}
             isChecked={Boolean(draft.businessHours)}
             onChange={(isOn) => change({ businessHours: isOn ? WORKING_WEEK : null })}
           />
@@ -208,12 +209,12 @@ export function WidgetAppearanceCard() {
         {draft.businessHours && (
           <>
             <label className={styles.selectField}>
-              <span className={styles.fieldLabel}>Time zone</span>
+              <span className={styles.fieldLabel}>{t('Time zone')}</span>
               <input
                 className={styles.timeZone}
                 list="widget-time-zones"
                 value={draft.timezone}
-                aria-label="Time zone"
+                aria-label={t('Time zone')}
                 onChange={(event) => change({ timezone: event.target.value })}
               />
               <datalist id="widget-time-zones">
@@ -237,12 +238,12 @@ export function WidgetAppearanceCard() {
                     </label>
                     {day ? (
                       <span className={styles.dayTimes}>
-                        <input type="time" aria-label={`${label} opens`} value={day.open} onChange={(event) => changeDay(name, { ...day, open: event.target.value })} />
-                        <span aria-hidden="true">to</span>
-                        <input type="time" aria-label={`${label} closes`} value={day.close} onChange={(event) => changeDay(name, { ...day, close: event.target.value })} />
+                        <input type="time" aria-label={t('{{label}} opens', { label })} value={day.open} onChange={(event) => changeDay(name, { ...day, open: event.target.value })} />
+                        <span aria-hidden="true">{t('to')}</span>
+                        <input type="time" aria-label={t('{{label}} closes', { label })} value={day.close} onChange={(event) => changeDay(name, { ...day, close: event.target.value })} />
                       </span>
                     ) : (
-                      <span className={styles.closed}>Closed</span>
+                      <span className={styles.closed}>{t('Closed')}</span>
                     )}
                   </li>
                 )
@@ -251,10 +252,10 @@ export function WidgetAppearanceCard() {
           </>
         )}
         <TextArea
-          label="Message while offline"
+          label={t('Message while offline')}
           rows={2}
           maxLength={500}
-          placeholder="We are away. Leave a message and we will write back."
+          placeholder={t('We are away. Leave a message and we will write back.')}
           value={draft.offlineMessage ?? ''}
           onChange={(event) => change({ offlineMessage: event.target.value })}
         />
@@ -266,7 +267,7 @@ export function WidgetAppearanceCard() {
         )}
         <div>
           <Button type="submit" isLoading={isSaving} disabled={isUnchanged || isColorInvalid}>
-            Save chat settings
+            {t('Save chat settings')}
           </Button>
         </div>
       </form>

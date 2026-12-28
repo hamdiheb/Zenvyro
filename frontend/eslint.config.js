@@ -36,7 +36,7 @@ export default [
       ...reactHooks.configs.recommended.rules,
       // Third-party option objects use short keys we do not choose (Vite's `ws`, CSS-in-JS `top`),
       // so object property names are exempt. Every variable, function and parameter name is checked.
-      'id-length': ['error', { min: 3, exceptions: ['id'], properties: 'never' }],
+      'id-length': ['error', { min: 3, exceptions: ['id', 't'], properties: 'never' }],
       // API payloads may use snake_case keys; property access is exempt.
       camelcase: ['error', { properties: 'never' }],
       'no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^[A-Z]' }],

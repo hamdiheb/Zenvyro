@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { t } from '../i18n/staffTexts.js'
 import { useCurrentUser } from '../hooks/useCurrentUser.jsx'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import { useFocusFirstInvalidField } from '../hooks/useFocusFirstInvalidField.js'
@@ -11,9 +12,9 @@ import { resetPassword } from '../api/authenticationApi.js'
 import { findResetPasswordFieldErrors, placeServerError } from './authenticationFormValidation.js'
 import styles from './AuthenticationForm.module.css'
 
-const INVALID_LINK_MESSAGE = 'This reset link is not valid any more. Links work once, for one hour.'
+const INVALID_LINK_MESSAGE = t('This reset link is not valid any more. Links work once, for one hour.')
 const BAD_REQUEST_STATUS_CODE = 400
-const PASSWORD_CHANGED_NOTICE = 'Your password was changed and you were signed out everywhere. Sign in with your new password.'
+const PASSWORD_CHANGED_NOTICE = t('Your password was changed and you were signed out everywhere. Sign in with your new password.')
 
 // The reset link is /reset-password#token=... . The token lives in the URL fragment so it is never sent to a
 // server in a query string or logged by one.
@@ -23,11 +24,11 @@ function readResetToken() {
 
 function InvalidLinkCard() {
   return (
-    <AuthCardSection title="Choose a new password" footer={<Link to="/sign-in">Back to sign in</Link>}>
+    <AuthCardSection title={t('Choose a new password')} footer={<Link to="/sign-in">{t('Back to sign in')}</Link>}>
       <p className={styles.formError} role="alert">
         {INVALID_LINK_MESSAGE}
         <Link className={styles.formErrorAction} to="/forgot-password">
-          Send a new link
+          {t('Send a new link')}
         </Link>
       </p>
     </AuthCardSection>
@@ -37,7 +38,7 @@ function InvalidLinkCard() {
 // Step 2 of password reset (#201). Setting the password ends every session, so afterwards the person signs in
 // again with the new password.
 export function ResetPasswordPage() {
-  useDocumentTitle('Choose a new password')
+  useDocumentTitle(t('Choose a new password'))
   const { signOut, clearSession } = useCurrentUser()
   const navigate = useNavigate()
   const formReference = useRef(null)
@@ -77,21 +78,21 @@ export function ResetPasswordPage() {
         setIsLinkInvalid(true)
         return
       }
-      showErrors(placeServerError(error.message))
+      showErrors(placeServerError(error))
     }
   }
 
   return (
     <AuthCardSection
-      title="Choose a new password"
-      description="After saving, you will be signed out everywhere and can sign in with the new password."
-      footer={<Link to="/sign-in">Back to sign in</Link>}
+      title={t('Choose a new password')}
+      description={t('After saving, you will be signed out everywhere and can sign in with the new password.')}
+      footer={<Link to="/sign-in">{t('Back to sign in')}</Link>}
     >
       <form ref={formReference} className={styles.form} onSubmit={handleSubmit} noValidate>
         <PasswordInput
-          label="New password"
+          label={t('New password')}
           autoComplete="new-password"
-          placeholder="At least 8 characters"
+          placeholder={t('At least 8 characters')}
           value={password}
           onChange={(event) => {
             setPassword(event.target.value)
@@ -107,7 +108,7 @@ export function ResetPasswordPage() {
           </p>
         )}
         <Button type="submit" size="large" isFullWidth isLoading={isSubmitting}>
-          Save new password
+          {t('Save new password')}
         </Button>
       </form>
     </AuthCardSection>

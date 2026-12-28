@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Plus, Tag } from 'lucide-react'
+import { t } from '../i18n/staffTexts.js'
 import { createLabel, deleteLabel, updateLabel } from '../api/labelsApi.js'
 import { useCurrentUser } from '../hooks/useCurrentUser.jsx'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
@@ -17,12 +18,12 @@ import { EmptyState } from '../components/ui/EmptyState'
 import { LabelChip } from '../components/ui/LabelChip'
 import { SkeletonRows } from '../components/ui/Skeleton'
 
-const COLUMNS = [{ key: 'name', header: 'Label', render: (label) => <LabelChip name={label.name} colorHex={label.colorHex} /> }]
+const COLUMNS = [{ key: 'name', header: t('Label'), render: (label) => <LabelChip name={label.name} colorHex={label.colorHex} /> }]
 
 // The labels of the workspace (#229). Everyone can add one, here or in the inbox. A change or a delete touches every
 // conversation that has the label, so only owners and admins do that.
 export function LabelsPage() {
-  useDocumentTitle('Labels')
+  useDocumentTitle(t('Labels'))
   const { currentUser } = useCurrentUser()
   const { showToast } = useToast()
   const { labels, isLoading, errorMessage, reload } = useLabels()
@@ -41,7 +42,7 @@ export function LabelsPage() {
       } else {
         await createLabel(fields)
       }
-      showToast({ tone: 'success', message: 'Label saved.' })
+      showToast({ tone: 'success', message: t('Label saved.') })
       closeDrawer()
       reload()
     } catch (error) {
@@ -53,7 +54,7 @@ export function LabelsPage() {
     setIsDeleting(true)
     try {
       await deleteLabel(drawerState.label.id)
-      showToast({ tone: 'success', message: 'Label deleted.' })
+      showToast({ tone: 'success', message: t('Label deleted.') })
       setIsDeleteConfirmOpen(false)
       closeDrawer()
       reload()
@@ -67,33 +68,33 @@ export function LabelsPage() {
   const isEmpty = !isLoading && !errorMessage && labels.length === 0
   const newButton = (
     <Button leadingIcon={<Plus size={16} aria-hidden="true" />} onClick={() => openDrawer(null)}>
-      {isEmpty ? 'Add your first label' : 'New label'}
+      {isEmpty ? t('Add your first label') : t('New label')}
     </Button>
   )
 
   return (
     <StaffPage
-      title="Labels"
+      title={t('Labels')}
       subtitle={
         canManage
-          ? 'Sort conversations by topic. Your team adds labels in the inbox.'
-          : 'Sort conversations by topic. Only owners and admins can change or delete a label.'
+          ? t('Sort conversations by topic. Your team adds labels in the inbox.')
+          : t('Sort conversations by topic. Only owners and admins can change or delete a label.')
       }
       navbarActions={newButton}
     >
       <Card padding="none">
-        {isLoading && <SkeletonRows rowCount={4} columnCount={1} label="Loading labels" />}
-        {!isLoading && errorMessage && <EmptyState icon={<Tag size={24} />} title="The labels could not be loaded" description={errorMessage} />}
+        {isLoading && <SkeletonRows rowCount={4} columnCount={1} label={t('Loading labels')} />}
+        {!isLoading && errorMessage && <EmptyState icon={<Tag size={24} />} title={t('The labels could not be loaded')} description={errorMessage} />}
         {isEmpty && (
           <EmptyState
             icon={<Tag size={24} />}
-            title="No labels yet"
-            description="Labels group conversations, for example Refund or Delivery, so your team can filter the inbox."
+            title={t('No labels yet')}
+            description={t('Labels group conversations, for example Refund or Delivery, so your team can filter the inbox.')}
             action={newButton}
           />
         )}
         {labels.length > 0 && (
-          <DataTable caption="Labels" columns={COLUMNS} rows={labels} getRowId={(label) => label.id} onRowClick={canManage ? openDrawer : null} />
+          <DataTable caption={t('Labels')} columns={COLUMNS} rows={labels} getRowId={(label) => label.id} onRowClick={canManage ? openDrawer : null} />
         )}
       </Card>
 
@@ -108,9 +109,9 @@ export function LabelsPage() {
       />
       <ConfirmDialog
         isOpen={isDeleteConfirmOpen}
-        title={`Delete the label "${drawerState.label?.name ?? ''}"?`}
-        description="It is removed from every conversation that has it. The conversations stay. This cannot be undone."
-        confirmLabel="Delete label"
+        title={t('Delete the label "{{value}}"?', { value: drawerState.label?.name ?? '' })}
+        description={t('It is removed from every conversation that has it. The conversations stay. This cannot be undone.')}
+        confirmLabel={t('Delete label')}
         onConfirm={confirmDelete}
         onCancel={() => setIsDeleteConfirmOpen(false)}
         isWorking={isDeleting}

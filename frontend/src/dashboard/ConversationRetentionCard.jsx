@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { t, tags } from '../i18n/staffTexts.js'
 import { getConversationRetention, previewConversationRetention, setConversationRetention } from '../api/dataRequestsApi.js'
 import { useToast } from '../hooks/useToast.jsx'
 import { formatMonths } from '../utils/formatMonths.js'
@@ -20,9 +21,11 @@ function buildOptions(savedMonths) {
 function describeDeletion({ months, conversationCount }) {
   const immediateEffect =
     conversationCount === 0
-      ? 'No conversation is that old yet, so nothing is deleted now.'
-      : `${conversationCount} resolved conversation${conversationCount === 1 ? '' : 's'} will be permanently deleted within the next 30 minutes, with everything in ${conversationCount === 1 ? 'it' : 'them'}. This cannot be undone.`
-  return `Resolved conversations will be kept for ${formatMonths(months)}. ${immediateEffect}`
+      ? t('No conversation is that old yet, so nothing is deleted now.')
+      : conversationCount === 1
+        ? t('1 resolved conversation will be permanently deleted within the next 30 minutes, with everything in it. This cannot be undone.')
+        : t('{{conversationCount}} resolved conversations will be permanently deleted within the next 30 minutes, with everything in them. This cannot be undone.', { conversationCount })
+  return t('Resolved conversations will be kept for {{months}}. {{immediateEffect}}', { months: formatMonths(months), immediateEffect })
 }
 
 // How long resolved conversations are kept (#210). Only the owner changes it. A shorter time deletes data, so it
@@ -72,7 +75,7 @@ export function ConversationRetentionCard({ isOwner, onChanged }) {
       setSavedMonths(retention.conversationRetentionMonths)
       setSelectedMonths(retention.conversationRetentionMonths)
       setPendingChange(null)
-      showToast({ tone: 'success', message: `Resolved conversations are now kept for ${formatMonths(months)}.` })
+      showToast({ tone: 'success', message: t('Resolved conversations are now kept for {{months}}.', { months: formatMonths(months) }) })
       onChanged()
     })
 
@@ -91,14 +94,15 @@ export function ConversationRetentionCard({ isOwner, onChanged }) {
     content = (
       <>
         <p className={styles.note}>
-          A resolved conversation is deleted automatically <strong>{formatMonths(savedMonths)}</strong> after it was
-          resolved. The customer is deleted with their last conversation. Other conversations are never deleted
-          automatically.
+          {tags(
+              t('A resolved conversation is deleted automatically <b>{{months}}</b> after it was resolved. The customer is deleted with their last conversation. Other conversations are never deleted automatically.', { months: formatMonths(savedMonths) }),
+              { b: (words) => <strong>{words}</strong> },
+            )}
         </p>
         {isOwner ? (
           <div className={styles.retentionForm}>
             <Select
-              label="Keep resolved conversations for"
+              label={t('Keep resolved conversations for')}
               options={buildOptions(savedMonths)}
               value={String(selectedMonths)}
               onChange={(value) => setSelectedMonths(Number(value))}
@@ -110,24 +114,24 @@ export function ConversationRetentionCard({ isOwner, onChanged }) {
               disabled={selectedMonths === savedMonths}
               isLoading={isWorking && !pendingChange}
             >
-              Save
+              {t('Save')}
             </Button>
           </div>
         ) : (
-          <p className={styles.note}>Only the owner can change this.</p>
+          <p className={styles.note}>{t('Only the owner can change this.')}</p>
         )}
       </>
     )
   }
 
   return (
-    <Card title="How long conversations are kept">
+    <Card title={t('How long conversations are kept')}>
       {content}
       <ConfirmDialog
         isOpen={pendingChange !== null}
-        title="Keep conversations for a shorter time?"
+        title={t('Keep conversations for a shorter time?')}
         description={pendingChange ? describeDeletion(pendingChange) : ''}
-        confirmLabel="Keep for a shorter time"
+        confirmLabel={t('Keep for a shorter time')}
         onConfirm={() => save(pendingChange.months)}
         onCancel={() => setPendingChange(null)}
         isWorking={isWorking}

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Download, Trash2 } from 'lucide-react'
+import { t } from '../../../i18n/staffTexts.js'
 import { deleteCustomer, exportCustomerData } from '../../../api/dataRequestsApi.js'
 import { useToast } from '../../../hooks/useToast.jsx'
 import { downloadJson } from '../../../utils/downloadJson.js'
@@ -22,7 +23,7 @@ export function CustomerDataCard({ customerId, customerName, onCustomerDeleted }
     try {
       const exportDocument = await exportCustomerData(customerId)
       downloadJson(exportDocument, `customer-${customerId}.json`)
-      showToast({ tone: 'success', message: 'Customer data downloaded. Check it before you send it on.' })
+      showToast({ tone: 'success', message: t('Customer data downloaded. Check it before you send it on.') })
     } catch (error) {
       showToast({ tone: 'error', message: error.message })
     } finally {
@@ -31,8 +32,8 @@ export function CustomerDataCard({ customerId, customerName, onCustomerDeleted }
   }
 
   return (
-    <Card title="Customer data" padding="small">
-      <p className={styles.note}>For a customer who asks for a copy of their data, or for it to be erased.</p>
+    <Card title={t('Customer data')} padding="small">
+      <p className={styles.note}>{t('For a customer who asks for a copy of their data, or for it to be erased.')}</p>
       <div className={styles.actions}>
         <Button
           variant="secondary"
@@ -41,7 +42,7 @@ export function CustomerDataCard({ customerId, customerName, onCustomerDeleted }
           isLoading={isExporting}
           onClick={exportData}
         >
-          Export data
+          {t('Export data')}
         </Button>
         <Button
           variant="danger"
@@ -49,7 +50,7 @@ export function CustomerDataCard({ customerId, customerName, onCustomerDeleted }
           leadingIcon={<Trash2 size={14} aria-hidden="true" />}
           onClick={() => setIsDeleteDialogOpen(true)}
         >
-          Delete customer
+          {t('Delete customer')}
         </Button>
       </div>
       <DeleteCustomerDialog
@@ -61,7 +62,10 @@ export function CustomerDataCard({ customerId, customerName, onCustomerDeleted }
           setIsDeleteDialogOpen(false)
           showToast({
             tone: 'success',
-            message: `Customer deleted with ${result.conversationCount} conversation${result.conversationCount === 1 ? '' : 's'}.`,
+            message:
+              result.conversationCount === 1
+                ? t('Customer deleted with 1 conversation.')
+                : t('Customer deleted with {{conversationCount}} conversations.', { conversationCount: result.conversationCount }),
           })
           onCustomerDeleted()
         }}
@@ -107,12 +111,12 @@ function DeleteCustomerDialog({ isOpen, customerId, customerName, onClose, onDel
     <Dialog
       isOpen={isOpen}
       onClose={close}
-      title="Delete this customer?"
-      description="This permanently deletes the customer and all their conversations, messages, notes and AI data. It cannot be undone. Export their data first if they asked for a copy."
+      title={t('Delete this customer?')}
+      description={t('This permanently deletes the customer and all their conversations, messages, notes and AI data. It cannot be undone. Export their data first if they asked for a copy.')}
     >
       <form className={styles.dialogForm} onSubmit={confirmDeletion}>
         <TextInput
-          label={`Type "${customerName}" to confirm`}
+          label={t('Type "{{customerName}}" to confirm', { customerName })}
           value={typedName}
           onChange={(event) => setTypedName(event.target.value)}
           autoComplete="off"
@@ -121,10 +125,10 @@ function DeleteCustomerDialog({ isOpen, customerId, customerName, onClose, onDel
         />
         <div className={styles.dialogActions}>
           <Button variant="secondary" onClick={close} disabled={isDeleting}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button type="submit" variant="danger" isLoading={isDeleting} disabled={!isNameTyped}>
-            Delete permanently
+            {t('Delete permanently')}
           </Button>
         </div>
       </form>

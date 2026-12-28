@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { User } from 'lucide-react'
+import { t, tags } from '../i18n/staffTexts.js'
 import { previewStaffInvitation } from '../api/authenticationApi.js'
 import { useCurrentUser } from '../hooks/useCurrentUser.jsx'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
@@ -10,11 +11,11 @@ import { TextInput } from '../components/ui/TextInput'
 import { PasswordInput } from '../components/ui/PasswordInput'
 import { PasswordStrengthHint } from '../components/ui/PasswordStrengthHint'
 import { Button } from '../components/ui/Button'
-import { ROLE_LABELS } from '../utils/staffRoles.js'
+import { ROLES_WITH_ARTICLE } from '../utils/staffRoles.js'
 import { findAcceptInvitationFieldErrors, placeServerError } from './authenticationFormValidation.js'
 import styles from './AuthenticationForm.module.css'
 
-const INVALID_INVITATION_MESSAGE = 'This invitation link is not valid any more. Ask your admin for a new one.'
+const INVALID_INVITATION_MESSAGE = t('This invitation link is not valid any more. Ask your admin for a new one.')
 const BAD_REQUEST_STATUS_CODE = 400
 const EMAIL_TAKEN_STATUS_CODE = 409
 
@@ -48,7 +49,7 @@ function useInvitationPreview(invitationToken) {
 // An invited person sets their name and password. Their email and role are fixed by the invitation; the page
 // shows them, with the workspace name, before they accept.
 export function AcceptInvitationPage() {
-  useDocumentTitle('Join your team')
+  useDocumentTitle(t('Join your team'))
   const { currentUser, acceptInvitation } = useCurrentUser()
   const navigate = useNavigate()
   const formReference = useRef(null)
@@ -67,8 +68,8 @@ export function AcceptInvitationPage() {
   if (preview === 'invalid') {
     return (
       <AuthCardSection
-        title="Join your team on Zenvyro"
-        footer={<Link to="/sign-in">Go to sign in</Link>}
+        title={t('Join your team on Zenvyro')}
+        footer={<Link to="/sign-in">{t('Go to sign in')}</Link>}
       >
         <p className={styles.formError} role="alert">
           {INVALID_INVITATION_MESSAGE}
@@ -107,36 +108,38 @@ export function AcceptInvitationPage() {
       } else if (error.statusCode === EMAIL_TAKEN_STATUS_CODE) {
         showErrors({ form: error.message })
       } else {
-        showErrors(placeServerError(error.message))
+        showErrors(placeServerError(error))
       }
       setIsSubmitting(false)
     }
   }
 
   if (preview === 'loading') {
-    return <AuthCardSection title="Join your team on Zenvyro" description="Checking your invitation…" />
+    return <AuthCardSection title={t('Join your team on Zenvyro')} description={t('Checking your invitation…')} />
   }
 
   const hasPreview = Boolean(preview)
   return (
     <AuthCardSection
-      title={hasPreview ? `Join ${preview.businessName} on Zenvyro` : 'Join your team on Zenvyro'}
+      title={hasPreview ? t('Join {{businessName}} on Zenvyro', { businessName: preview.businessName }) : t('Join your team on Zenvyro')}
       description={
         hasPreview
-          ? `${preview.inviterName || 'Your team'} invited ${preview.email} to join as an ${(ROLE_LABELS[preview.role] || preview.role).toLowerCase()}. Choose your name and a password.`
-          : 'Choose your name and a password. Your email and role come from the invitation.'
+          ? t('{{inviterName}} invited {{email}} to join as {{role}}. Choose your name and a password.', {
+              inviterName: preview.inviterName || t('Your team'),
+              email: preview.email,
+              role: ROLES_WITH_ARTICLE[preview.role] || preview.role,
+            })
+          : t('Choose your name and a password. Your email and role come from the invitation.')
       }
       footer={
-        <>
-          Already have an account? <Link to="/sign-in">Sign in</Link>
-        </>
+        <>{tags(t('Already have an account? <link>Sign in</link>'), { link: (words) => <Link to="/sign-in">{words}</Link> })}</>
       }
     >
       <form ref={formReference} className={styles.form} onSubmit={handleSubmit} noValidate>
         <TextInput
-          label="Your name"
+          label={t('Your name')}
           autoComplete="name"
-          placeholder="Jordan Lee"
+          placeholder={t('Jordan Lee')}
           leadingIcon={<User size={16} />}
           value={formValues.name}
           onChange={updateField('name')}
@@ -144,9 +147,9 @@ export function AcceptInvitationPage() {
           autoFocus
         />
         <PasswordInput
-          label="Password"
+          label={t('Password')}
           autoComplete="new-password"
-          placeholder="At least 8 characters"
+          placeholder={t('At least 8 characters')}
           value={formValues.password}
           onChange={updateField('password')}
           errorMessage={fieldErrors.password}
@@ -158,7 +161,7 @@ export function AcceptInvitationPage() {
           </p>
         )}
         <Button type="submit" size="large" isFullWidth isLoading={isSubmitting}>
-          Join the team
+          {t('Join the team')}
         </Button>
       </form>
     </AuthCardSection>

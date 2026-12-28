@@ -1,37 +1,38 @@
+import { t } from '../i18n/staffTexts.js'
 import { formatEuropeanDateTime } from './dateFormatting.js'
 
 // The words of webhooks (#240).
 export const WEBHOOK_EVENT_OPTIONS = [
-  { value: 'conversation.created', label: 'A new conversation starts' },
-  { value: 'conversation.escalated', label: 'A conversation is escalated' },
-  { value: 'conversation.resolved', label: 'A conversation is resolved' },
+  { value: 'conversation.created', label: t('A new conversation starts') },
+  { value: 'conversation.escalated', label: t('A conversation is escalated') },
+  { value: 'conversation.resolved', label: t('A conversation is resolved') },
 ]
 
 const ERROR_TEXTS = {
-  timeout: 'your server did not answer in 10 seconds',
-  no_answer: 'your server could not be reached',
-  not_public: 'the address is not on the public internet',
-  switched_off: 'the webhook was switched off',
-  internal: 'a problem at Zenvyro',
+  timeout: t('your server did not answer in 10 seconds'),
+  no_answer: t('your server could not be reached'),
+  not_public: t('the address is not on the public internet'),
+  switched_off: t('the webhook was switched off'),
+  internal: t('a problem at Zenvyro'),
 }
 
 function describeProblem({ errorCode, responseStatus }) {
-  return ERROR_TEXTS[errorCode] ?? (responseStatus ? `your server answered ${responseStatus}` : ERROR_TEXTS.no_answer)
+  return ERROR_TEXTS[errorCode] ?? (responseStatus ? t('your server answered {{responseStatus}}', { responseStatus }) : ERROR_TEXTS.no_answer)
 }
 
 // One sentence about one delivery.
 export function describeWebhookDelivery(delivery) {
   const { status, attemptCount, responseStatus } = delivery
   if (status === 'delivered') {
-    return `Received (${responseStatus})`
+    return t('Received ({{responseStatus}})', { responseStatus })
   }
   if (attemptCount === 0) {
-    return status === 'failed' ? `Not sent: ${describeProblem(delivery)}` : 'On its way'
+    return status === 'failed' ? t('Not sent: {{delivery}}', { delivery: describeProblem(delivery) }) : t('On its way')
   }
-  const attempts = `${attemptCount} ${attemptCount === 1 ? 'try' : 'tries'}`
+  const attempts = attemptCount === 1 ? t('1 try') : t('{{attemptCount}} tries', { attemptCount })
   return status === 'failed'
-    ? `Given up after ${attempts}: ${describeProblem(delivery)}`
-    : `Will be tried again, ${attempts} so far: ${describeProblem(delivery)}`
+    ? t('Given up after {{attempts}}: {{delivery}}', { attempts, delivery: describeProblem(delivery) })
+    : t('Will be tried again, {{attempts}} so far: {{delivery}}', { attempts, delivery: describeProblem(delivery) })
 }
 
 export const describeDeliveryTime = (delivery) => formatEuropeanDateTime(delivery.lastAttemptAt ?? delivery.createdAt)

@@ -20,7 +20,7 @@ Base path: `/api/authentication`. Sessions are opaque random tokens. No JWT is u
 
 | Method | Path | Session needed | Success | Notes |
 |---|---|---|---|---|
-| POST | `/sign-up` | no | 201 `{ user, business }` | Creates the business and its owner in one transaction, starts a session, sets the cookie. |
+| POST | `/sign-up` | no | 202 `{ message }` | Creates the business and its owner in one transaction and emails a confirmation link. An email that already has an account gets the same answer, and an "you already have an account" email instead (#153). With email off (development): 201 `{ user, business }` and signed in at once, or 409. |
 | POST | `/sign-in` | no | 200 `{ user, business }` | Starts a new session and sets the cookie. Wrong password and unknown email both return the same 401. |
 | GET | `/me` | yes | 200 `{ user, business }` | Returns the signed-in user and their business (`id`, `name`, `slug`). |
 | POST | `/sign-out` | yes | 204 | Deletes the session row and clears the cookie. |
@@ -377,7 +377,7 @@ Roles are `owner` (one per business, created at sign-up, can be handed to an adm
 | Method | Path | Roles | Success | Notes |
 |---|---|---|---|---|
 | GET | `/api/users` | any | 200 `{ users }` | Agent picker (see above). |
-| POST | `/api/users/invitations` | owner, admin | 201 `{ invitation, invitationLink? }` | Body `{ email, role }`, role `admin` or `agent`. 409 when the email is already staff here, or belongs to another business. Re-inviting an email replaces its open invitation. |
+| POST | `/api/users/invitations` | owner, admin | 201 `{ invitation, invitationLink? }` | Body `{ email, role }`, role `admin` or `agent`. 409 when the email is already staff here, or cannot be invited (it has an account elsewhere; the message does not say so, #153). Re-inviting an email replaces its open invitation. |
 | GET | `/api/users/invitations` | owner, admin | 200 `{ invitations }` | Invitations not accepted yet, newest first, expired ones too (`isExpired`). Never the token (#207). |
 | DELETE | `/api/users/invitations/:invitationId` | owner, admin | 204 | Cancels the invitation; its link stops working. 404 when it was already accepted or cancelled. |
 | POST | `/api/users/invitations/:invitationId/resend` | owner, admin | 201 `{ invitation, invitationLink? }` | Same email and role, new link and expiry; the old link stops working. Answers like creating one. |

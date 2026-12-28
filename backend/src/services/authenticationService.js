@@ -5,10 +5,12 @@ import { pool } from '../db/databasePool.js'
 import { runInTransaction } from '../db/runInTransaction.js'
 import { environmentConfig } from '../config/environmentConfig.js'
 import { ConflictError, UnauthenticatedError, ValidationError } from '../shared/errors.js'
+import { isEmailDeliveryEnabled } from '../email/emailTransport.js'
 import { insertBusiness, findBusinessById } from '../repositories/businessesRepository.js'
 import { createInitialConfigForBusiness } from './businessConfigService.js'
 import { isVerifiedWithoutEmail, queueVerificationEmail } from './emailVerificationService.js'
-import { insertUser, findUserWithPasswordByEmail } from '../repositories/usersRepository.js'
+import { enqueueEmail } from '../email/emailDeliveryJob.js'
+import { insertUser, findUserByEmail, findUserWithPasswordByEmail } from '../repositories/usersRepository.js'
 import {
   insertSession,
   deleteSessionByTokenHash,
@@ -73,7 +75,12 @@ async function createSessionForUser(databaseExecutor, userId, userAgent = null) 
   return sessionToken
 }
 
-// Creates the business, its owner and the first session in one transaction.
+// Creates the business and its owner in one transaction.
+//
+// With email on, the caller gets the same answer whether or not the address already has an account (#153): nobody is
+// signed in, and the email says what to do. A new owner gets the confirmation link, an existing person is told they
+// already have an account. Returns { isEmailSent: true }.
+// With email off (development) nothing could be sent, so the owner is signed in at once: { user, business, sessionToken }.
 export async function signUpBusinessOwner({ businessName, name, email, password, userAgent = null }) {
   const passwordHash = await bcrypt.hash(password, PASSWORD_HASH_COST)
 
@@ -96,6 +103,9 @@ export async function signUpBusinessOwner({ businessName, name, email, password,
       if (!userRow.email_verified_at) {
         await queueVerificationEmail(client, { businessId: businessRow.id, userId: userRow.id, email })
       }
+      if (isEmailDeliveryEnabled()) {
+        return { isEmailSent: true }
+      }
       const sessionToken = await createSessionForUser(client, userRow.id, userAgent)
 
       return {
@@ -106,10 +116,30 @@ export async function signUpBusinessOwner({ businessName, name, email, password,
     })
   } catch (error) {
     if (error.code === UNIQUE_VIOLATION_CODE && error.constraint === EMAIL_UNIQUE_CONSTRAINT_NAME) {
+      if (isEmailDeliveryEnabled()) {
+        await sendAccountExistsEmail(email)
+        return { isEmailSent: true }
+      }
       throw new ConflictError('An account with this email already exists.')
     }
     throw error
   }
+}
+
+async function sendAccountExistsEmail(email) {
+  const userRow = await findUserByEmail(pool, email)
+  if (!userRow) {
+    return // Removed a moment ago. The answer stays the same.
+  }
+  await enqueueEmail(pool, {
+    businessId: userRow.business_id,
+    template: 'accountExists',
+    recipient: email,
+    data: {
+      signInLink: `${environmentConfig.staffAppBaseUrl}/sign-in`,
+      resetLink: `${environmentConfig.staffAppBaseUrl}/forgot-password`,
+    },
+  })
 }
 
 // Checks the password and creates a new session. Each sign-in gets its own session row and cookie.

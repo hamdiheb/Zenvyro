@@ -177,6 +177,35 @@ SET default_tablespace = '';
 SET default_table_access_method = heap;
 
 --
+-- Name: action_requests; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.action_requests (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    business_id uuid NOT NULL,
+    conversation_id uuid NOT NULL,
+    kind text NOT NULL,
+    order_name text,
+    details text,
+    status text DEFAULT 'pending'::text NOT NULL,
+    requested_by_type text NOT NULL,
+    requested_by_user_id uuid,
+    decided_by_user_id uuid,
+    decided_at timestamp with time zone,
+    decision_note text,
+    completed_by_user_id uuid,
+    completed_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT action_requests_decision_note_check CHECK ((char_length(decision_note) <= 500)),
+    CONSTRAINT action_requests_details_check CHECK ((char_length(details) <= 500)),
+    CONSTRAINT action_requests_kind_check CHECK ((kind = ANY (ARRAY['refund'::text, 'cancellation'::text, 'other'::text]))),
+    CONSTRAINT action_requests_order_name_check CHECK ((char_length(order_name) <= 40)),
+    CONSTRAINT action_requests_requested_by_type_check CHECK ((requested_by_type = ANY (ARRAY['ai'::text, 'agent'::text]))),
+    CONSTRAINT action_requests_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text, 'completed'::text]))),
+    CONSTRAINT action_requests_times_check CHECK ((((status = 'pending'::text) = (decided_at IS NULL)) AND ((status = 'completed'::text) = (completed_at IS NOT NULL))))
+);
+
+--
 -- Name: ai_runs; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -214,6 +243,25 @@ CREATE TABLE public.ai_runs (
 );
 
 --
+-- Name: api_keys; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.api_keys (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    business_id uuid NOT NULL,
+    name text NOT NULL,
+    key_hash text NOT NULL,
+    key_start text NOT NULL,
+    scopes text[] NOT NULL,
+    created_by_user_id uuid,
+    last_used_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT api_keys_key_hash_check CHECK ((key_hash ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT api_keys_name_check CHECK (((char_length(name) >= 1) AND (char_length(name) <= 60))),
+    CONSTRAINT api_keys_scopes_check CHECK (((cardinality(scopes) > 0) AND (scopes <@ ARRAY['conversations:read'::text, 'customers:read'::text])))
+);
+
+--
 -- Name: audit_log; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -228,7 +276,7 @@ CREATE TABLE public.audit_log (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT audit_log_action_check CHECK ((action ~ '^[a-z_]+\.[a-z_]+$'::text)),
     CONSTRAINT audit_log_details_check CHECK ((jsonb_typeof(details) = 'object'::text)),
-    CONSTRAINT audit_log_target_type_check CHECK ((target_type = ANY (ARRAY['user'::text, 'invitation'::text, 'business'::text, 'widget'::text, 'ai_settings'::text, 'customer'::text])))
+    CONSTRAINT audit_log_target_type_check CHECK ((target_type = ANY (ARRAY['user'::text, 'invitation'::text, 'business'::text, 'widget'::text, 'ai_settings'::text, 'customer'::text, 'action_request'::text])))
 );
 
 --
@@ -385,7 +433,7 @@ CREATE TABLE public.conversation_events (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT conversation_events_actor_type_check CHECK ((actor_type = ANY (ARRAY['agent'::text, 'ai'::text, 'system'::text, 'customer'::text]))),
     CONSTRAINT conversation_events_details_check CHECK ((jsonb_typeof(details) = 'object'::text)),
-    CONSTRAINT conversation_events_event_type_check CHECK ((event_type = ANY (ARRAY['mode_changed'::text, 'status_changed'::text, 'assigned'::text, 'escalated'::text, 'draft_sent'::text, 'review_bypassed'::text, 'csat_rated'::text, 'rule_used'::text])))
+    CONSTRAINT conversation_events_event_type_check CHECK ((event_type = ANY (ARRAY['mode_changed'::text, 'status_changed'::text, 'assigned'::text, 'escalated'::text, 'draft_sent'::text, 'review_bypassed'::text, 'csat_rated'::text, 'rule_used'::text, 'team_changed'::text, 'action_requested'::text, 'action_approved'::text, 'action_rejected'::text, 'action_completed'::text])))
 );
 
 --
@@ -753,6 +801,20 @@ CREATE TABLE public.messages (
 );
 
 --
+-- Name: onboarding_state; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.onboarding_state (
+    business_id uuid NOT NULL,
+    widget_first_seen_at timestamp with time zone,
+    widget_last_seen_at timestamp with time zone,
+    widget_origin text,
+    checklist_dismissed_at timestamp with time zone,
+    CONSTRAINT onboarding_state_widget_origin_check CHECK ((char_length(widget_origin) <= 300)),
+    CONSTRAINT onboarding_state_widget_seen_pair CHECK (((widget_first_seen_at IS NULL) = (widget_last_seen_at IS NULL)))
+);
+
+--
 -- Name: password_reset_tokens; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -776,6 +838,17 @@ CREATE TABLE public.rate_limit_counters (
     key_hash text NOT NULL,
     window_start timestamp with time zone NOT NULL,
     hit_count integer DEFAULT 0 NOT NULL
+);
+
+--
+-- Name: routing_settings; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.routing_settings (
+    business_id uuid NOT NULL,
+    auto_assign boolean DEFAULT false NOT NULL,
+    default_team_id uuid,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
 --
@@ -848,6 +921,17 @@ CREATE SEQUENCE public.socket_io_attachments_id_seq
 ALTER SEQUENCE public.socket_io_attachments_id_seq OWNED BY public.socket_io_attachments.id;
 
 --
+-- Name: team_members; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.team_members (
+    business_id uuid NOT NULL,
+    team_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+--
 -- Name: teams; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -912,7 +996,45 @@ CREATE TABLE public.users (
     unread_since timestamp with time zone DEFAULT now() NOT NULL,
     notify_by_email boolean,
     escalation_email_sent_at timestamp with time zone,
+    last_auto_assigned_at timestamp with time zone,
     CONSTRAINT users_role_check CHECK ((role = ANY (ARRAY['owner'::text, 'admin'::text, 'agent'::text])))
+);
+
+--
+-- Name: webhook_deliveries; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.webhook_deliveries (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    business_id uuid NOT NULL,
+    endpoint_id uuid NOT NULL,
+    event_type text NOT NULL,
+    data jsonb NOT NULL,
+    status text DEFAULT 'pending'::text NOT NULL,
+    attempt_count integer DEFAULT 0 NOT NULL,
+    response_status integer,
+    error_code text,
+    last_attempt_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT webhook_deliveries_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'delivered'::text, 'failed'::text])))
+);
+
+--
+-- Name: webhook_endpoints; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.webhook_endpoints (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    business_id uuid NOT NULL,
+    url text NOT NULL,
+    events text[] NOT NULL,
+    encrypted_secret text NOT NULL,
+    is_enabled boolean DEFAULT true NOT NULL,
+    failure_count integer DEFAULT 0 NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT webhook_endpoints_events_check CHECK (((cardinality(events) > 0) AND (events <@ ARRAY['conversation.created'::text, 'conversation.escalated'::text, 'conversation.resolved'::text]))),
+    CONSTRAINT webhook_endpoints_url_check CHECK (((char_length(url) <= 500) AND (url ~~ 'https://%'::text)))
 );
 
 --
@@ -1005,6 +1127,13 @@ ALTER TABLE ONLY public.jobs ALTER COLUMN id SET DEFAULT nextval('public.jobs_id
 ALTER TABLE ONLY public.socket_io_attachments ALTER COLUMN id SET DEFAULT nextval('public.socket_io_attachments_id_seq'::regclass);
 
 --
+-- Name: action_requests action_requests_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.action_requests
+    ADD CONSTRAINT action_requests_pkey PRIMARY KEY (id);
+
+--
 -- Name: ai_runs ai_runs_business_id_id_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1017,6 +1146,20 @@ ALTER TABLE ONLY public.ai_runs
 
 ALTER TABLE ONLY public.ai_runs
     ADD CONSTRAINT ai_runs_pkey PRIMARY KEY (id);
+
+--
+-- Name: api_keys api_keys_key_hash_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.api_keys
+    ADD CONSTRAINT api_keys_key_hash_key UNIQUE (key_hash);
+
+--
+-- Name: api_keys api_keys_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.api_keys
+    ADD CONSTRAINT api_keys_pkey PRIMARY KEY (id);
 
 --
 -- Name: audit_log audit_log_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -1313,6 +1456,13 @@ ALTER TABLE ONLY public.messages
     ADD CONSTRAINT messages_source_draft_revision_id_key UNIQUE (source_draft_revision_id);
 
 --
+-- Name: onboarding_state onboarding_state_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.onboarding_state
+    ADD CONSTRAINT onboarding_state_pkey PRIMARY KEY (business_id);
+
+--
 -- Name: password_reset_tokens password_reset_tokens_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1332,6 +1482,13 @@ ALTER TABLE ONLY public.password_reset_tokens
 
 ALTER TABLE ONLY public.rate_limit_counters
     ADD CONSTRAINT rate_limit_counters_pkey PRIMARY KEY (key_hash, window_start);
+
+--
+-- Name: routing_settings routing_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.routing_settings
+    ADD CONSTRAINT routing_settings_pkey PRIMARY KEY (business_id);
 
 --
 -- Name: schema_migrations schema_migrations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -1374,6 +1531,13 @@ ALTER TABLE ONLY public.sign_in_challenges
 
 ALTER TABLE ONLY public.socket_io_attachments
     ADD CONSTRAINT socket_io_attachments_pkey PRIMARY KEY (id);
+
+--
+-- Name: team_members team_members_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.team_members
+    ADD CONSTRAINT team_members_pkey PRIMARY KEY (team_id, user_id);
 
 --
 -- Name: teams teams_business_id_id_key; Type: CONSTRAINT; Schema: public; Owner: -
@@ -1432,6 +1596,27 @@ ALTER TABLE ONLY public.users
     ADD CONSTRAINT users_pkey PRIMARY KEY (id);
 
 --
+-- Name: webhook_deliveries webhook_deliveries_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.webhook_deliveries
+    ADD CONSTRAINT webhook_deliveries_pkey PRIMARY KEY (id);
+
+--
+-- Name: webhook_endpoints webhook_endpoints_business_id_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.webhook_endpoints
+    ADD CONSTRAINT webhook_endpoints_business_id_id_key UNIQUE (business_id, id);
+
+--
+-- Name: webhook_endpoints webhook_endpoints_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.webhook_endpoints
+    ADD CONSTRAINT webhook_endpoints_pkey PRIMARY KEY (id);
+
+--
 -- Name: widget_sessions widget_sessions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1451,6 +1636,18 @@ ALTER TABLE ONLY public.widget_sessions
 
 ALTER TABLE ONLY public.widget_settings
     ADD CONSTRAINT widget_settings_pkey PRIMARY KEY (business_id);
+
+--
+-- Name: action_requests_conversation_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX action_requests_conversation_idx ON public.action_requests USING btree (business_id, conversation_id, created_at DESC, id DESC);
+
+--
+-- Name: action_requests_status_page_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX action_requests_status_page_idx ON public.action_requests USING btree (business_id, status, created_at DESC, id DESC);
 
 --
 -- Name: ai_runs_business_created_at_idx; Type: INDEX; Schema: public; Owner: -
@@ -1475,6 +1672,12 @@ CREATE INDEX ai_runs_created_at_idx ON public.ai_runs USING btree (created_at);
 --
 
 CREATE INDEX ai_runs_unpurged_created_at_idx ON public.ai_runs USING btree (created_at) WHERE (payloads_purged_at IS NULL);
+
+--
+-- Name: api_keys_business_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX api_keys_business_idx ON public.api_keys USING btree (business_id, created_at);
 
 --
 -- Name: audit_log_business_action_idx; Type: INDEX; Schema: public; Owner: -
@@ -1753,6 +1956,12 @@ CREATE INDEX sign_in_challenges_user_idx ON public.sign_in_challenges USING btre
 CREATE INDEX socket_io_attachments_created_at_idx ON public.socket_io_attachments USING btree (created_at);
 
 --
+-- Name: team_members_user_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX team_members_user_idx ON public.team_members USING btree (business_id, user_id);
+
+--
 -- Name: user_invitations_open_email_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1781,6 +1990,18 @@ CREATE UNIQUE INDEX users_one_owner_per_business_idx ON public.users USING btree
 --
 
 CREATE INDEX users_unverified_owner_idx ON public.users USING btree (created_at) WHERE ((email_verified_at IS NULL) AND (role = 'owner'::text));
+
+--
+-- Name: webhook_deliveries_created_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX webhook_deliveries_created_idx ON public.webhook_deliveries USING btree (created_at);
+
+--
+-- Name: webhook_deliveries_endpoint_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX webhook_deliveries_endpoint_idx ON public.webhook_deliveries USING btree (business_id, endpoint_id, created_at DESC, id DESC);
 
 --
 -- Name: widget_sessions_expires_at_idx; Type: INDEX; Schema: public; Owner: -
@@ -1825,6 +2046,34 @@ CREATE TRIGGER message_draft_revisions_append_only BEFORE UPDATE ON public.messa
 CREATE TRIGGER messages_assign_sequence_number BEFORE INSERT ON public.messages FOR EACH ROW EXECUTE FUNCTION public.assign_message_sequence_number();
 
 --
+-- Name: action_requests action_requests_business_id_completed_by_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.action_requests
+    ADD CONSTRAINT action_requests_business_id_completed_by_user_id_fkey FOREIGN KEY (business_id, completed_by_user_id) REFERENCES public.users(business_id, id) ON DELETE SET NULL (completed_by_user_id);
+
+--
+-- Name: action_requests action_requests_business_id_conversation_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.action_requests
+    ADD CONSTRAINT action_requests_business_id_conversation_id_fkey FOREIGN KEY (business_id, conversation_id) REFERENCES public.conversations(business_id, id) ON DELETE CASCADE;
+
+--
+-- Name: action_requests action_requests_business_id_decided_by_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.action_requests
+    ADD CONSTRAINT action_requests_business_id_decided_by_user_id_fkey FOREIGN KEY (business_id, decided_by_user_id) REFERENCES public.users(business_id, id) ON DELETE SET NULL (decided_by_user_id);
+
+--
+-- Name: action_requests action_requests_business_id_requested_by_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.action_requests
+    ADD CONSTRAINT action_requests_business_id_requested_by_user_id_fkey FOREIGN KEY (business_id, requested_by_user_id) REFERENCES public.users(business_id, id) ON DELETE SET NULL (requested_by_user_id);
+
+--
 -- Name: ai_runs ai_runs_business_config_version_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1844,6 +2093,20 @@ ALTER TABLE ONLY public.ai_runs
 
 ALTER TABLE ONLY public.ai_runs
     ADD CONSTRAINT ai_runs_business_id_fkey FOREIGN KEY (business_id) REFERENCES public.businesses(id) ON DELETE CASCADE;
+
+--
+-- Name: api_keys api_keys_business_id_created_by_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.api_keys
+    ADD CONSTRAINT api_keys_business_id_created_by_user_id_fkey FOREIGN KEY (business_id, created_by_user_id) REFERENCES public.users(business_id, id) ON DELETE SET NULL (created_by_user_id);
+
+--
+-- Name: api_keys api_keys_business_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.api_keys
+    ADD CONSTRAINT api_keys_business_id_fkey FOREIGN KEY (business_id) REFERENCES public.businesses(id) ON DELETE CASCADE;
 
 --
 -- Name: business_ai_settings business_ai_settings_business_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -2161,6 +2424,13 @@ ALTER TABLE ONLY public.messages
     ADD CONSTRAINT messages_business_source_draft_revision_fkey FOREIGN KEY (business_id, source_draft_revision_id) REFERENCES public.message_draft_revisions(business_id, id);
 
 --
+-- Name: onboarding_state onboarding_state_business_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.onboarding_state
+    ADD CONSTRAINT onboarding_state_business_id_fkey FOREIGN KEY (business_id) REFERENCES public.businesses(id) ON DELETE CASCADE;
+
+--
 -- Name: password_reset_tokens password_reset_tokens_business_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2173,6 +2443,20 @@ ALTER TABLE ONLY public.password_reset_tokens
 
 ALTER TABLE ONLY public.password_reset_tokens
     ADD CONSTRAINT password_reset_tokens_business_id_user_id_fkey FOREIGN KEY (business_id, user_id) REFERENCES public.users(business_id, id) ON DELETE CASCADE;
+
+--
+-- Name: routing_settings routing_settings_business_id_default_team_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.routing_settings
+    ADD CONSTRAINT routing_settings_business_id_default_team_id_fkey FOREIGN KEY (business_id, default_team_id) REFERENCES public.teams(business_id, id) ON DELETE SET NULL (default_team_id);
+
+--
+-- Name: routing_settings routing_settings_business_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.routing_settings
+    ADD CONSTRAINT routing_settings_business_id_fkey FOREIGN KEY (business_id) REFERENCES public.businesses(id) ON DELETE CASCADE;
 
 --
 -- Name: sessions sessions_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -2194,6 +2478,20 @@ ALTER TABLE ONLY public.sign_in_challenges
 
 ALTER TABLE ONLY public.sign_in_challenges
     ADD CONSTRAINT sign_in_challenges_business_id_user_id_fkey FOREIGN KEY (business_id, user_id) REFERENCES public.users(business_id, id) ON DELETE CASCADE;
+
+--
+-- Name: team_members team_members_business_id_team_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.team_members
+    ADD CONSTRAINT team_members_business_id_team_id_fkey FOREIGN KEY (business_id, team_id) REFERENCES public.teams(business_id, id) ON DELETE CASCADE;
+
+--
+-- Name: team_members team_members_business_id_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.team_members
+    ADD CONSTRAINT team_members_business_id_user_id_fkey FOREIGN KEY (business_id, user_id) REFERENCES public.users(business_id, id) ON DELETE CASCADE;
 
 --
 -- Name: teams teams_business_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -2238,6 +2536,20 @@ ALTER TABLE ONLY public.users
     ADD CONSTRAINT users_business_id_fkey FOREIGN KEY (business_id) REFERENCES public.businesses(id) ON DELETE CASCADE;
 
 --
+-- Name: webhook_deliveries webhook_deliveries_business_id_endpoint_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.webhook_deliveries
+    ADD CONSTRAINT webhook_deliveries_business_id_endpoint_id_fkey FOREIGN KEY (business_id, endpoint_id) REFERENCES public.webhook_endpoints(business_id, id) ON DELETE CASCADE;
+
+--
+-- Name: webhook_endpoints webhook_endpoints_business_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.webhook_endpoints
+    ADD CONSTRAINT webhook_endpoints_business_id_fkey FOREIGN KEY (business_id) REFERENCES public.businesses(id) ON DELETE CASCADE;
+
+--
 -- Name: widget_sessions widget_sessions_business_conversation_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2273,10 +2585,22 @@ GRANT USAGE ON SCHEMA public TO zenvyro_mcp;
 GRANT USAGE ON SCHEMA public TO zenvyro_app;
 
 --
+-- Name: TABLE action_requests; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.action_requests TO zenvyro_app;
+
+--
 -- Name: TABLE ai_runs; Type: ACL; Schema: public; Owner: -
 --
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.ai_runs TO zenvyro_app;
+
+--
+-- Name: TABLE api_keys; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.api_keys TO zenvyro_app;
 
 --
 -- Name: TABLE audit_log; Type: ACL; Schema: public; Owner: -
@@ -2449,6 +2773,12 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.message_drafts TO zenvyro_app;
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.messages TO zenvyro_app;
 
 --
+-- Name: TABLE onboarding_state; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.onboarding_state TO zenvyro_app;
+
+--
 -- Name: TABLE password_reset_tokens; Type: ACL; Schema: public; Owner: -
 --
 
@@ -2459,6 +2789,12 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.password_reset_tokens TO zenvy
 --
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.rate_limit_counters TO zenvyro_app;
+
+--
+-- Name: TABLE routing_settings; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.routing_settings TO zenvyro_app;
 
 --
 -- Name: TABLE sessions; Type: ACL; Schema: public; Owner: -
@@ -2485,6 +2821,12 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.socket_io_attachments TO zenvy
 GRANT SELECT,USAGE ON SEQUENCE public.socket_io_attachments_id_seq TO zenvyro_app;
 
 --
+-- Name: TABLE team_members; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.team_members TO zenvyro_app;
+
+--
 -- Name: TABLE teams; Type: ACL; Schema: public; Owner: -
 --
 
@@ -2507,6 +2849,18 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.user_two_step TO zenvyro_app;
 --
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.users TO zenvyro_app;
+
+--
+-- Name: TABLE webhook_deliveries; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.webhook_deliveries TO zenvyro_app;
+
+--
+-- Name: TABLE webhook_endpoints; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.webhook_endpoints TO zenvyro_app;
 
 --
 -- Name: TABLE widget_sessions; Type: ACL; Schema: public; Owner: -

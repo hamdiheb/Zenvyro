@@ -24,8 +24,9 @@ import {
   HUMAN_MODE,
   RESOLVED_STATUS,
 } from '../services/conversationStateMachine.js'
-import { autopilotReplyJsonSchema, UNSPECIFIC_INTENTS } from '../autopilot/replySchema.js'
+import { autopilotReplyJsonSchema, readRequestedAction, UNSPECIFIC_INTENTS } from '../autopilot/replySchema.js'
 import { AI_ERROR_CODES, AiProviderError } from '../ai/aiProviderError.js'
+import { requestActionAsAi } from '../services/actionRequestsService.js'
 import { readOrdersForAi } from '../services/ecommerceService.js'
 import { AUTOPILOT_REPLY_PROMPT_VERSION, buildReplyPromptMessages } from '../autopilot/buildReplyPrompt.js'
 import {
@@ -164,7 +165,7 @@ export function createAutopilotReplyQueue({
   }
 
   // Steps 3 to 5. Returns { body, aiRunId } to send, or { escalation }, with the signals of the generation call if it
-  // was made ({ category, sentiment }, #212).
+  // was made ({ category, sentiment, language }, #212, and requestedAction, what a person must decide about, #236).
   // jobSignal aborts when the job times out; the reply budget adds its own deadline for the AI calls.
   async function composeReply({ businessId, conversationId, language }, jobSignal) {
     const startedAt = now()
@@ -239,7 +240,12 @@ export function createAutopilotReplyQueue({
     }
 
     const output = generation.parsedOutput
-    const signals = { category: output.intent, sentiment: output.sentiment, language: readLanguageCode(output.language) }
+    const signals = {
+      category: output.intent,
+      sentiment: output.sentiment,
+      language: readLanguageCode(output.language),
+      requestedAction: readRequestedAction(output, [...earlierCustomerTexts, customerText, JSON.stringify(customerOrders)]),
+    }
     const enabledRuleIds = configVersion.snapshot.rules.filter((rule) => rule.isEnabled).map((rule) => rule.id)
     const signalEscalation = decideAfterGeneration({ output, retrievedArticleIds, enabledRuleIds, escalationRules })
     if (signalEscalation) {
@@ -311,7 +317,8 @@ export function createAutopilotReplyQueue({
           details: { ruleIds },
         })
       }
-      return result.events
+      const actionEvents = await requestAction(client, { businessId, conversationId, signals, isNoticeNeeded: true })
+      return [...result.events, ...actionEvents]
     })
     if (events.length > 0) {
       recordAutopilotOutcome({ outcome: 'answered' })
@@ -352,11 +359,13 @@ export function createAutopilotReplyQueue({
       })
       await touchConversationLastMessageAt(client, { businessId, conversationId })
       await enqueueHandoffSummary(client, { businessId, conversationId, customerMessageId })
+      const actionEvents = await requestAction(client, { businessId, conversationId, signals, isNoticeNeeded: false })
       const conversation = toPublicConversation(await findConversationForBusiness(client, { businessId, conversationId }))
       return [
         { type: 'message.created', businessId, conversationId, message: holdingMessageRow },
         { type: 'conversation.updated', businessId, conversation },
         ...buildNotices(conversation),
+        ...actionEvents,
       ]
     })
     if (events.length > 0) {
@@ -376,13 +385,22 @@ export function createAutopilotReplyQueue({
 // Before the reply or the hand-over, in the same transaction, so the event that staff receive carries them.
 async function storeSignals(client, { businessId, conversationId, signals }) {
   if (signals) {
+    const { category, sentiment, language } = signals
     await updateConversationSignals(client, {
       businessId,
       conversationId,
-      ...signals,
+      category,
+      sentiment,
+      language,
       isCategoryKept: UNSPECIFIC_INTENTS.includes(signals.category),
     })
   }
+}
+
+// Asks a person for what the customer wants done (#236), in the same transaction as the reply that says so.
+async function requestAction(client, { businessId, conversationId, signals, isNoticeNeeded }) {
+  const requestedAction = signals?.requestedAction
+  return requestedAction ? requestActionAsAi(client, { businessId, conversationId, requestedAction, isNoticeNeeded }) : []
 }
 
 function isStillToAnswer(conversationRow, newestMessageRow, customerMessageId) {

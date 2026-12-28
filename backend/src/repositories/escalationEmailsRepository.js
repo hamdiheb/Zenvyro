@@ -19,7 +19,8 @@ export async function isStillWaitingForPerson(databaseExecutor, { businessId, co
   return result.rowCount > 0
 }
 
-// The addresses to write to now: the assignee, or everyone when nobody is assigned, who wants these emails, confirmed
+// The addresses to write to now: the assignee, or everyone when nobody is assigned or the assignment was automatic (#230:
+// that person has not reacted, and nobody chose them), who wants these emails, confirmed
 // their address and got none in the last pauseMinutes. Marks them as written to.
 export async function claimEscalationEmailRecipients(transactionClient, { businessId, conversationId, actorUserId, pauseMinutes }) {
   const result = await transactionClient.query(
@@ -28,7 +29,14 @@ export async function claimEscalationEmailRecipients(transactionClient, { busine
      FROM conversations
      WHERE conversations.id = $2 AND conversations.business_id = $1
        AND users.business_id = $1
-       AND users.id = COALESCE(conversations.assigned_agent_id, users.id)
+       AND (conversations.assigned_agent_id IS NULL OR users.id = conversations.assigned_agent_id OR 'system' = (
+         SELECT conversation_events.actor_type
+         FROM conversation_events
+         WHERE conversation_events.business_id = $1 AND conversation_events.conversation_id = $2
+           AND conversation_events.event_type = 'assigned'
+         ORDER BY conversation_events.id DESC
+         LIMIT 1
+       ))
        AND users.id IS DISTINCT FROM $3::uuid
        AND users.deactivated_at IS NULL
        AND users.email_verified_at IS NOT NULL

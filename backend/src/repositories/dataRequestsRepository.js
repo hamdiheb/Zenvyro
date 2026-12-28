@@ -51,6 +51,14 @@ export async function readCustomerDataForExport(databaseExecutor, { businessId, 
      ORDER BY created_at, id`,
     parameters,
   )
+  const actionRequests = await selectJsonRows(
+    databaseExecutor,
+    `SELECT to_jsonb(action_requests) - 'business_id' AS data
+     FROM action_requests
+     WHERE business_id = $1 AND conversation_id IN (${conversationIdsSql})
+     ORDER BY created_at, id`,
+    parameters,
+  )
   const conversationLabels = await selectJsonRows(
     databaseExecutor,
     `SELECT jsonb_build_object(
@@ -116,6 +124,7 @@ export async function readCustomerDataForExport(databaseExecutor, { businessId, 
     conversations,
     messages,
     internalNotes,
+    actionRequests,
     conversationLabels,
     conversationEvents,
     aiRuns,
@@ -148,7 +157,7 @@ export async function findConversationIdsForCustomer(databaseExecutor, { busines
 }
 
 // Deletes the customer. The composite foreign keys cascade to their conversations and from there to messages,
-// notes, labels, events, AI runs, drafts, draft revisions and widget sessions.
+// notes, action requests, labels, events, AI runs, drafts, draft revisions and widget sessions.
 export async function deleteCustomer(databaseExecutor, { businessId, customerId }) {
   const result = await databaseExecutor.query(
     `DELETE FROM customers WHERE business_id = $1 AND id = $2`,

@@ -1,6 +1,6 @@
 import { AiProviderError } from '../ai/aiProviderError.js'
 import { loadPromptTemplate, RULE_REVIEW_PROMPT_VERSION } from './promptTemplates.js'
-import { ruleReviewJsonSchema, REVIEW_PURPOSES } from './verdictSchema.js'
+import { ruleReviewSchema, REVIEW_PURPOSES } from './verdictSchema.js'
 import {
   buildContactAllowlist,
   checkGrounding,
@@ -118,7 +118,7 @@ export function createRuleEnforcement({
           { role: 'system', content: systemPrompt },
           { role: 'user', content: userContent },
         ],
-        jsonSchema: ruleReviewJsonSchema,
+        outputSchema: ruleReviewSchema,
         task: 'review',
         modelTier: settings.modelTier,
         signal,

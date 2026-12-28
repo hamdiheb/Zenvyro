@@ -24,7 +24,7 @@ import {
   HUMAN_MODE,
   RESOLVED_STATUS,
 } from '../services/conversationStateMachine.js'
-import { autopilotReplyJsonSchema, readRequestedAction, UNSPECIFIC_INTENTS } from '../autopilot/replySchema.js'
+import { autopilotReplySchema, readRequestedAction, UNSPECIFIC_INTENTS } from '../autopilot/replySchema.js'
 import { AI_ERROR_CODES, AiProviderError } from '../ai/aiProviderError.js'
 import { requestActionAsAi } from '../services/actionRequestsService.js'
 import { readOrdersForAi } from '../services/ecommerceService.js'
@@ -211,7 +211,7 @@ export function createAutopilotReplyQueue({
           customerOrders,
           promptVersion: AUTOPILOT_REPLY_PROMPT_VERSION,
         }),
-        jsonSchema: autopilotReplyJsonSchema,
+        outputSchema: autopilotReplySchema,
         task: 'reply',
         modelTier: settings.modelTier,
         signal: aiSignal,

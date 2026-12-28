@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import { AiProviderError, AI_ERROR_CODES } from '../ai/aiProviderError.js'
 import { loadAutopilotPrompt, trimConversationHistory } from '../autopilot/buildReplyPrompt.js'
 import { pool } from '../db/databasePool.js'
@@ -34,12 +35,7 @@ const QUEUE_DEFINITION = Object.freeze({
   retryMaximumDelayMilliseconds: 5 * 60_000,
 })
 
-const summaryJsonSchema = {
-  type: 'object',
-  properties: { summary: { type: 'string', maxLength: SUMMARY_MAXIMUM_LENGTH } },
-  required: ['summary'],
-  additionalProperties: false,
-}
+const summarySchema = z.strictObject({ summary: z.string().max(SUMMARY_MAXIMUM_LENGTH) })
 
 // Call this in the transaction of the hand-over. customerMessageId: the message the AI did not answer.
 export async function enqueueHandoffSummary(transactionClient, { businessId, conversationId, customerMessageId }) {
@@ -98,7 +94,7 @@ export function createHandoffSummaryQueue({ completeJson, getActiveConfig, realt
           { role: 'system', content: loadAutopilotPrompt(HANDOFF_SUMMARY_PROMPT_VERSION) },
           { role: 'user', content: JSON.stringify({ conversation }) },
         ],
-        jsonSchema: summaryJsonSchema,
+        outputSchema: summarySchema,
         signal,
         audit: {
           businessId,

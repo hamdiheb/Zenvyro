@@ -9,6 +9,7 @@ import { enqueueEscalationEmail } from '../jobs/escalationEmailJob.js'
 import { cancelQueuedJobs } from '../jobs/jobQueue.js'
 import { toPublicConversation } from './conversationViews.js'
 import { chooseAssignee, recordAutomaticAssignment } from './conversationRoutingService.js'
+import { emitConversationWebhook } from './webhooksService.js'
 import { buildTransitionNotices } from './staffNotifications.js'
 import {
   AI_MODE,
@@ -23,6 +24,8 @@ import {
 // target with conversationStateMachine.js, then calls applyConversationTransition in the same transaction.
 // It writes the new state, its side effects and one conversation_events row per change, so the change and its
 // audit commit together or not at all.
+
+const WEBHOOK_EVENT_BY_STATUS = { [ESCALATED_STATUS]: 'conversation.escalated', [RESOLVED_STATUS]: 'conversation.resolved' }
 
 export function isStaffManager(user) {
   return STAFF_MANAGER_ROLES.includes(user?.role)
@@ -196,6 +199,11 @@ export async function writeConversationTransition(
   }
   if (automaticAssigneeId) {
     await recordAutomaticAssignment(client, { businessId, conversationId, assignedAgentId: automaticAssigneeId })
+  }
+
+  // The workspace's own systems hear about these two (#240).
+  if (isStatusChanged && WEBHOOK_EVENT_BY_STATUS[after.status]) {
+    await emitConversationWebhook(client, { businessId, conversationId, eventType: WEBHOOK_EVENT_BY_STATUS[after.status] })
   }
 
   if (needsPerson) {

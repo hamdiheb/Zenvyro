@@ -3,6 +3,7 @@ import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '.
 import { CONVERSATION_STATUSES } from '../utils/conversationValues.js'
 import { encodePaginationCursor } from '../utils/paginationCursor.js'
 import { toStaffMessage } from './messageViews.js'
+import { emitConversationWebhook } from './webhooksService.js'
 import { toPublicConversation } from './conversationViews.js'
 import { listMessagesAfterSequence } from './messageCatchUpService.js'
 import { appendMessageInTransaction, runConversationCommand } from './conversationMessagesService.js'
@@ -92,6 +93,7 @@ export async function createConversationForBusiness({ businessId, input, realtim
     }
 
     const conversationRow = await insertConversation(client, { businessId, customerId: customerRow.id })
+    await emitConversationWebhook(client, { businessId, conversationId: conversationRow.id, eventType: 'conversation.created' })
     const savedConversationRow = await findConversationForBusiness(client, {
       businessId,
       conversationId: conversationRow.id,

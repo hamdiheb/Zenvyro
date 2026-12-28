@@ -243,6 +243,25 @@ CREATE TABLE public.ai_runs (
 );
 
 --
+-- Name: api_keys; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.api_keys (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    business_id uuid NOT NULL,
+    name text NOT NULL,
+    key_hash text NOT NULL,
+    key_start text NOT NULL,
+    scopes text[] NOT NULL,
+    created_by_user_id uuid,
+    last_used_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT api_keys_key_hash_check CHECK ((key_hash ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT api_keys_name_check CHECK (((char_length(name) >= 1) AND (char_length(name) <= 60))),
+    CONSTRAINT api_keys_scopes_check CHECK (((cardinality(scopes) > 0) AND (scopes <@ ARRAY['conversations:read'::text, 'customers:read'::text])))
+);
+
+--
 -- Name: audit_log; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -968,6 +987,43 @@ CREATE TABLE public.users (
 );
 
 --
+-- Name: webhook_deliveries; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.webhook_deliveries (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    business_id uuid NOT NULL,
+    endpoint_id uuid NOT NULL,
+    event_type text NOT NULL,
+    data jsonb NOT NULL,
+    status text DEFAULT 'pending'::text NOT NULL,
+    attempt_count integer DEFAULT 0 NOT NULL,
+    response_status integer,
+    error_code text,
+    last_attempt_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT webhook_deliveries_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'delivered'::text, 'failed'::text])))
+);
+
+--
+-- Name: webhook_endpoints; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.webhook_endpoints (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    business_id uuid NOT NULL,
+    url text NOT NULL,
+    events text[] NOT NULL,
+    encrypted_secret text NOT NULL,
+    is_enabled boolean DEFAULT true NOT NULL,
+    failure_count integer DEFAULT 0 NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT webhook_endpoints_events_check CHECK (((cardinality(events) > 0) AND (events <@ ARRAY['conversation.created'::text, 'conversation.escalated'::text, 'conversation.resolved'::text]))),
+    CONSTRAINT webhook_endpoints_url_check CHECK (((char_length(url) <= 500) AND (url ~~ 'https://%'::text)))
+);
+
+--
 -- Name: widget_sessions; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1076,6 +1132,20 @@ ALTER TABLE ONLY public.ai_runs
 
 ALTER TABLE ONLY public.ai_runs
     ADD CONSTRAINT ai_runs_pkey PRIMARY KEY (id);
+
+--
+-- Name: api_keys api_keys_key_hash_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.api_keys
+    ADD CONSTRAINT api_keys_key_hash_key UNIQUE (key_hash);
+
+--
+-- Name: api_keys api_keys_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.api_keys
+    ADD CONSTRAINT api_keys_pkey PRIMARY KEY (id);
 
 --
 -- Name: audit_log audit_log_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -1505,6 +1575,27 @@ ALTER TABLE ONLY public.users
     ADD CONSTRAINT users_pkey PRIMARY KEY (id);
 
 --
+-- Name: webhook_deliveries webhook_deliveries_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.webhook_deliveries
+    ADD CONSTRAINT webhook_deliveries_pkey PRIMARY KEY (id);
+
+--
+-- Name: webhook_endpoints webhook_endpoints_business_id_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.webhook_endpoints
+    ADD CONSTRAINT webhook_endpoints_business_id_id_key UNIQUE (business_id, id);
+
+--
+-- Name: webhook_endpoints webhook_endpoints_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.webhook_endpoints
+    ADD CONSTRAINT webhook_endpoints_pkey PRIMARY KEY (id);
+
+--
 -- Name: widget_sessions widget_sessions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1560,6 +1651,12 @@ CREATE INDEX ai_runs_created_at_idx ON public.ai_runs USING btree (created_at);
 --
 
 CREATE INDEX ai_runs_unpurged_created_at_idx ON public.ai_runs USING btree (created_at) WHERE (payloads_purged_at IS NULL);
+
+--
+-- Name: api_keys_business_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX api_keys_business_idx ON public.api_keys USING btree (business_id, created_at);
 
 --
 -- Name: audit_log_business_action_idx; Type: INDEX; Schema: public; Owner: -
@@ -1874,6 +1971,18 @@ CREATE UNIQUE INDEX users_one_owner_per_business_idx ON public.users USING btree
 CREATE INDEX users_unverified_owner_idx ON public.users USING btree (created_at) WHERE ((email_verified_at IS NULL) AND (role = 'owner'::text));
 
 --
+-- Name: webhook_deliveries_created_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX webhook_deliveries_created_idx ON public.webhook_deliveries USING btree (created_at);
+
+--
+-- Name: webhook_deliveries_endpoint_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX webhook_deliveries_endpoint_idx ON public.webhook_deliveries USING btree (business_id, endpoint_id, created_at DESC, id DESC);
+
+--
 -- Name: widget_sessions_expires_at_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1963,6 +2072,20 @@ ALTER TABLE ONLY public.ai_runs
 
 ALTER TABLE ONLY public.ai_runs
     ADD CONSTRAINT ai_runs_business_id_fkey FOREIGN KEY (business_id) REFERENCES public.businesses(id) ON DELETE CASCADE;
+
+--
+-- Name: api_keys api_keys_business_id_created_by_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.api_keys
+    ADD CONSTRAINT api_keys_business_id_created_by_user_id_fkey FOREIGN KEY (business_id, created_by_user_id) REFERENCES public.users(business_id, id) ON DELETE SET NULL (created_by_user_id);
+
+--
+-- Name: api_keys api_keys_business_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.api_keys
+    ADD CONSTRAINT api_keys_business_id_fkey FOREIGN KEY (business_id) REFERENCES public.businesses(id) ON DELETE CASCADE;
 
 --
 -- Name: business_ai_settings business_ai_settings_business_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -2385,6 +2508,20 @@ ALTER TABLE ONLY public.users
     ADD CONSTRAINT users_business_id_fkey FOREIGN KEY (business_id) REFERENCES public.businesses(id) ON DELETE CASCADE;
 
 --
+-- Name: webhook_deliveries webhook_deliveries_business_id_endpoint_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.webhook_deliveries
+    ADD CONSTRAINT webhook_deliveries_business_id_endpoint_id_fkey FOREIGN KEY (business_id, endpoint_id) REFERENCES public.webhook_endpoints(business_id, id) ON DELETE CASCADE;
+
+--
+-- Name: webhook_endpoints webhook_endpoints_business_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.webhook_endpoints
+    ADD CONSTRAINT webhook_endpoints_business_id_fkey FOREIGN KEY (business_id) REFERENCES public.businesses(id) ON DELETE CASCADE;
+
+--
 -- Name: widget_sessions widget_sessions_business_conversation_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2430,6 +2567,12 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.action_requests TO zenvyro_app
 --
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.ai_runs TO zenvyro_app;
+
+--
+-- Name: TABLE api_keys; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.api_keys TO zenvyro_app;
 
 --
 -- Name: TABLE audit_log; Type: ACL; Schema: public; Owner: -
@@ -2672,6 +2815,18 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.user_two_step TO zenvyro_app;
 --
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.users TO zenvyro_app;
+
+--
+-- Name: TABLE webhook_deliveries; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.webhook_deliveries TO zenvyro_app;
+
+--
+-- Name: TABLE webhook_endpoints; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.webhook_endpoints TO zenvyro_app;
 
 --
 -- Name: TABLE widget_sessions; Type: ACL; Schema: public; Owner: -

@@ -359,6 +359,28 @@ Staff sockets get `notification:created` `{ kind, conversationId, customerName }
 
 `GET /api/users` lists the staff of the signed-in user's business for the agent picker: 200 `{ users: [{ id, name, email, role }] }`, sorted by name. It needs a staff session (401 otherwise). It never returns password data or staff from other businesses.
 
+### API keys, public API and webhooks (#240)
+
+Managed by owners and admins under `/api/business`. A key and a signing secret are shown once, in the answer that makes them.
+
+| Method | Path | Success | Notes |
+|---|---|---|---|
+| GET, POST | `/api/business/api-keys` | 200 `{ apiKeys }`, 201 `{ apiKey, key }` | Body `{ name, scopes }`, scopes `conversations:read`, `customers:read`. At most 10 keys. Only a SHA-256 hash is stored. |
+| DELETE | `/api/business/api-keys/:apiKeyId` | 204 | The key stops working at once. |
+| GET, POST | `/api/business/webhooks` | 200 `{ isAvailable, webhooks }`, 201 `{ webhook, secret }` | Body `{ url, events }`. At most 5. 503 without `INTEGRATION_ENCRYPTION_KEY`. |
+| PATCH, DELETE | `/api/business/webhooks/:webhookId` | 200 `{ webhook }`, 204 | Body `{ url?, events?, isEnabled? }`. |
+| POST | `/api/business/webhooks/:webhookId/test` | 202 | Sends a `ping` event. |
+| GET | `/api/business/webhooks/:webhookId/deliveries` | 200 `{ deliveries }` | The latest 20. Kept for 30 days. |
+
+The public API is read only and answers for the business of the key: `Authorization: Bearer zvk_…`, 120 requests a minute per key.
+
+| Path | Scope |
+|---|---|
+| `GET /api/v1/conversations` (`status`, `customerId`, `limit`, `cursor`), `/api/v1/conversations/:id`, `/api/v1/conversations/:id/messages` | `conversations:read` |
+| `GET /api/v1/customers` (`search`, `limit`, `cursor`), `/api/v1/customers/:id` | `customers:read` |
+
+Webhook events are `conversation.created`, `conversation.escalated` and `conversation.resolved`, sent as a POST with `{ id, type, createdAt, data: { conversationId, customerId, status, mode, channel } }`: ids and states only, no names and no messages. Headers: `Zenvyro-Event`, `Zenvyro-Delivery` (the same on every try) and `Zenvyro-Signature: t=<unix seconds>,v1=<hex>`, the HMAC-SHA256 of `<t>.<raw body>` with the signing secret. Any 2xx within 10 seconds counts as received. Otherwise it is tried 8 times over about an hour, and 20 lost events in a row switch the webhook off. Addresses must be `https://` on the normal port and point to the public internet, which is checked again on every connection; redirects are not followed.
+
 ### Action requests (#236)
 
 Zenvyro never carries out a refund or a cancellation. The AI or a staff member asks for one, an owner or admin approves or rejects it, and a person does it in the shop and marks it as done: `pending` → `approved` or `rejected`, `approved` → `completed`.

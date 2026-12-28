@@ -54,6 +54,12 @@ main() {
   # Fast-forward only: if the VM's main has diverged from GitHub, stop instead of overwriting anything.
   as_owner git merge --quiet --ff-only "$DEPLOY_SHA"
 
+  # The API's own database role (#168). Made once, on this server, and never printed.
+  if ! grep -Eq '^APP_DATABASE_PASSWORD=.+' .env; then
+    log "Creating the password of the API's database role in .env"
+    printf '\nAPP_DATABASE_PASSWORD=%s\n' "$(openssl rand -hex 32)" >> .env
+  fi
+
   COMPOSE=(docker compose -f docker-compose.yml -f docker-compose.prod.yml)
   mkdir -p .deploy backups
 
@@ -91,8 +97,26 @@ main() {
   log "Running database migrations"
   "${COMPOSE[@]}" run --rm --no-deps migrate
 
-  log "Starting the API on the new image"
-  "${COMPOSE[@]}" up -d --no-deps application
+  # Jobs run in the API, or in their own container when .env says so (#179).
+  SEPARATE_WORKER=false
+  if grep -Eq '^SEPARATE_WORKER=true[[:space:]]*$' .env; then
+    SEPARATE_WORKER=true
+    export API_RUNS_JOBS=false
+  fi
+
+  # Called with the image to run in BACKEND_IMAGE: the new one, or the previous one on a rollback.
+  start_backend() {
+    if [ "$SEPARATE_WORKER" = true ]; then
+      "${COMPOSE[@]}" --profile worker up -d --no-deps application worker
+    else
+      "${COMPOSE[@]}" up -d --no-deps application
+      # Only after the API runs the jobs again, so none are left waiting.
+      "${COMPOSE[@]}" --profile worker rm --stop --force worker
+    fi
+  }
+
+  log "Starting the API on the new image (separate job worker: $SEPARATE_WORKER)"
+  start_backend
 
   wait_until_ready() {
     for attempt in $(seq 1 "$READY_ATTEMPTS"); do
@@ -108,6 +132,8 @@ main() {
   if wait_until_ready; then
     printf '%s\n' "$BACKEND_IMAGE" > .deploy/current-image
     printf '%s\n' "$DEPLOY_SHA" > .deploy/current-sha
+    log "Database roles the API is connected as"
+    "${COMPOSE[@]}" exec -T db sh -c 'psql -X -At -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT DISTINCT usename || CASE WHEN usesuper THEN \$\$ (superuser)\$\$ ELSE \$\$ (not a superuser)\$\$ END FROM pg_stat_activity JOIN pg_user USING (usename) WHERE application_name = \$\$zenvyro-backend\$\$"' || true
     # Observability is optional: start or update Grafana Alloy only when Grafana Cloud is configured.
     if grep -Eq '^GRAFANA_CLOUD_API_TOKEN=.+' .env 2>/dev/null; then
       # Recreated every time: its config (observability/alloy/config.alloy) is a mounted file, and compose
@@ -137,7 +163,7 @@ main() {
 
   if [ -n "$PREVIOUS_IMAGE" ]; then
     log "Rolling back to $PREVIOUS_IMAGE"
-    BACKEND_IMAGE="$PREVIOUS_IMAGE" "${COMPOSE[@]}" up -d --no-deps application
+    BACKEND_IMAGE="$PREVIOUS_IMAGE" start_backend
     if BACKEND_IMAGE="$PREVIOUS_IMAGE" wait_until_ready; then
       echo "Rollback is healthy. The database keeps the new migrations; the backup is $APP_DIR/$BACKUP_FILE." >&2
     else

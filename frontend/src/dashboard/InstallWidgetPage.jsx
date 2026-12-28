@@ -108,7 +108,7 @@ function InstallWidgetContent({ onRenamed }) {
   }
 
   const appOrigin = window.location.origin
-  const snippetOptions = { appOrigin, widgetKey: business.widgetKey, businessName: business.name }
+  const snippetOptions = { appOrigin, widgetKey: business.widgetKey }
 
   const saveName = async (name) => {
     try {

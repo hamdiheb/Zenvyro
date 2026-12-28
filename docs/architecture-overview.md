@@ -30,7 +30,6 @@ flowchart LR
     end
 
     DB[("PostgreSQL")]
-    Geo["Geo-IP services<br/>ipwho.is + REST Countries"]
 
     Visitor --> Loader --> Widget
     Agent --> Inbox
@@ -40,7 +39,6 @@ flowchart LR
     Inbox <-. "live messages" .-> Live
     API --> DB
     Live --> DB
-    API -- "where is the visitor?" --> Geo
 ```
 
 ## 2. Inside the backend: layers
@@ -158,5 +156,5 @@ Single-column keys only confirm that a row exists. A conversation could then poi
 
 **Where it is enforced**
 - Migrations `004_tenant_composite_keys.sql` and `005_message_sender_keys.sql` (see `backend/db/migrations/`).
-- `backend/db/schema.sql` shows the final state.
+- `backend/db/schema.sql` shows the final state (generated, see [migrations.md](migrations.md)).
 - `backend/tests/tenantIsolation.test.js` tries each cross-business link and expects the database to reject it, and checks the schema rules for every table.

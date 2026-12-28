@@ -128,7 +128,7 @@ The agent reviews this suggestion and can approve it, edit it, or reject it. The
 | **Conversation router** | Decides whether a conversation is handled by AI or by a human, and handles escalation. |
 | **AI pipeline** | Intent classification, knowledge retrieval, rules check, reply generation, and a confidence gate. |
 | **Verification service** | Checks an agent's draft and returns strict JSON verdicts plus a suggested rewrite. |
-| **Geo-origin service** | Detects the customer's country from the IP address, with graceful fallback when lookup fails. |
+| **Geo-origin service** | Shows the customer's country from the code the website's host adds, with no IP lookup. |
 | **PostgreSQL** | System of record. Raw SQL only, with no ORM. |
 
 ### Core AI services
@@ -175,7 +175,7 @@ Zenvyro is multi-tenant. Each business has its own users, customers, conversatio
 
 ## Data model
 
-The full schema is in [backend/db/schema.sql](backend/db/schema.sql). Main tables:
+The full schema is in [backend/db/schema.sql](backend/db/schema.sql), generated from the migrations. Main tables:
 
 | Table | Purpose |
 |---|---|
@@ -221,7 +221,7 @@ The full schema is in [backend/db/schema.sql](backend/db/schema.sql). Main table
 | Local infrastructure | Docker Compose |
 | Testing | Jest and Supertest against a real PostgreSQL test database |
 | API testing | Postman |
-| External data | DummyJSON (mock e-commerce data) and REST Countries |
+| External data | DummyJSON (mock e-commerce data) |
 | AI | OpenRouter (free models) |
 
 ---
@@ -292,14 +292,14 @@ Postgres is published on host port 5433 (container port 5432). Port 5433 must be
 
 ### 3. Create the development schema and seed data
 
-The migration runner (`npm run db:migrate` / `npm run db:seed`) is not written yet, so load the SQL files by hand. Run this once on a fresh database, from `saas/`:
+Run this from `saas/`. Both commands can be run again safely:
 
 ```bash
-docker compose exec -T postgres psql -U saad -d saad < backend/db/schema.sql
-docker compose exec -T postgres psql -U saad -d saad < backend/db/seed.sql
+docker compose run --rm migrate
+docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < backend/db/seed.sql
 ```
 
-Use the `POSTGRES_USER` and `POSTGRES_DB` values from your `.env` if you changed them. `schema.sql` is not idempotent; `seed.sql` is. The seed creates the **Acme Shoes** demo business with the widget key `wk_ace5ace5ace5ace5ace5ace5ace5ace5`.
+The first one applies every file in `backend/db/migrations/` that the database does not have yet ([docs/migrations.md](docs/migrations.md)). The seed creates the **Acme Shoes** demo business with the widget key `wk_ace5ace5ace5ace5ace5ace5ace5ace5`.
 
 ### 4. Run the backend tests
 
@@ -309,7 +309,7 @@ npm install
 npm test
 ```
 
-The tests run against the `saad_test` database and apply `backend/db/schema.sql` if the tables are missing.
+The tests run against the `saad_test` database and apply the missing migrations themselves.
 
 ### 5. Start the API
 
@@ -338,7 +338,7 @@ Open `http://localhost:5173`. Vite proxies `/api` and `/socket.io` to the backen
 3. To see the widget's conversation in the inbox, sign in as staff of the business that owns the widget key. The demo store uses the Acme Shoes key, so either seed a staff user for Acme Shoes or set `VITE_DEMO_WIDGET_KEY` to the `widget_key` of the business you signed up with (`SELECT widget_key FROM businesses;`).
 4. Reply from the inbox. The reply appears in the widget in real time.
 
-> The full `docker compose up` (backend and database together) is not usable yet. Its backend command calls `src/db/databaseCommands.js`, the migration runner that is planned for the next step in the roadmap.
+> `docker compose up` starts the database, applies the migrations and then starts the API.
 
 ---
 
@@ -360,7 +360,7 @@ Human-to-human chat works end to end: a visitor writes from the embedded widget 
 
 - One-line embed: [frontend/public/zenvyro-widget.js](frontend/public/zenvyro-widget.js) adds an isolated iframe with a launcher button and a chat window (full screen on phones).
 - Anonymous visitor session from the public widget key. The 30-day token is kept in `localStorage`, so a reload resumes the same conversation.
-- The header shows the **business name returned by the widget session**. The embed's `data-business-name` is only a fallback.
+- The header shows the **business name saved in Zenvyro**. The website cannot change it.
 - Replies arrive live over a visitor socket. A dot on the launcher marks unread replies while the window is closed.
 - `/demo-store` is a fictional Acme Shoes storefront that embeds the widget, for demos and manual testing.
 
@@ -368,7 +368,7 @@ Human-to-human chat works end to end: a visitor writes from the embedded widget 
 
 - REST API for authentication, conversations, messages, assignment, labels, staff users, and the widget.
 - Socket.IO gateway with a room per conversation and a room per business. Staff sockets authenticate with the session cookie, visitor sockets with the widget token. A socket that carries a widget token is always treated as a visitor, even when the browser also has a staff cookie.
-- Visitor geo-origin from the IP address (ipwho.is), enriched with REST Countries, with graceful fallback.
+- Visitor country from the website's host, with languages and currencies from a list in the app. No IP lookup.
 - Jest and Supertest suites against a real PostgreSQL test database.
 
 ### Backend features the frontend does not use yet

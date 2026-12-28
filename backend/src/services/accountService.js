@@ -2,7 +2,7 @@ import bcrypt from 'bcrypt'
 import { pool } from '../db/databasePool.js'
 import { runInTransaction } from '../db/runInTransaction.js'
 import { environmentConfig } from '../config/environmentConfig.js'
-import { ApplicationError } from '../utils/applicationError.js'
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../shared/errors.js'
 import { enqueueEmail } from '../email/emailDeliveryJob.js'
 import { isEmailDeliveryEnabled } from '../email/emailTransport.js'
 import {
@@ -25,7 +25,9 @@ import {
   findPendingEmailChangeForUser,
   insertEmailChangeToken,
 } from '../repositories/emailChangeTokensRepository.js'
+import { findNotificationSettings, updateNotificationSettings } from '../repositories/notificationSettingsRepository.js'
 import { deleteOpenPasswordResetTokenForUser } from '../repositories/passwordResetTokensRepository.js'
+import { recordAuditEvent } from './auditLogService.js'
 import { generateSessionToken, hashSessionToken } from './sessionTokenService.js'
 
 // Account settings (#206): a signed-in staff member manages their own name, email, password and sessions.
@@ -61,7 +63,7 @@ async function requireCurrentPassword({ businessId, userId, password }) {
   const passwordHash = await findUserPasswordHashInBusiness(pool, { businessId, userId })
   const isPasswordValid = passwordHash ? await bcrypt.compare(password, passwordHash) : false
   if (!isPasswordValid) {
-    throw new ApplicationError(403, WRONG_PASSWORD_MESSAGE)
+    throw new ForbiddenError(WRONG_PASSWORD_MESSAGE)
   }
 }
 
@@ -80,7 +82,7 @@ export async function getAccount({ businessId, userId }) {
 export async function updateName({ businessId, userId, name }) {
   const userRow = await updateUserNameInBusiness(pool, { businessId, userId, name })
   if (!userRow) {
-    throw new ApplicationError(404, USER_NOT_FOUND_MESSAGE)
+    throw new NotFoundError(USER_NOT_FOUND_MESSAGE)
   }
   return toPublicUser(userRow)
 }
@@ -102,17 +104,21 @@ export async function requestEmailChange({ businessId, userId, newEmail, passwor
 
   const userRow = await findUserEmailStatusInBusiness(pool, { businessId, userId })
   if (!userRow) {
-    throw new ApplicationError(404, USER_NOT_FOUND_MESSAGE)
+    throw new NotFoundError(USER_NOT_FOUND_MESSAGE)
   }
   if (userRow.email === newEmail) {
-    throw new ApplicationError(400, SAME_EMAIL_MESSAGE)
+    throw new ValidationError(SAME_EMAIL_MESSAGE)
   }
   if (await isEmailTaken(pool, newEmail)) {
-    throw new ApplicationError(409, EMAIL_TAKEN_MESSAGE)
+    throw new ConflictError(EMAIL_TAKEN_MESSAGE)
   }
 
   if (!isEmailDeliveryEnabled()) {
-    const updatedUserRow = await changeEmailNow({ businessId, userId, email: newEmail })
+    const updatedUserRow = await runInTransaction(async (client) => {
+      const changedRow = await changeEmailNow({ businessId, userId, email: newEmail }, client)
+      await recordAuditEvent(client, { businessId, actorUserId: userId, action: 'auth.email_changed', targetType: 'user', targetId: userId })
+      return changedRow
+    })
     return { user: toPublicUser(updatedUserRow), isPending: false }
   }
 
@@ -149,12 +155,12 @@ async function changeEmailNow({ businessId, userId, email }, databaseExecutor = 
   try {
     const updatedUserRow = await updateUserEmailInBusiness(databaseExecutor, { businessId, userId, email })
     if (!updatedUserRow) {
-      throw new ApplicationError(404, USER_NOT_FOUND_MESSAGE)
+      throw new NotFoundError(USER_NOT_FOUND_MESSAGE)
     }
     return updatedUserRow
   } catch (error) {
     if (error.code === UNIQUE_VIOLATION_CODE) {
-      throw new ApplicationError(409, EMAIL_TAKEN_MESSAGE)
+      throw new ConflictError(EMAIL_TAKEN_MESSAGE)
     }
     throw error
   }
@@ -165,19 +171,26 @@ async function changeEmailNow({ businessId, userId, email }, databaseExecutor = 
 export async function confirmEmailChange({ token }) {
   const tokenHash = hashSessionToken(token)
   if (!(await findOpenEmailChangeToken(pool, tokenHash))) {
-    throw new ApplicationError(400, INVALID_EMAIL_CHANGE_MESSAGE)
+    throw new ValidationError(INVALID_EMAIL_CHANGE_MESSAGE)
   }
   return runInTransaction(async (client) => {
     const tokenRow = await claimOpenEmailChangeToken(client, tokenHash)
     if (!tokenRow) {
-      throw new ApplicationError(400, INVALID_EMAIL_CHANGE_MESSAGE)
+      throw new ValidationError(INVALID_EMAIL_CHANGE_MESSAGE)
     }
     const identity = { businessId: tokenRow.business_id, userId: tokenRow.user_id }
     const previousUserRow = await findUserEmailStatusInBusiness(client, identity)
     if (!previousUserRow) {
-      throw new ApplicationError(400, INVALID_EMAIL_CHANGE_MESSAGE)
+      throw new ValidationError(INVALID_EMAIL_CHANGE_MESSAGE)
     }
     const updatedUserRow = await changeEmailNow({ ...identity, email: tokenRow.new_email }, client)
+    await recordAuditEvent(client, {
+      businessId: identity.businessId,
+      actorUserId: identity.userId,
+      action: 'auth.email_changed',
+      targetType: 'user',
+      targetId: identity.userId,
+    })
     // A reset link sent to the old address must not work any more.
     await deleteOpenPasswordResetTokenForUser(client, identity)
     await enqueueEmail(client, {
@@ -199,9 +212,10 @@ export async function changePassword({ businessId, userId, currentSessionId, cur
 
   return runInTransaction(async (client) => {
     if (!(await updateUserPasswordInBusiness(client, { businessId, userId, passwordHash }))) {
-      throw new ApplicationError(404, USER_NOT_FOUND_MESSAGE)
+      throw new NotFoundError(USER_NOT_FOUND_MESSAGE)
     }
     await deleteOpenPasswordResetTokenForUser(client, { businessId, userId })
+    await recordAuditEvent(client, { businessId, actorUserId: userId, action: 'auth.password_changed', targetType: 'user', targetId: userId })
     return deleteOtherSessionsOfUser(client, { userId, keptSessionId: currentSessionId })
   })
 }
@@ -222,14 +236,23 @@ export async function listSessions({ userId, currentSessionId }) {
 
 export async function endSession({ userId, currentSessionId, sessionId }) {
   if (sessionId === currentSessionId) {
-    throw new ApplicationError(400, CURRENT_SESSION_MESSAGE)
+    throw new ValidationError(CURRENT_SESSION_MESSAGE)
   }
   if (!(await deleteSessionOfUser(pool, { userId, sessionId }))) {
-    throw new ApplicationError(404, SESSION_NOT_FOUND_MESSAGE)
+    throw new NotFoundError(SESSION_NOT_FOUND_MESSAGE)
   }
 }
 
 // Returns the ids of the sessions it ended.
 export async function endOtherSessions({ userId, currentSessionId }) {
   return deleteOtherSessionsOfUser(pool, { userId, keptSessionId: currentSessionId })
+}
+
+// Which live notices this person wants (#224): { newConversations, needsPerson, assignments, escalationEmails }.
+export async function getNotificationSettings({ businessId, userId }) {
+  return findNotificationSettings(pool, { businessId, userId })
+}
+
+export async function changeNotificationSettings({ businessId, userId, changes }) {
+  return updateNotificationSettings(pool, { businessId, userId, changes })
 }

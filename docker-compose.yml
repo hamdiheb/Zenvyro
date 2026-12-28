@@ -33,8 +33,9 @@ services:
       timeout: 3s
       retries: 20
 
+  # Applies backend/db/migrations with the same runner as CI and the tests (backend/src/db/migrationRunner.js, #181).
   migrate:
-    image: postgres:16-alpine
+    build: ./backend
     restart: "no"
     depends_on:
       db:
@@ -44,10 +45,11 @@ services:
       PGUSER: ${POSTGRES_USER}
       PGPASSWORD: ${POSTGRES_PASSWORD}
       PGDATABASE: ${POSTGRES_DB}
-    volumes:
-      - ./backend/db/migrations:/migrations:ro
-      - ./backend/db/migrate.sh:/migrate.sh:ro
-    command: sh /migrate.sh
+      # Password of the API's own database role, set by the migration runner (#168).
+      APP_DATABASE_PASSWORD: ${APP_DATABASE_PASSWORD:-local-only-app-password}
+    command: ["node", "src/db/migrate.js"]
+    healthcheck:
+      disable: true
 
   application:
     build: ./backend
@@ -55,7 +57,11 @@ services:
     env_file: .env
     environment:
       # Inside the compose network the database is the "db" service on 5432, not localhost.
-      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      # zenvyro_app may only read and write rows (#168); the owner POSTGRES_USER is for migrations and backups.
+      DATABASE_URL: postgres://zenvyro_app:${APP_DATABASE_PASSWORD:-local-only-app-password}@db:5432/${POSTGRES_DB}
+      # .env also holds the owner's password. The API must not have it.
+      POSTGRES_PASSWORD: ""
+      TEST_DATABASE_URL: ""
       PORT: 4000
     # Localhost only: public traffic arrives through the HTTPS proxy (proxy/Caddyfile, docs/deployment.md "HTTPS").
     ports:
@@ -70,7 +76,9 @@ services:
   # No env_file on purpose: it gets only the variables it needs, never the API's secrets.
   # If MCP_PUBLIC_KEY or MCP_IP_HASH_SECRET is empty the service exits with a message; the rest of the stack is not affected.
   # Needs the role password set once: ALTER ROLE zenvyro_mcp WITH LOGIN PASSWORD '<MCP_DATABASE_PASSWORD>'
+  # Off since 26/12/2026, until it is redesigned: deploys and a plain `docker compose up` skip it (profile).
   mcp:
+    profiles: ["mcp"]
     build: ./backend
     restart: always
     command: ["node", "src/mcp/httpServer.js"]

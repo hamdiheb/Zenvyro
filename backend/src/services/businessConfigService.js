@@ -1,7 +1,8 @@
 import { pool } from '../db/databasePool.js'
+import { recordAuditEvent } from './auditLogService.js'
 import { requireVerifiedWorkspace } from './emailVerificationService.js'
 import { runInTransaction } from '../db/runInTransaction.js'
-import { ApplicationError } from '../utils/applicationError.js'
+import { ConflictError, NotFoundError } from '../shared/errors.js'
 import { DEFAULT_AI_SETTINGS } from '../utils/businessConfigValues.js'
 import { configSnapshotCache } from './configSnapshotCache.js'
 import {
@@ -103,7 +104,7 @@ export async function saveConfigChange({ businessId, staffUserId, applyChange })
   return runInTransaction(async (client) => {
     const isBusinessFound = await lockBusinessForConfigChange(client, { businessId })
     if (!isBusinessFound) {
-      throw new ApplicationError(404, BUSINESS_NOT_FOUND_MESSAGE)
+      throw new NotFoundError(BUSINESS_NOT_FOUND_MESSAGE)
     }
     const changeResult = await applyChange(client)
     const versionRow = await writeNewConfigVersion(client, { businessId, createdByUserId: staffUserId })
@@ -145,10 +146,18 @@ export async function replaceAiSettingsForBusiness({ businessId, staffUserId, se
       if (baseUpdatedAt) {
         const currentRow = await findAiSettingsForBusiness(client, { businessId })
         if (currentRow && !isSameSave(currentRow.updated_at, baseUpdatedAt)) {
-          throw new ApplicationError(409, AI_SETTINGS_CONFLICT_MESSAGE)
+          throw new ConflictError(AI_SETTINGS_CONFLICT_MESSAGE)
         }
       }
-      return upsertAiSettings(client, { businessId, settings: newSettings })
+      const savedRow = await upsertAiSettings(client, { businessId, settings: newSettings })
+      await recordAuditEvent(client, {
+        businessId,
+        actorUserId: staffUserId,
+        action: 'ai.settings_changed',
+        targetType: 'ai_settings',
+        targetId: businessId,
+      })
+      return savedRow
     },
   })
   return {

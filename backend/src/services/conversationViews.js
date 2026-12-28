@@ -39,8 +39,28 @@ export function toPublicConversation(conversationRow) {
     resolvedAt: conversationRow.resolved_at,
     escalatedAt: conversationRow.escalated_at,
     escalationReason: conversationRow.escalation_reason,
+    // What the AI read in the customer's messages (#212): the intent, and the mood of the latest one. null without AI.
+    category: conversationRow.category,
+    sentiment: conversationRow.sentiment,
+    // The AI's note for the agent who takes over (#213). null when there is none, or not yet.
+    handoffSummary: conversationRow.handoff_summary,
+    handoffSummaryAt: conversationRow.handoff_summary_at,
+    // The visitor's latest rating (#216). csatScore is null until they rate.
+    csatScore: conversationRow.csat_score,
+    csatComment: conversationRow.csat_comment,
+    csatRatedAt: conversationRow.csat_rated_at,
+    // The website signed this customer's id when the chat started (#217). Only then is the id the customer's own.
+    isCustomerVerified: conversationRow.is_customer_verified,
+    customerExternalId: conversationRow.is_customer_verified ? conversationRow.customer_external_id : null,
     modeChangedAt: conversationRow.mode_changed_at,
     createdAt: conversationRow.created_at,
     updatedAt: conversationRow.updated_at,
   }
+}
+
+// All that a visitor learns about the state of their conversation (#216), from its public shape. isRated: this
+// resolution has its rating, so the chat does not ask again.
+export function toVisitorConversationState(conversation) {
+  const { status, resolvedAt, csatRatedAt } = conversation
+  return { status, isRated: Boolean(resolvedAt && csatRatedAt) && new Date(csatRatedAt) >= new Date(resolvedAt) }
 }

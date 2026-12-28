@@ -4,6 +4,7 @@ import {
   prepareTestDatabase,
   clearTestDatabase,
   closeTestDatabase,
+  ownerPool,
 } from './helpers/databaseTestHelper.js'
 
 // The database itself must refuse any link between two businesses. These tests run raw SQL, so they
@@ -254,11 +255,12 @@ describe('tenant isolation in the database', () => {
 
   describe('schema rules for every table', () => {
     // Tables with no business_id on purpose: the root table, the login sessions (reached through
-    // their user), the MCP request log (no business data) and the migration log.
-    const TABLES_WITHOUT_BUSINESS_ID = ['businesses', 'mcp_requests', 'rate_limit_counters', 'schema_migrations', 'sessions']
+    // their user), the MCP request log (no business data), the migration log and long live events, which only the
+    // Socket.IO adapter reads and which are deleted after 30 seconds (#179).
+    const TABLES_WITHOUT_BUSINESS_ID = ['businesses', 'mcp_requests', 'rate_limit_counters', 'schema_migrations', 'sessions', 'socket_io_attachments']
 
     it('gives every other table a business_id column', async () => {
-      const result = await pool.query(
+      const result = await ownerPool.query(
         `SELECT table_name FROM information_schema.tables
          WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
            AND table_name NOT IN (
@@ -274,7 +276,7 @@ describe('tenant isolation in the database', () => {
     const TABLES_WITH_OPTIONAL_BUSINESS_ID = ['jobs']
 
     it('makes business_id NOT NULL on every other table that has it', async () => {
-      const result = await pool.query(
+      const result = await ownerPool.query(
         `SELECT table_name FROM information_schema.columns
          WHERE table_schema = 'public' AND column_name = 'business_id' AND is_nullable = 'YES'`,
       )
@@ -282,13 +284,13 @@ describe('tenant isolation in the database', () => {
     })
 
     it('makes every foreign key from a tenant table include business_id on both sides', async () => {
-      const tenantTablesResult = await pool.query(
+      const tenantTablesResult = await ownerPool.query(
         `SELECT table_name FROM information_schema.columns
          WHERE table_schema = 'public' AND column_name = 'business_id'`,
       )
       const tenantTables = new Set(tenantTablesResult.rows.map((row) => row.table_name))
 
-      const foreignKeysResult = await pool.query(
+      const foreignKeysResult = await ownerPool.query(
         `SELECT con.conrelid::regclass::text AS child_table,
                 con.confrelid::regclass::text AS parent_table,
                 con.conname,

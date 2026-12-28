@@ -1,5 +1,5 @@
 import { pool } from '../db/databasePool.js'
-import { ApplicationError } from '../utils/applicationError.js'
+import { NotFoundError } from '../shared/errors.js'
 import {
   findArticleSummariesForBusiness,
   findArticleForBusiness,
@@ -43,7 +43,7 @@ export async function listArticlesForBusiness({ businessId, searchText, limit })
 export async function getArticleForBusiness({ businessId, articleId }) {
   const articleRow = await findArticleForBusiness(pool, { businessId, articleId })
   if (!articleRow) {
-    throw new ApplicationError(404, ARTICLE_NOT_FOUND_MESSAGE)
+    throw new NotFoundError(ARTICLE_NOT_FOUND_MESSAGE)
   }
   return toPublicArticle(articleRow)
 }
@@ -56,7 +56,7 @@ export async function createArticleForBusiness({ businessId, article }) {
 export async function updateArticleForBusiness({ businessId, articleId, changes }) {
   const articleRow = await updateArticle(pool, { businessId, articleId, changes })
   if (!articleRow) {
-    throw new ApplicationError(404, ARTICLE_NOT_FOUND_MESSAGE)
+    throw new NotFoundError(ARTICLE_NOT_FOUND_MESSAGE)
   }
   return toPublicArticle(articleRow)
 }
@@ -64,6 +64,6 @@ export async function updateArticleForBusiness({ businessId, articleId, changes 
 export async function deleteArticleForBusiness({ businessId, articleId }) {
   const isDeleted = await deleteArticle(pool, { businessId, articleId })
   if (!isDeleted) {
-    throw new ApplicationError(404, ARTICLE_NOT_FOUND_MESSAGE)
+    throw new NotFoundError(ARTICLE_NOT_FOUND_MESSAGE)
   }
 }

@@ -1,5 +1,6 @@
 // SQL for the conversations table. The executor is either the pool or a transaction client.
 // Every query filters by business_id so one business can never read another business's rows.
+import { buildContainsPattern, buildWordPrefixQuery } from '../utils/conversationSearch.js'
 
 // sort_value is the last_message_at as Postgres text. It becomes the pagination cursor.
 // The newest message is joined for the inbox preview (cut to LAST_MESSAGE_PREVIEW_LENGTH characters);
@@ -20,6 +21,16 @@ const SELECT_CONVERSATION_WITH_CUSTOMER = `
          conversations.escalated_at,
          conversations.escalation_reason,
          conversations.mode_changed_at,
+         conversations.category,
+         conversations.sentiment,
+         conversations.handoff_summary,
+         conversations.handoff_summary_at,
+         conversations.csat_score,
+         conversations.csat_comment,
+         conversations.csat_rated_at,
+         conversations.is_customer_verified,
+         conversations.language,
+         customers.external_id AS customer_external_id,
          conversations.created_at,
          conversations.updated_at,
          conversations.last_message_at::text AS sort_value,
@@ -57,12 +68,12 @@ const SELECT_CONVERSATION_WITH_CUSTOMER = `
 
 // A new conversation starts in the business's default mode (business_ai_settings, #40). A business that has
 // not saved settings yet starts in human mode, as before.
-export async function insertConversation(databaseExecutor, { businessId, customerId }) {
+export async function insertConversation(databaseExecutor, { businessId, customerId, isCustomerVerified = false, language = null }) {
   const result = await databaseExecutor.query(
-    `INSERT INTO conversations (business_id, customer_id, mode, last_message_at)
-     VALUES ($1, $2, COALESCE((SELECT default_mode FROM business_ai_settings WHERE business_id = $1), 'human'), now())
+    `INSERT INTO conversations (business_id, customer_id, mode, last_message_at, is_customer_verified, language)
+     VALUES ($1, $2, COALESCE((SELECT default_mode FROM business_ai_settings WHERE business_id = $1), 'human'), now(), $3, $4)
      RETURNING id`,
-    [businessId, customerId],
+    [businessId, customerId, isCustomerVerified, language],
   )
   return result.rows[0]
 }
@@ -80,7 +91,7 @@ export async function findConversationForBusiness(databaseExecutor, { businessId
 // Returns the fields the write rules check under the lock (status, mode, assignee).
 export async function lockConversationForBusiness(databaseExecutor, { businessId, conversationId }) {
   const result = await databaseExecutor.query(
-    `SELECT id, status, mode, assigned_agent_id
+    `SELECT id, status, mode, assigned_agent_id, language
      FROM conversations
      WHERE id = $1 AND business_id = $2
      FOR UPDATE`,
@@ -90,9 +101,25 @@ export async function lockConversationForBusiness(databaseExecutor, { businessId
 }
 
 // Returns up to fetchCount rows, newest activity first. Filters are added only when given.
+// search: the customer's name, email or country contains it, or a message has all its words (#223).
+// activeFrom, activeTo: when the last message was written, activeTo not included.
 export async function findConversationsPageForBusiness(
   databaseExecutor,
-  { businessId, staffUserId, view, status, mode, customerId, cursor, fetchCount },
+  {
+    businessId,
+    staffUserId,
+    view,
+    status,
+    mode,
+    customerId,
+    search,
+    labelId,
+    assignedAgentId,
+    activeFrom,
+    activeTo,
+    cursor,
+    fetchCount,
+  },
 ) {
   const parameters = [businessId]
   const conditions = ['conversations.business_id = $1']
@@ -115,6 +142,40 @@ export async function findConversationsPageForBusiness(
   }
   if (customerId) {
     conditions.push(`conversations.customer_id = ${addParameter(customerId)}`)
+  }
+  if (assignedAgentId) {
+    conditions.push(`conversations.assigned_agent_id = ${addParameter(assignedAgentId)}`)
+  }
+  if (labelId) {
+    conditions.push(
+      `EXISTS (SELECT 1 FROM conversation_labels
+               WHERE conversation_labels.business_id = $1
+                 AND conversation_labels.conversation_id = conversations.id
+                 AND conversation_labels.label_id = ${addParameter(labelId)})`,
+    )
+  }
+  if (activeFrom) {
+    conditions.push(`conversations.last_message_at >= ${addParameter(activeFrom)}`)
+  }
+  if (activeTo) {
+    conditions.push(`conversations.last_message_at < ${addParameter(activeTo)}`)
+  }
+  if (search) {
+    const containsPlaceholder = addParameter(buildContainsPattern(search))
+    const wordsPlaceholder = addParameter(buildWordPrefixQuery(search))
+    conditions.push(
+      // Customers are looked up on their own: as a condition on the join, every customer would be compared with every
+      // conversation.
+      `(conversations.origin_country_name ILIKE ${containsPlaceholder}
+        OR conversations.customer_id IN (
+          SELECT matching_customers.id FROM customers AS matching_customers
+          WHERE matching_customers.business_id = $1
+            AND (matching_customers.name ILIKE ${containsPlaceholder} OR matching_customers.email ILIKE ${containsPlaceholder}))
+        OR conversations.id IN (
+          SELECT messages.conversation_id FROM messages
+          WHERE messages.business_id = $1
+            AND to_tsvector('simple', messages.body) @@ to_tsquery('simple', ${wordsPlaceholder})))`,
+    )
   }
   if (cursor) {
     const sortValuePlaceholder = addParameter(cursor.sortValue)
@@ -162,6 +223,55 @@ export async function updateConversationState(
     [conversationId, businessId, status, mode, assignedAgentId, escalationReason],
   )
   return result.rowCount > 0
+}
+
+// Stores what the AI read in the customer's latest message (#212). isCategoryKept keeps a category that is already there.
+// language: the two-letter code the AI read in the customer's message (#219), or null to keep what is known.
+export async function updateConversationSignals(
+  databaseExecutor,
+  { businessId, conversationId, category, sentiment, isCategoryKept, language = null },
+) {
+  await databaseExecutor.query(
+    `UPDATE conversations
+     SET category = CASE WHEN $5 THEN COALESCE(category, $3) ELSE $3 END,
+         sentiment = $4,
+         language = COALESCE($6::text, language)
+     WHERE id = $1 AND business_id = $2`,
+    [conversationId, businessId, category, sentiment, isCategoryKept, language],
+  )
+}
+
+// The note for the agent who takes over (#213). summary null removes the note of an earlier hand-over.
+export async function updateHandoffSummary(databaseExecutor, { businessId, conversationId, summary }) {
+  await databaseExecutor.query(
+    `UPDATE conversations
+     SET handoff_summary = $3::text, handoff_summary_at = CASE WHEN $3::text IS NULL THEN NULL ELSE now() END
+     WHERE id = $1 AND business_id = $2`,
+    [conversationId, businessId, summary],
+  )
+}
+
+// Saves the visitor's rating, unless this resolution was rated already (#216). The caller has locked the row and checked
+// that it is resolved. Returns whether it was saved.
+export async function updateConversationRating(databaseExecutor, { businessId, conversationId, score, comment }) {
+  const result = await databaseExecutor.query(
+    `UPDATE conversations
+     SET csat_score = $3, csat_comment = $4, csat_rated_at = now(), updated_at = now()
+     WHERE id = $1 AND business_id = $2 AND (csat_rated_at IS NULL OR csat_rated_at < resolved_at)`,
+    [conversationId, businessId, score, comment],
+  )
+  return result.rowCount > 0
+}
+
+// The average rating of the last days, to one decimal, and how many conversations it covers. NULL without ratings.
+export async function findRatingSummary(databaseExecutor, { businessId, days }) {
+  const result = await databaseExecutor.query(
+    `SELECT round(avg(csat_score), 1)::float8 AS average_score, count(*)::int AS rating_count
+     FROM conversations
+     WHERE business_id = $1 AND csat_rated_at > now() - make_interval(days => $2)`,
+    [businessId, days],
+  )
+  return result.rows[0]
 }
 
 // Stores the detected visitor origin on the conversation. Done once per conversation, when the chat starts.
@@ -246,4 +356,25 @@ export async function findUnansweredAiConversations(databaseExecutor, { waitedMi
     [waitedMilliseconds, jobQueueName, rowLimit],
   )
   return result.rows
+}
+
+// One row per status that has conversations.
+export async function countConversationsByStatus(databaseExecutor, { businessId }) {
+  const result = await databaseExecutor.query(
+    `SELECT status, count(*)::int AS conversation_count FROM conversations WHERE business_id = $1 GROUP BY status`,
+    [businessId],
+  )
+  return result.rows
+}
+
+// Whether the conversation's customer was verified, with their id in the business's own system (#217).
+export async function findConversationVerifiedIdentity(databaseExecutor, { businessId, conversationId }) {
+  const result = await databaseExecutor.query(
+    `SELECT conversations.is_customer_verified, customers.external_id
+     FROM conversations
+     JOIN customers ON customers.id = conversations.customer_id AND customers.business_id = conversations.business_id
+     WHERE conversations.id = $1 AND conversations.business_id = $2`,
+    [conversationId, businessId],
+  )
+  return result.rows[0] ?? null
 }

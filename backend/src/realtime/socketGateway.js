@@ -17,6 +17,7 @@ import {
   buildBusinessRoomName,
   buildUserRoomName,
   buildSessionRoomName,
+  buildWidgetSessionRoomName,
 } from './conversationRoomNames.js'
 import { logger } from '../observability/logger.js'
 import { recordSocketConnected, recordSocketDisconnected } from '../observability/metrics.js'
@@ -164,10 +165,35 @@ async function recheckSocketSessions(socketServer) {
   }
 }
 
+// A visitor gets only the visitor view of messages, so it joins the visitor room, never the staff room.
+// Before the first message there is no conversation: the publisher moves the socket when it is created (#167).
+// If that happened between the handshake and this join, the move missed this socket, so the session is read again.
+async function joinVisitorRooms(socket) {
+  const { id: widgetSessionId, conversation_id: conversationId } = socket.data.widgetSession
+  socket.join(buildWidgetSessionRoomName(widgetSessionId))
+  if (conversationId) {
+    socket.join(buildConversationVisitorRoomName(conversationId))
+    return
+  }
+  try {
+    const currentSession = await findLiveWidgetSessionForToken(socket.data.widgetSessionToken)
+    if (currentSession?.conversation_id) {
+      socket.join(buildConversationVisitorRoomName(currentSession.conversation_id))
+    }
+  } catch (error) {
+    logger.warn('Reading the visitor session again failed:', error.message)
+  }
+}
+
 // Attaches Socket.IO to the HTTP server. Only signed-in staff sessions can connect.
+// adapter: shares events with other processes (realtimeCluster.js). Without it, only this process's sockets get them.
 // sessionCheckIntervalMilliseconds: how often live sockets are checked against their session (#147).
-export function createSocketGateway(httpServer, { sessionCheckIntervalMilliseconds = SOCKET_SESSION_CHECK_INTERVAL_MILLISECONDS } = {}) {
+export function createSocketGateway(
+  httpServer,
+  { sessionCheckIntervalMilliseconds = SOCKET_SESSION_CHECK_INTERVAL_MILLISECONDS, adapter } = {},
+) {
   const socketServer = new SocketIoServer(httpServer, {
+    ...(adapter ? { adapter } : {}),
     // Serve /socket.io without a trailing slash. Vercel's rewrite drops that slash when it proxies
     // the handshake, which made it 404. The match is by prefix, so /socket.io/ clients still work.
     addTrailingSlash: false,
@@ -186,8 +212,7 @@ export function createSocketGateway(httpServer, { sessionCheckIntervalMillisecon
     recordSocketConnected(connectionKind)
     socket.on('disconnect', () => recordSocketDisconnected(connectionKind))
     if (socket.data.widgetSession) {
-      // A visitor gets only the visitor view of messages, so it joins the visitor room, never the staff room.
-      socket.join(buildConversationVisitorRoomName(socket.data.widgetSession.conversation_id))
+      joinVisitorRooms(socket)
     }
     if (socket.data.authenticatedUser) {
       socket.join(buildBusinessRoomName(socket.data.authenticatedUser.businessId))

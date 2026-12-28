@@ -1,36 +1,41 @@
-import { ApplicationError } from '../utils/applicationError.js'
+import { ValidationError } from '../shared/errors.js'
 import { readBodyText, isValidEmail } from '../utils/inputValidation.js'
+import { readEmbedOrigin, WIDGET_KEY_PATTERN } from '../utils/widgetRequestValues.js'
 
-// Widget keys are "wk_" followed by 32 lowercase hex characters (see authenticationService.js).
-const WIDGET_KEY_PATTERN = /^wk_[0-9a-f]{32}$/
 const VISITOR_NAME_MAXIMUM_LENGTH = 120
-const EMBED_ORIGIN_MAXIMUM_LENGTH = 300
+const USER_ID_MAXIMUM_LENGTH = 200
+const USER_HASH_PATTERN = /^[0-9a-f]{64}$/
 
 export function validateStartWidgetSessionMiddleware(request, _response, nextFunction) {
   const widgetKey = readBodyText(request.body, 'widgetKey').trim()
   if (!WIDGET_KEY_PATTERN.test(widgetKey)) {
-    return nextFunction(new ApplicationError(400, 'widgetKey is required and must be a valid widget key.'))
+    return nextFunction(new ValidationError('widgetKey is required and must be a valid widget key.'))
   }
 
   const visitorName = readBodyText(request.body, 'name').trim()
   if (visitorName.length > VISITOR_NAME_MAXIMUM_LENGTH) {
     return nextFunction(
-      new ApplicationError(400, `name must be at most ${VISITOR_NAME_MAXIMUM_LENGTH} characters.`),
+      new ValidationError(`name must be at most ${VISITOR_NAME_MAXIMUM_LENGTH} characters.`),
     )
   }
 
   const visitorEmail = readBodyText(request.body, 'email').trim().toLowerCase()
   if (visitorEmail.length > 0 && !isValidEmail(visitorEmail)) {
-    return nextFunction(new ApplicationError(400, 'email must be a valid email when given.'))
+    return nextFunction(new ValidationError('email must be a valid email when given.'))
   }
 
-  // The website the widget page is embedded in (#202). Absent or null: the page was opened directly (or by an
-  // older widget build). Any text, even empty, means embedded; it is checked against the allowed list.
-  const rawEmbedOrigin = request.body?.embedOrigin
-  const embedOrigin = typeof rawEmbedOrigin === 'string' ? rawEmbedOrigin.slice(0, EMBED_ORIGIN_MAXIMUM_LENGTH) : null
+  // The website's signed id (#217). Shape only: whether the signature is right is decided with the business's secret,
+  // and a wrong one is not an error. A hash that is not even hex is dropped, so it counts as no identity.
+  const userId = readBodyText(request.body, 'userId').trim()
+  const userHash = readBodyText(request.body, 'userHash').trim().toLowerCase()
+  if (userId.length > USER_ID_MAXIMUM_LENGTH) {
+    return nextFunction(new ValidationError(`userId must be at most ${USER_ID_MAXIMUM_LENGTH} characters.`))
+  }
 
   request.validatedBody = {
-    embedOrigin,
+    userId: userId && USER_HASH_PATTERN.test(userHash) ? userId : null,
+    userHash: userId && USER_HASH_PATTERN.test(userHash) ? userHash : null,
+    embedOrigin: readEmbedOrigin(request.body?.embedOrigin),
     widgetKey,
     visitorName: visitorName || null,
     visitorEmail: visitorEmail || null,

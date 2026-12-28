@@ -35,6 +35,17 @@
   color: var(--color-text-muted);
 }
 
+.verified,
+.unverified {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.verified {
+  color: var(--color-success);
+}
+
 .actions {
   display: flex;
   flex-shrink: 0;

@@ -4,6 +4,7 @@ import { createApp } from '../src/app.js'
 import { toJob } from '../src/jobs/jobQueue.js'
 import { createDraftReviewQueue, REVIEW_ERROR_CODES } from '../src/jobs/draftReviewJob.js'
 import { DRAFT_REVIEW_QUEUE_NAME } from '../src/services/messageDraftsService.js'
+import { sendApprovedStaffReply } from './helpers/draftTestHelper.js'
 import { createRecordingRealtimePublisher } from './helpers/recordingRealtimePublisher.js'
 import { createBusinessWithStaff, insertStaffMemberWithSession } from './helpers/staffTestHelper.js'
 import { prepareTestDatabase, clearTestDatabase, closeTestDatabase } from './helpers/databaseTestHelper.js'
@@ -617,5 +618,37 @@ describe('discard and audit', () => {
       pool.query(`UPDATE message_draft_revisions SET suggested_body = 'changed' WHERE id = $1`, [revisionId]),
     ).rejects.toThrow(/final/)
     await expect(pool.query(`UPDATE conversation_events SET details = '{}'::jsonb`)).rejects.toThrow(/append-only/)
+  })
+})
+
+describe('removing the author of a sent reply (#189)', () => {
+  it('keeps the message and the draft, unassigns the conversation and signs the person out', async () => {
+    const { owner, agent } = await createBusinessWithStaff('removed-author')
+    const { id: conversationId } = await createConversation(agent)
+    const sendResponse = await sendApprovedStaffReply(app, {
+      cookieHeader: agent.cookieHeader,
+      conversationId,
+      body: 'Your order is on its way.',
+    })
+    expect(sendResponse.status).toBe(201)
+
+    const removeResponse = await request(app).delete(`/api/users/${agent.userId}`).set('Cookie', owner.cookieHeader)
+    expect(removeResponse.status).toBe(204)
+
+    const messagesResponse = await request(app)
+      .get(`/api/conversations/${conversationId}/messages`)
+      .set('Cookie', owner.cookieHeader)
+    expect(messagesResponse.body.messages).toContainEqual(
+      expect.objectContaining({ body: 'Your order is on its way.', senderId: agent.userId }),
+    )
+    const storedRows = await pool.query(
+      `SELECT draft.status, conversation.assigned_agent_id
+       FROM message_drafts AS draft JOIN conversations AS conversation ON conversation.id = draft.conversation_id
+       WHERE draft.conversation_id = $1`,
+      [conversationId],
+    )
+    expect(storedRows.rows).toEqual([{ status: 'sent', assigned_agent_id: null }])
+    const signedOutResponse = await request(app).get('/api/authentication/me').set('Cookie', agent.cookieHeader)
+    expect(signedOutResponse.status).toBe(401)
   })
 })

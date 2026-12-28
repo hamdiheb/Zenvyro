@@ -38,13 +38,32 @@ Rows keep their database column names. `business_id` is left out. The file goes 
 
 ## Audit log
 
-`data_request_audit_log` records every export, customer deletion, workspace deletion request, cancellation and deletion. It holds ids, the action, the time and counts, never a name, email or message. It has no foreign keys, so it outlives the customer and the workspace. Rows are append-only and are deleted after 2 years by the same sweep. `GET /api/data-requests` lists the newest 100 for the workspace.
+`data_request_audit_log` records every export, customer deletion, workspace deletion request, cancellation and deletion, and every change of the keeping time for conversations. It holds ids, the action, the time and counts, never a name, email or message. It has no foreign keys, so it outlives the customer and the workspace. Rows are append-only and are deleted after 2 years by the same sweep. `GET /api/data-requests` lists the newest 100 for the workspace.
+
+## How long data is kept
+
+The `maintenance` queue (`backend/src/jobs/maintenanceJob.js`) runs every 30 minutes and deletes what has passed its time:
+
+| Data | Kept for |
+|---|---|
+| Resolved conversations, with everything in them | 24 months after they were resolved. The owner can choose 1 to 120 months: `PUT /api/business/retention` |
+| Customers | Deleted with their last conversation when that passes its time |
+| Stored AI prompts and answers (`ai_runs` payloads) | 30 days. The counts stay |
+| Finished background jobs | 14 days |
+| Staff sessions, widget sessions, password, verification and email change links | Until they expire |
+| Invitations nobody accepted | 30 days after they expire, so they can be sent again |
+
+Conversations that are not resolved are never deleted automatically. A shorter time takes effect on the next run and cannot be undone; `GET /api/business/retention/preview?months=N` says how many conversations it would delete. Each change is recorded in the audit log.
 
 ## Backups
 
-Each deploy saves a database dump in `backups/` on the VM. Dumps older than 30 days are deleted by the deploy and by the `backup-pruner` service (every 6 hours), so deleted data is gone from backups within 30 days.
+Each deploy saves a database dump in `backups/` on the VM. Dumps older than 30 days are deleted by the deploy and by the `backup-pruner` service (every 6 hours), so deleted data is gone from these dumps within 30 days. The daily disk snapshots are deleted after 14 days. See [backups.md](backups.md).
 
 **Restoring a backup brings deleted data back.** After a restore, repeat every customer deletion and workspace deletion in `data_request_audit_log` made since the dump was taken.
+
+## Visitors who never write
+
+Opening the website chat creates no customer. The name and email from the chat form stay on the widget session until the first message moves them to a customer. If no message comes, the session is deleted with them when it expires, after 30 days (by the `maintenance` queue).
 
 ## Not covered here
 

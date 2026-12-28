@@ -1,21 +1,32 @@
 import {
+  getWidgetSettings,
   startWidgetSessionForWidgetKey,
   getWidgetConversationWithRecentMessages,
+  listWidgetMessagesAfterSequence,
   postVisitorMessageToWidgetConversation,
 } from '../services/widgetSessionService.js'
+import { rateWidgetConversation } from '../services/conversationRatingService.js'
 
 // The widget is embedded on other websites, so these handlers never read the staff session cookie.
 // The publisher is passed to the services, which publish after their commit. Controllers never publish.
 export function createWidgetController({ realtimePublisher }) {
   return {
+    async getWidgetSettings(request, response) {
+      response.status(200).json(await getWidgetSettings(request.validatedQuery))
+    },
+
     async startWidgetSession(request, response) {
       const widgetSession = await startWidgetSessionForWidgetKey({
         widgetKey: request.validatedBody.widgetKey,
         embedOrigin: request.validatedBody.embedOrigin,
         visitorName: request.validatedBody.visitorName,
         visitorEmail: request.validatedBody.visitorEmail,
-        ipAddress: request.ip,
-        realtimePublisher,
+        userId: request.validatedBody.userId,
+        userHash: request.validatedBody.userHash,
+        // The visitor's browser language (#219): only used to pick the language of the first hand-over message.
+        browserLanguageHeader: request.get('accept-language'),
+        // Added by the website's rewrite (frontend/vercel.json), not by the widget. Checked in the service.
+        visitorCountryCode: request.query.country,
       })
       response.status(201).json(widgetSession)
     },
@@ -25,6 +36,23 @@ export function createWidgetController({ realtimePublisher }) {
         widgetSession: request.widgetSession,
       })
       response.status(200).json(conversationWithMessages)
+    },
+
+    async listWidgetMessages(request, response) {
+      const page = await listWidgetMessagesAfterSequence({
+        widgetSession: request.widgetSession,
+        filters: request.validatedQuery,
+      })
+      response.status(200).json(page)
+    },
+
+    async rateWidgetConversation(request, response) {
+      const conversation = await rateWidgetConversation({
+        widgetSession: request.widgetSession,
+        ...request.validatedBody,
+        realtimePublisher,
+      })
+      response.status(200).json({ conversation })
     },
 
     async postWidgetMessage(request, response) {

@@ -1,5 +1,5 @@
 import { pool } from '../db/databasePool.js'
-import { ApplicationError } from '../utils/applicationError.js'
+import { NotFoundError } from '../shared/errors.js'
 import { saveConfigChange, toPublicRule } from './businessConfigService.js'
 import {
   findRulesForBusiness,
@@ -23,7 +23,7 @@ export async function listRulesForBusiness({ businessId }) {
 export async function getRuleForBusiness({ businessId, ruleId }) {
   const ruleRow = await findRuleForBusiness(pool, { businessId, ruleId })
   if (!ruleRow) {
-    throw new ApplicationError(404, RULE_NOT_FOUND_MESSAGE)
+    throw new NotFoundError(RULE_NOT_FOUND_MESSAGE)
   }
   return toPublicRule(ruleRow)
 }
@@ -45,7 +45,7 @@ export async function updateRuleForBusiness({ businessId, staffUserId, ruleId, c
     applyChange: async (client) => {
       const ruleRow = await updateRule(client, { businessId, ruleId, changes })
       if (!ruleRow) {
-        throw new ApplicationError(404, RULE_NOT_FOUND_MESSAGE)
+        throw new NotFoundError(RULE_NOT_FOUND_MESSAGE)
       }
       return ruleRow
     },
@@ -60,7 +60,7 @@ export async function deleteRuleForBusiness({ businessId, staffUserId, ruleId })
     applyChange: async (client) => {
       const isDeleted = await deleteRule(client, { businessId, ruleId })
       if (!isDeleted) {
-        throw new ApplicationError(404, RULE_NOT_FOUND_MESSAGE)
+        throw new NotFoundError(RULE_NOT_FOUND_MESSAGE)
       }
     },
   })

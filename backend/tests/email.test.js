@@ -1,7 +1,7 @@
 import { pool } from '../src/db/databasePool.js'
 import { runInTransaction } from '../src/db/runInTransaction.js'
 import { toJob } from '../src/jobs/jobQueue.js'
-import { PermanentJobError } from '../src/jobs/jobWorker.js'
+import { PermanentJobError } from '../src/shared/errors.js'
 import { renderEmail, EMAIL_TEMPLATE_NAMES } from '../src/email/emailTemplates.js'
 import {
   createResendEmailTransport,
@@ -64,7 +64,7 @@ describe('email templates', () => {
       emailVerification: { verificationLink: 'https://app.test/v' },
       emailChange: { confirmationLink: 'https://app.test/e', newEmail: 'new@shop.test', expiresInHours: 24 },
       emailChanged: { resetLink: 'https://app.test/f', newEmail: 'new@shop.test' },
-      escalationAlert: { businessName: 'Shop', conversationLink: 'https://app.test/c', reason: 'asked for a person' },
+      escalationAlert: { businessName: 'Shop', conversationLink: 'https://app.test/c', settingsLink: 'https://app.test/account' },
       workspaceDeletionScheduled: { businessName: 'Shop', deletionDate: '15/03/2027', settingsLink: 'https://app.test/d' },
     }
     expect(Object.keys(dataByTemplate).sort()).toEqual([...EMAIL_TEMPLATE_NAMES].sort())

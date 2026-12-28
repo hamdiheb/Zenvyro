@@ -1,8 +1,10 @@
 import { pool } from '../db/databasePool.js'
-import { ApplicationError } from '../utils/applicationError.js'
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../shared/errors.js'
+import { CONVERSATION_STATUSES } from '../utils/conversationValues.js'
 import { encodePaginationCursor } from '../utils/paginationCursor.js'
 import { toStaffMessage } from './messageViews.js'
 import { toPublicConversation } from './conversationViews.js'
+import { listMessagesAfterSequence } from './messageCatchUpService.js'
 import { appendMessageInTransaction, runConversationCommand } from './conversationMessagesService.js'
 import {
   findCustomerForBusiness,
@@ -12,6 +14,8 @@ import {
   upsertCustomerByExternalId,
 } from '../repositories/customersRepository.js'
 import {
+  countConversationsByStatus,
+  findRatingSummary,
   insertConversation,
   findConversationForBusiness,
   findConversationsPageForBusiness,
@@ -83,7 +87,7 @@ export async function createConversationForBusiness({ businessId, input, realtim
       ? await findCustomerForBusiness(client, { businessId, customerId: input.customerId })
       : await findOrCreateCustomerForBusiness(client, { businessId, newCustomer: input.newCustomer })
     if (!customerRow) {
-      throw new ApplicationError(404, CUSTOMER_NOT_FOUND_MESSAGE)
+      throw new NotFoundError(CUSTOMER_NOT_FOUND_MESSAGE)
     }
 
     const conversationRow = await insertConversation(client, { businessId, customerId: customerRow.id })
@@ -102,11 +106,7 @@ export async function listConversationsForBusiness({ businessId, staffUserId, fi
   const conversationRows = await findConversationsPageForBusiness(pool, {
     businessId,
     staffUserId,
-    view: filters.view,
-    status: filters.status,
-    mode: filters.mode,
-    customerId: filters.customerId,
-    cursor: filters.cursor,
+    ...filters,
     fetchCount,
   })
 
@@ -122,10 +122,25 @@ export async function listConversationsForBusiness({ businessId, staffUserId, fi
   }
 }
 
+const RATING_SUMMARY_DAYS = 30
+
+// How many conversations the business has in each status, for example { open: 3, pending: 0, ... } (#193).
+export async function countConversationsForBusiness({ businessId }) {
+  const countRows = await countConversationsByStatus(pool, { businessId })
+  const countByStatus = new Map(countRows.map((row) => [row.status, row.conversation_count]))
+  return Object.fromEntries(CONVERSATION_STATUSES.map((status) => [status, countByStatus.get(status) ?? 0]))
+}
+
+// The average visitor rating (#216), for example { averageScore: 4.6, ratingCount: 12, days: 30 }.
+export async function getRatingSummary({ businessId }) {
+  const summaryRow = await findRatingSummary(pool, { businessId, days: RATING_SUMMARY_DAYS })
+  return { averageScore: summaryRow.average_score, ratingCount: summaryRow.rating_count, days: RATING_SUMMARY_DAYS }
+}
+
 export async function getConversationForBusiness({ businessId, conversationId }) {
   const conversationRow = await findConversationForBusiness(pool, { businessId, conversationId })
   if (!conversationRow) {
-    throw new ApplicationError(404, CONVERSATION_NOT_FOUND_MESSAGE)
+    throw new NotFoundError(CONVERSATION_NOT_FOUND_MESSAGE)
   }
   return toPublicConversation(conversationRow)
 }
@@ -169,7 +184,7 @@ export async function updateConversationForBusiness({ businessId, user, conversa
 
     if (changes.status !== undefined && changes.status !== lockedConversationRow.status) {
       if (!isStaffStatusTransitionAllowed(lockedConversationRow.status, changes.status)) {
-        throw new ApplicationError(409, invalidTransitionMessage(lockedConversationRow.status, changes.status))
+        throw new ConflictError(invalidTransitionMessage(lockedConversationRow.status, changes.status))
       }
       target.status = changes.status
       if (changes.status === ESCALATED_STATUS) {
@@ -185,12 +200,12 @@ export async function updateConversationForBusiness({ businessId, user, conversa
       const isSelfChange = changes.assignedAgentId === user.id ||
         (changes.assignedAgentId === null && lockedConversationRow.assigned_agent_id === user.id)
       if (!isSelfChange && !isStaffManager(user)) {
-        throw new ApplicationError(403, FORBIDDEN_MESSAGE)
+        throw new ForbiddenError(FORBIDDEN_MESSAGE)
       }
       if (changes.assignedAgentId !== null) {
         const assigneeRow = await findUserInBusiness(client, { businessId, userId: changes.assignedAgentId })
         if (!assigneeRow) {
-          throw new ApplicationError(400, 'assignedAgentId must be a staff member of this business.')
+          throw new ValidationError('assignedAgentId must be a staff member of this business.')
         }
       }
       target.assignedAgentId = changes.assignedAgentId
@@ -206,11 +221,11 @@ export async function updateConversationForBusiness({ businessId, user, conversa
 export async function takeOverConversationForBusiness({ businessId, user, conversationId, realtimePublisher }) {
   return runStaffTransition({ businessId, conversationId, realtimePublisher }, async (lockedConversationRow) => {
     if (lockedConversationRow.status === RESOLVED_STATUS) {
-      throw new ApplicationError(409, RESOLVED_COMMAND_MESSAGE)
+      throw new ConflictError(RESOLVED_COMMAND_MESSAGE)
     }
     const currentAssigneeId = lockedConversationRow.assigned_agent_id
     if (currentAssigneeId !== null && currentAssigneeId !== user.id && !isStaffManager(user)) {
-      throw new ApplicationError(403, ASSIGNED_TO_SOMEONE_ELSE_MESSAGE)
+      throw new ForbiddenError(ASSIGNED_TO_SOMEONE_ELSE_MESSAGE)
     }
     return {
       target: { mode: HUMAN_MODE, assignedAgentId: user.id },
@@ -230,10 +245,10 @@ export async function handConversationToAiForBusiness({ businessId, user, conver
     await requireVerifiedWorkspace(client, { businessId })
     const { handBackPolicy } = await readConversationPolicies(client, { businessId })
     if (!canHandBackToAi({ handBackPolicy, isStaffManager: isStaffManager(user) })) {
-      throw new ApplicationError(403, FORBIDDEN_MESSAGE)
+      throw new ForbiddenError(FORBIDDEN_MESSAGE)
     }
     if (lockedConversationRow.status === RESOLVED_STATUS) {
-      throw new ApplicationError(409, RESOLVED_COMMAND_MESSAGE)
+      throw new ConflictError(RESOLVED_COMMAND_MESSAGE)
     }
     const target = { mode: AI_MODE }
     if (lockedConversationRow.status === ESCALATED_STATUS) {
@@ -273,12 +288,12 @@ export async function replaceConversationLabelsForBusiness({ businessId, convers
   const { conversation } = await runConversationCommand({ realtimePublisher, failureMessage: LABELS_NOT_UPDATED_MESSAGE }, async (client) => {
     const lockedConversationRow = await lockConversationForBusiness(client, { businessId, conversationId })
     if (!lockedConversationRow) {
-      throw new ApplicationError(404, CONVERSATION_NOT_FOUND_MESSAGE)
+      throw new NotFoundError(CONVERSATION_NOT_FOUND_MESSAGE)
     }
     if (labelIds.length > 0) {
       const matchingLabelCount = await countLabelsInBusiness(client, { businessId, labelIds })
       if (matchingLabelCount !== labelIds.length) {
-        throw new ApplicationError(400, 'Every label must belong to this business.')
+        throw new ValidationError('Every label must belong to this business.')
       }
     }
 
@@ -293,6 +308,9 @@ export async function replaceConversationLabelsForBusiness({ businessId, convers
 // Returns one page of messages, oldest first within the page. nextCursor leads to older messages.
 export async function listMessagesForConversation({ businessId, conversationId, filters }) {
   await getConversationForBusiness({ businessId, conversationId })
+  if (filters.afterSequence !== undefined) {
+    return listMessagesAfterSequence({ businessId, conversationId, ...filters, toView: toStaffMessage })
+  }
 
   const fetchCount = filters.limit + 1
   const messageRows = await findMessagesPageForConversation(pool, {

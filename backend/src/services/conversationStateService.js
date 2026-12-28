@@ -1,12 +1,14 @@
-import { ApplicationError } from '../utils/applicationError.js'
+import { NotFoundError } from '../shared/errors.js'
 import { DEFAULT_AI_SETTINGS } from '../utils/businessConfigValues.js'
 import { STAFF_MANAGER_ROLES } from '../utils/userRoles.js'
 import { findConversationForBusiness, updateConversationState } from '../repositories/conversationsRepository.js'
 import { findAiSettingsForBusiness } from '../repositories/businessConfigRepository.js'
 import { discardActiveDrafts } from '../repositories/messageDraftsRepository.js'
 import { insertConversationEvent } from '../repositories/conversationEventsRepository.js'
+import { enqueueEscalationEmail } from '../jobs/escalationEmailJob.js'
 import { cancelQueuedJobs } from '../jobs/jobQueue.js'
 import { toPublicConversation } from './conversationViews.js'
+import { buildTransitionNotices } from './staffNotifications.js'
 import {
   AI_MODE,
   AI_REPLY_QUEUE_NAMES,
@@ -40,9 +42,12 @@ export async function readConversationPolicies(client, { businessId }) {
 // reason                  why it happened, stored on the mode_changed event: takeover, hand_back, escalation,
 //                         ai_handoff (the autopilot handed over, #44), reopen, ... (snake_case).
 // escalationReason        free text kept on the conversation when it becomes escalated.
+// escalationCode          the autopilot's stable code for it (#215), and escalationKeyword the keyword rule that matched.
+//                         Both only go into the event, for the analytics.
 // shouldCancelAiJobs      cancel queued AI jobs even if the mode does not change (takeover asks for it).
 //
-// Returns { isChanged, conversation, events } where events are the realtime events to publish after COMMIT.
+// Returns { isChanged, conversation, notices, events } where events are the realtime events to publish after COMMIT, with
+// the notices for staff (#224) among them. A caller that builds its own events adds the notices.
 // When nothing changes nothing is written and no event is recorded.
 export async function applyConversationTransition(
   client,
@@ -53,6 +58,8 @@ export async function applyConversationTransition(
     actor,
     reason,
     escalationReason = null,
+    escalationCode = null,
+    escalationKeyword = null,
     shouldCancelAiJobs = false,
   },
 ) {
@@ -83,7 +90,7 @@ export async function applyConversationTransition(
   }
 
   if (!isStatusChanged && !isModeChanged && !isAssigneeChanged) {
-    return { isChanged: false, conversation: null, events: [] }
+    return { isChanged: false, conversation: null, notices: [], events: [] }
   }
 
   await updateConversationState(client, {
@@ -104,6 +111,10 @@ export async function applyConversationTransition(
     ? await discardActiveDrafts(client, { businessId, conversationId, reason: draftDiscardReason })
     : []
 
+  const escalationExtras = {
+    ...(escalationCode ? { escalationCode } : {}),
+    ...(escalationKeyword ? { escalationKeyword } : {}),
+  }
   const recordEvent = (eventType, details) =>
     insertConversationEvent(client, {
       businessId,
@@ -116,7 +127,7 @@ export async function applyConversationTransition(
 
   if (isStatusChanged) {
     if (after.status === ESCALATED_STATUS) {
-      await recordEvent('escalated', { previousStatus: before.status, escalationReason })
+      await recordEvent('escalated', { previousStatus: before.status, escalationReason, ...escalationExtras })
     } else {
       await recordEvent('status_changed', { previousStatus: before.status, newStatus: after.status })
     }
@@ -127,7 +138,7 @@ export async function applyConversationTransition(
       newMode: after.mode,
       reason,
       // A hand-over that does not escalate (switch_to_human, #44) has no escalated event, so the reason goes here.
-      ...(escalationReason && after.status !== ESCALATED_STATUS ? { escalationReason } : {}),
+      ...(escalationReason && after.status !== ESCALATED_STATUS ? { escalationReason, ...escalationExtras } : {}),
       cancelledAiJobCount,
       discardedDraftIds: discardedDraftRows.map((row) => row.id),
     })
@@ -141,11 +152,29 @@ export async function applyConversationTransition(
 
   const conversationRow = await findConversationForBusiness(client, { businessId, conversationId })
   const conversation = toPublicConversation(conversationRow)
-  return { isChanged: true, conversation, events: [{ type: 'conversation.updated', businessId, conversation }] }
+  const needsPerson =
+    (isStatusChanged && after.status === ESCALATED_STATUS) ||
+    (isModeChanged && after.mode === HUMAN_MODE && actor.type === 'ai')
+  if (needsPerson) {
+    await enqueueEscalationEmail(client, { businessId, conversationId, actorUserId: actor.userId ?? null })
+  }
+  const notices = buildTransitionNotices({
+    businessId,
+    conversation,
+    actorUserId: actor.userId ?? null,
+    isAssigneeChanged,
+    needsPerson,
+  })
+  return {
+    isChanged: true,
+    conversation,
+    notices,
+    events: [{ type: 'conversation.updated', businessId, conversation }, ...notices],
+  }
 }
 
 export function assertConversationFound(lockedConversationRow) {
   if (!lockedConversationRow) {
-    throw new ApplicationError(404, 'Conversation not found.')
+    throw new NotFoundError('Conversation not found.')
   }
 }

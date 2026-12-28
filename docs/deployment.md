@@ -61,6 +61,8 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml restart applicat
 
 Redeploy an older commit of `main`: Actions > Deploy backend > Run workflow, and give the commit SHA.
 
+Lost the VM, the disk or data since the last deploy? Use the daily disk snapshots: [backups.md](backups.md).
+
 Restore the database from a pre-deploy backup (stops writes while it runs):
 
 ```bash
@@ -72,6 +74,35 @@ Reach Postgres from your laptop (it only listens on the VM's localhost now):
 ```bash
 gcloud compute ssh <instance> --zone <zone> --tunnel-through-iap -- -L 3333:localhost:3333
 ```
+
+## Database roles
+
+| Role | Used by | May |
+|---|---|---|
+| `POSTGRES_USER` (superuser) | migrations, backups, Grafana Alloy | everything |
+| `zenvyro_app` | the API and its worker | read and write rows; not the schema, `schema_migrations` or `mcp_requests` |
+| `zenvyro_mcp` | the MCP server | read two tables, write its request log |
+
+`zenvyro_app` comes from migration 026. Its password is `APP_DATABASE_PASSWORD` in `.env`: the first deploy creates it, and the `migrate` service sets it on every run. To rotate it, delete that line from `.env` on the VM and redeploy.
+
+New tables get the right grants by themselves when a migration creates them as the owner. The backend tests run as `zenvyro_app`, so a missing grant fails in CI. The deploy log shows which role the API is connected as.
+
+## Migrations
+
+The deploy runs the `migrate` service with the new image, after the backup and before it switches the API. How to write one, and why a deploy must never need the new API at the same moment: [migrations.md](migrations.md).
+
+## Job worker
+
+AI replies, draft reviews, emails and clean-up run as background jobs. By default the API process runs them. To run them in their own container, so heavy AI work cannot slow the website down (#179):
+
+1. Check the free memory on the VM (`free -m`). The worker needs about 150 MB more, plus room for work in progress.
+2. Add `SEPARATE_WORKER=true` to `.env` on the VM and run the deploy again.
+
+The API then stops running jobs, and live updates from the worker reach the browser through Postgres (`LISTEN/NOTIFY`). To go back, delete the line and deploy again. In Grafana the worker's traces and metrics have the service name `zenvyro-worker`.
+
+## MCP server (off)
+
+The MCP server is switched off since 26/12/2026 and will be redesigned. Its compose service has the `mcp` profile, so deploys and a plain `docker compose up` do not start it, and `/mcp/` answers 502.
 
 ## HTTPS
 

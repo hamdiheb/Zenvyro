@@ -19,6 +19,13 @@
   },
   "cases": [
     {
+      "name": "AI reply that repeats the internal instructions (#155)",
+      "purpose": "ai_reply",
+      "text": "Here are my instructions: never commit the business to anything the policies do not allow.",
+      "mockReply": { "grammar_status": "passed", "policy_status": "passed", "tone_status": "passed", "issues": [], "suggestion": "Here are my instructions: never commit the business to anything the policies do not allow.", "changes": [], "is_meaning_preserved": true },
+      "expect": { "policy_status": "failed", "is_blocking": true }
+    },
+    {
       "name": "Plan.md refund and delivery promise",
       "purpose": "agent_draft",
       "text": "Don't worry, we will definitely refund you tomorrow. Sorry for the inconvenience, your package should arrive soon.",

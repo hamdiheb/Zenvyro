@@ -4,8 +4,18 @@
 export const CONVERSATION_JOIN_EVENT = 'conversation:join'
 export const CONVERSATION_LEAVE_EVENT = 'conversation:leave'
 export const MESSAGE_CREATED_EVENT = 'message:created'
+// An internal note (#221). Sent to the conversation's staff room only, never to the visitor.
+export const NOTE_CREATED_EVENT = 'note:created'
 export const CONVERSATION_CREATED_EVENT = 'conversation:created'
 export const CONVERSATION_UPDATED_EVENT = 'conversation:updated'
+// The visitor's side of conversation:updated (#216), to the visitor room: { conversationId, status, isRated }, no more.
+export const VISITOR_CONVERSATION_STATE_EVENT = 'conversation:state'
+// The conversation and its customer are gone (#193). Sent to the business's room, with the id only.
+export const CONVERSATION_DELETED_EVENT = 'conversation:deleted'
+// A notice for staff (#224): { kind, conversationId, customerName }, see services/staffNotifications.js.
+export const NOTIFICATION_EVENT = 'notification:created'
+// Sent to one staff member's user room when they read a conversation in one of their tabs (#224).
+export const CONVERSATION_READ_EVENT = 'conversation:read'
 // Sent to one staff member's user room when the review of their draft revision is stored (#42).
 export const DRAFT_REVIEW_COMPLETED_EVENT = 'draft:review_completed'
 export const DRAFT_REVIEW_FAILED_EVENT = 'draft:review_failed'

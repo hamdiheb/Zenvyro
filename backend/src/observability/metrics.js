@@ -9,7 +9,7 @@ import { logger } from './logger.js'
 const meter = metrics.getMeter('zenvyro')
 
 const jobAttemptCounter = meter.createCounter('zenvyro.jobs.attempts', {
-  description: 'Background job attempts, by queue and outcome (succeeded, retry, failed, lease_lost)',
+  description: 'Background job attempts, by queue and outcome (succeeded, obsolete, retry, failed, lease_lost)',
 })
 const jobAttemptDuration = meter.createHistogram('zenvyro.jobs.attempt.duration', {
   description: 'Time one job attempt took', unit: 's',
@@ -22,6 +22,9 @@ const aiCallDuration = meter.createHistogram('zenvyro.ai.call.duration', {
 })
 const aiTokenCounter = meter.createCounter('zenvyro.ai.tokens', {
   description: 'Tokens used by AI calls, by purpose, model and direction (input, output)',
+})
+const aiCostCounter = meter.createCounter('zenvyro.ai.cost_usd', {
+  description: 'Cost of AI calls in US dollars as the provider reports it, by purpose, tier and model',
 })
 const socketConnections = meter.createUpDownCounter('zenvyro.realtime.connections', {
   description: 'Open Socket.IO connections, by kind (staff, visitor)',
@@ -93,12 +96,13 @@ export function recordJobAttempt({ queueName, outcome, durationMilliseconds }) {
   jobAttemptDuration.record(durationMilliseconds / 1000, attributes)
 }
 
-export function recordAiCall({ purpose, modelTier, modelName, status, errorCode, latencyMilliseconds, inputTokens, outputTokens }) {
-  const attributes = { purpose, tier: modelTier, model: modelName, status, error_code: errorCode ?? 'none' }
+export function recordAiCall({ purpose, task, modelTier, modelName, status, errorCode, latencyMilliseconds, inputTokens, outputTokens, costInUsd }) {
+  const attributes = { purpose, task, tier: modelTier, model: modelName, status, error_code: errorCode ?? 'none' }
   aiCallCounter.add(1, attributes)
   aiCallDuration.record(latencyMilliseconds / 1000, attributes)
   if (typeof inputTokens === 'number') aiTokenCounter.add(inputTokens, { purpose, model: modelName, direction: 'input' })
   if (typeof outputTokens === 'number') aiTokenCounter.add(outputTokens, { purpose, model: modelName, direction: 'output' })
+  if (typeof costInUsd === 'number') aiCostCounter.add(costInUsd, { purpose, tier: modelTier, model: modelName })
 }
 
 export function recordSocketConnected(kind) {

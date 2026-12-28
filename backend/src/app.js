@@ -1,6 +1,7 @@
 import express from 'express'
 import cors from 'cors'
 import cookieParser from 'cookie-parser'
+import helmet from 'helmet'
 import { environmentConfig } from './config/environmentConfig.js'
 import { createAuthenticationRoutes } from './routes/authenticationRoutes.js'
 import { createConversationsRoutes } from './routes/conversationsRoutes.js'
@@ -8,20 +9,37 @@ import { createMessageDraftsRoutes } from './routes/messageDraftsRoutes.js'
 import { createMessageDraftsController } from './controllers/messageDraftsController.js'
 import { createWidgetRoutes } from './routes/widgetRoutes.js'
 import { labelsRoutes } from './routes/labelsRoutes.js'
+import { cannedResponsesRoutes } from './routes/cannedResponsesRoutes.js'
 import { createUsersRoutes } from './routes/usersRoutes.js'
+import { auditLogRoutes } from './routes/auditLogRoutes.js'
+import { analyticsRoutes } from './routes/analyticsRoutes.js'
 import { createAccountRoutes } from './routes/accountRoutes.js'
 import { businessRoutes } from './routes/businessRoutes.js'
-import { customersRoutes, dataRequestsRoutes } from './routes/dataRequestsRoutes.js'
+import { createCustomersRoutes, dataRequestsRoutes } from './routes/dataRequestsRoutes.js'
 import { businessRulesRoutes } from './routes/businessRulesRoutes.js'
 import { knowledgeArticlesRoutes } from './routes/knowledgeArticlesRoutes.js'
 import { businessSettingsRoutes } from './routes/businessSettingsRoutes.js'
 import { businessConfigVersionsRoutes } from './routes/businessConfigVersionsRoutes.js'
 import { errorHandlerMiddleware } from './middleware/errorHandlerMiddleware.js'
 import { requestIdMiddleware, REQUEST_ID_HEADER_NAME } from './middleware/requestIdMiddleware.js'
-import { ApplicationError } from './utils/applicationError.js'
+import { NotFoundError } from './shared/errors.js'
 import { createHealthRoutes } from './routes/healthRoutes.js'
 import { createWebTelemetryRoutes } from './routes/webTelemetryRoutes.js'
 import { pool } from './db/databasePool.js'
+
+const TWO_YEARS_IN_SECONDS = 2 * 365 * 24 * 60 * 60
+
+// Security headers (#156). The API only answers JSON, so nothing may be loaded from or framed around a response.
+// The pages get their own headers in frontend/vercel.json.
+const securityHeadersMiddleware = helmet({
+  contentSecurityPolicy: {
+    useDefaults: false,
+    directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] },
+  },
+  xFrameOptions: { action: 'deny' },
+  // This domain only: other subdomains may belong to other services.
+  strictTransportSecurity: { maxAge: TWO_YEARS_IN_SECONDS, includeSubDomains: false },
+})
 
 // Builds the whole HTTP app. The server passes a Socket.IO publisher, tests pass a no-op or a recording one.
 // readiness (optional): turns /health/ready to 503 when a graceful shutdown starts (src/lifecycle/gracefulShutdown.js).
@@ -32,7 +50,10 @@ export function createApp({ realtimePublisher, readiness }) {
   // Behind a load balancer, req.ip must be the visitor's address, not the proxy's (see TRUST_PROXY_HOP_COUNT).
   app.set('trust proxy', environmentConfig.trustProxyHopCount)
 
-  // First, so every response (including CORS rejections and 404s) carries the id.
+  // Also removes X-Powered-By. Before everything else, so errors and health checks carry the headers too.
+  app.use(securityHeadersMiddleware)
+
+  // Early, so every response (including CORS rejections and 404s) carries the id.
   app.use(requestIdMiddleware)
 
   // Before CORS and body parsing: health checks come from the server itself, never from a browser.
@@ -58,10 +79,13 @@ export function createApp({ realtimePublisher, readiness }) {
   app.use('/api/drafts', createMessageDraftsRoutes({ controller: draftsController }))
   app.use('/api/widget', createWidgetRoutes({ realtimePublisher }))
   app.use('/api/labels', labelsRoutes)
+  app.use('/api/canned-responses', cannedResponsesRoutes)
   app.use('/api/users', createUsersRoutes({ realtimePublisher }))
   app.use('/api/account', createAccountRoutes({ realtimePublisher }))
   app.use('/api/business', businessRoutes)
-  app.use('/api/customers', customersRoutes)
+  app.use('/api/audit-log', auditLogRoutes)
+  app.use('/api/analytics', analyticsRoutes)
+  app.use('/api/customers', createCustomersRoutes({ realtimePublisher }))
   app.use('/api/data-requests', dataRequestsRoutes)
   app.use('/api/business-rules', businessRulesRoutes)
   app.use('/api/knowledge-articles', knowledgeArticlesRoutes)
@@ -70,7 +94,7 @@ export function createApp({ realtimePublisher, readiness }) {
   app.use('/api/telemetry', createWebTelemetryRoutes())
 
   app.use((_request, _response, nextFunction) => {
-    nextFunction(new ApplicationError(404, 'Route not found.'))
+    nextFunction(new NotFoundError('Route not found.'))
   })
 
   app.use(errorHandlerMiddleware)

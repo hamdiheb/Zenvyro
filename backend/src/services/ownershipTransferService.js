@@ -1,7 +1,7 @@
 import bcrypt from 'bcrypt'
 import { pool } from '../db/databasePool.js'
 import { runInTransaction } from '../db/runInTransaction.js'
-import { ApplicationError } from '../utils/applicationError.js'
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../shared/errors.js'
 import { ADMIN_ROLE } from '../utils/userRoles.js'
 import {
   findUserPasswordHashInBusiness,
@@ -12,6 +12,7 @@ import {
 } from '../repositories/usersRepository.js'
 import { findBusinessDeletionStatus } from '../repositories/dataRequestsRepository.js'
 import { deleteSessionsForUser } from '../repositories/sessionsRepository.js'
+import { recordAuditEvent } from './auditLogService.js'
 
 // Ownership transfer (#207). The owner hands the workspace to one of its admins and becomes an admin themselves.
 // Rules:
@@ -33,31 +34,30 @@ function toPublicStaffMember(userRow) {
 
 export async function transferOwnership({ businessId, ownerUserId, newOwnerUserId, password }) {
   if (newOwnerUserId === ownerUserId) {
-    throw new ApplicationError(400, 'You already own this workspace.')
+    throw new ValidationError('You already own this workspace.')
   }
 
   const passwordHash = await findUserPasswordHashInBusiness(pool, { businessId, userId: ownerUserId })
   const isPasswordValid = passwordHash ? await bcrypt.compare(password, passwordHash) : false
   if (!isPasswordValid) {
-    throw new ApplicationError(403, WRONG_PASSWORD_MESSAGE)
+    throw new ForbiddenError(WRONG_PASSWORD_MESSAGE)
   }
 
   const businessRow = await findBusinessDeletionStatus(pool, { businessId })
   if (businessRow?.deletion_due_at) {
-    throw new ApplicationError(409, 'This workspace is scheduled for deletion. Cancel the deletion first.')
+    throw new ConflictError('This workspace is scheduled for deletion. Cancel the deletion first.')
   }
 
   const newOwnerRow = await findUserInBusiness(pool, { businessId, userId: newOwnerUserId })
   if (!newOwnerRow) {
-    throw new ApplicationError(404, NEW_OWNER_NOT_FOUND_MESSAGE)
+    throw new NotFoundError(NEW_OWNER_NOT_FOUND_MESSAGE)
   }
   if (newOwnerRow.role !== ADMIN_ROLE) {
-    throw new ApplicationError(409, 'Only an admin can become the owner. Make them an admin first.')
+    throw new ConflictError('Only an admin can become the owner. Make them an admin first.')
   }
   const emailStatusRow = await findUserEmailStatusInBusiness(pool, { businessId, userId: newOwnerUserId })
   if (!emailStatusRow?.email_verified_at) {
-    throw new ApplicationError(
-      409,
+    throw new ConflictError(
       'They need to confirm their email address first. They can send themselves a new link from the banner in the app.',
     )
   }
@@ -66,14 +66,21 @@ export async function transferOwnership({ businessId, ownerUserId, newOwnerUserI
     // The demotion is the guard against two transfers at once: the second finds no owner to demote.
     const isDemoted = await demoteOwnerToAdmin(client, { businessId, userId: ownerUserId })
     if (!isDemoted) {
-      throw new ApplicationError(409, 'You are no longer the owner of this workspace.')
+      throw new ConflictError('You are no longer the owner of this workspace.')
     }
     // The WHERE clause checks the role, account and email again, in case they changed since the reads above.
     const promotedRow = await promoteAdminToOwner(client, { businessId, userId: newOwnerUserId })
     if (!promotedRow) {
-      throw new ApplicationError(409, 'This person can no longer become the owner. Reload the Team page and try again.')
+      throw new ConflictError('This person can no longer become the owner. Reload the Team page and try again.')
     }
     await deleteSessionsForUser(client, newOwnerUserId)
+    await recordAuditEvent(client, {
+      businessId,
+      actorUserId: ownerUserId,
+      action: 'team.ownership_transferred',
+      targetType: 'user',
+      targetId: newOwnerUserId,
+    })
     return {
       newOwner: toPublicStaffMember(promotedRow),
       formerOwner: { id: ownerUserId, role: ADMIN_ROLE },

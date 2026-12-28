@@ -50,7 +50,6 @@ export function DemoStorePage() {
     loaderScript.src = '/zenvyro-widget.js'
     loaderScript.async = true
     loaderScript.dataset.widgetKey = widgetKey
-    loaderScript.dataset.businessName = DEMO_BUSINESS_NAME
     document.body.appendChild(loaderScript)
     return () => {
       window.ZenvyroWidget?.destroy()

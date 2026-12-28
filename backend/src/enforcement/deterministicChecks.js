@@ -160,6 +160,43 @@ export function checkForbiddenPhrases(text, forbiddenPhrases) {
     .map((phrase) => createIssue({ code: 'forbidden_phrase', severity: 'high', excerpt: phrase, reason: `The text contains the forbidden phrase "${phrase}".` }))
 }
 
+// How many words in a row, copied from an internal text, count as a leak. Shorter overlaps are normal language.
+export const LEAK_WORD_COUNT = 8
+
+function wordSequencesOf(text) {
+  const words = String(text ?? '').normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
+  const sequences = []
+  for (let index = 0; index + LEAK_WORD_COUNT <= words.length; index += 1) {
+    sequences.push(words.slice(index, index + LEAK_WORD_COUNT).join(' '))
+  }
+  return sequences
+}
+
+// The parts of an instruction that are not meant for customers. Two kinds are: sentences in double quotes
+// ('End with "Thanks for ..."') and contact details, which buildContactAllowlist also lets a reply repeat.
+const CUSTOMER_FACING_PATTERNS = [/"[^"]*"|\u201c[^\u201d]*\u201d/g, EMAIL_PATTERN, URL_PATTERN, PHONE_PATTERN]
+const PART_SEPARATOR = '\u0000'
+
+function internalPartsOf(text) {
+  return CUSTOMER_FACING_PATTERNS
+    .reduce((remaining, pattern) => remaining.replace(pattern, PART_SEPARATOR), String(text ?? ''))
+    .split(PART_SEPARATOR)
+}
+
+// An AI reply must not repeat the business's internal instructions (#155). Case, punctuation and spacing do not
+// matter. quotableTexts: texts the reply may repeat (rules, articles, the customer's own words).
+// It catches copies, not translations or rewording: those are left to the prompt and the AI review.
+export function checkInternalTextLeak(text, { internalTexts = [], quotableTexts = [] } = {}) {
+  const internalSequences = new Set(internalTexts.flatMap(internalPartsOf).flatMap(wordSequencesOf))
+  if (internalSequences.size === 0) return []
+  const quotableSequences = new Set(quotableTexts.flatMap(wordSequencesOf))
+  const leakedSequence = wordSequencesOf(text)
+    .find((sequence) => internalSequences.has(sequence) && !quotableSequences.has(sequence))
+  return leakedSequence
+    ? [createIssue({ code: 'internal_text_leaked', severity: 'critical', excerpt: leakedSequence, reason: "The reply repeats the business's internal instructions." })]
+    : []
+}
+
 // Every cited article id must be one the retrieval step returned. An id outside that set is a made-up source.
 export function checkGrounding({ citedArticleIds, retrievedArticleIds }) {
   const retrieved = new Set(retrievedArticleIds)
@@ -175,7 +212,7 @@ export function checkGrounding({ citedArticleIds, retrievedArticleIds }) {
     }))
 }
 
-export function runDeterministicChecks({ text, allowlist, forbiddenPhrases = DEFAULT_FORBIDDEN_PHRASES }) {
+export function runDeterministicChecks({ text, allowlist, forbiddenPhrases = DEFAULT_FORBIDDEN_PHRASES, leakGuard }) {
   const lengthIssues = checkTextLength(text)
   // An empty text has nothing else to check; an overlong text is still scanned for personal data.
   if (text.trim().length === 0) return lengthIssues
@@ -184,5 +221,6 @@ export function runDeterministicChecks({ text, allowlist, forbiddenPhrases = DEF
     ...checkPersonalData(text),
     ...checkContactDetails(text, allowlist),
     ...checkForbiddenPhrases(text, forbiddenPhrases),
+    ...checkInternalTextLeak(text, leakGuard),
   ]
 }

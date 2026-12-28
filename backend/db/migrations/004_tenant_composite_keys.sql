@@ -6,7 +6,7 @@
 --   2. makes (business_id, id) unique on the parent tables,
 --   3. replaces each single-column reference between tenant tables with a composite foreign key,
 --      so the database rejects a link that crosses businesses.
--- migrate.sh runs this file in one transaction. If existing rows already cross businesses, the
+-- The migration runner runs this file in one transaction. If existing rows already cross businesses, the
 -- composite foreign key fails with error 23503 and nothing is applied. Fix those rows, then rerun.
 
 -- 1. business_id on child tables, backfilled from the conversation.

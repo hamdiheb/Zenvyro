@@ -5,13 +5,18 @@ import { validateCreateConversationMiddleware } from '../middleware/validateCrea
 import { validateListConversationsMiddleware } from '../middleware/validateListConversationsMiddleware.js'
 import { validateUpdateConversationMiddleware } from '../middleware/validateUpdateConversationMiddleware.js'
 import { validateListMessagesMiddleware } from '../middleware/validateListMessagesMiddleware.js'
+import { validateConversationMessagesQueryMiddleware } from '../middleware/validateMessagesAfterSequenceMiddleware.js'
+import { validateMarkReadMiddleware } from '../middleware/validateMarkReadMiddleware.js'
 import { validatePostMessageMiddleware } from '../middleware/validatePostMessageMiddleware.js'
 import { validateSetConversationLabelsMiddleware } from '../middleware/validateSetConversationLabelsMiddleware.js'
 import {
   validateCreateDraftMiddleware,
   validateListDraftsMiddleware,
 } from '../middleware/validateMessageDraftMiddleware.js'
+import { validateInternalNoteMiddleware } from '../middleware/validateInternalNoteMiddleware.js'
+import { rateLimit, RATE_LIMIT_RULES } from '../rateLimiting/rateLimitMiddleware.js'
 import { createConversationsController } from '../controllers/conversationsController.js'
+import { createInternalNotesController } from '../controllers/internalNotesController.js'
 
 // Mounted at /api/conversations in app.js. Every endpoint needs a staff session.
 // The app passes in the realtime publisher, so tests and the server can each choose their own.
@@ -19,12 +24,29 @@ import { createConversationsController } from '../controllers/conversationsContr
 export function createConversationsRoutes({ realtimePublisher, draftsController }) {
   const conversationsRoutes = Router()
   const controller = createConversationsController({ realtimePublisher })
+  const internalNotesController = createInternalNotesController({ realtimePublisher })
 
   conversationsRoutes.use(requireSessionMiddleware)
 
   conversationsRoutes.post('/', validateCreateConversationMiddleware, controller.createConversation)
   conversationsRoutes.get('/', validateListConversationsMiddleware, controller.listConversations)
+  // Before /:conversationId, which would read "counts" and "unread" as an id.
+  conversationsRoutes.get('/counts', controller.countConversations)
+  // Unread customer messages of the signed-in person (#224).
+  conversationsRoutes.get('/unread', controller.countUnreadMessages)
+  conversationsRoutes.put(
+    '/:conversationId/read',
+    validateConversationIdMiddleware,
+    validateMarkReadMiddleware,
+    controller.markConversationRead,
+  )
   conversationsRoutes.get('/:conversationId', validateConversationIdMiddleware, controller.getConversation)
+  conversationsRoutes.get(
+    '/:conversationId/orders',
+    rateLimit(RATE_LIMIT_RULES.shopOrders),
+    validateConversationIdMiddleware,
+    controller.getConversationOrders,
+  )
   conversationsRoutes.patch(
     '/:conversationId',
     validateConversationIdMiddleware,
@@ -38,8 +60,21 @@ export function createConversationsRoutes({ realtimePublisher, draftsController 
   conversationsRoutes.get(
     '/:conversationId/messages',
     validateConversationIdMiddleware,
-    validateListMessagesMiddleware,
+    validateConversationMessagesQueryMiddleware,
     controller.listConversationMessages,
+  )
+  // Internal notes (#221): staff only, never shown to the customer or sent to the AI.
+  conversationsRoutes.post(
+    '/:conversationId/notes',
+    validateConversationIdMiddleware,
+    validateInternalNoteMiddleware,
+    internalNotesController.createNote,
+  )
+  conversationsRoutes.get(
+    '/:conversationId/notes',
+    validateConversationIdMiddleware,
+    validateListMessagesMiddleware,
+    internalNotesController.listNotes,
   )
   conversationsRoutes.put(
     '/:conversationId/labels',

@@ -11,13 +11,15 @@ import {
 import { JOBS_QUEUED_CHANNEL, toJob } from './jobQueue.js'
 import { logger as applicationLogger } from '../observability/logger.js'
 import { recordJobAttempt } from '../observability/metrics.js'
+import { ConflictError, NotFoundError, PermanentJobError } from '../shared/errors.js'
 
 // Runs jobs from the jobs table. One worker can serve several queues; each queue has its own handler and
 // its own limits, so a slow queue cannot take the slots of another (bulkhead).
 //
 // A queue definition (handlers[queueName]):
 //   handle(job, { signal })        does the work. Throw to fail the attempt. Throw a PermanentJobError when
-//                                  a retry cannot help. signal aborts when the attempt times out.
+//                                  a retry cannot help. A NotFoundError counts as one, and a ConflictError
+//                                  completes the job: someone else did or undid the work (#182). signal aborts when the attempt times out.
 //                                  A job can run more than once (a worker can die after the work but before
 //                                  recording it), so the work must be idempotent, for example through a
 //                                  unique key on what it writes.
@@ -53,15 +55,6 @@ export const LEASE_GRACE_MILLISECONDS = 5_000
 const DEFAULT_SWEEP_INTERVAL_MILLISECONDS = 60_000
 const LISTENER_RECONNECT_DELAY_MILLISECONDS = 5_000
 const MAXIMUM_ERROR_MESSAGE_LENGTH = 2_000
-
-// Throw this from a handler when retrying cannot succeed (bad payload, the data it needs is gone).
-// The job is failed at once instead of using its remaining attempts.
-export class PermanentJobError extends Error {
-  constructor(message, options) {
-    super(message, options)
-    this.name = 'PermanentJobError'
-  }
-}
 
 class JobTimeoutError extends Error {
   constructor(timeoutMilliseconds) {
@@ -184,14 +177,17 @@ export function createJobWorker({
     })
 
     try {
-      await Promise.race([queue.handle(toJob(jobRow), { signal: abortController.signal }), timeoutPromise])
+      const handled = await Promise.race([
+        completeOnConflict(queue, jobRow, queue.handle(toJob(jobRow), { signal: abortController.signal })),
+        timeoutPromise,
+      ])
       const isRecorded = await completeJob(pool, { jobId: jobRow.id, leaseToken })
       if (!isRecorded) {
         logger.warn(`Job ${jobRow.id} (${queue.queueName}) finished after its lease was taken over.`)
       }
       recordJobAttempt({
         queueName: queue.queueName,
-        outcome: isRecorded ? 'succeeded' : 'lease_lost',
+        outcome: isRecorded ? handled.outcome : 'lease_lost',
         durationMilliseconds: Date.now() - attemptStartedAt,
       })
     } catch (error) {
@@ -206,9 +202,23 @@ export function createJobWorker({
     }
   }
 
+  // A retry would meet the same conflict, for example a conversation that was resolved in the meantime.
+  async function completeOnConflict(queue, jobRow, handlePromise) {
+    try {
+      await handlePromise
+      return { outcome: 'succeeded' }
+    } catch (error) {
+      if (!(error instanceof ConflictError)) {
+        throw error
+      }
+      logger.log?.(`Job ${jobRow.id} (${queue.queueName}) has nothing left to do: ${error.message}`)
+      return { outcome: 'obsolete' }
+    }
+  }
+
   async function recordFailedAttempt(queue, jobRow, error) {
-    const isFinalAttempt =
-      error instanceof PermanentJobError || jobRow.attempt_count >= jobRow.maximum_attempt_count
+    const isRetryUseless = error instanceof PermanentJobError || error instanceof NotFoundError
+    const isFinalAttempt = isRetryUseless || jobRow.attempt_count >= jobRow.maximum_attempt_count
     const retryDelayMilliseconds = isFinalAttempt ? null : computeRetryDelayMilliseconds(jobRow.attempt_count, queue)
     const errorMessage = String(error?.message ?? error).slice(0, MAXIMUM_ERROR_MESSAGE_LENGTH)
 

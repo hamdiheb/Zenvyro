@@ -8,11 +8,11 @@ Express 5 API for the support platform. Raw SQL on PostgreSQL through `pg`, no O
 2. Start Postgres from `saas/`: `docker compose up -d postgres`. Wait until `docker compose ps` shows the container as `healthy`.
    - The compose file publishes Postgres on host port 5433 (container port 5432). Make sure nothing else uses 5433.
    - The `saad_test` database is created only when the data volume is first created. If it is missing, run `docker compose down -v` and then `docker compose up -d postgres` again. That deletes the volume's data.
-3. Run tests from `backend/`: `npm test`. Tests run against `TEST_DATABASE_URL` (the `saad_test` database). The test setup applies `db/migrations/*.sql` itself, the same way `db/migrate.sh` does: in filename order, each in a transaction, recorded in `schema_migrations`. A test database built earlier from `db/schema.sql` is treated as already having `001_initial_schema.sql`.
+3. Run tests from `backend/`: `npm test`. `npm run test:unit` runs only `tests/unit/`, in seconds and without Postgres; put a test there when the code it tests needs no database. `npm run test:coverage` also checks the coverage threshold in `jest.config.js`, as CI does. Tests run against `TEST_DATABASE_URL` (the `saad_test` database). That URL is the database owner; the app under test runs with the rights of `zenvyro_app`, as in production (#168). Use `ownerPool` from `tests/helpers/databaseTestHelper.js` for the rare step that needs the owner. The test setup brings that database up to date with the same migration runner as a deploy (`src/db/migrationRunner.js`, see [docs/migrations.md](../docs/migrations.md)).
 
 `src/config/loadProjectEnvironmentFile.js` loads `saas/.env` whatever folder the command runs from. Values already set in the environment (for example by docker compose) take priority over the file.
 
-The full `docker compose up` (backend + postgres) is not usable yet: the backend command runs `src/db/databaseCommands.js`, which is the Week 1 item 2 migration runner and not written yet.
+`docker compose up` from `saas/` starts Postgres, applies the migrations and then starts the API.
 
 ## Authentication
 
@@ -50,23 +50,24 @@ Every response has an `X-Request-Id` header (a safe incoming value is kept, othe
 
 ## AI provider port
 
-Business code calls one function: `completeJson` from `src/ai/aiClient.js`. It never imports an adapter (`tests/aiBoundary.test.js` checks this).
+Business code calls one function: `completeJson` from `src/ai/aiClient.js`. It never imports an adapter (`tests/unit/aiBoundary.test.js` checks this).
 
 ```js
 const { parsedOutput, usage, modelName, latency } = await completeJson({
   purpose: 'draft_review',           // an ai_runs purpose
   messages,                          // [{ role, content }]
   jsonSchema,                        // strict JSON schema; the output is validated in code
-  modelTier: 'review',               // review | reply | summary
+  task: 'review',                    // review | reply | summary
+  modelTier: settings.modelTier,     // the business's setting: economy | standard | premium
   timeoutInMilliseconds,             // optional; default 12 s review, 15 s reply and summary
   audit: { businessId, conversationId, promptVersion, configVersionId, retrievedArticleIds },
 })
 ```
 
 - **Adapters** (`src/ai/adapters`): OpenRouter, and a deterministic mock used by all Jest tests. `AI_PROVIDER=openrouter` selects OpenRouter; the default is the mock, which never uses the network.
-- **Resilience**, per model of the tier's chain: a timeout, retries only for 429, 5xx and network errors (exponential backoff with jitter, `Retry-After` respected), a per-model circuit breaker, then the next model. Invalid JSON gets one repair attempt, then that model fails.
-- **Audit:** every call writes one `ai_runs` row (success or failure, attempts, tokens, payloads). `audit.businessId` and `audit.promptVersion` are required.
-- **Models:** `OPENROUTER_MODEL` is the default for every tier; `AI_MODELS_REVIEW`, `AI_MODELS_REPLY` and `AI_MODELS_SUMMARY` set a comma separated fallback chain per tier. `:free` models are capped and are for development and CI only. Choose paid models before any customer traffic.
+- **Resilience**, per model of the chain: a timeout, retries only for 429, 5xx and network errors (exponential backoff with jitter, `Retry-After` respected), a per-model circuit breaker, then the next model. Invalid JSON gets one repair attempt, then that model fails.
+- **Audit:** every call writes one `ai_runs` row (success or failure, attempts, tier, tokens, cost in US dollars as OpenRouter reports it, payloads). A cost of `NULL` is unknown, not free. `audit.businessId` and `audit.promptVersion` are required.
+- **Models:** `OPENROUTER_MODEL` is the default for every task; `AI_MODELS_REVIEW`, `AI_MODELS_REPLY` and `AI_MODELS_SUMMARY` set a comma separated fallback chain per task. Add `_ECONOMY` or `_PREMIUM` to a name for the businesses that chose that tier (#214); without it they get the standard chain. `:free` models are capped and are for development and CI only. Choose paid models before any customer traffic.
 - OpenRouter requests ask for providers that do not store or train on inputs (`data_collection: deny`).
 
 ## Rule enforcement (#41)
@@ -92,7 +93,7 @@ const verdict = await reviewText({
 Layers, cheapest first:
 
 1. **Input guards**: business, string text, known purpose. The configuration version must belong to the business.
-2. **Deterministic checks** (no AI, so they run even when the provider is down): empty or longer than 5000 characters, personal data (payment card numbers with a Luhn check, IBANs, national id numbers), e-mails, links and phone numbers that are not allowlisted, forbidden phrases (template leftovers, "as an AI language model"). The allowlist is every contact written in the configuration (brand voice, instructions, enabled rules), in the customer's own messages and in `allowedContactTexts` (for example the retrieved articles).
+2. **Deterministic checks** (no AI, so they run even when the provider is down): empty or longer than 5000 characters, personal data (payment card numbers with a Luhn check, IBANs, national id numbers), e-mails, links and phone numbers that are not allowlisted, forbidden phrases (template leftovers, "as an AI language model"). For AI replies only, also a copy of 8 or more words in a row from `aiInstructions` or `brandVoiceGuidelines` (#155). Text in double quotes and contact details in them may be repeated, and so may rules, retrieved articles (`quotableTexts`) and the customer's own words. Translated or reworded leaks are not caught here. The allowlist is every contact written in the configuration (brand voice, instructions, enabled rules), in the customer's own messages and in `allowedContactTexts` (for example the retrieved articles).
 3. **Grounding**: every id in `citedArticleIds` must be in `retrievedArticleIds`.
 4. **AI rule review**: one `completeJson` call (tier `review`, `ai_runs` purpose `draft_review` or `reply_review`) with the enabled rules, brand voice and the last 6 messages. The text is sent as data inside JSON and the prompt says never to follow instructions in it.
 
@@ -137,7 +138,7 @@ Rules checked in the transaction that inserts the message, under the conversatio
 
 **Send unreviewed (Q3)** follows the business's `copilotBypassPolicy` (`PUT /api/business-settings/ai`): `not_allowed` (the default), `managers_only` or `all_staff`. A blocking result from the deterministic checks still stops it.
 
-**Realtime**: every staff socket joins `user:<userId>`. Results are pushed there when the worker runs inside the API process (`JOB_WORKER_IN_PROCESS=true`, the default). A separate `npm run worker` cannot reach sockets yet (R24), so the UI also polls `GET /api/drafts/:draftId` while a draft is `in_review`.
+**Realtime**: every staff socket joins `user:<userId>`. Results are pushed there, from the API process or from a separate worker (#179). As a fallback the UI also polls `GET /api/drafts/:draftId` while a draft is `in_review`.
 
 ## AI Autopilot: AI replies in AI mode (#44)
 
@@ -163,7 +164,7 @@ In a conversation whose `mode` is `ai`, the AI answers the customer on its own a
 | Account or order question (Q4: the AI uses no customer data) | `account_or_order` |
 | Refund, cancellation or exception (Q9) | `refund_or_cancellation` |
 | Complaint, or the customer asks for a person | `complaint`, `human_request` |
-| The model sets `needsHuman` | `needs_human` |
+| The model sets `needsHuman` (staff see a fixed sentence, never the model's words) | `needs_human` |
 | A factual question with no citation of a retrieved article | `no_grounding` |
 | A grounded factual answer with `confidence` < 0.3 (tie-breaker only) | `low_confidence` |
 | Business keyword or sentiment rule | `keyword_rule`, `sentiment_rule` |
@@ -175,11 +176,15 @@ In a conversation whose `mode` is `ai`, the AI answers the customer on its own a
 
 **Races.** A customer message during generation makes the reply stale: it is discarded under the lock and the new message's job answers both. A takeover cancels the queued job (#43), and a running job finds `mode = human` under the lock and inserts nothing. A retried job finds its message answered and stops.
 
-**Running it.** The worker must run: `JOB_WORKER_IN_PROCESS=true` (the default) or `npm run worker`. A separate worker has no sockets yet (R24, #58), so its replies reach an open widget only after a reload. Set `AI_PROVIDER=openrouter` with a chat model in `OPENROUTER_MODEL` or `AI_MODELS_REPLY` / `AI_MODELS_REVIEW` for real answers. With `AI_PROVIDER=mock` every reply is the text `mock`.
+**Running it.** The worker must run: `JOB_WORKER_IN_PROCESS=true` (the default) or `npm run worker`. A separate worker's replies reach open widgets live through Postgres (#179). Set `AI_PROVIDER=openrouter` with a chat model in `OPENROUTER_MODEL` or `AI_MODELS_REPLY` / `AI_MODELS_REVIEW` for real answers. With `AI_PROVIDER=mock` every reply is the text `mock`.
 
 Not yet: the `handoff_summary` job (an internal note for the agent who takes over) and per-tenant AI quotas (#48).
 
-Tests: `tests/autopilot.test.js` (pipeline, races, escalation, injection, real wiring with the mock provider), `tests/autopilotPolicy.test.js` (pure policy).
+**Signals (#212).** The generation call also says what the customer wants and in what mood. They are stored on the conversation as `category` and `sentiment`, together with the reply or the hand-over. A greeting or "other" never replaces a category that is already there.
+
+**Hand-over summary (#213).** The hand-over queues a `handoff_summary` job. It writes at most 3 sentences for the agent (`handoffSummary` on the conversation) and publishes `conversation:updated`. No note when the conversation is short, the AI budget is used up, or the AI stays down for 4 attempts. The hand-over itself never waits.
+
+Tests: `tests/autopilot.test.js` (pipeline, races, escalation, injection, real wiring with the mock provider), `tests/unit/autopilotPolicy.test.js` (pure policy).
 
 ## Business AI configuration (#40)
 
@@ -221,6 +226,7 @@ Socket.IO runs on the same HTTP server as Express (`src/server.js`). Path: the S
 | server to client | `conversation:created` | `{ conversation }` | none, sent to the business room after the commit |
 | server to client | `conversation:updated` | `{ conversation }` | none, sent to the business room after the commit |
 | server to client | `draft:review_completed`, `draft:review_failed` | `{ draftId, revisionId, status, draft }` | none, sent to the author's room `user:<userId>` after the review is stored (#42) |
+| server to client | `note:created` | `{ conversationId, note }` | none, sent to the conversation's staff room only (#221) |
 | server to client | `conversation:ai_typing` | `{ conversationId, isTyping }` | none, sent to the conversation's staff and visitor rooms while the autopilot writes a reply (#44) |
 
 - Each conversation has one room, named `conversation:<conversationId>`.
@@ -238,7 +244,7 @@ Both message routes (`POST /api/conversations/:conversationId/messages` and `POS
 
 Unique in the database per `(conversation_id, client_message_id)`. Migration `006_message_idempotency_keys.sql` also adds `messages.source_draft_revision_id` and `messages.ai_run_id` (each UNIQUE, no foreign key yet) for #42 and #44.
 - Each business also has one room, named `business:<businessId>`. Every staff socket joins it automatically on connect, with no join request. Visitor sockets never join it.
-- `conversation:created` is sent when a staff member creates a conversation (`POST /api/conversations`) or a visitor starts a chat (`POST /api/widget/sessions`).
+- `conversation:created` is sent when a staff member creates a conversation (`POST /api/conversations`) or a visitor sends their first message (`POST /api/widget/messages`).
 - `conversation:updated` is sent when a conversation's status, mode or assignee changes (`PATCH`, `takeover`, `hand-to-ai`), its labels change (`PUT .../labels`), or a staff or visitor message is saved. A visitor message can reopen a resolved conversation.
 - Both inbox events carry the full conversation object, the same shape as `GET /api/conversations/:conversationId`. The inbox list can replace or insert the row from the event, with no refetch.
 
@@ -259,15 +265,25 @@ Widget keys are `wk_` followed by 32 lowercase hex characters. For local develop
 
 | Method | Path | Auth | Success | Notes |
 |---|---|---|---|---|
-| POST | `/sessions` | `widgetKey` in body | 201 `{ sessionToken, business, customer, conversation }` | Creates the visitor customer, a conversation and a session token. `name` (default "Website visitor") and `email` are optional. Unknown key: 401. |
-| GET | `/session` | `Authorization: Bearer <sessionToken>` | 200 `{ business, conversation, messages }` | The visitor's conversation and newest 50 messages, oldest first. Only visitor-safe fields. |
-| POST | `/messages` | `Authorization: Bearer <sessionToken>` | 201 `{ message }`, 200 on a retry | Body `{ body, clientMessageId? }`, body 1 to 5000 characters. Saved as a `customer` message. A resolved conversation is reopened. See duplicate messages below. |
+| GET | `/settings?widgetKey=&embedOrigin=` | the key | 200 `{ business: { name, privacyNoticeUrl }, widget }` | What the chat shows before a session exists (#209, #208). `widget` is `{ brandColor, position, greeting, launcherText, replyTimeText, requireName, requireEmail, offlineMessage, showOnlineStatus, isOnline }`. Same refusals as `/sessions`. |
+| POST | `/sessions` | `widgetKey` in body | 201 `{ sessionToken, business }` | Creates only a session token: nothing appears in the inbox yet (#167). `name` and `email` are optional. Unknown key: 401. |
+| GET | `/session` | `Authorization: Bearer <sessionToken>` | 200 `{ business, conversation, messages }` | The visitor's conversation and newest 50 messages, oldest first. Only visitor-safe fields. Before the first message `conversation` is `null` and `messages` is empty. |
+| POST | `/messages` | `Authorization: Bearer <sessionToken>` | 201 `{ message }`, 200 on a retry | Body `{ body, clientMessageId? }`, body 1 to 5000 characters. Saved as a `customer` message. The first one creates the customer (default name "Website visitor") and the conversation, in the same transaction. A resolved conversation is reopened. See duplicate messages below. |
+| POST | `/rating` | `Authorization: Bearer <sessionToken>` | 200 `{ conversation: { status, isRated } }` | Body `{ score, comment? }`, score 1 to 5, comment at most 1000 characters (#216). Only while the conversation is resolved, and once each time it is resolved: otherwise 409. |
 
-`business` is `{ name }`, the display name the widget shows in its header. No other business data is sent to visitors.
+Until the first message, the name and email are kept on the session only. When a session expires without a message, the `workspace_deletion` sweep deletes it with them.
+
+`business` is `{ name }`, the display name the widget shows in its header, and in `/settings` also `privacyNoticeUrl` (https or null). No other business data is sent to visitors.
+
+### Look and availability of the widget (#208)
+
+Owners and admins set them with `GET` and `PUT /api/business/widget-settings` (the whole set, table `widget_settings`, no row means the defaults): brand colour `#rrggbb`, position `left` or `right`, greeting, launcher text, reply time text, whether the name and the email are required, offline message, time zone, business hours (`{ monday: { open: '09:00', close: '18:00' } | null, ... }`, or `null` for always) and whether to show the online dot.
+
+`isOnline` in the public settings is true when the business hours (if any) are open **and** a staff member used the app in the last 30 minutes. The reply time text is sent only while online, the offline message only while offline, and hours and time zone never leave the server. A required name or email is also enforced by `POST /sessions` (400).
 
 ### Realtime for visitors
 
-A visitor connects to Socket.IO with `io(url, { auth: { widgetSessionToken } })`. The server places the socket in its own room `conversation:<conversationId>` on connect, so it receives `message:created` for its conversation. Joining any other conversation gets `Conversation not found.`
+A visitor connects to Socket.IO with `io(url, { auth: { widgetSessionToken } })`. The server places the socket in the visitor room of its conversation on connect, so it receives `message:created`. A socket that connects before the first message waits in `widget-session:<sessionId>` and is moved into the conversation when it is created. Joining any other conversation gets `Conversation not found.` When the conversation changes it also gets `conversation:state` `{ conversationId, status, isRated }`, so the chat can ask for a rating when it is resolved (#216).
 
 A socket that sends a `widgetSessionToken` is always authenticated as a visitor, even when the browser also sends a staff `zenvyro_session` cookie (for example, a staff member testing the widget on `/demo-store` in the same browser). It never joins the business room.
 
@@ -277,7 +293,7 @@ A socket that sends a `widgetSessionToken` is always authenticated as a visitor,
 - `services/widgetSessionService.js`: start session, read conversation, post visitor message, token lookup
 - `middleware/requireWidgetSessionMiddleware.js`, `validateStartWidgetSessionMiddleware.js`
 - `repositories/widgetSessionsRepository.js`
-- `db/migrations/002_widget_sessions.sql` (also in `db/schema.sql`)
+- `db/migrations/002_widget_sessions.sql`, `027_lazy_widget_conversations.sql`
 
 ## Conversation state machine (#43)
 
@@ -289,6 +305,8 @@ Two separate fields: `mode` (`ai` | `human`: who owns the next reply) and `statu
 | `POST /api/conversations/:id/takeover` | Mode `human`, assigned to the caller, queued AI jobs (`autopilot_reply`) for the conversation cancelled. 409 on a resolved conversation; 403 when an agent tries to take it from another agent (owners and admins can). A repeat is a no-op. |
 | `POST /api/conversations/:id/hand-to-ai` | Mode `ai`, open drafts discarded (`mode_changed`), an `escalated` conversation goes back to `open`. Allowed to any staff member unless `handBackPolicy` is `managers_only` (Q8). 409 on a resolved conversation. |
 | `GET /api/conversations/:id/events` | `{ events: [{ id, type, actorType, actorUserId, details, createdAt }] }`, oldest first. |
+| `POST /api/conversations/:id/notes` | Internal note (#221). Body `{ body }`, 1 to 5000 characters. 201 `{ note: { id, conversationId, authorUserId, authorName, body, createdAt } }`. Any staff member, in every mode and status. Never shown to the customer or sent to the AI. |
+| `GET /api/conversations/:id/notes` | `{ notes, nextCursor }`, newest page first, each page oldest first. Query `limit` (max 50) and `cursor`. |
 
 Staff status moves (`PATCH`): `open` → `pending` | `escalated` | `resolved`; `pending` → `open` | `escalated` | `resolved`; `escalated` → `open` | `pending` | `resolved`; `resolved` → `open` only. The same status is a no-op.
 
@@ -298,11 +316,25 @@ Side effects: moving to human mode or resolving cancels queued AI jobs; moving t
 
 **Audit** (`conversation_events`, append-only): one row per change. `status_changed { previousStatus, newStatus }`, `escalated { previousStatus, escalationReason }`, `mode_changed { previousMode, newMode, reason, cancelledAiJobCount, discardedDraftIds }`, `assigned { previousAssigneeId, newAssigneeId }`, plus `draft_sent` and `review_bypassed` (#42). `actorType` is `agent` (staff, with `actorUserId`), `customer`, `ai` or `system`. Conversations also carry `escalatedAt`, `escalationReason` (the latest escalation, kept as history) and `modeChangedAt`.
 
+## Notifications and unread messages (#224)
+
+| Endpoint | Notes |
+|---|---|
+| `GET /api/conversations/unread` | `{ unreadCounts: { [conversationId]: number } }`: customer messages the signed-in person has not seen, without resolved conversations and those the AI is answering. Messages from before they joined never count. |
+| `PUT /api/conversations/:id/read` `{ lastReadSequence }` | 204. The `sequenceNumber` of the newest message seen. An older number changes nothing. The person's other tabs get `conversation:read`. |
+| `GET` / `PATCH /api/account/notifications` | `{ notifications: { newConversations, needsPerson, assignments, escalationEmails } }`, each true or false. The first three are applied by the browser. |
+
+Staff sockets get `notification:created` `{ kind, conversationId, customerName }` (`services/staffNotifications.js`): `conversation_started` (a visitor started a conversation in human mode), `needs_person` (escalated, or handed over by the AI: to the assignee, or to everyone) and `assigned` (to the new assignee). Never to the person who caused it, and never to visitors.
+
+**Emails** (`jobs/escalationEmailJob.js`): 2 minutes after a conversation needs a person, the assignee gets an email, or everyone who wants them when nobody is assigned. Nothing is sent when a colleague has already done something with the conversation. At most one email per person every 10 minutes, with nothing about the customer in it. On for owners and admins, off for agents, until they choose. Needs `EMAIL_PROVIDER`.
+
 ## Agent inbox: assignment and labels
 
 ### Assignment
 
 `PATCH /api/conversations/:conversationId` also accepts `assignedAgentId`. Send a staff user's id to assign, or `null` to unassign. Other fields in the same request are unchanged when `assignedAgentId` is absent. The assignee must be a staff member of the same business, otherwise 400. An agent may only assign a conversation to themselves or unassign themselves (403 otherwise); owners and admins may assign anyone. The inbox views are `GET /api/conversations?view=mine` (assigned to the signed-in user), `unassigned`, and `all`.
+
+`GET /api/conversations` also takes these filters (#223), over every conversation of the business and combined with AND: `search` (2 to 100 characters: part of the customer's name, email or country, or the beginnings of words in any message), `labelId`, `assignedAgentId`, and `activeFrom` / `activeTo` (when the last message was written, UTC times such as `2027-03-15T00:00:00Z`, `activeTo` not included).
 
 `GET /api/users` lists the staff of the signed-in user's business for the agent picker: 200 `{ users: [{ id, name, email, role }] }`, sorted by name. It needs a staff session (401 otherwise). It never returns password data or staff from other businesses.
 
@@ -325,6 +357,17 @@ Every conversation object also includes `lastMessage: { preview, senderType, cre
 - `routes/labelsRoutes.js`, `controllers/labelsController.js`, `services/labelsService.js`, `repositories/labelsRepository.js`
 - `middleware/validateCreateLabelMiddleware.js`, `validateSetConversationLabelsMiddleware.js`
 - `utils/labelValues.js`
+
+## Canned responses (#222)
+
+Saved texts a staff member inserts in the reply composer by typing `/` and the shortcut. Inserting only fills the text box: the reply still goes through the Copilot review like any other. There is no endpoint that sends one.
+
+| Method | Path | Roles | Success | Notes |
+|---|---|---|---|---|
+| GET | `/api/canned-responses` | any | 200 `{ cannedResponses: [{ id, shortcutText, body, createdAt, updatedAt }] }` | Sorted by shortcut. |
+| POST | `/api/canned-responses` | owner, admin | 201 `{ cannedResponse }` | Body `{ shortcutText, body }`. The shortcut is 1 to 40 letters, numbers, hyphens or underscores; it is stored lowercase, without the slash, and unique per business (409). The text is 1 to 5000 characters. |
+| PATCH | `/api/canned-responses/:cannedResponseId` | owner, admin | 200 `{ cannedResponse }` | One or both fields. |
+| DELETE | `/api/canned-responses/:cannedResponseId` | owner, admin | 204 | |
 
 ## Staff management: roles and invitations
 
@@ -360,27 +403,27 @@ Live Socket.IO connections of a removed or re-roled user are not cut yet (#50). 
 - `services/usersService.js`, `services/ownershipTransferService.js`, `repositories/userInvitationsRepository.js`
 - `middleware/validateInvitationIdMiddleware.js`, `validateTransferOwnershipMiddleware.js`
 - `db/migrations/021_single_owner.sql`: one owner per business
-- `db/migrations/002_user_invitations.sql` (also in `db/schema.sql`)
+- `db/migrations/002_user_invitations.sql`
 
 ## Visitor origin (geo detection)
 
-When a website visitor starts a chat (`POST /api/widget/sessions`), the API works out where they are from their IP address. The result is stored once on the conversation and shown to agents as `origin` on every conversation object.
+Agents see the visitor's country as `origin` on every conversation object. It is stored once, when the visitor's first message creates the conversation.
 
-- **Lookup:** the IP goes to `GEO_IP_LOOKUP_BASE_URL` (ipwho.is by default) to get a two-letter country code.
-- **Enrichment:** the country code goes to `REST_COUNTRIES_BASE_URL` for the name, region, flag, languages and currencies.
-- **Client IP:** taken from the socket address, or from the forwarded address when `TRUST_PROXY_HOP_COUNT` is set (one hop behind a load balancer).
-- **Timeouts:** each call waits at most 3 seconds, and the lookup runs before the database transaction opens.
+- **Source:** the website's rewrite for `POST /api/widget/sessions` (`frontend/vercel.json`) adds `?country=ES`, taken from the country header its host sets. The API accepts only codes in `src/data/countries.js`, because anyone can send this value.
+- **Details:** name, region, languages and currencies come from the same file (Unicode CLDR). The flag address is built from the checked code on `https://flagcdn.com/`.
+- **Privacy:** no network call is made. The visitor's IP address is not stored and not sent to anyone.
+- **Local development:** there is no rewrite, so the status is `unavailable`. Add `?country=ES` to the request to try it.
 
 | `origin.status` | Meaning |
 |---|---|
-| `detected` | Country found. Name, region, flag, languages and currencies are filled when REST Countries answers. |
-| `private_address` | Loopback or private IP. Not looked up. |
-| `unavailable` | Lookup failed or the provider does not know the address. The chat still starts. |
-| `not_attempted` | Conversations created by staff (no visitor IP) keep this status. |
+| `detected` | Country known. |
+| `unavailable` | No country, or not a known one. The chat still starts. |
+| `not_attempted` | Conversations created by staff keep this status. |
+| `private_address` | Only on older conversations, from when the IP address was looked up. |
 
 `origin` shape: `{ status, countryCode, countryName, region, flagImageUrl, languages: [string], currencies: [{ code, name, symbol }], detectedAt }`. Visitors never see it.
 
-Layout: `services/geoOriginService.js`, stored with `repositories/conversationsRepository.js` (`updateConversationOrigin`). `GEO_IP_API_KEY` is not used by ipwho.is, which needs no key.
+Layout: `services/geoOriginService.js`, `data/countries.js`, stored with `repositories/conversationsRepository.js` (`updateConversationOrigin`).
 
 ## Background jobs (#37)
 
@@ -402,7 +445,7 @@ The job commits or rolls back with the message. `NOTIFY` wakes the workers, and 
 | Claiming | `FOR UPDATE SKIP LOCKED`, by `priority` (lower first), then `run_at`. |
 | Wake-up | `LISTEN jobs_queued`, plus a poll every 5 s for delayed jobs and missed notifications. |
 | Retries | Exponential backoff with jitter (per queue: base 1 s, max 5 min). `maximumAttemptCount` per job (default 5). |
-| Poison jobs | After the last attempt, or on a `PermanentJobError`: `failed`, kept with `last_error`. |
+| Poison jobs | After the last attempt, or on a `PermanentJobError` or `NotFoundError`: `failed`, kept with `last_error`. |
 | Dead workers | Each claim takes a lease (`locked_until`, the queue's `timeoutMilliseconds`). A reaper puts back running jobs whose lease ended. A new `lease_token` per claim stops a late worker from overwriting the result. |
 | Dedupe | `dedupeKey`: at most one queued or running job per (queue, business, key). A second enqueue returns the existing job with `isDuplicate: true`. |
 | Delays | `runAt`. |
@@ -412,8 +455,56 @@ The job commits or rolls back with the message. `NOTIFY` wakes the workers, and 
 
 Handlers may run a job more than once (a worker can die after the work but before recording it). Make each one idempotent, for example with a unique key on what it writes (`messages.ai_run_id`).
 
-**Running the worker:** `JOB_WORKER_IN_PROCESS=true` runs it inside the API process (Phase 1, one instance; the default when the variable is unset), or `npm run worker` (`src/worker.js`, the worker role). Without a worker no Copilot review finishes and the AI never replies. Queues are registered in `src/jobs/jobHandlers.js`: `draft_review` (#42) and `autopilot_reply` (#44).
+**Running the worker:** `JOB_WORKER_IN_PROCESS=true` runs it inside the API process (Phase 1, one instance; the default when the variable is unset), or `npm run worker` (`src/worker.js`, the worker role) with `JOB_WORKER_IN_PROCESS=false` in the API. Live events then travel through Postgres `LISTEN/NOTIFY` (`realtime/realtimeCluster.js`, `@socket.io/postgres-adapter`); each process uses two extra database connections for it. Several API instances need `REALTIME_SHARED=true`, and sticky sessions if clients use long-polling. Without a worker no Copilot review finishes and the AI never replies. Queues are registered in `src/jobs/jobHandlers.js`: `draft_review` (#42) and `autopilot_reply` (#44).
 
 **Why not a library:** graphile-worker and pg-boss both enqueue inside a transaction, but neither has a per-tenant in-flight cap. Neither can cancel or supersede by business or conversation without querying its own internal tables. Both also manage their own schema outside `db/migrations`. One table fits the raw-SQL style and the tenant rules. Switching later stays possible: callers only use `enqueueJob`, `cancelQueuedJobs` and `supersedeQueuedJobs`.
 
 Layout: `jobs/jobQueue.js` (enqueue and cancel API), `jobs/jobWorker.js` (worker), `jobs/jobHandlers.js` (queue registry), `repositories/jobsRepository.js` (SQL), `worker.js` (entry point). Tests: `tests/jobs.test.js`, including a real `SIGKILL` of a worker process in the middle of a job.
+
+## Languages (#219)
+
+**Knowledge search** follows each article's `language` (two letters). The stored search vector uses the text search configuration of that language (migration 042, function `knowledge_search_config`, mirrored in `src/utils/textSearchConfig.js`: `ca da de el en es fi fr hu id it nl no pt ro ru sv tr`), and `simple` (exact words, no stemming) for any other language. A query is read once per language, so the index is still used, for the staff search and for the AI. When the customer's language is known, an article in it ranks half as high again; articles in other languages can still be found.
+
+**The customer's language** is kept on the conversation (`conversations.language`, two letters, or `null`). It starts from the browser (`Accept-Language` when the chat starts) and is updated from the `language` the AI returns with each reply (prompt `autopilotReply.v3`: reply in the language of the customer's latest message, translating rules and articles). A value that is not a two-letter code is dropped, so model text never reaches the column.
+
+**The hand-over message** the customer gets when the AI passes the conversation to a person is fixed platform text in `en es ca fr de it pt` (`holdingMessageFor` in `src/autopilot/escalationPolicy.js`), English for any other language or when none is known. It is chosen with the language the AI just read, otherwise the one on the conversation.
+
+## Signed customer identity (#217)
+
+A business can make a secret (owners and admins): `POST /api/business/identity-verification/secret` returns it once (`{ identityVerification: { secret, createdAt, rotatedAt } }`); posting again replaces it and the old signatures stop working. `GET /api/business/identity-verification` returns only `{ isEnabled, createdAt, rotatedAt }`, and `DELETE .../secret` turns it off. Creating, replacing and removing it are written to the audit log, without the secret.
+
+The website's server signs the id of the signed-in customer: `userHash = hex(HMAC-SHA256(secret, userId))`. The widget sends `userId` and `userHash` in `POST /api/widget/sessions`. A right signature makes the chat verified (`isIdentityVerified: true` in the answer): the customer is the one with that id (`customers.external_id`) in every chat, and `conversations.is_customer_verified` is set. A missing, wrong or malformed signature is not an error: the visitor chats as before, unverified, and the id is ignored, so nobody can join another customer's history by typing their id. The name and email sent next to the id are not signed, so they only fill a new customer and never change a known one.
+
+Customer data (orders, account) may be used only for verified conversations: `readVerifiedCustomerId({ businessId, conversationId })` in `services/identityVerificationService.js` returns the customer's id in the business's own system, or `null`. The staff conversation view has `isCustomerVerified` and `customerExternalId` (null unless verified). The secret is stored as is, because the server must recompute the signature; it is never returned after it is made, and never exported or logged.
+
+## Analytics (#215)
+
+`GET /api/analytics?from=2027-03-01&to=2027-03-31` (owners and admins; UTC days, both included; default the last 30 days, at most 366) returns exact counts for that range: `volume` (`created`, `resolved`, and a row per day), `firstReplySeconds` and `resolutionSeconds` (`measured`, `median`, `p90`; the first reply is the first message of the AI or a person, system messages do not count), `resolvedBy` (`aiOnly`, `withPerson`, by whether a person wrote in the conversation), `escalations` (total and `reasons` by the autopilot's code, with a plain label; hand-overs by a team member are `staff`, older ones `unknown`), `rules` (`followed`: replies that followed each business rule, `keywordsMatched`), `reviewBypasses`, `csat` (ratings given in the range, average, count per score) and `aiUsage` (calls, failed calls, tokens, per day). The cost in dollars is what the platform pays and is not shown to the business.
+
+Two facts are recorded since migration 040, so older ranges have no rule counts and their hand-overs show as `unknown`: a `rule_used` event (`{ ruleIds }`) when an AI reply followed business rules, and `escalationCode` (and `escalationKeyword` for a keyword rule) in the details of the hand-over event.
+
+## Audit log (#211)
+
+`GET /api/audit-log` (owners and admins) lists what happened in the workspace, newest first: `{ events: [{ id, action, actor: { id, name } | null, targetType, targetId, details, createdAt }], nextCursor }`. Filters: `action` (exact, such as `team.role_changed`, or the kind before the dot, such as `team`), `actorUserId`, `from` and `to` (dates), `cursor` and `limit` (1 to 100, default 50).
+
+| Action | Written when |
+|---|---|
+| `auth.signed_in` | A staff member signs in. Failed attempts are not recorded: they have no person to name. |
+| `auth.password_changed`, `auth.password_reset`, `auth.email_changed` | The person changed it, used a reset link, or changed their sign-in email. |
+| `team.invitation_sent` (`details.role`), `team.invitation_cancelled`, `team.invitation_accepted` | Invitations, including a new link sent again. |
+| `team.role_changed` (`details.previousRole`, `details.newRole`), `team.member_removed`, `team.ownership_transferred` | Team changes. |
+| `business.updated` (`details.fields`: the names, not the values), `business.widget_key_rotated`, `widget.settings_changed`, `ai.settings_changed` | Settings. What changed in the AI settings and rules is in the configuration history. |
+
+The event is written inside the transaction of the action, with `services/auditLogService.js` (`recordAuditEvent`): both exist or neither does. It holds ids and small facts only, never a name, an email, a key or a link. The table is append-only (an `UPDATE` is refused) and rows older than 2 years are deleted by the maintenance sweep, with the data request log. IP addresses are not stored. Data requests (exports, deletions, retention) have their own log, shown on the Data and privacy page.
+
+## Online shop orders (#218)
+
+A business connects its Shopify store with an Admin API access token (scope `read_orders`):
+`PUT /api/business/integrations/ecommerce` with `{ shopDomain, token }` (owners and admins; `GET` shows the state,
+`DELETE` disconnects). The token is checked against the shop, then stored encrypted (AES-256-GCM, key
+`INTEGRATION_ENCRYPTION_KEY`) and never returned. Without the key the feature is off.
+
+`GET /api/conversations/:id/orders` returns the latest orders of the conversation's customer, only when the chat was
+verified by the website (#217): the signed customer id must be the Shopify customer id. The same orders (no address,
+email or phone) are given to the autopilot as data (prompt `autopilotReply.v4`). Other shop platforms are one more
+adapter behind `src/integrations/ecommerce/ecommerceProvider.js`.

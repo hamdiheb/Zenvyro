@@ -1,13 +1,16 @@
 import { pool } from '../db/databasePool.js'
 import { runInTransaction } from '../db/runInTransaction.js'
 import { isValidUuid } from '../utils/inputValidation.js'
-import { PermanentJobError } from './jobWorker.js'
+import { PermanentJobError } from '../shared/errors.js'
+import { enqueueHandoffSummary } from './handoffSummaryJob.js'
 import { findBusinessById } from '../repositories/businessesRepository.js'
 import {
   findConversationForBusiness,
   findUnansweredAiConversations,
   lockConversationForBusiness,
   touchConversationLastMessageAt,
+  updateConversationSignals,
+  updateHandoffSummary,
 } from '../repositories/conversationsRepository.js'
 import { findRecentMessagesForConversation, insertMessage } from '../repositories/messagesRepository.js'
 import { appendMessageInTransaction } from '../services/conversationMessagesService.js'
@@ -21,18 +24,22 @@ import {
   HUMAN_MODE,
   RESOLVED_STATUS,
 } from '../services/conversationStateMachine.js'
-import { autopilotReplyJsonSchema } from '../autopilot/replySchema.js'
-import { AI_ERROR_CODES } from '../ai/aiProviderError.js'
+import { autopilotReplyJsonSchema, UNSPECIFIC_INTENTS } from '../autopilot/replySchema.js'
+import { AI_ERROR_CODES, AiProviderError } from '../ai/aiProviderError.js'
+import { readOrdersForAi } from '../services/ecommerceService.js'
 import { AUTOPILOT_REPLY_PROMPT_VERSION, buildReplyPromptMessages } from '../autopilot/buildReplyPrompt.js'
 import {
   decideAfterGeneration,
   decideAfterReview,
   decideBeforeGeneration,
   ESCALATION_REASONS,
-  HOLDING_MESSAGE,
+  findGroundedSources,
+  holdingMessageFor,
   platformEscalation,
   SWITCH_TO_HUMAN_ACTION,
 } from '../autopilot/escalationPolicy.js'
+import { readLanguageCode } from '../utils/languageCodes.js'
+import { insertConversationEvent } from '../repositories/conversationEventsRepository.js'
 import { logger as applicationLogger } from '../observability/logger.js'
 
 // The autopilot_reply queue (#44): writes, checks and sends one AI reply to a customer message, or hands the
@@ -47,7 +54,8 @@ import { logger as applicationLogger } from '../observability/logger.js'
 //   5. Escalation policy over the signals (a factual reply must follow an enabled business rule or a retrieved
 //      article), then the shared Rule Enforcement review (#41) of the reply.
 //   6. Under the conversation's row lock, re-check step 1 (I-A2) and insert the reply (unique ai_run_id, I-A3),
-//      or escalate: mode human, status escalated, event, and a fixed holding message to the customer.
+//      or escalate: mode human, status escalated, event, and a fixed holding message to the customer. A separate
+//      job then writes a summary for the agent (handoffSummaryJob.js).
 //
 // Exactly once: a retried job finds its message answered (step 1 or 6) and stops. A takeover cancels the queued
 // job (#43) and a running job finds mode human at step 6. A customer message that arrives mid-generation makes
@@ -106,7 +114,7 @@ export function createAutopilotReplyQueue({
     try {
       const outcome = await composeReply(target, signal)
       if (outcome.escalation) {
-        await escalate(target, outcome.escalation)
+        await escalate(target, outcome.escalation, outcome.signals)
       } else {
         await sendReply(target, outcome)
       }
@@ -155,7 +163,8 @@ export function createAutopilotReplyQueue({
     }
   }
 
-  // Steps 3 to 5. Returns { body, aiRunId } to send, or { escalation }.
+  // Steps 3 to 5. Returns { body, aiRunId } to send, or { escalation }, with the signals of the generation call if it
+  // was made ({ category, sentiment }, #212).
   // jobSignal aborts when the job times out; the reply budget adds its own deadline for the AI calls.
   async function composeReply({ businessId, conversationId }, jobSignal) {
     const startedAt = now()
@@ -183,9 +192,12 @@ export function createAutopilotReplyQueue({
       return { escalation: earlyEscalation }
     }
 
-    const articles = await retrieveKnowledge({ businessId, customerText })
+    const conversationRow = await findConversationForBusiness(pool, { businessId, conversationId })
+    const articles = await retrieveKnowledge({ businessId, customerText, language: conversationRow?.language ?? null })
     const retrievedArticleIds = articles.map((article) => article.id)
     const businessRow = await findBusinessById(pool, businessId)
+    // Only a customer the website verified (#217) has orders here; everyone else gets an empty list.
+    const customerOrders = await readOrdersForAi({ businessId, conversationId })
 
     let generation
     try {
@@ -196,10 +208,12 @@ export function createAutopilotReplyQueue({
           configSnapshot: configVersion.snapshot,
           articles,
           messageRows,
+          customerOrders,
           promptVersion: AUTOPILOT_REPLY_PROMPT_VERSION,
         }),
         jsonSchema: autopilotReplyJsonSchema,
-        modelTier: 'reply',
+        task: 'reply',
+        modelTier: settings.modelTier,
         signal: aiSignal,
         audit: {
           businessId,
@@ -219,20 +233,21 @@ export function createAutopilotReplyQueue({
         return { escalation: platformEscalation('quota_exceeded', ESCALATION_REASONS.quotaExceeded) }
       }
       // The client already tried every model of the chain with retries. Waiting longer leaves the customer alone.
-      if (error?.name === 'AiProviderError') {
+      if (error instanceof AiProviderError) {
         return { escalation: platformEscalation('ai_unavailable', ESCALATION_REASONS.aiUnavailable) }
       }
       throw error
     }
 
     const output = generation.parsedOutput
+    const signals = { category: output.intent, sentiment: output.sentiment, language: readLanguageCode(output.language) }
     const enabledRuleIds = configVersion.snapshot.rules.filter((rule) => rule.isEnabled).map((rule) => rule.id)
     const signalEscalation = decideAfterGeneration({ output, retrievedArticleIds, enabledRuleIds, escalationRules })
     if (signalEscalation) {
-      return { escalation: signalEscalation }
+      return { escalation: signalEscalation, signals }
     }
     if (now() - startedAt > replyBudgetMilliseconds) {
-      return { escalation: platformEscalation('too_slow', ESCALATION_REASONS.tooSlow) }
+      return { escalation: platformEscalation('too_slow', ESCALATION_REASONS.tooSlow), signals }
     }
 
     const verdict = await reviewText({
@@ -250,31 +265,34 @@ export function createAutopilotReplyQueue({
         citedArticleIds: output.citedArticleIds,
         // Contact details written in the knowledge articles may be repeated to the customer.
         allowedContactTexts: articles.map((article) => article.body),
+        quotableTexts: [...articles.flatMap((article) => [article.title, article.body]), ...(customerOrders.length > 0 ? [JSON.stringify(customerOrders)] : [])],
       },
     })
 
     // An aborted review returns a partial verdict; it must not count as the review's own decision.
     const abortedReviewOutcome = abortedOutcome()
     if (abortedReviewOutcome) {
-      return abortedReviewOutcome
+      return { ...abortedReviewOutcome, signals }
     }
     const reviewDecision = decideAfterReview({ verdict, reply: output.reply })
     if (reviewDecision.escalate) {
-      return { escalation: reviewDecision.escalate }
+      return { escalation: reviewDecision.escalate, signals }
     }
     if (now() - startedAt > replyBudgetMilliseconds) {
-      return { escalation: platformEscalation('too_slow', ESCALATION_REASONS.tooSlow) }
+      return { escalation: platformEscalation('too_slow', ESCALATION_REASONS.tooSlow), signals }
     }
-    return { body: reviewDecision.send, aiRunId: generation.aiRunId ?? null }
+    const { ruleIds } = findGroundedSources({ output, retrievedArticleIds, enabledRuleIds })
+    return { body: reviewDecision.send, aiRunId: generation.aiRunId ?? null, signals, ruleIds }
   }
 
   // Step 6, send: under the row lock, only if the job's message is still the one to answer (I-A2).
-  async function sendReply({ businessId, conversationId, customerMessageId }, { body, aiRunId }) {
+  async function sendReply({ businessId, conversationId, customerMessageId }, { body, aiRunId, signals, ruleIds = [] }) {
     const events = await runInTransaction(async (client) => {
       const lockedConversationRow = await lockConversationForBusiness(client, { businessId, conversationId })
       if (!(await isStillToAnswerUnderLock(client, { businessId, conversationId, customerMessageId, lockedConversationRow }))) {
         return []
       }
+      await storeSignals(client, { businessId, conversationId, signals })
       const result = await appendMessageInTransaction(client, {
         businessId,
         conversationId,
@@ -283,6 +301,16 @@ export function createAutopilotReplyQueue({
         body,
         aiRunId,
       })
+      // Which business rules the reply followed, for the analytics (#215).
+      if (ruleIds.length > 0) {
+        await insertConversationEvent(client, {
+          businessId,
+          conversationId,
+          eventType: 'rule_used',
+          actorType: 'ai',
+          details: { ruleIds },
+        })
+      }
       return result.events
     })
     if (events.length > 0) {
@@ -292,22 +320,26 @@ export function createAutopilotReplyQueue({
   }
 
   // Step 6, escalate: a person owns the next reply, and the customer is told so.
-  async function escalate({ businessId, conversationId, customerMessageId }, escalation) {
+  async function escalate({ businessId, conversationId, customerMessageId }, escalation, signals = null) {
     const events = await runInTransaction(async (client) => {
       const lockedConversationRow = await lockConversationForBusiness(client, { businessId, conversationId })
       if (!(await isStillToAnswerUnderLock(client, { businessId, conversationId, customerMessageId, lockedConversationRow }))) {
         return []
       }
+      await storeSignals(client, { businessId, conversationId, signals })
+      await updateHandoffSummary(client, { businessId, conversationId, summary: null })
       const targetState = escalation.action === SWITCH_TO_HUMAN_ACTION
         ? { mode: HUMAN_MODE }
         : { mode: HUMAN_MODE, status: ESCALATED_STATUS }
-      await applyConversationTransition(client, {
+      const { notices } = await applyConversationTransition(client, {
         businessId,
         lockedConversationRow,
         target: targetState,
         actor: { type: 'ai' },
         reason: 'ai_handoff',
         escalationReason: escalation.reason,
+        escalationCode: escalation.code,
+        escalationKeyword: escalation.keyword ?? null,
       })
       // Written directly: the conversation is in human mode now, so the AI sender policy would refuse it.
       // The text is fixed platform text, so it needs no review.
@@ -316,13 +348,15 @@ export function createAutopilotReplyQueue({
         conversationId,
         senderType: 'ai',
         senderId: null,
-        body: HOLDING_MESSAGE,
+        body: holdingMessageFor(signals?.language ?? lockedConversationRow.language),
       })
       await touchConversationLastMessageAt(client, { businessId, conversationId })
+      await enqueueHandoffSummary(client, { businessId, conversationId, customerMessageId })
       const conversation = toPublicConversation(await findConversationForBusiness(client, { businessId, conversationId }))
       return [
         { type: 'message.created', businessId, conversationId, message: holdingMessageRow },
         { type: 'conversation.updated', businessId, conversation },
+        ...notices,
       ]
     })
     if (events.length > 0) {
@@ -337,6 +371,18 @@ export function createAutopilotReplyQueue({
   }
 
   return { ...AUTOPILOT_REPLY_QUEUE_DEFINITION, handle, onPermanentFailure, sweep }
+}
+
+// Before the reply or the hand-over, in the same transaction, so the event that staff receive carries them.
+async function storeSignals(client, { businessId, conversationId, signals }) {
+  if (signals) {
+    await updateConversationSignals(client, {
+      businessId,
+      conversationId,
+      ...signals,
+      isCategoryKept: UNSPECIFIC_INTENTS.includes(signals.category),
+    })
+  }
 }
 
 function isStillToAnswer(conversationRow, newestMessageRow, customerMessageId) {

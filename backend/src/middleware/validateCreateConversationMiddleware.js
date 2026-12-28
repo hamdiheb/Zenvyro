@@ -1,4 +1,4 @@
-import { ApplicationError } from '../utils/applicationError.js'
+import { ValidationError } from '../shared/errors.js'
 import { readBodyText, isValidEmail, isValidUuid } from '../utils/inputValidation.js'
 
 const CUSTOMER_NAME_MAXIMUM_LENGTH = 120
@@ -40,23 +40,23 @@ export function validateCreateConversationMiddleware(request, _response, nextFun
   const hasNewCustomer = requestBody.customer !== undefined
 
   if (hasCustomerId === hasNewCustomer) {
-    return nextFunction(new ApplicationError(400, 'Give either customerId or customer, not both or neither.'))
+    return nextFunction(new ValidationError('Give either customerId or customer, not both or neither.'))
   }
 
   let customerId = null
   let newCustomer = null
   if (hasCustomerId) {
     if (typeof requestBody.customerId !== 'string' || !isValidUuid(requestBody.customerId)) {
-      return nextFunction(new ApplicationError(400, 'customerId must be a valid id.'))
+      return nextFunction(new ValidationError('customerId must be a valid id.'))
     }
     customerId = requestBody.customerId
   } else {
     if (!isPlainObject(requestBody.customer)) {
-      return nextFunction(new ApplicationError(400, 'customer must be an object.'))
+      return nextFunction(new ValidationError('customer must be an object.'))
     }
     const newCustomerResult = readNewCustomerOrError(requestBody.customer)
     if (newCustomerResult.error) {
-      return nextFunction(new ApplicationError(400, newCustomerResult.error))
+      return nextFunction(new ValidationError(newCustomerResult.error))
     }
     newCustomer = newCustomerResult.newCustomer
   }
@@ -65,7 +65,7 @@ export function validateCreateConversationMiddleware(request, _response, nextFun
   // field is refused rather than ignored: a client that still sends it learns its text was not delivered.
   if (requestBody.firstMessageText !== undefined) {
     return nextFunction(
-      new ApplicationError(400, 'firstMessageText is no longer accepted. Send the first reply as a draft.'),
+      new ValidationError('firstMessageText is no longer accepted. Send the first reply as a draft.'),
     )
   }
 

@@ -12,6 +12,8 @@ export const REPLY_INTENTS = [
   'human_request',
   'other',
 ]
+// Intents that say little about the conversation: "thanks!" must not replace what the customer came for (#212).
+export const UNSPECIFIC_INTENTS = ['greeting', 'other']
 export const REPLY_SENTIMENTS = ['neutral', 'positive', 'negative']
 export const REPLY_MAXIMUM_LENGTH = 1_500
 
@@ -27,7 +29,9 @@ export const autopilotReplyJsonSchema = {
     citedRuleIds: { type: 'array', items: { type: 'string' } },
     sentiment: { type: 'string', enum: REPLY_SENTIMENTS },
     confidence: { type: 'number', minimum: 0, maximum: 1 },
+    // The language of the customer's latest message, as a two-letter code (#219).
+    language: { type: 'string', maxLength: 5 },
   },
-  required: ['reply', 'intent', 'needsHuman', 'needsHumanReason', 'citedArticleIds', 'citedRuleIds', 'sentiment', 'confidence'],
+  required: ['reply', 'intent', 'needsHuman', 'needsHumanReason', 'citedArticleIds', 'citedRuleIds', 'sentiment', 'confidence', 'language'],
   additionalProperties: false,
 }

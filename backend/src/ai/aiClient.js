@@ -7,7 +7,7 @@ import { createAiClient } from './createAiClient.js'
 import { createAiBudget } from './aiBudget.js'
 
 // The one entry point for business code: `import { completeJson } from '../ai/aiClient.js'`.
-// Nothing outside src/ai may import an adapter (tests/aiBoundary.test.js checks it).
+// Nothing outside src/ai may import an adapter (tests/unit/aiBoundary.test.js checks it).
 // Which provider runs is decided by AI_PROVIDER (openrouter, or mock for development and Jest).
 
 const { aiConfig } = environmentConfig
@@ -18,8 +18,8 @@ const adapter = aiConfig.provider === 'openrouter'
 
 export const aiClient = createAiClient({
   adapter,
-  modelsByTier: aiConfig.modelsByTier,
-  timeoutInMillisecondsByTier: aiConfig.timeoutInMillisecondsByTier,
+  modelsByTask: aiConfig.modelsByTask,
+  timeoutInMillisecondsByTask: aiConfig.timeoutInMillisecondsByTask,
   retry: aiConfig.retry,
   circuitBreaker: aiConfig.circuitBreaker,
   recordRun: (run) => insertAiRun(pool, run),

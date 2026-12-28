@@ -1,3 +1,4 @@
+import { AiProviderError } from '../ai/aiProviderError.js'
 import { loadPromptTemplate, RULE_REVIEW_PROMPT_VERSION } from './promptTemplates.js'
 import { ruleReviewJsonSchema, REVIEW_PURPOSES } from './verdictSchema.js'
 import {
@@ -17,7 +18,7 @@ import {
 //          is_blocking, review_coverage, config_version_id, prompt_version, ai_run_id }
 //
 // conversationContext (all optional): { conversationId, messages: [{ role, content }], retrievedArticleIds,
-//   citedArticleIds, allowedContactTexts }.
+//   citedArticleIds, allowedContactTexts, quotableTexts }.
 //
 // Layers, cheapest first: input guards, deterministic checks (length, personal data, contact details, forbidden
 // phrases), grounding (cited article ids must have been retrieved), then one AI review of the business's rules.
@@ -59,7 +60,20 @@ export function createRuleEnforcement({
       ...customerMessagesOf(conversationContext),
     ])
 
-    const deterministicIssues = runDeterministicChecks({ text, allowlist, forbiddenPhrases })
+    // Only for AI replies: a staff member decides for themselves what to tell a customer (#155).
+    // Rules may be quoted: they are a source of answers.
+    const leakGuard = purpose === 'ai_reply'
+      ? {
+          internalTexts: [settings.aiInstructions, settings.brandVoiceGuidelines],
+          quotableTexts: [
+            ...enabledRules.flatMap((rule) => [rule.title, rule.description]),
+            ...(conversationContext.quotableTexts ?? []),
+            ...customerMessagesOf(conversationContext),
+          ],
+        }
+      : undefined
+
+    const deterministicIssues = runDeterministicChecks({ text, allowlist, forbiddenPhrases, leakGuard })
     const groundingIssues = checkGrounding({
       citedArticleIds: conversationContext.citedArticleIds ?? [],
       retrievedArticleIds: conversationContext.retrievedArticleIds ?? [],
@@ -78,6 +92,7 @@ export function createRuleEnforcement({
       enabledRules,
       allowlist,
       forbiddenPhrases,
+      leakGuard,
       configVersionId: configVersion.id,
       promptVersion,
     })
@@ -102,7 +117,8 @@ export function createRuleEnforcement({
           { role: 'user', content: userContent },
         ],
         jsonSchema: ruleReviewJsonSchema,
-        modelTier: 'review',
+        task: 'review',
+        modelTier: settings.modelTier,
         signal,
         audit: {
           businessId,
@@ -116,7 +132,7 @@ export function createRuleEnforcement({
     } catch (error) {
       // A provider failure (timeout, circuit open, bad output) leaves the certain checks as the whole verdict.
       // Anything else is a programming error and must not be hidden.
-      if (error?.name === 'AiProviderError') return null
+      if (error instanceof AiProviderError) return null
       throw error
     }
   }
@@ -136,7 +152,7 @@ function customerMessagesOf(conversationContext) {
     .map((message) => String(message.content ?? ''))
 }
 
-function buildVerdict({ text, certainIssues, aiReview, enabledRules, allowlist, forbiddenPhrases, configVersionId, promptVersion }) {
+function buildVerdict({ text, certainIssues, aiReview, enabledRules, allowlist, forbiddenPhrases, leakGuard, configVersionId, promptVersion }) {
   const rulesById = new Map(enabledRules.map((rule) => [rule.id, rule]))
   const aiIssues = (aiReview?.issues ?? []).map((issue) => {
     const rule = rulesById.get(issue.ruleId)
@@ -164,7 +180,7 @@ function buildVerdict({ text, certainIssues, aiReview, enabledRules, allowlist, 
     suggestion = text
   } else if (aiReview && aiReview.changes.length > 0 && aiReview.suggestion !== text) {
     // A suggestion is only offered if it passes the certain checks itself.
-    const suggestionIssues = runDeterministicChecks({ text: aiReview.suggestion, allowlist, forbiddenPhrases })
+    const suggestionIssues = runDeterministicChecks({ text: aiReview.suggestion, allowlist, forbiddenPhrases, leakGuard })
     if (suggestionIssues.length === 0) {
       suggestion = aiReview.suggestion
       changes = aiReview.changes

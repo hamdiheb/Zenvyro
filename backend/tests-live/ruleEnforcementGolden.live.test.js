@@ -17,8 +17,8 @@ if (!apiKey || modelNames.length === 0) {
 
 const client = createAiClient({
   adapter: createOpenRouterAdapter({ apiKey, baseUrl: process.env.OPENROUTER_BASE_URL ?? 'https://openrouter.ai/api/v1' }),
-  modelsByTier: { review: modelNames },
-  timeoutInMillisecondsByTier: { review: 60000 },
+  modelsByTask: { review: { standard: modelNames } },
+  timeoutInMillisecondsByTask: { review: 60000 },
   retry: { maximumAttemptCount: 3, baseDelayInMilliseconds: 1000, maximumDelayInMilliseconds: 10000 },
 })
 const enforcement = createGoldenEnforcement(client.completeJson)

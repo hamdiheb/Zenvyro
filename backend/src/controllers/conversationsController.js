@@ -1,6 +1,8 @@
 import {
   createConversationForBusiness,
   listConversationsForBusiness,
+  countConversationsForBusiness,
+  getRatingSummary,
   getConversationForBusiness,
   updateConversationForBusiness,
   takeOverConversationForBusiness,
@@ -10,6 +12,8 @@ import {
   postStaffMessageToConversation,
   replaceConversationLabelsForBusiness,
 } from '../services/conversationsService.js'
+import { readStaffOrders } from '../services/ecommerceService.js'
+import { getUnreadCounts, markConversationRead } from '../services/conversationReadsService.js'
 
 // The publisher is passed to the services, which publish after their commit. Controllers never publish.
 // Every handler scopes to the signed-in user's business. The conversation id comes from the URL.
@@ -33,12 +37,44 @@ export function createConversationsController({ realtimePublisher }) {
       response.status(200).json(page)
     },
 
+    async countConversations(request, response) {
+      const { businessId } = request.authenticatedUser
+      const [counts, rating] = await Promise.all([countConversationsForBusiness({ businessId }), getRatingSummary({ businessId })])
+      response.status(200).json({ counts, rating })
+    },
+
+    async countUnreadMessages(request, response) {
+      const { businessId, id: userId } = request.authenticatedUser
+      response.status(200).json({ unreadCounts: await getUnreadCounts({ businessId, userId }) })
+    },
+
+    async markConversationRead(request, response) {
+      const { businessId, id: userId } = request.authenticatedUser
+      await markConversationRead({
+        businessId,
+        userId,
+        conversationId: request.params.conversationId,
+        lastReadSequence: request.validatedBody.lastReadSequence,
+        realtimePublisher,
+      })
+      response.status(204).end()
+    },
+
     async getConversation(request, response) {
       const conversation = await getConversationForBusiness({
         businessId: request.authenticatedUser.businessId,
         conversationId: request.params.conversationId,
       })
       response.status(200).json({ conversation })
+    },
+
+    // The shop orders of the conversation's verified customer (#218).
+    async getConversationOrders(request, response) {
+      const orders = await readStaffOrders({
+        businessId: request.authenticatedUser.businessId,
+        conversationId: request.params.conversationId,
+      })
+      response.status(200).json({ orders })
     },
 
     async updateConversation(request, response) {

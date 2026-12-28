@@ -10,6 +10,7 @@ import {
   CONVERSATION_JOIN_EVENT,
   CONVERSATION_LEAVE_EVENT,
   MESSAGE_CREATED_EVENT,
+  CONVERSATION_DELETED_EVENT,
 } from '../src/realtime/realtimeEventNames.js'
 import {
   prepareTestDatabase,
@@ -18,6 +19,7 @@ import {
 } from './helpers/databaseTestHelper.js'
 import { sendApprovedStaffReply } from './helpers/draftTestHelper.js'
 import { insertStaffMemberWithSession } from './helpers/staffTestHelper.js'
+import { postVisitorMessage, startVisitorConversation } from './helpers/widgetTestHelper.js'
 
 // Short, so the test of an expired session does not wait the production 60 s (#147).
 const TEST_SESSION_CHECK_INTERVAL_MILLISECONDS = 200
@@ -266,9 +268,8 @@ function connectVisitorSocketClient(serverPort, widgetSessionToken, cookieHeader
   })
 }
 
-async function startVisitorSession(widgetKey) {
-  const response = await request(app).post('/api/widget/sessions').send({ widgetKey })
-  return response.body
+function startVisitorSession(widgetKey) {
+  return startVisitorConversation(app, { widgetKey })
 }
 
 async function widgetKeyForBusiness(businessId) {
@@ -303,6 +304,36 @@ describe('website visitor sockets', () => {
     expect(receivedEvent.conversationId).toBe(conversation.id)
     expect(receivedEvent.message.body).toBe('Thanks for waiting, here is your answer')
     visitorSocketClient.close()
+  })
+
+  it('moves an open visitor socket into the conversation its first message creates (#167)', async () => {
+    const { cookieHeader: staffCookieHeader, businessId } = await signUpBusinessOwner({
+      businessName: 'First Message Shop',
+      email: 'owner@first-message-shop.test',
+    })
+    const startResponse = await request(app)
+      .post('/api/widget/sessions')
+      .send({ widgetKey: await widgetKeyForBusiness(businessId) })
+    const { sessionToken } = startResponse.body
+    const staffSocketClient = await connectSocketClient(serverPort, staffCookieHeader)
+    const visitorSocketClient = await connectVisitorSocketClient(serverPort, sessionToken)
+    try {
+      const inboxEventPromise = new Promise((resolve) => staffSocketClient.once('conversation:created', resolve))
+      const ownMessagePromise = new Promise((resolve) => visitorSocketClient.once(MESSAGE_CREATED_EVENT, resolve))
+      const { message } = (await postVisitorMessage(app, { sessionToken, body: 'Do you ship to Spain?' })).body
+
+      const inboxEvent = await inboxEventPromise
+      expect(inboxEvent.conversation.id).toBe(message.conversationId)
+      expect(inboxEvent.conversation.lastMessage.preview).toBe('Do you ship to Spain?')
+      expect((await ownMessagePromise).message.id).toBe(message.id)
+
+      const replyPromise = new Promise((resolve) => visitorSocketClient.once(MESSAGE_CREATED_EVENT, resolve))
+      await sendApprovedStaffReply(app, { cookieHeader: staffCookieHeader, conversationId: message.conversationId, body: 'Yes, we do' })
+      expect((await replyPromise).message.body).toBe('Yes, we do')
+    } finally {
+      visitorSocketClient.close()
+      staffSocketClient.close()
+    }
   })
 
   it('hides the agent sender id from the visitor who receives an agent reply', async () => {
@@ -525,6 +556,32 @@ describe('business inbox events', () => {
     visitorSocketClient.close()
   })
 
+  it('tells only the business staff when a customer is deleted, without any customer details (#193)', async () => {
+    const owner = await signUpBusinessOwner({ businessName: 'Erase Shop', email: 'owner@erase-shop.test' })
+    const other = await signUpBusinessOwner({ businessName: 'Bystander Shop', email: 'owner@bystander-shop.test' })
+    const { conversation } = await startVisitorSession(await widgetKeyForBusiness(owner.businessId))
+    const conversationResponse = await request(app)
+      .get(`/api/conversations/${conversation.id}`)
+      .set('Cookie', owner.cookieHeader)
+    const { customerId, customerName } = conversationResponse.body.conversation
+    const inboxSocketClient = await connectSocketClient(serverPort, owner.cookieHeader)
+    const otherSocketClient = await connectSocketClient(serverPort, other.cookieHeader)
+    const otherEvents = []
+    otherSocketClient.onAny((eventName) => otherEvents.push(eventName))
+    const deletedEventPromise = waitForEvent(inboxSocketClient, CONVERSATION_DELETED_EVENT)
+
+    const response = await request(app)
+      .delete(`/api/customers/${customerId}`)
+      .set('Cookie', owner.cookieHeader)
+      .send({ customerName })
+
+    expect(response.status).toBe(200)
+    expect(await deletedEventPromise).toEqual({ conversationId: conversation.id })
+    expect(otherEvents).toEqual([])
+    inboxSocketClient.close()
+    otherSocketClient.close()
+  })
+
   it('tells the business staff when a visitor message reopens a resolved conversation', async () => {
     const { cookieHeader: staffCookieHeader, businessId } = await signUpBusinessOwner({
       businessName: 'Reopen Shop',
@@ -622,13 +679,22 @@ describe('ending sessions closes live sockets (#147)', () => {
   it('refuses to join a conversation once the session is gone, and closes the socket', async () => {
     const owner = await signUpBusinessOwner({ businessName: 'Late Join', email: 'owner@late-join.test' })
     const conversationId = await insertConversationForBusiness(owner.businessId, 'Riley')
-    const ownerSocket = await connectSocketClient(serverPort, owner.cookieHeader)
-    const disconnected = waitForDisconnect(ownerSocket)
+    // Its own gateway with the normal check interval (60 s). With the short interval of the shared one, the periodic
+    // check could close the socket before the join request was answered, and the test then waited forever.
+    const slowCheckHttpServer = createServer()
+    const slowCheckSocketServer = createSocketGateway(slowCheckHttpServer)
+    await new Promise((resolve) => slowCheckHttpServer.listen(0, resolve))
+    try {
+      const ownerSocket = await connectSocketClient(slowCheckHttpServer.address().port, owner.cookieHeader)
+      const disconnected = waitForDisconnect(ownerSocket)
 
-    await pool.query('DELETE FROM sessions WHERE user_id = $1', [owner.userId])
-    const acknowledgement = await emitWithAcknowledgement(ownerSocket, CONVERSATION_JOIN_EVENT, { conversationId })
-    expect(acknowledgement).toEqual({ isSuccessful: false, error: 'Your session has ended. Please sign in again.' })
-    expect(await disconnected).toBe('io server disconnect')
+      await pool.query('DELETE FROM sessions WHERE user_id = $1', [owner.userId])
+      const acknowledgement = await emitWithAcknowledgement(ownerSocket, CONVERSATION_JOIN_EVENT, { conversationId })
+      expect(acknowledgement).toEqual({ isSuccessful: false, error: 'Your session has ended. Please sign in again.' })
+      expect(await disconnected).toBe('io server disconnect')
+    } finally {
+      await slowCheckSocketServer.close()
+    }
   })
 
   it('drops a visitor socket whose widget session expired', async () => {
@@ -643,8 +709,8 @@ describe('ending sessions closes live sockets (#147)', () => {
     })
     await new Promise((resolve) => visitorSocket.once('connect', resolve))
 
-    await pool.query(`UPDATE widget_sessions SET created_at = now() - interval '1 hour', expires_at = now() - interval '1 second' WHERE conversation_id = $1`, [
-      startResponse.body.conversation.id,
+    await pool.query(`UPDATE widget_sessions SET created_at = now() - interval '1 hour', expires_at = now() - interval '1 second' WHERE business_id = $1`, [
+      owner.businessId,
     ])
     expect(await waitForDisconnect(visitorSocket, TEST_SESSION_CHECK_INTERVAL_MILLISECONDS * 5)).toBe('io server disconnect')
   })

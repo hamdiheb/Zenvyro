@@ -4,15 +4,22 @@ import {
   buildBusinessRoomName,
   buildUserRoomName,
   buildSessionRoomName,
+  buildWidgetSessionRoomName,
 } from './conversationRoomNames.js'
 import {
   MESSAGE_CREATED_EVENT,
+  NOTE_CREATED_EVENT,
   CONVERSATION_CREATED_EVENT,
   CONVERSATION_UPDATED_EVENT,
+  CONVERSATION_DELETED_EVENT,
   DRAFT_REVIEW_COMPLETED_EVENT,
   DRAFT_REVIEW_FAILED_EVENT,
   CONVERSATION_AI_TYPING_EVENT,
+  CONVERSATION_READ_EVENT,
+  NOTIFICATION_EVENT,
+  VISITOR_CONVERSATION_STATE_EVENT,
 } from './realtimeEventNames.js'
+import { toVisitorConversationState } from '../services/conversationViews.js'
 import { toStaffMessage, toVisitorMessage } from '../services/messageViews.js'
 import { logger } from '../observability/logger.js'
 
@@ -21,11 +28,18 @@ import { logger } from '../observability/logger.js'
 //
 // Event shapes:
 //   { type: 'message.created',      businessId, conversationId, message }   message is a messages row
+//   { type: 'note.created',         businessId, conversationId, note }      an internal note (#221), staff room only
 //   { type: 'conversation.created', businessId, conversation }              conversation is the public shape
 //   { type: 'conversation.updated', businessId, conversation }              conversation is the public shape
+//   { type: 'conversation.deleted', businessId, conversationId }            the customer was deleted (#193)
 //   { type: 'draft.review_completed', businessId, userId, draft }            draft is the draft view (#42)
 //   { type: 'draft.review_failed',    businessId, userId, draft }            sent to the author's user room
+//   { type: 'staff.notified', businessId, recipientUserId, actorUserId, notification }  to one person, or to all staff
+//                                                                           when recipientUserId is null (#224)
+//   { type: 'conversation.read', businessId, userId, conversationId }       to the person's own tabs (#224)
 //   { type: 'conversation.ai_typing', businessId, conversationId, isTyping } the autopilot is writing (#44)
+//   { type: 'widget_session.conversation_started', widgetSessionId, conversationId }  the visitor's first message
+//                                                                           created it: their sockets join it (#167)
 //   { type: 'session.ended',       sessionId }                              sign-out: that session's sockets close
 //   { type: 'user.sessions_ended', userId }                                 role change or removal: all the user's
 //                                                                           sockets close (#147)
@@ -57,6 +71,12 @@ function publishSocketEvent(socketServer, event) {
         .to(buildConversationVisitorRoomName(event.conversationId))
         .emit(MESSAGE_CREATED_EVENT, { conversationId: event.conversationId, message: toVisitorMessage(event.message) })
       return
+    case 'note.created':
+      // Staff room only. Never add the visitor room here.
+      socketServer
+        .to(buildConversationRoomName(event.conversationId))
+        .emit(NOTE_CREATED_EVENT, { conversationId: event.conversationId, note: event.note })
+      return
     case 'conversation.created':
       socketServer
         .to(buildBusinessRoomName(event.businessId))
@@ -66,6 +86,28 @@ function publishSocketEvent(socketServer, event) {
       socketServer
         .to(buildBusinessRoomName(event.businessId))
         .emit(CONVERSATION_UPDATED_EVENT, { conversation: event.conversation })
+      // The visitor only learns whether the chat is resolved and rated, never who is assigned or why.
+      socketServer
+        .to(buildConversationVisitorRoomName(event.conversation.id))
+        .emit(VISITOR_CONVERSATION_STATE_EVENT, {
+          conversationId: event.conversation.id,
+          ...toVisitorConversationState(event.conversation),
+        })
+      return
+    case 'conversation.deleted':
+      socketServer
+        .to(buildBusinessRoomName(event.businessId))
+        .emit(CONVERSATION_DELETED_EVENT, { conversationId: event.conversationId })
+      return
+    case 'staff.notified': {
+      const room = event.recipientUserId ? buildUserRoomName(event.recipientUserId) : buildBusinessRoomName(event.businessId)
+      const recipients = socketServer.to(room)
+      const others = event.actorUserId ? recipients.except(buildUserRoomName(event.actorUserId)) : recipients
+      others.emit(NOTIFICATION_EVENT, event.notification)
+      return
+    }
+    case 'conversation.read':
+      socketServer.to(buildUserRoomName(event.userId)).emit(CONVERSATION_READ_EVENT, { conversationId: event.conversationId })
       return
     case 'draft.review_completed':
     case 'draft.review_failed':
@@ -85,6 +127,11 @@ function publishSocketEvent(socketServer, event) {
       socketServer.to(buildConversationVisitorRoomName(event.conversationId)).emit(CONVERSATION_AI_TYPING_EVENT, typingPayload)
       return
     }
+    case 'widget_session.conversation_started':
+      socketServer
+        .in(buildWidgetSessionRoomName(event.widgetSessionId))
+        .socketsJoin(buildConversationVisitorRoomName(event.conversationId))
+      return
     // Live sockets keep their rooms until they are closed, so ending a session must close them (#147).
     // The client reconnects, and its handshake is refused while it has no live session.
     case 'session.ended':

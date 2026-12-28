@@ -2,7 +2,7 @@ import bcrypt from 'bcrypt'
 import { pool } from '../db/databasePool.js'
 import { runInTransaction } from '../db/runInTransaction.js'
 import { environmentConfig } from '../config/environmentConfig.js'
-import { ApplicationError } from '../utils/applicationError.js'
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../shared/errors.js'
 import { logger } from '../observability/logger.js'
 import { cancelQueuedJobs } from '../jobs/jobQueue.js'
 import { AUTOPILOT_REPLY_QUEUE_NAME } from './conversationStateMachine.js'
@@ -63,7 +63,7 @@ function toPublicCustomer(customerRow) {
 async function requireLockedCustomer(client, { businessId, customerId }) {
   const customerRow = await lockCustomerForDataRequest(client, { businessId, customerId })
   if (!customerRow) {
-    throw new ApplicationError(404, CUSTOMER_NOT_FOUND_MESSAGE)
+    throw new NotFoundError(CUSTOMER_NOT_FOUND_MESSAGE)
   }
   return customerRow
 }
@@ -94,11 +94,11 @@ export async function exportCustomerData({ businessId, actorUserId, customerId }
 
 // Deletes the customer and everything about them, at once. customerName must match the customer's name, so a
 // mistyped id or a slip of the mouse cannot delete the wrong person.
-export async function deleteCustomerData({ businessId, actorUserId, customerId, customerName }) {
-  return runInTransaction(async (client) => {
+export async function deleteCustomerData({ businessId, actorUserId, customerId, customerName, realtimePublisher }) {
+  const result = await runInTransaction(async (client) => {
     const customerRow = await requireLockedCustomer(client, { businessId, customerId })
     if (customerRow.name.trim() !== customerName.trim()) {
-      throw new ApplicationError(400, CUSTOMER_NAME_MISMATCH_MESSAGE)
+      throw new ValidationError(CUSTOMER_NAME_MISMATCH_MESSAGE)
     }
     const counts = await countCustomerData(client, { businessId, customerId })
     const conversationIds = await findConversationIdsForCustomer(client, { businessId, customerId })
@@ -121,6 +121,11 @@ export async function deleteCustomerData({ businessId, actorUserId, customerId, 
     })
     return { conversationIds, conversationCount: counts.conversation_count, messageCount: counts.message_count }
   })
+  // Takes the customer off every open inbox (#193).
+  realtimePublisher.publish(
+    result.conversationIds.map((conversationId) => ({ type: 'conversation.deleted', businessId, conversationId })),
+  )
+  return result
 }
 
 function toDeletionStatus(businessRow) {
@@ -133,7 +138,7 @@ function toDeletionStatus(businessRow) {
 export async function getWorkspaceDeletionStatus({ businessId }) {
   const businessRow = await findBusinessDeletionStatus(pool, { businessId })
   if (!businessRow) {
-    throw new ApplicationError(404, BUSINESS_NOT_FOUND_MESSAGE)
+    throw new NotFoundError(BUSINESS_NOT_FOUND_MESSAGE)
   }
   return toDeletionStatus(businessRow)
 }
@@ -143,12 +148,12 @@ export async function getWorkspaceDeletionStatus({ businessId }) {
 export async function scheduleWorkspaceDeletion({ businessId, actorUserId, actorEmail, businessName, password }) {
   const businessRow = await findBusinessDeletionStatus(pool, { businessId })
   if (!businessRow) {
-    throw new ApplicationError(404, BUSINESS_NOT_FOUND_MESSAGE)
+    throw new NotFoundError(BUSINESS_NOT_FOUND_MESSAGE)
   }
   const passwordHash = await findUserPasswordHashInBusiness(pool, { businessId, userId: actorUserId })
   const isPasswordValid = passwordHash ? await bcrypt.compare(password, passwordHash) : false
   if (!isPasswordValid || businessRow.name.trim() !== businessName.trim()) {
-    throw new ApplicationError(403, WORKSPACE_CONFIRMATION_MESSAGE)
+    throw new ForbiddenError(WORKSPACE_CONFIRMATION_MESSAGE)
   }
 
   return runInTransaction(async (client) => {
@@ -157,7 +162,7 @@ export async function scheduleWorkspaceDeletion({ businessId, actorUserId, actor
       waitSeconds: WORKSPACE_DELETION_WAIT_SECONDS,
     })
     if (!scheduledRow) {
-      throw new ApplicationError(409, ALREADY_SCHEDULED_MESSAGE)
+      throw new ConflictError(ALREADY_SCHEDULED_MESSAGE)
     }
     await insertDataRequestAudit(client, {
       businessId,
@@ -187,7 +192,7 @@ export async function cancelWorkspaceDeletion({ businessId, actorUserId }) {
   return runInTransaction(async (client) => {
     const cancelledCount = await cancelBusinessDeletion(client, { businessId })
     if (cancelledCount === 0) {
-      throw new ApplicationError(409, NOT_SCHEDULED_MESSAGE)
+      throw new ConflictError(NOT_SCHEDULED_MESSAGE)
     }
     await insertDataRequestAudit(client, { businessId, action: 'workspace_deletion_cancelled', actorUserId })
     return { deletionRequestedAt: null, deletionDueAt: null }

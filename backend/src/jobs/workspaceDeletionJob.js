@@ -1,10 +1,11 @@
 import { pool } from '../db/databasePool.js'
 import { runInTransaction } from '../db/runInTransaction.js'
 import { enqueueJob } from './jobQueue.js'
-import { PermanentJobError } from './jobWorker.js'
+import { PermanentJobError } from '../shared/errors.js'
 import { isValidUuid } from '../utils/inputValidation.js'
 import { logger as applicationLogger } from '../observability/logger.js'
 import { DATA_REQUEST_AUDIT_RETENTION_SECONDS } from '../services/dataRequestsService.js'
+import { deleteAuditEventsOlderThan } from '../repositories/auditLogRepository.js'
 import { UNVERIFIED_SIGN_UP_LIFETIME_SECONDS } from '../services/emailVerificationService.js'
 import { findBusinessIdsWithStaleUnverifiedOwner } from '../repositories/usersRepository.js'
 import {
@@ -21,7 +22,8 @@ import {
 //   1. schedules the deletion, due at once, of every workspace whose owner signed up more than 7 days ago and
 //      never confirmed their email (#205), which frees the email,
 //   2. enqueues one job per workspace whose waiting period is over, and
-//   3. deletes audit log rows older than 2 years.
+//   3. deletes audit log rows older than 2 years, and
+//   4. deletes expired widget sessions of visitors who never wrote (#167), with the name and email they gave.
 // The job deletes the workspace in one transaction, after checking it is still due (the owner may have cancelled),
 // and writes a 'workspace_deleted' audit row that outlives it.
 //
@@ -101,6 +103,12 @@ export function createWorkspaceDeletionQueue({ databaseExecutor = pool, logger =
     const purgedCount = await deleteDataRequestAuditOlderThan(databaseExecutor, {
       retentionSeconds: DATA_REQUEST_AUDIT_RETENTION_SECONDS,
     })
+    const purgedAuditCount = await deleteAuditEventsOlderThan(databaseExecutor, {
+      retentionSeconds: DATA_REQUEST_AUDIT_RETENTION_SECONDS,
+    })
+    if (purgedAuditCount > 0) {
+      logger.info('Old audit log rows deleted', { purgedCount: purgedAuditCount })
+    }
     if (purgedCount > 0) {
       logger.info('Old data request audit rows deleted', { purgedCount })
     }

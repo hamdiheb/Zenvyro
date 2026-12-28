@@ -386,6 +386,26 @@ describe('GET /api/conversations', () => {
   })
 })
 
+describe('GET /api/conversations/counts (#193)', () => {
+  it('counts every conversation of the business by status, beyond one page', async () => {
+    const staff = await signUpBusinessOwner({ businessName: 'Acme Shoes', email: 'ada@example.com' })
+    const otherStaff = await signUpBusinessOwner({ businessName: 'Other Shop', email: 'bob@example.com' })
+    const customerId = await insertCustomerRow(staff.businessId, { name: 'Grace' })
+    const otherCustomerId = await insertCustomerRow(otherStaff.businessId, { name: 'Linus' })
+    await pool.query(
+      `INSERT INTO conversations (business_id, customer_id, status)
+       SELECT $1::uuid, $2::uuid, CASE WHEN number <= 60 THEN 'open' ELSE 'escalated' END FROM generate_series(1, 63) AS number
+       UNION ALL SELECT $3::uuid, $4::uuid, 'open'`,
+      [staff.businessId, customerId, otherStaff.businessId, otherCustomerId],
+    )
+
+    const response = await request(app).get(`${CONVERSATIONS_PATH}/counts`).set('Cookie', staff.cookieHeader)
+    expect(response.status).toBe(200)
+    expect(response.body).toEqual({ counts: { open: 60, pending: 0, resolved: 0, escalated: 3 }, rating: { averageScore: null, ratingCount: 0, days: 30 } })
+    expect((await request(app).get(`${CONVERSATIONS_PATH}/counts`)).status).toBe(401)
+  })
+})
+
 describe('GET and PATCH /api/conversations/:conversationId', () => {
   it('returns 404 for a malformed id and for an unknown id', async () => {
     const staff = await signUpBusinessOwner({ businessName: 'Acme Shoes', email: 'ada@example.com' })
@@ -527,6 +547,69 @@ describe('messages on /api/conversations/:conversationId/messages', () => {
       .send({ body: 'Hello', clientMessageId: 'not-a-uuid' })
 
     expect(response.status).toBe(400)
+  })
+})
+
+describe('messages after a sequence number (#193)', () => {
+  async function insertMessages(businessId, conversationId, count) {
+    // One connection per message, all at once: the numbers must still be 1..count without gaps or repeats.
+    await Promise.all(
+      Array.from({ length: count }, (_unused, index) =>
+        pool.query(`INSERT INTO messages (business_id, conversation_id, sender_type, body) VALUES ($1, $2, 'ai', $3)`, [
+          businessId,
+          conversationId,
+          `Message ${index}`,
+        ]),
+      ),
+    )
+  }
+
+  it('pages forward from the last message the client has, in order', async () => {
+    const staff = await signUpBusinessOwner({ businessName: 'Acme Shoes', email: 'ada@example.com' })
+    const customerId = await insertCustomerRow(staff.businessId, { name: 'Grace' })
+    const { id: conversationId } = await createConversationForCustomer(staff.cookieHeader, customerId)
+    await insertMessages(staff.businessId, conversationId, 8)
+    const messagesPath = `${CONVERSATIONS_PATH}/${conversationId}/messages`
+
+    const seenNumbers = []
+    let afterSequence = 3
+    do {
+      const response = await request(app)
+        .get(messagesPath)
+        .query({ afterSequence, limit: 2 })
+        .set('Cookie', staff.cookieHeader)
+      expect(response.status).toBe(200)
+      seenNumbers.push(...response.body.messages.map((message) => message.sequenceNumber))
+      afterSequence = response.body.nextAfterSequence
+    } while (afterSequence !== null)
+
+    expect(seenNumbers).toEqual([4, 5, 6, 7, 8])
+  })
+
+  it.each(['afterSequence=-1', 'afterSequence=', 'afterSequence=1.5', 'afterSequence=99999999999', 'afterSequence=1&afterSequence=2', 'afterSequence=1&cursor=abc'])(
+    'refuses %s',
+    async (query) => {
+      const staff = await signUpBusinessOwner({ businessName: 'Acme Shoes', email: 'ada@example.com' })
+      const customerId = await insertCustomerRow(staff.businessId, { name: 'Grace' })
+      const { id: conversationId } = await createConversationForCustomer(staff.cookieHeader, customerId)
+      const response = await request(app)
+        .get(`${CONVERSATIONS_PATH}/${conversationId}/messages?${query}`)
+        .set('Cookie', staff.cookieHeader)
+      expect(response.status).toBe(400)
+    },
+  )
+
+  it('never shows the messages of another business', async () => {
+    const staff = await signUpBusinessOwner({ businessName: 'Acme Shoes', email: 'ada@example.com' })
+    const otherStaff = await signUpBusinessOwner({ businessName: 'Other Shop', email: 'bob@example.com' })
+    const customerId = await insertCustomerRow(staff.businessId, { name: 'Grace' })
+    const { id: conversationId } = await createConversationForCustomer(staff.cookieHeader, customerId)
+    await insertMessages(staff.businessId, conversationId, 1)
+
+    const response = await request(app)
+      .get(`${CONVERSATIONS_PATH}/${conversationId}/messages?afterSequence=0`)
+      .set('Cookie', otherStaff.cookieHeader)
+    expect(response.status).toBe(404)
   })
 })
 

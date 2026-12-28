@@ -49,8 +49,6 @@ flowchart LR
     DB[("PostgreSQL 16<br/>pg_trgm · full-text search")]
 
     subgraph External["External services"]
-        IPWHO["ipwho.is<br/>(geo-IP)"]
-        RC["REST Countries"]
         OR["OpenRouter<br/>(LLM)"]
         DJ["DummyJSON<br/>(orders, products)"]
     end
@@ -62,8 +60,6 @@ flowchart LR
     D -- "REST /api (cookie)" --> R
 
     REPO --> DB
-    GEO --> IPWHO
-    GEO --> RC
     AI -.-> OR
     VER -.-> OR
     AI -.-> DJ
@@ -105,10 +101,8 @@ sequenceDiagram
     actor V as Visitor
     participant Wg as Widget iframe
     participant API as Express API
-    participant Geo as Geo-origin service
     participant DB as PostgreSQL
     participant GW as Socket.IO gateway
-    participant Ag as Agent inbox
 
     Note over V: ▶ START: the visitor opens the store page
     V->>Wg: zenvyro-widget.js injects /widget?key=wk_…
@@ -122,18 +116,13 @@ sequenceDiagram
         Wg->>+API: POST /api/widget/sessions {widgetKey, name?, email?}
         API->>+DB: find business by widget_key (401 if unknown)
         DB-->>-API: business
-        API->>+Geo: lookup(request.ip), before the transaction
-        Geo-->>-API: origin (detected · unavailable · private_address)
-        API->>+DB: BEGIN, insert customer, conversation (origin_*), widget_session, COMMIT
-        DB-->>-API: rows created
-        API-->>-Wg: 201 {sessionToken, business, customer, conversation}
-        Note over Wg: Request ends. The token is saved in localStorage
-        API->>GW: publish conversation:created → business:{id}
-        GW-->>Ag: conversation:created {conversation}
-        Note over Ag: ■ END: the new conversation appears in the inbox
+        API->>+DB: insert widget_session (country code from the website's host, no IP address)
+        DB-->>-API: row created
+        API-->>-Wg: 201 {sessionToken, business}
+        Note over Wg: Request ends. The token is saved in localStorage.<br/>The inbox shows nothing until the first message (1d)
     end
     Wg->>GW: connect, auth {widgetSessionToken}
-    GW-->>Wg: joined conversation:{id}, live from now on
+    GW-->>Wg: live from now on, joined to the conversation once it exists
 ```
 
 ### 1d. Flow: the customer sends a message (Built)
@@ -329,9 +318,11 @@ Colours show the auth type: **green** is public, **blue** needs the staff cookie
 | POST | `/api/authentication/sign-out` | cookie | none | 204, deletes the session |
 | POST | `/api/conversations` | cookie | `{customerId}` or `{customer{name, email?, externalId?}}`, `firstMessageText?` | 201 `{conversation}` |
 | GET | `/api/conversations` | cookie | `?view=all\|mine\|unassigned&status&mode&customerId&limit&cursor` | 200 `{conversations, nextCursor}` |
+| GET | `/api/conversations/counts` | cookie | none | 200 `{counts: {open, pending, resolved, escalated}}` |
 | GET | `/api/conversations/:id` | cookie | none | 200 `{conversation}` · 404 |
 | PATCH | `/api/conversations/:id` | cookie | `{status?, mode?, assignedAgentId?}` | 200 `{conversation}` |
 | GET | `/api/conversations/:id/messages` | cookie | `?limit&cursor` (pages toward older messages) | 200 `{messages, nextCursor}` |
+| GET | `/api/conversations/:id/messages` | cookie | `?afterSequence&limit` (newer messages, after a dropped connection) | 200 `{messages, nextAfterSequence}` |
 | POST | `/api/conversations/:id/messages` | cookie | `{body}` (1–5000 characters) | 201 `{message}` · 409 if resolved |
 | PUT | `/api/conversations/:id/labels` | cookie | `{labelIds}` (up to 20) | 200 `{conversation}` |
 | GET | `/api/labels` | cookie | none | 200 `{labels}` |
@@ -339,6 +330,7 @@ Colours show the auth type: **green** is public, **blue** needs the staff cookie
 | GET | `/api/users` | cookie | none | 200 `{users}` |
 | POST | `/api/widget/sessions` | public (`widgetKey`) | `{widgetKey, name?, email?}` | 201 `{sessionToken, business, customer, conversation}` |
 | GET | `/api/widget/session` | Bearer | none | 200 `{business, conversation, messages}` · 401 |
+| GET | `/api/widget/messages` | Bearer | `?afterSequence&limit` (what the visitor missed) | 200 `{messages, nextAfterSequence}` · 401 |
 | POST | `/api/widget/messages` | Bearer | `{body}` | 201 `{message}` |
 | POST | `/api/conversations/:id/draft-verifications` | cookie | `{body}` | **Planned:** `{grammar, policy, tone, issues[], suggestion, verificationId}` |
 | GET · POST · PATCH · DELETE | `/api/business-rules` | cookie | `{title, description, severity, isEnabled}` | **Planned** |
@@ -381,6 +373,7 @@ sequenceDiagram
 | server → client | `message:created` | `conversation:{id}` | `{conversationId, message}` |
 | server → client | `conversation:created` | `business:{id}` | `{conversation}` |
 | server → client | `conversation:updated` | `business:{id}` | `{conversation}` |
+| server → client | `conversation:deleted` | `business:{id}` | `{conversationId}`: the customer was deleted |
 
 ---
 

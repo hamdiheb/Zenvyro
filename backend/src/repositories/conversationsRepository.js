@@ -4,7 +4,7 @@ import { buildContainsPattern, buildWordPrefixQuery } from '../utils/conversatio
 
 // sort_value is the last_message_at as Postgres text. It becomes the pagination cursor.
 // The newest message is joined for the inbox preview (cut to LAST_MESSAGE_PREVIEW_LENGTH characters);
-// messages_conversation_created_idx makes that one index lookup per conversation.
+// messages_business_conversation_newest_idx makes that one index lookup per conversation.
 const LAST_MESSAGE_PREVIEW_LENGTH = 200
 const SELECT_CONVERSATION_WITH_CUSTOMER = `
   SELECT conversations.id,
@@ -62,7 +62,7 @@ const SELECT_CONVERSATION_WITH_CUSTOMER = `
   LEFT JOIN LATERAL (
     SELECT messages.body, messages.sender_type, messages.created_at
     FROM messages
-    WHERE messages.conversation_id = conversations.id
+    WHERE messages.business_id = conversations.business_id AND messages.conversation_id = conversations.id
     ORDER BY messages.created_at DESC, messages.id DESC
     LIMIT 1
   ) AS last_message ON true`

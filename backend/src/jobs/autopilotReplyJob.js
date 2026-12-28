@@ -15,7 +15,7 @@ import {
 import { findRecentMessagesForConversation, insertMessage } from '../repositories/messagesRepository.js'
 import { appendMessageInTransaction } from '../services/conversationMessagesService.js'
 import { recordAutopilotOutcome } from '../observability/metrics.js'
-import { applyConversationTransition } from '../services/conversationStateService.js'
+import { writeConversationTransition } from '../services/conversationStateService.js'
 import { toPublicConversation } from '../services/conversationViews.js'
 import {
   AI_MODE,
@@ -112,7 +112,7 @@ export function createAutopilotReplyQueue({
     const isFinalAttempt = job.attemptCount >= job.maximumAttemptCount
     publishTyping(target, true)
     try {
-      const outcome = await composeReply(target, signal)
+      const outcome = await composeReply({ ...target, language: conversationRow.language }, signal)
       if (outcome.escalation) {
         await escalate(target, outcome.escalation, outcome.signals)
       } else {
@@ -166,7 +166,7 @@ export function createAutopilotReplyQueue({
   // Steps 3 to 5. Returns { body, aiRunId } to send, or { escalation }, with the signals of the generation call if it
   // was made ({ category, sentiment }, #212).
   // jobSignal aborts when the job times out; the reply budget adds its own deadline for the AI calls.
-  async function composeReply({ businessId, conversationId }, jobSignal) {
+  async function composeReply({ businessId, conversationId, language }, jobSignal) {
     const startedAt = now()
     const budgetSignal = AbortSignal.timeout(replyBudgetMilliseconds)
     const aiSignal = jobSignal ? AbortSignal.any([jobSignal, budgetSignal]) : budgetSignal
@@ -192,8 +192,7 @@ export function createAutopilotReplyQueue({
       return { escalation: earlyEscalation }
     }
 
-    const conversationRow = await findConversationForBusiness(pool, { businessId, conversationId })
-    const articles = await retrieveKnowledge({ businessId, customerText, language: conversationRow?.language ?? null })
+    const articles = await retrieveKnowledge({ businessId, customerText, language: language ?? null })
     const retrievedArticleIds = articles.map((article) => article.id)
     const businessRow = await findBusinessById(pool, businessId)
     // Only a customer the website verified (#217) has orders here; everyone else gets an empty list.
@@ -331,7 +330,7 @@ export function createAutopilotReplyQueue({
       const targetState = escalation.action === SWITCH_TO_HUMAN_ACTION
         ? { mode: HUMAN_MODE }
         : { mode: HUMAN_MODE, status: ESCALATED_STATUS }
-      const { notices } = await applyConversationTransition(client, {
+      const { buildNotices } = await writeConversationTransition(client, {
         businessId,
         lockedConversationRow,
         target: targetState,
@@ -356,7 +355,7 @@ export function createAutopilotReplyQueue({
       return [
         { type: 'message.created', businessId, conversationId, message: holdingMessageRow },
         { type: 'conversation.updated', businessId, conversation },
-        ...notices,
+        ...buildNotices(conversation),
       ]
     })
     if (events.length > 0) {

@@ -2,6 +2,7 @@ import request from 'supertest'
 import { app } from './helpers/testApp.js'
 import { pool } from '../src/db/databasePool.js'
 import { environmentConfig } from '../src/config/environmentConfig.js'
+import { createBusinessWithStaff } from './helpers/staffTestHelper.js'
 import {
   prepareTestDatabase,
   clearTestDatabase,
@@ -139,5 +140,62 @@ describe('labels', () => {
   it('returns 401 for the labels list without a session', async () => {
     const response = await request(app).get(LABELS_PATH)
     expect(response.status).toBe(401)
+  })
+})
+
+describe('managing labels (#229)', () => {
+  const update = (staff, labelId, body) => request(app).patch(`${LABELS_PATH}/${labelId}`).set('Cookie', staff.cookieHeader).send(body)
+  const remove = (staff, labelId) => request(app).delete(`${LABELS_PATH}/${labelId}`).set('Cookie', staff.cookieHeader)
+
+  it('renames and recolours one field at a time, also on the conversations that have the label', async () => {
+    const { owner, admin, businessId } = await createBusinessWithStaff('label-edit')
+    const label = await createLabelThroughApi(owner.cookieHeader, 'Refnd', '#00aa55')
+    const conversation = await createConversationThroughApi(owner.cookieHeader, businessId)
+    await request(app).put(`/api/conversations/${conversation.id}/labels`).set('Cookie', owner.cookieHeader).send({ labelIds: [label.id] })
+
+    expect((await update(owner, label.id, { name: '  Refund ' })).body.label).toEqual({ id: label.id, name: 'Refund', colorHex: '#00aa55' })
+    const recoloured = await update(admin, label.id, { colorHex: '#112233' })
+    expect(recoloured.status).toBe(200)
+    expect(recoloured.body.label).toEqual({ id: label.id, name: 'Refund', colorHex: '#112233' })
+
+    const shown = await request(app).get(`/api/conversations/${conversation.id}`).set('Cookie', owner.cookieHeader)
+    expect(shown.body.conversation.labels).toEqual([recoloured.body.label])
+  })
+
+  it('refuses a taken name, an empty change and bad values', async () => {
+    const { owner } = await createBusinessWithStaff('label-bad')
+    await createLabelThroughApi(owner.cookieHeader, 'Refund')
+    const label = await createLabelThroughApi(owner.cookieHeader, 'Billing')
+    expect((await update(owner, label.id, { name: 'Refund' })).status).toBe(409)
+    for (const body of [{}, { name: ' ' }, { name: 'x'.repeat(41) }, { colorHex: 'red' }, { name: 'Fine', colorHex: null }]) {
+      expect((await update(owner, label.id, body)).status).toBe(400)
+    }
+  })
+
+  it('deletes a label and takes it off its conversations', async () => {
+    const { owner, businessId } = await createBusinessWithStaff('label-delete')
+    const label = await createLabelThroughApi(owner.cookieHeader, 'Old')
+    const conversation = await createConversationThroughApi(owner.cookieHeader, businessId)
+    await request(app).put(`/api/conversations/${conversation.id}/labels`).set('Cookie', owner.cookieHeader).send({ labelIds: [label.id] })
+
+    expect((await remove(owner, label.id)).status).toBe(204)
+    const shown = await request(app).get(`/api/conversations/${conversation.id}`).set('Cookie', owner.cookieHeader)
+    expect(shown.status).toBe(200)
+    expect(shown.body.conversation.labels).toEqual([])
+    expect((await remove(owner, label.id)).status).toBe(404)
+    expect((await update(owner, label.id, { name: 'Again' })).status).toBe(404)
+    expect((await remove(owner, 'not-an-id')).status).toBe(404)
+  })
+
+  it('refuses agents, and managers of another business', async () => {
+    const { owner, agent } = await createBusinessWithStaff('label-roles')
+    const other = await createBusinessWithStaff('label-other')
+    const label = await createLabelThroughApi(owner.cookieHeader, 'Keep')
+    expect((await update(agent, label.id, { name: 'Mine' })).status).toBe(403)
+    expect((await remove(agent, label.id)).status).toBe(403)
+    expect((await update(other.owner, label.id, { name: 'Mine' })).status).toBe(404)
+    expect((await remove(other.owner, label.id)).status).toBe(404)
+    const list = await request(app).get(LABELS_PATH).set('Cookie', owner.cookieHeader)
+    expect(list.body.labels).toEqual([label])
   })
 })

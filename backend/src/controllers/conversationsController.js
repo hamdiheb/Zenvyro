@@ -110,11 +110,12 @@ export function createConversationsController({ realtimePublisher }) {
     },
 
     async listConversationEvents(request, response) {
-      const events = await listConversationEventsForBusiness({
+      const page = await listConversationEventsForBusiness({
         businessId: request.authenticatedUser.businessId,
         conversationId: request.params.conversationId,
+        filters: request.validatedQuery,
       })
-      response.status(200).json({ events })
+      response.status(200).json(page)
     },
 
     async setConversationLabels(request, response) {

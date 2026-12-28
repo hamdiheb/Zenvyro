@@ -1506,10 +1506,10 @@ CREATE INDEX businesses_deletion_due_idx ON public.businesses USING btree (delet
 CREATE UNIQUE INDEX businesses_previous_widget_key_idx ON public.businesses USING btree (previous_widget_key) WHERE (previous_widget_key IS NOT NULL);
 
 --
--- Name: conversation_events_conversation_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: conversation_events_newest_idx; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX conversation_events_conversation_idx ON public.conversation_events USING btree (business_id, conversation_id, created_at);
+CREATE INDEX conversation_events_newest_idx ON public.conversation_events USING btree (business_id, conversation_id, id DESC);
 
 --
 -- Name: conversation_events_type_idx; Type: INDEX; Schema: public; Owner: -
@@ -1686,16 +1686,16 @@ CREATE INDEX message_drafts_conversation_idx ON public.message_drafts USING btre
 CREATE UNIQUE INDEX message_drafts_one_active_per_author ON public.message_drafts USING btree (conversation_id, author_user_id) WHERE (status = ANY (ARRAY['in_review'::text, 'awaiting_approval'::text, 'review_failed'::text]));
 
 --
+-- Name: messages_business_conversation_newest_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX messages_business_conversation_newest_idx ON public.messages USING btree (business_id, conversation_id, created_at DESC, id DESC);
+
+--
 -- Name: messages_conversation_client_message_id_key; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE UNIQUE INDEX messages_conversation_client_message_id_key ON public.messages USING btree (conversation_id, client_message_id) WHERE (client_message_id IS NOT NULL);
-
---
--- Name: messages_conversation_created_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX messages_conversation_created_idx ON public.messages USING btree (conversation_id, created_at);
 
 --
 -- Name: messages_search_idx; Type: INDEX; Schema: public; Owner: -

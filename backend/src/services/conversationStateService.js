@@ -46,10 +46,27 @@ export async function readConversationPolicies(client, { businessId }) {
 //                         Both only go into the event, for the analytics.
 // shouldCancelAiJobs      cancel queued AI jobs even if the mode does not change (takeover asks for it).
 //
-// Returns { isChanged, conversation, notices, events } where events are the realtime events to publish after COMMIT, with
-// the notices for staff (#224) among them. A caller that builds its own events adds the notices.
-// When nothing changes nothing is written and no event is recorded.
-export async function applyConversationTransition(
+// Returns { isChanged, conversation, events } where events are the realtime events to publish after COMMIT, with the
+// notices for staff (#224) among them. When nothing changes nothing is written and no event is recorded.
+export async function applyConversationTransition(client, transition) {
+  const { isChanged, buildNotices } = await writeConversationTransition(client, transition)
+  if (!isChanged) {
+    return { isChanged, conversation: null, events: [] }
+  }
+  const { businessId, lockedConversationRow } = transition
+  const conversationRow = await findConversationForBusiness(client, { businessId, conversationId: lockedConversationRow.id })
+  const conversation = toPublicConversation(conversationRow)
+  return {
+    isChanged,
+    conversation,
+    events: [{ type: 'conversation.updated', businessId, conversation }, ...buildNotices(conversation)],
+  }
+}
+
+// The same change without reading the conversation back, for a caller that writes more in this transaction and reads it
+// once at the end (#186): that read is the heaviest query here, and the row is locked meanwhile.
+// Returns { isChanged, buildNotices(conversation) }: the notices for staff, from the conversation the caller has read.
+export async function writeConversationTransition(
   client,
   {
     businessId,
@@ -90,7 +107,7 @@ export async function applyConversationTransition(
   }
 
   if (!isStatusChanged && !isModeChanged && !isAssigneeChanged) {
-    return { isChanged: false, conversation: null, notices: [], events: [] }
+    return { isChanged: false, buildNotices: () => [] }
   }
 
   await updateConversationState(client, {
@@ -150,26 +167,16 @@ export async function applyConversationTransition(
     })
   }
 
-  const conversationRow = await findConversationForBusiness(client, { businessId, conversationId })
-  const conversation = toPublicConversation(conversationRow)
   const needsPerson =
     (isStatusChanged && after.status === ESCALATED_STATUS) ||
     (isModeChanged && after.mode === HUMAN_MODE && actor.type === 'ai')
   if (needsPerson) {
     await enqueueEscalationEmail(client, { businessId, conversationId, actorUserId: actor.userId ?? null })
   }
-  const notices = buildTransitionNotices({
-    businessId,
-    conversation,
-    actorUserId: actor.userId ?? null,
-    isAssigneeChanged,
-    needsPerson,
-  })
   return {
     isChanged: true,
-    conversation,
-    notices,
-    events: [{ type: 'conversation.updated', businessId, conversation }, ...notices],
+    buildNotices: (conversation) =>
+      buildTransitionNotices({ businessId, conversation, actorUserId: actor.userId ?? null, isAssigneeChanged, needsPerson }),
   }
 }
 

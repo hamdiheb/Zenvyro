@@ -269,11 +269,18 @@ export async function handConversationToAiForBusiness({ businessId, user, conver
   })
 }
 
-// The audit trail of one conversation, oldest first.
-export async function listConversationEventsForBusiness({ businessId, conversationId }) {
+// One page of the audit trail of a conversation, oldest first within the page. nextCursor leads to older events.
+export async function listConversationEventsForBusiness({ businessId, conversationId, filters }) {
   await getConversationForBusiness({ businessId, conversationId })
-  const eventRows = await findConversationEvents(pool, { businessId, conversationId })
-  return eventRows.map((eventRow) => ({
+  const eventRows = await findConversationEvents(pool, {
+    businessId,
+    conversationId,
+    beforeEventId: filters.beforeEventId,
+    fetchCount: filters.limit + 1,
+  })
+  const pageRowsNewestFirst = eventRows.slice(0, filters.limit)
+  const nextCursor = eventRows.length > filters.limit ? String(pageRowsNewestFirst.at(-1).id) : null
+  const events = pageRowsNewestFirst.reverse().map((eventRow) => ({
     id: eventRow.id,
     type: eventRow.event_type,
     actorType: eventRow.actor_type,
@@ -281,6 +288,7 @@ export async function listConversationEventsForBusiness({ businessId, conversati
     details: eventRow.details,
     createdAt: eventRow.created_at,
   }))
+  return { events, nextCursor }
 }
 
 // Replaces the conversation's label set. Every label must belong to this business.

@@ -86,17 +86,10 @@ export async function findConfigVersionForBusiness(databaseExecutor, { businessI
   return result.rows[0] ?? null
 }
 
-export async function findActiveConfigVersionForBusiness(databaseExecutor, { businessId }) {
-  const result = await databaseExecutor.query(
-    `SELECT ${VERSION_COLUMNS}
-     FROM businesses
-     JOIN business_config_versions
-       ON business_config_versions.business_id = businesses.id
-      AND business_config_versions.id = businesses.active_config_version_id
-     WHERE businesses.id = $1`,
-    [businessId],
-  )
-  return result.rows[0] ?? null
+// Only the id: the snapshot can be large and is usually cached (#186).
+export async function findActiveConfigVersionId(databaseExecutor, { businessId }) {
+  const result = await databaseExecutor.query(`SELECT active_config_version_id FROM businesses WHERE id = $1`, [businessId])
+  return result.rows[0]?.active_config_version_id ?? null
 }
 
 // Newest first. isActive marks the version the business uses now.

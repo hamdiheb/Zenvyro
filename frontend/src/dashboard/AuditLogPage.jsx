@@ -25,6 +25,7 @@ const KIND_OPTIONS = [
   { value: 'business', label: 'Business settings' },
   { value: 'widget', label: 'Chat widget' },
   { value: 'ai', label: 'AI settings' },
+  { value: 'customer', label: 'Customers' },
 ]
 const NO_FILTERS = { action: '', actorUserId: '', from: '', to: '' }
 

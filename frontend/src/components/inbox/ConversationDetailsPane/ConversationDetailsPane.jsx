@@ -6,12 +6,13 @@ import { ConversationActivityCard } from '../ConversationActivityCard'
 import { CustomerOriginCard } from '../CustomerOriginCard'
 import { CustomerRatingCard } from '../CustomerRatingCard'
 import { CustomerDataCard } from '../CustomerDataCard'
+import { CustomerBlockCard } from '../CustomerBlockCard'
 import { CustomerIdentityCard } from '../CustomerIdentityCard'
 import { OrderHistoryCard } from '../OrderHistoryCard'
 import styles from './ConversationDetailsPane.module.css'
 
 // The right inbox pane. The order history comes from the connected shop (#218).
-// canManageCustomerData: owners and admins also get the customer's data export and deletion (#203).
+// canManageCustomerData: owners and admins also block the customer (#166) and export or delete their data (#203).
 export function ConversationDetailsPane({
   conversation,
   onClose,
@@ -45,6 +46,9 @@ export function ConversationDetailsPane({
           errorMessage={activity.errorMessage}
           nameFor={nameFor}
         />
+        {canManageCustomerData && (
+          <CustomerBlockCard key={`block-${conversation.customerId}`} customerId={conversation.customerId} isBlocked={Boolean(conversation.isCustomerBlocked)} />
+        )}
         {canManageCustomerData && (
           <CustomerDataCard
             key={conversation.customerId}

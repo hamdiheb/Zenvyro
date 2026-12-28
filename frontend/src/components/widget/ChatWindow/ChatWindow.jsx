@@ -14,11 +14,11 @@ import { Trans, useTranslation } from 'react-i18next'
 export function ChatWindow({ businessName, chat, settings, onMinimize, isFullScreen = false }) {
   const { t } = useTranslation()
   const renderBody = () => {
-    if (chat.phase === 'invalid-key') {
+    if (chat.phase === 'invalid-key' || chat.phase === 'blocked') {
       return (
         <div className={styles.notice}>
           <AlertTriangle size={20} aria-hidden="true" />
-          <p>{t('widget.notSetUp')}</p>
+          <p>{t(chat.phase === 'blocked' ? 'widget.notAvailable' : 'widget.notSetUp')}</p>
         </div>
       )
     }

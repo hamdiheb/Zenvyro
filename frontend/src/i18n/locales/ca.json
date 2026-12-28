@@ -13,6 +13,7 @@
     "reconnecting": "Reconnectant... Els missatges nous apareixeran quan tornis a tenir connexió."
   },
   "widget": {
+    "notAvailable": "Aquest xat no està disponible.",
     "notSetUp": "Aquest xat no està ben configurat. Posa't en contacte amb el propietari del lloc web.",
     "welcome": "Hola! Et donem la benvinguda a {{businessName}}. En què et podem ajudar avui?",
     "chatWith": "Xat amb {{businessName}}",

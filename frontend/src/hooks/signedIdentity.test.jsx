@@ -1,7 +1,7 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { io } from 'socket.io-client'
-import { getWidgetSession, startWidgetSession } from '../api/widgetApi.js'
+import { getWidgetSession, postWidgetMessage, startWidgetSession } from '../api/widgetApi.js'
 import { readHostIdentity } from '../utils/widgetIdentity.js'
 import { useWidgetChat } from './useWidgetChat.js'
 
@@ -112,5 +112,31 @@ describe('the chat of a signed-in customer', () => {
     })
     expect(startWidgetSession).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'Typed name', userId: 'cust-1', userHash: HASH }))
     await waitFor(() => expect(result.current.phase).toBe('ready'))
+  })
+})
+
+describe('a blocked customer (#166)', () => {
+  const blockedError = Object.assign(new Error('This chat is not available.'), { statusCode: 403 })
+
+  it('sees a closed chat, keeps the session and opens no socket', async () => {
+    localStorage.setItem(STORAGE_KEY, 'token-visitor')
+    getWidgetSession.mockRejectedValue(blockedError)
+    const { result } = renderHook(() => useWidgetChat(WIDGET_KEY, null))
+
+    await waitFor(() => expect(result.current.phase).toBe('blocked'))
+    expect(localStorage.getItem(STORAGE_KEY)).toBe('token-visitor')
+    expect(io).not.toHaveBeenCalled()
+  })
+
+  it('has the open chat closed when the next message is refused', async () => {
+    localStorage.setItem(STORAGE_KEY, 'token-visitor')
+    postWidgetMessage.mockRejectedValue(blockedError)
+    const { result } = renderHook(() => useWidgetChat(WIDGET_KEY, null))
+    await waitFor(() => expect(result.current.phase).toBe('ready'))
+
+    await act(async () => {
+      await result.current.sendMessage('Hello')
+    })
+    expect(result.current.phase).toBe('blocked')
   })
 })

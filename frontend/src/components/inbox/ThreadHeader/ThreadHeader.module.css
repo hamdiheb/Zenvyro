@@ -36,7 +36,8 @@
 }
 
 .verified,
-.unverified {
+.unverified,
+.blocked {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
@@ -44,6 +45,10 @@
 
 .verified {
   color: var(--color-success);
+}
+
+.blocked {
+  color: var(--color-danger);
 }
 
 .actions {

@@ -43,6 +43,12 @@ const SENTENCES = {
   'integration.shop_connected': (event) => `connected the online shop ${event.details.shopDomain ?? ''}`.trim(),
   'integration.shop_updated': (event) => `updated the online shop connection ${event.details.shopDomain ?? ''}`.trim(),
   'integration.shop_disconnected': () => 'disconnected the online shop',
+  'integration.api_key_created': () => 'created an API key',
+  'integration.api_key_deleted': () => 'deleted an API key',
+  'integration.webhook_created': (event) => `created a webhook to ${event.details.host ?? 'a website'}`,
+  'integration.webhook_changed': (event) =>
+    `changed the webhook to ${event.details.host ?? 'a website'}, now ${event.details.isEnabled ? 'on' : 'off'}`,
+  'integration.webhook_deleted': () => 'deleted a webhook',
   'widget.settings_changed': () => 'changed the look and availability of the chat',
   'ai.settings_changed': () => 'changed the AI settings',
   'ai.settings_restored': (event) => `restored version ${event.details.restoredVersionNumber} of the rules and AI settings`,

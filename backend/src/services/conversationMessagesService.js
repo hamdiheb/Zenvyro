@@ -11,6 +11,7 @@ import { toPublicConversation } from './conversationViews.js'
 import { writeConversationTransition, readConversationPolicies } from './conversationStateService.js'
 import { AI_MODE, statusAfterMessage } from './conversationStateMachine.js'
 import { enqueueAutopilotReply } from './autopilotTrigger.js'
+import { enqueueReplyEmail } from '../jobs/replyEmailJob.js'
 
 // The one place where a message is written. Every sender (staff, website visitor, the autopilot worker and
 // draft approval) goes through appendMessageInTransaction, so the rules below apply everywhere.
@@ -153,6 +154,10 @@ export async function appendMessageInTransaction(
   // transition, so a resolved conversation that reopened in AI Mode is answered too.
   if (senderType === 'customer' && conversationRow.mode === AI_MODE && conversationRow.status !== RESOLVED_CONVERSATION_STATUS) {
     await enqueueAutopilotReply(transactionClient, { businessId, conversationId, customerMessageId: messageRow.id })
+  }
+  // The visitor may have left: the reply is emailed when they are not back in two minutes (#228).
+  if (senderType === 'agent') {
+    await enqueueReplyEmail(transactionClient, { businessId, conversationId })
   }
 
   return {

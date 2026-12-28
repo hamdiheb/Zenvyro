@@ -2,6 +2,7 @@ import { Server as SocketIoServer } from 'socket.io'
 import cookieParser from 'cookie-parser'
 import { environmentConfig } from '../config/environmentConfig.js'
 import { pool } from '../db/databasePool.js'
+import { markWidgetSessionsSeen } from '../repositories/widgetSessionsRepository.js'
 import { findLiveSessionByTokenHash } from '../repositories/sessionsRepository.js'
 import { findConversationForBusiness } from '../repositories/conversationsRepository.js'
 import { hashSessionToken } from '../services/sessionTokenService.js'
@@ -21,6 +22,8 @@ import {
   buildSessionRoomName,
   buildWidgetSessionRoomName,
 } from './conversationRoomNames.js'
+import { registerAgentTyping } from './agentTyping.js'
+import { createStaffPresence } from './staffPresence.js'
 import { logger } from '../observability/logger.js'
 import { recordSocketConnected, recordSocketDisconnected } from '../observability/metrics.js'
 
@@ -161,18 +164,35 @@ export async function isSocketSessionLive(socket) {
   return false
 }
 
+// Keeps when each visitor's chat was last connected, for the email with a missed reply (#228): on connect, about every
+// minute while connected, and on leaving. A failure only means that a reply may be emailed that was also seen.
+async function rememberVisitorsSeen(widgetSessionIds) {
+  if (widgetSessionIds.length === 0) {
+    return
+  }
+  try {
+    await markWidgetSessionsSeen(pool, { widgetSessionIds })
+  } catch (error) {
+    logger.warn('Saving when visitors were last seen failed:', error.message)
+  }
+}
+
 // Checks every socket of this process once. A database error keeps the socket: the next check tries again.
 async function recheckSocketSessions(socketServer) {
+  const seenWidgetSessionIds = []
   for (const socket of socketServer.of('/').sockets.values()) {
     try {
       if (!(await isSocketSessionLive(socket))) {
         socket.disconnect(true)
+      } else if (socket.data.widgetSession) {
+        seenWidgetSessionIds.push(socket.data.widgetSession.id)
       }
     } catch (error) {
       logger.warn('Socket session recheck failed:', error.message)
-      return
+      break
     }
   }
+  await rememberVisitorsSeen(seenWidgetSessionIds)
 }
 
 // A visitor gets only the visitor view of messages, so it joins the visitor room, never the staff room.
@@ -197,10 +217,11 @@ async function joinVisitorRooms(socket) {
 
 // Attaches Socket.IO to the HTTP server. Only signed-in staff sessions can connect.
 // adapter: shares events with other processes (realtimeCluster.js). Without it, only this process's sockets get them.
+// presenceGraceMilliseconds, typingTimeoutMilliseconds: shorter in tests (#232).
 // sessionCheckIntervalMilliseconds: how often live sockets are checked against their session (#147).
 export function createSocketGateway(
   httpServer,
-  { sessionCheckIntervalMilliseconds = SOCKET_SESSION_CHECK_INTERVAL_MILLISECONDS, adapter } = {},
+  { sessionCheckIntervalMilliseconds = SOCKET_SESSION_CHECK_INTERVAL_MILLISECONDS, adapter, presenceGraceMilliseconds, typingTimeoutMilliseconds } = {},
 ) {
   const socketServer = new SocketIoServer(httpServer, {
     ...(adapter ? { adapter } : {}),
@@ -221,6 +242,7 @@ export function createSocketGateway(
   // Parses the Cookie header for the engine handshake request, so socket.request.cookies exists.
   socketServer.engine.use(cookieParser())
   socketServer.use(authenticateSocketConnection)
+  const staffPresence = createStaffPresence(socketServer, { graceMilliseconds: presenceGraceMilliseconds })
 
   socketServer.on('connection', (socket) => {
     const connectionKind = socket.data.authenticatedUser ? 'staff' : 'visitor'
@@ -229,11 +251,17 @@ export function createSocketGateway(
     socket.on('disconnect', () => recordSocketDisconnected(connectionKind))
     if (socket.data.widgetSession) {
       joinVisitorRooms(socket)
+      const widgetSessionIds = [socket.data.widgetSession.id]
+      rememberVisitorsSeen(widgetSessionIds)
+      // After a ping timeout the visitor was gone some time before, so the last saved moment stays.
+      socket.on('disconnect', (reason) => reason !== 'ping timeout' && rememberVisitorsSeen(widgetSessionIds))
     }
     if (socket.data.authenticatedUser) {
       socket.join(buildBusinessRoomName(socket.data.authenticatedUser.businessId))
       socket.join(buildUserRoomName(socket.data.authenticatedUser.id))
       socket.join(buildSessionRoomName(socket.data.sessionId))
+      staffPresence.addSocket(socket)
+      registerAgentTyping(socket, { timeoutMilliseconds: typingTimeoutMilliseconds })
     }
     socket.on(CONVERSATION_JOIN_EVENT, (joinRequest, acknowledgeCallback) =>
       joinConversationRoom(socket, joinRequest, acknowledgeCallback),

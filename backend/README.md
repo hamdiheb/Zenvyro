@@ -209,10 +209,11 @@ Each business configures how its AI behaves. Everything an AI call reads is comp
 | `GET /api/business-rules`, `GET /:ruleId` | any staff | list and read rules |
 | `POST`, `PATCH /:ruleId`, `DELETE /:ruleId` on `/api/business-rules` | owner, admin | write a rule `{ title, description, severity?, isEnabled? }`; returns `configVersion` |
 | `GET /api/knowledge-articles?q=&limit=`, `GET /:articleId` | any staff | list or full-text search (`tsvector` + GIN, best match first); the list has `bodyPreview` |
-| `POST`, `PATCH /:articleId`, `DELETE /:articleId` on `/api/knowledge-articles` | owner, admin | write an article `{ title, body, tags?, language? }` (`language` is a two-letter code, default `en`) |
+| `POST`, `PATCH /:articleId`, `DELETE /:articleId` on `/api/knowledge-articles` | owner, admin | write an article `{ title, body, tags?, language?, isPublic? }` (`language` is a two-letter code, default `en`; `isPublic` shows it in the help tab of the chat, default `false`) |
 | `GET /api/business-settings/ai` | any staff | read settings (defaults when never saved) |
 | `PUT /api/business-settings/ai` | owner, admin | replace all settings; every field is required; returns `configVersion` |
 | `GET /api/business-config-versions?limit=` | any staff | versions, newest first, with `snapshot` and `isActive` |
+| `POST /api/business-config-versions/:configVersionId/restore` | owner, admin | put the settings and rules of an old version back; returns the **new** `configVersion` (201). 409 when that version is already in use; 403 when it turns AI on and the workspace is not verified |
 
 Writes by an agent return 403. Another business's rule or article, or a malformed id, returns 404.
 
@@ -237,6 +238,9 @@ Socket.IO runs on the same HTTP server as Express (`src/server.js`). Path: the S
 | server to client | `draft:review_completed`, `draft:review_failed` | `{ draftId, revisionId, status, draft }` | none, sent to the author's room `user:<userId>` after the review is stored (#42) |
 | server to client | `note:created` | `{ conversationId, note }` | none, sent to the conversation's staff room only (#221) |
 | server to client | `conversation:ai_typing` | `{ conversationId, isTyping }` | none, sent to the conversation's staff and visitor rooms while the autopilot writes a reply (#44) |
+| client to server | `conversation:typing` | `{ conversationId, isTyping }` | none. Staff only, for a joined conversation, while they write a reply (#232). Repeat it at least every 8 seconds |
+| server to client | `conversation:agent_typing` | `{ conversationId, isTyping }` | none, sent to the conversation's visitor room. Never says who is typing (#232) |
+| server to client | `staff:presence` | `{ onlineUserIds }` | none, sent to the business's staff when someone opens or closes the staff app, and to each new staff socket (#232) |
 
 - Each conversation has one room, named `conversation:<conversationId>`.
 - A socket can join only a conversation that belongs to its own business. Another business's conversation, a missing one and a malformed id all return `Conversation not found.`
@@ -274,7 +278,8 @@ Widget keys are `wk_` followed by 32 lowercase hex characters. For local develop
 
 | Method | Path | Auth | Success | Notes |
 |---|---|---|---|---|
-| GET | `/settings?widgetKey=&embedOrigin=` | the key | 200 `{ business: { name, privacyNoticeUrl }, widget }` | What the chat shows before a session exists (#209, #208). `widget` is `{ brandColor, position, greeting, launcherText, replyTimeText, requireName, requireEmail, offlineMessage, showOnlineStatus, isOnline }`. Same refusals as `/sessions`. |
+| GET | `/settings?widgetKey=&embedOrigin=` | the key | 200 `{ business: { name, privacyNoticeUrl }, widget }` | What the chat shows before a session exists (#209, #208). `widget` is `{ brandColor, position, greeting, launcherText, replyTimeText, requireName, requireEmail, offlineMessage, showOnlineStatus, emailReplies, showHelpCenter, isOnline }`. Same refusals as `/sessions`. |
+| GET | `/help-articles?widgetKey=&embedOrigin=&q=`, `/help-articles/:articleId` | the key | 200 `{ articles: [{ id, title }] }`, `{ article: { id, title, body } }` | The help tab (#228): articles with `isPublic`, the visitor's language first, or a search. While the tab is off the list is empty and an article is 404. |
 | POST | `/sessions` | `widgetKey` in body | 201 `{ sessionToken, business }` | Creates only a session token: nothing appears in the inbox yet (#167). `name` and `email` are optional. Unknown key: 401. |
 | GET | `/session` | `Authorization: Bearer <sessionToken>` | 200 `{ business, conversation, messages }` | The visitor's conversation and newest 50 messages, oldest first. Only visitor-safe fields. Before the first message `conversation` is `null` and `messages` is empty. |
 | POST | `/messages` | `Authorization: Bearer <sessionToken>` | 201 `{ message }`, 200 on a retry | Body `{ body, clientMessageId? }`, body 1 to 5000 characters. Saved as a `customer` message. The first one creates the customer (default name "Website visitor") and the conversation, in the same transaction. A resolved conversation is reopened. See duplicate messages below. |
@@ -286,7 +291,15 @@ Until the first message, the name and email are kept on the session only. When a
 
 ### Look and availability of the widget (#208)
 
-Owners and admins set them with `GET` and `PUT /api/business/widget-settings` (the whole set, table `widget_settings`, no row means the defaults): brand colour `#rrggbb`, position `left` or `right`, greeting, launcher text, reply time text, whether the name and the email are required, offline message, time zone, business hours (`{ monday: { open: '09:00', close: '18:00' } | null, ... }`, or `null` for always) and whether to show the online dot.
+Owners and admins set them with `GET` and `PUT /api/business/widget-settings` (the whole set, table `widget_settings`, no row means the defaults): brand colour `#rrggbb`, position `left` or `right`, greeting, launcher text, reply time text, whether the name and the email are required, offline message, time zone, business hours (`{ monday: { open: '09:00', close: '18:00' } | null, ... }`, or `null` for always) and whether to show the online dot. Two more may be left out, which keeps the stored value: `emailReplies` and `showHelpCenter` (#228), both off by default.
+
+### Emailing a missed reply (#228)
+
+With `emailReplies` on, each reply of a team member adds a `reply_email` job that runs two minutes later. It emails the replies the visitor has not seen to the address they gave, and marks them (`conversations.replies_emailed_through`), so none goes out twice.
+
+- **Seen:** `widget_sessions.last_seen_at` is saved when the chat connects, about every minute while it stays connected, and when it closes. A reply sent after that moment is unseen.
+- **Only replies by a person.** AI replies are never emailed: nobody checked that the address belongs to the visitor, so the chat must not write to strangers by itself.
+- **Link:** the website the chat ran on, only when it is on the business's list of allowed websites.
 
 `isOnline` in the public settings is true when the business hours (if any) are open **and** a staff member used the app in the last 30 minutes. The reply time text is sent only while online, the offline message only while offline, and hours and time zone never leave the server. A required name or email is also enforced by `POST /sessions` (400).
 
@@ -513,7 +526,7 @@ Two facts are recorded since migration 040, so older ranges have no rule counts 
 | `auth.password_changed`, `auth.password_reset`, `auth.email_changed` | The person changed it, used a reset link, or changed their sign-in email. |
 | `team.invitation_sent` (`details.role`), `team.invitation_cancelled`, `team.invitation_accepted` | Invitations, including a new link sent again. |
 | `team.role_changed` (`details.previousRole`, `details.newRole`), `team.member_removed`, `team.ownership_transferred` | Team changes. |
-| `business.updated` (`details.fields`: the names, not the values), `business.widget_key_rotated`, `widget.settings_changed`, `ai.settings_changed` | Settings. What changed in the AI settings and rules is in the configuration history. |
+| `business.updated` (`details.fields`: the names, not the values), `business.widget_key_rotated`, `widget.settings_changed`, `ai.settings_changed`, `ai.settings_restored` (`details.restoredVersionNumber`) | Settings. What changed in the AI settings and rules is in the configuration history. |
 
 The event is written inside the transaction of the action, with `services/auditLogService.js` (`recordAuditEvent`): both exist or neither does. It holds ids and small facts only, never a name, an email, a key or a link. The table is append-only (an `UPDATE` is refused) and rows older than 2 years are deleted by the maintenance sweep, with the data request log. IP addresses are not stored. Data requests (exports, deletions, retention) have their own log, shown on the Data and privacy page.
 

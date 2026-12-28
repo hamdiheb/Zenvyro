@@ -5,6 +5,7 @@ import {
   listWidgetMessagesAfterSequence,
   postVisitorMessageToWidgetConversation,
 } from '../services/widgetSessionService.js'
+import { getHelpArticle, listHelpArticles } from '../services/widgetHelpCenterService.js'
 import { rateWidgetConversation } from '../services/conversationRatingService.js'
 
 // The widget is embedded on other websites, so these handlers never read the staff session cookie.
@@ -13,6 +14,16 @@ export function createWidgetController({ realtimePublisher }) {
   return {
     async getWidgetSettings(request, response) {
       response.status(200).json(await getWidgetSettings(request.validatedQuery))
+    },
+
+    async listHelpArticles(request, response) {
+      const articles = await listHelpArticles({ ...request.validatedQuery, browserLanguageHeader: request.get('accept-language') })
+      response.status(200).json({ articles })
+    },
+
+    async getHelpArticle(request, response) {
+      const article = await getHelpArticle({ ...request.validatedQuery, articleId: request.params.articleId })
+      response.status(200).json({ article })
     },
 
     async startWidgetSession(request, response) {

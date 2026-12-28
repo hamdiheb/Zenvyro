@@ -1,6 +1,6 @@
 // The transactional emails Zenvyro sends (#200). Each template turns its data into { subject, text, html }.
 // Values are escaped in the HTML version. Keep personal data out: link, business and inviter names only,
-// never customer messages.
+// never customer messages. The one exception is conversationReply: it brings the team's own reply to the customer.
 
 const PRODUCT_NAME = 'Zenvyro'
 
@@ -18,21 +18,24 @@ function withArticle(word) {
 }
 
 // One layout for every email: a heading, paragraphs, one button, and the link spelled out for clients
-// that block buttons.
+// that block buttons. Without buttonLink there is no button.
 function renderLayout({ heading, paragraphs, buttonLabel, buttonLink, footer }) {
   const paragraphHtml = paragraphs
     .map((paragraph) => `<p style="margin:0 0 16px;font-size:15px;line-height:1.5;color:#1f2933">${escapeHtml(paragraph)}</p>`)
     .join('')
+  const buttonHtml = buttonLink
+    ? `<p style="margin:24px 0"><a href="${escapeHtml(buttonLink)}" style="display:inline-block;background:#111827;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:6px;font-weight:bold">${escapeHtml(buttonLabel)}</a></p>
+<p style="margin:0 0 16px;font-size:13px;color:#6b7280">Or open this link: <a href="${escapeHtml(buttonLink)}" style="color:#6b7280;word-break:break-all">${escapeHtml(buttonLink)}</a></p>`
+    : ''
   const html = `<!DOCTYPE html>
 <html><body style="margin:0;padding:24px;background:#f5f7fa;font-family:Helvetica,Arial,sans-serif">
 <div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:8px;padding:32px">
 <h1 style="margin:0 0 20px;font-size:20px;color:#111827">${escapeHtml(heading)}</h1>
 ${paragraphHtml}
-<p style="margin:24px 0"><a href="${escapeHtml(buttonLink)}" style="display:inline-block;background:#111827;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:6px;font-weight:bold">${escapeHtml(buttonLabel)}</a></p>
-<p style="margin:0 0 16px;font-size:13px;color:#6b7280">Or open this link: <a href="${escapeHtml(buttonLink)}" style="color:#6b7280;word-break:break-all">${escapeHtml(buttonLink)}</a></p>
+${buttonHtml}
 <p style="margin:24px 0 0;font-size:12px;color:#9ca3af">${escapeHtml(footer)}</p>
 </div></body></html>`
-  const text = [heading, '', ...paragraphs.flatMap((paragraph) => [paragraph, '']), `${buttonLabel}: ${buttonLink}`, '', footer].join('\n')
+  const text = [heading, '', ...paragraphs.flatMap((paragraph) => [paragraph, '']), ...(buttonLink ? [`${buttonLabel}: ${buttonLink}`, ''] : []), footer].join('\n')
   return { html, text }
 }
 
@@ -133,6 +136,20 @@ const TEMPLATES = Object.freeze({
       buttonLabel: 'Open the conversation',
       buttonLink: conversationLink,
       footer: `You can switch these emails off in your account settings: ${settingsLink}`,
+    }),
+  }),
+  // data: { businessName, replies: [text], chatLink }. chatLink is null when the website is not known (#228).
+  conversationReply: ({ businessName, replies, chatLink }) => ({
+    subject: `${businessName} answered your message`,
+    ...renderLayout({
+      heading: `${businessName} answered your message`,
+      paragraphs: [
+        ...replies.flatMap((reply) => reply.split(/\n+/).filter((line) => line.trim())),
+        `To answer, open the chat on the ${businessName} website again, in the browser you used before.`,
+      ],
+      buttonLabel: 'Open the website',
+      buttonLink: chatLink,
+      footer: `You get this email because this address was given in the chat of ${businessName}. Please do not reply to it: the team only reads the chat. If it was not you, you can ignore this email.`,
     }),
   }),
   // data: { businessName, deletionDate, settingsLink }. deletionDate is already formatted (15/03/2027).

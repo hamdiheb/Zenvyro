@@ -35,6 +35,9 @@ function findArticleFieldError(body) {
   if (body.language !== undefined && !(typeof body.language === 'string' && ARTICLE_LANGUAGE_PATTERN.test(body.language))) {
     return 'language must be a two-letter lowercase code such as en, es or ca.'
   }
+  if (body.isPublic !== undefined && typeof body.isPublic !== 'boolean') {
+    return 'isPublic must be true or false.'
+  }
   return null
 }
 
@@ -46,7 +49,7 @@ function uniqueTrimmedTags(tags) {
   return [...new Set(tags.map((tag) => tag.trim()))]
 }
 
-// Body: { title, body, tags?, language? }
+// Body: { title, body, tags?, language?, isPublic? }
 export function validateCreateKnowledgeArticleMiddleware(request, _response, nextFunction) {
   const body = readBody(request)
   if (body.title === undefined || body.body === undefined) {
@@ -61,11 +64,12 @@ export function validateCreateKnowledgeArticleMiddleware(request, _response, nex
     body: body.body.trim(),
     tags: uniqueTrimmedTags(body.tags ?? []),
     language: body.language ?? DEFAULT_ARTICLE_LANGUAGE,
+    isPublic: body.isPublic ?? false,
   }
   return nextFunction()
 }
 
-// Body: any of { title, body, tags, language }, at least one.
+// Body: any of { title, body, tags, language, isPublic }, at least one.
 export function validateUpdateKnowledgeArticleMiddleware(request, _response, nextFunction) {
   const body = readBody(request)
   const fieldError = findArticleFieldError(body)
@@ -77,8 +81,9 @@ export function validateUpdateKnowledgeArticleMiddleware(request, _response, nex
   if (body.body !== undefined) changes.body = body.body.trim()
   if (body.tags !== undefined) changes.tags = uniqueTrimmedTags(body.tags)
   if (body.language !== undefined) changes.language = body.language
+  if (body.isPublic !== undefined) changes.isPublic = body.isPublic
   if (Object.keys(changes).length === 0) {
-    return nextFunction(new ValidationError('Send at least one of: title, body, tags, language.'))
+    return nextFunction(new ValidationError('Send at least one of: title, body, tags, language, isPublic.'))
   }
   request.validatedBody = changes
   return nextFunction()

@@ -17,6 +17,7 @@ function toPublicArticle(articleRow) {
     body: articleRow.body,
     tags: articleRow.tags,
     language: articleRow.language,
+    isPublic: articleRow.is_public,
     createdAt: articleRow.created_at,
     updatedAt: articleRow.updated_at,
   }
@@ -29,6 +30,7 @@ function toPublicArticleSummary(articleRow) {
     bodyPreview: articleRow.body_preview,
     tags: articleRow.tags,
     language: articleRow.language,
+    isPublic: articleRow.is_public,
     createdAt: articleRow.created_at,
     updatedAt: articleRow.updated_at,
   }

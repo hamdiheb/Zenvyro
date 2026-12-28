@@ -4,14 +4,14 @@
 
 export async function insertWidgetSession(
   databaseExecutor,
-  { businessId, visitorName, visitorEmail, visitorCountryCode, tokenHash, durationSeconds, verifiedUserId = null, visitorLanguage = null },
+  { businessId, visitorName, visitorEmail, visitorCountryCode, tokenHash, durationSeconds, verifiedUserId = null, visitorLanguage = null, embedOrigin = null },
 ) {
   const result = await databaseExecutor.query(
     `INSERT INTO widget_sessions
-       (business_id, visitor_name, visitor_email, visitor_country_code, token_hash, expires_at, external_user_id, is_identity_verified, visitor_language)
-     VALUES ($1, $2, $3, $4, $5, now() + make_interval(secs => $6), $7, $7::text IS NOT NULL, $8)
+       (business_id, visitor_name, visitor_email, visitor_country_code, token_hash, expires_at, external_user_id, is_identity_verified, visitor_language, embed_origin)
+     VALUES ($1, $2, $3, $4, $5, now() + make_interval(secs => $6), $7, $7::text IS NOT NULL, $8, $9)
      RETURNING id`,
-    [businessId, visitorName, visitorEmail, visitorCountryCode, tokenHash, durationSeconds, verifiedUserId, visitorLanguage],
+    [businessId, visitorName, visitorEmail, visitorCountryCode, tokenHash, durationSeconds, verifiedUserId, visitorLanguage, embedOrigin],
   )
   return result.rows[0]
 }
@@ -35,6 +35,11 @@ export async function findLiveWidgetSessionByTokenHash(databaseExecutor, tokenHa
     [tokenHash],
   )
   return result.rows[0] ?? null
+}
+
+// Remembers that these visitors' chats are connected now (#228): what happens after this moment they have not seen.
+export async function markWidgetSessionsSeen(databaseExecutor, { widgetSessionIds }) {
+  await databaseExecutor.query(`UPDATE widget_sessions SET last_seen_at = now() WHERE id = ANY ($1::uuid[])`, [widgetSessionIds])
 }
 
 // Locks the session, so two first messages sent at the same moment create one conversation, not two.

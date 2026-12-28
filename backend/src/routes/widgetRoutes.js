@@ -4,7 +4,8 @@ import { requireWidgetSessionMiddleware } from '../middleware/requireWidgetSessi
 import { validateMessagesAfterSequenceMiddleware } from '../middleware/validateMessagesAfterSequenceMiddleware.js'
 import { validatePostMessageMiddleware } from '../middleware/validatePostMessageMiddleware.js'
 import { validateWidgetRatingMiddleware } from '../middleware/validateWidgetRatingMiddleware.js'
-import { validateWidgetSettingsMiddleware } from '../middleware/validateWidgetSettingsMiddleware.js'
+import { validateHelpArticlesMiddleware, validateWidgetSettingsMiddleware } from '../middleware/validateWidgetSettingsMiddleware.js'
+import { validateUuidParamMiddleware } from '../middleware/validateUuidParamMiddleware.js'
 import { createWidgetController } from '../controllers/widgetController.js'
 import { rateLimit, RATE_LIMIT_RULES } from '../rateLimiting/rateLimitMiddleware.js'
 
@@ -15,6 +16,14 @@ export function createWidgetRoutes({ realtimePublisher }) {
   const controller = createWidgetController({ realtimePublisher })
 
   widgetRoutes.get('/settings', rateLimit(RATE_LIMIT_RULES.getWidgetSettings), validateWidgetSettingsMiddleware, controller.getWidgetSettings)
+  widgetRoutes.get('/help-articles', rateLimit(RATE_LIMIT_RULES.readHelpArticles), validateHelpArticlesMiddleware, controller.listHelpArticles)
+  widgetRoutes.get(
+    '/help-articles/:articleId',
+    rateLimit(RATE_LIMIT_RULES.readHelpArticles),
+    validateUuidParamMiddleware('articleId', 'Article not found.'),
+    validateWidgetSettingsMiddleware,
+    controller.getHelpArticle,
+  )
   widgetRoutes.post('/sessions', rateLimit(RATE_LIMIT_RULES.startWidgetSession), validateStartWidgetSessionMiddleware, controller.startWidgetSession)
   widgetRoutes.get('/session', requireWidgetSessionMiddleware, controller.getWidgetSession)
   widgetRoutes.get(

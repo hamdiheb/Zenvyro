@@ -144,6 +144,8 @@ export const environmentConfig = Object.freeze({
   passwordHashCost: readPasswordHashCost(),
   sessionDurationSeconds: THREE_DAYS_IN_SECONDS,
   sessionDurationMilliseconds: THREE_DAYS_IN_SECONDS * 1000,
+  // A session nobody used for this long ends before its 3 days are over (#162).
+  sessionIdleSeconds: 24 * 60 * 60,
   // Widget visitors keep their chat for longer than staff sessions, so they can come back to it.
   widgetSessionDurationSeconds: 30 * 24 * 60 * 60,
   // Secure unless COOKIE_INSECURE=true (#151), so a forgotten variable never sends the session over plain HTTP.

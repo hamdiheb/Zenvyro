@@ -1,11 +1,9 @@
 import { ValidationError } from '../shared/errors.js'
 import { readBodyText, isValidEmail } from '../utils/inputValidation.js'
 import { BUSINESS_NAME_MINIMUM_LENGTH, BUSINESS_NAME_MAXIMUM_LENGTH } from '../utils/businessValues.js'
+import { findNewPasswordProblem } from '../utils/passwordRules.js'
 
 const NAME_MAXIMUM_LENGTH = 120
-const PASSWORD_MINIMUM_LENGTH = 8
-// bcrypt only uses the first 72 bytes, so longer passwords are rejected instead of silently truncated.
-const PASSWORD_MAXIMUM_LENGTH = 72
 
 function findSignUpProblem({ businessName, name, email, password }) {
   if (businessName.length < BUSINESS_NAME_MINIMUM_LENGTH) {
@@ -23,13 +21,7 @@ function findSignUpProblem({ businessName, name, email, password }) {
   if (!isValidEmail(email)) {
     return 'A valid email is required.'
   }
-  if (password.length < PASSWORD_MINIMUM_LENGTH) {
-    return 'Password must be at least 8 characters.'
-  }
-  if (password.length > PASSWORD_MAXIMUM_LENGTH) {
-    return 'Password must be at most 72 characters.'
-  }
-  return null
+  return findNewPasswordProblem(password)
 }
 
 export function validateSignUpMiddleware(request, _response, nextFunction) {

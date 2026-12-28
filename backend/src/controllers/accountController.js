@@ -7,10 +7,14 @@ import {
   cancelEmailChange,
   confirmEmailChange,
   changePassword,
+  startTwoStep,
+  turnOffTwoStep,
+  createNewRecoveryCodes,
   listSessions,
   endSession,
   endOtherSessions,
 } from '../services/accountService.js'
+import { confirmTwoStepSetup } from '../services/twoStepService.js'
 
 // Account settings (#206): everything here acts on the signed-in person only, whatever their role.
 
@@ -32,8 +36,8 @@ function publishEndedSessions(realtimePublisher, businessId, sessionIds) {
 
 export async function getAccountHandler(request, response) {
   const { businessId, userId } = readIdentity(request)
-  const { pendingEmail } = await getAccount({ businessId, userId })
-  response.status(200).json({ user: request.authenticatedUser, pendingEmail })
+  const { pendingEmail, twoStep } = await getAccount({ businessId, userId })
+  response.status(200).json({ user: request.authenticatedUser, pendingEmail, twoStep })
 }
 
 export async function updateNameHandler(request, response) {
@@ -86,6 +90,34 @@ export function createChangePasswordHandler({ realtimePublisher }) {
     publishEndedSessions(realtimePublisher, identity.businessId, endedSessionIds)
     response.status(200).json({ endedSessionCount: endedSessionIds.length })
   }
+}
+
+// Two-step sign-in (#162). The secret and the recovery codes are shown once and never sent again.
+export async function startTwoStepHandler(request, response) {
+  const { businessId, userId } = readIdentity(request)
+  const setup = await startTwoStep({ businessId, userId, email: request.authenticatedUser.email, password: request.validatedBody.password })
+  response.status(200).set('Cache-Control', 'no-store').json(setup)
+}
+
+export function createConfirmTwoStepHandler({ realtimePublisher }) {
+  return async function confirmTwoStepHandler(request, response) {
+    const identity = readIdentity(request)
+    const { recoveryCodes, endedSessionIds } = await confirmTwoStepSetup({ ...identity, code: request.validatedBody.code })
+    publishEndedSessions(realtimePublisher, identity.businessId, endedSessionIds)
+    response.status(200).set('Cache-Control', 'no-store').json({ recoveryCodes })
+  }
+}
+
+export async function renewRecoveryCodesHandler(request, response) {
+  const { businessId, userId } = readIdentity(request)
+  const recoveryCodes = await createNewRecoveryCodes({ businessId, userId, password: request.validatedBody.password })
+  response.status(200).set('Cache-Control', 'no-store').json({ recoveryCodes })
+}
+
+export async function turnOffTwoStepHandler(request, response) {
+  const { businessId, userId } = readIdentity(request)
+  await turnOffTwoStep({ businessId, userId, password: request.validatedBody.password })
+  response.status(204).end()
 }
 
 export async function listSessionsHandler(request, response) {

@@ -23,6 +23,7 @@ import {
 import { OWNER_ROLE } from '../utils/userRoles.js'
 import { createWidgetKey } from '../utils/widgetKeys.js'
 import { generateSessionToken, hashSessionToken } from './sessionTokenService.js'
+import { completeSignInChallenge, createSignInChallenge } from './twoStepService.js'
 
 // Native bcrypt hashes on the libuv thread pool, so a sign-in does not block the event loop (#145).
 // Hashes made earlier by bcryptjs ($2a$/$2b$) verify unchanged.
@@ -142,20 +143,10 @@ async function sendAccountExistsEmail(email) {
   })
 }
 
-// Checks the password and creates a new session. Each sign-in gets its own session row and cookie.
-export async function signInUser({ email, password, userAgent = null }) {
-  const userRow = await findUserWithPasswordByEmail(pool, email)
-  const passwordHashToCheck = userRow ? userRow.password_hash : DUMMY_PASSWORD_HASH
-  const isPasswordValid = await bcrypt.compare(password, passwordHashToCheck)
-
-  if (!userRow || !isPasswordValid) {
-    throw new UnauthenticatedError(INVALID_CREDENTIALS_MESSAGE)
-  }
-
-  const sessionToken = await runInTransaction(async (client) => {
-    await recordAuditEvent(client, { businessId: userRow.business_id, actorUserId: userRow.id, action: 'auth.signed_in' })
-    return createSessionForUser(client, userRow.id, userAgent)
-  })
+// Creates a new session. Each sign-in gets its own session row and cookie.
+async function openSession(client, userRow, { userAgent, details = {} }) {
+  await recordAuditEvent(client, { businessId: userRow.business_id, actorUserId: userRow.id, action: 'auth.signed_in', details })
+  const sessionToken = await createSessionForUser(client, userRow.id, userAgent)
   return {
     user: toPublicUser(userRow),
     business: {
@@ -166,6 +157,31 @@ export async function signInUser({ email, password, userAgent = null }) {
     },
     sessionToken,
   }
+}
+
+// Checks the password. Returns { user, business, sessionToken }, or { challengeToken } when this person also needs a
+// code (#162): then nobody is signed in until signInWithCode.
+export async function signInUser({ email, password, userAgent = null }) {
+  const userRow = await findUserWithPasswordByEmail(pool, email)
+  const passwordHashToCheck = userRow ? userRow.password_hash : DUMMY_PASSWORD_HASH
+  const isPasswordValid = await bcrypt.compare(password, passwordHashToCheck)
+
+  if (!userRow || !isPasswordValid) {
+    throw new UnauthenticatedError(INVALID_CREDENTIALS_MESSAGE)
+  }
+
+  const challengeToken = await createSignInChallenge({ businessId: userRow.business_id, userId: userRow.id })
+  if (challengeToken) {
+    return { challengeToken }
+  }
+  return runInTransaction((client) => openSession(client, userRow, { userAgent }))
+}
+
+// The second step: the code from the authenticator app, or a recovery code.
+export async function signInWithCode({ challengeToken, code, userAgent = null }) {
+  return completeSignInChallenge({ challengeToken, code }, (client, userRow, method) =>
+    openSession(client, userRow, { userAgent, details: { method } }),
+  )
 }
 
 // What the invitation page shows before accepting (#207), so the person knows which workspace invites them.

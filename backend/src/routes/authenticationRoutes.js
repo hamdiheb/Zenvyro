@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { validateSignUpMiddleware } from '../middleware/validateSignUpMiddleware.js'
-import { validateSignInMiddleware } from '../middleware/validateSignInMiddleware.js'
+import { validateSignInCodeMiddleware, validateSignInMiddleware } from '../middleware/validateSignInMiddleware.js'
 import {
   validateAcceptInvitationMiddleware,
   validateInvitationTokenMiddleware,
@@ -17,6 +17,7 @@ import { rateLimit, RATE_LIMIT_RULES } from '../rateLimiting/rateLimitMiddleware
 import {
   signUp,
   signIn,
+  signInCode,
   acceptInvitation,
   previewInvitation,
   getCurrentUser,
@@ -34,6 +35,8 @@ export function createAuthenticationRoutes({ realtimePublisher }) {
   // Rate limits run before validation and before any password hashing (#145).
   authenticationRoutes.post('/sign-up', rateLimit(RATE_LIMIT_RULES.signUp), validateSignUpMiddleware, signUp)
   authenticationRoutes.post('/sign-in', rateLimit(RATE_LIMIT_RULES.signIn), validateSignInMiddleware, signIn)
+  // The second step (#162). The service also counts the tries per person.
+  authenticationRoutes.post('/sign-in/code', rateLimit(RATE_LIMIT_RULES.signInCode), validateSignInCodeMiddleware, signInCode)
   // Public: the invitation token is the credential.
   authenticationRoutes.post(
     '/accept-invitation',

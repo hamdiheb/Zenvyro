@@ -27,8 +27,10 @@ import {
 } from '../repositories/emailChangeTokensRepository.js'
 import { findNotificationSettings, updateNotificationSettings } from '../repositories/notificationSettingsRepository.js'
 import { deleteOpenPasswordResetTokenForUser } from '../repositories/passwordResetTokensRepository.js'
+import { deleteSignInChallengesForUser } from '../repositories/twoStepRepository.js'
 import { recordAuditEvent } from './auditLogService.js'
 import { generateSessionToken, hashSessionToken } from './sessionTokenService.js'
+import { disableTwoStep, getTwoStepStatus, renewRecoveryCodes, startTwoStepSetup } from './twoStepService.js'
 
 // Account settings (#206): a signed-in staff member manages their own name, email, password and sessions.
 // Rules:
@@ -69,13 +71,14 @@ async function requireCurrentPassword({ businessId, userId, password }) {
 
 // ---- Profile ----
 
-// What the account page shows: the person, and the new email waiting for confirmation, if any.
+// What the account page shows: the new email waiting for confirmation, if any, and whether two-step sign-in is on.
 export async function getAccount({ businessId, userId }) {
   const pendingEmailChange = await findPendingEmailChangeForUser(pool, { businessId, userId })
   return {
     pendingEmail: pendingEmailChange
       ? { email: pendingEmailChange.new_email, expiresAt: pendingEmailChange.expires_at }
       : null,
+    twoStep: await getTwoStepStatus({ businessId, userId }),
   }
 }
 
@@ -215,9 +218,28 @@ export async function changePassword({ businessId, userId, currentSessionId, cur
       throw new NotFoundError(USER_NOT_FOUND_MESSAGE)
     }
     await deleteOpenPasswordResetTokenForUser(client, { businessId, userId })
+    await deleteSignInChallengesForUser(client, { businessId, userId })
     await recordAuditEvent(client, { businessId, actorUserId: userId, action: 'auth.password_changed', targetType: 'user', targetId: userId })
     return deleteOtherSessionsOfUser(client, { userId, keptSessionId: currentSessionId })
   })
+}
+
+// ---- Two-step sign-in (#162) ----
+// Every change needs the current password, so an unlocked computer is not enough.
+
+export async function startTwoStep({ businessId, userId, email, password }) {
+  await requireCurrentPassword({ businessId, userId, password })
+  return startTwoStepSetup({ businessId, userId, email })
+}
+
+export async function turnOffTwoStep({ businessId, userId, password }) {
+  await requireCurrentPassword({ businessId, userId, password })
+  await disableTwoStep({ businessId, userId })
+}
+
+export async function createNewRecoveryCodes({ businessId, userId, password }) {
+  await requireCurrentPassword({ businessId, userId, password })
+  return renewRecoveryCodes({ businessId, userId })
 }
 
 // ---- Sessions ----

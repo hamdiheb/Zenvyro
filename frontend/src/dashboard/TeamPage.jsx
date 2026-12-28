@@ -179,9 +179,9 @@ export function TeamPage() {
 
       {canManage && <PendingInvitations reloadKey={invitationsReloadKey} />}
 
-      <InviteTeammateDialog key={inviteDialogKey} isOpen={isInviteOpen} onClose={closeInvite} />
+      <InviteTeammateDialog key={`invite-${inviteDialogKey}`} isOpen={isInviteOpen} onClose={closeInvite} />
       <TransferOwnershipDialog
-        key={transferDialogKey}
+        key={`transfer-${transferDialogKey}`}
         newOwner={newOwnerCandidate}
         onClose={() => setNewOwnerCandidate(null)}
         onTransferred={finishTransfer}

@@ -582,10 +582,10 @@ describe('autopilot_reply job', () => {
 
 describe('autopilot with the real wiring (mock AI provider)', () => {
   it('answers through jobHandlers, the rule enforcement and the AI client, and links the ai_runs row', async () => {
-    const { createJobHandlers } = await import('../src/jobs/jobHandlers.js')
+    const { createContainer } = await import('../src/bootstrap/createContainer.js')
     const { conversationId, sessionToken } = await startAiModeChat()
     const message = await sendVisitorMessage(sessionToken, 'Hello there')
-    const queue = createJobHandlers({ realtimePublisher })[AUTOPILOT_REPLY_QUEUE_NAME]
+    const queue = createContainer().createJobHandlers({ realtimePublisher })[AUTOPILOT_REPLY_QUEUE_NAME]
 
     await runJobFor(queue, message.id)
 

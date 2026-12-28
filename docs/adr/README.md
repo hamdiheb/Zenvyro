@@ -10,5 +10,6 @@ One short page per decision that is hard to undo. It says what we chose, why, an
 | [0004](0004-public-api-and-event-versions.md) | The public API is versioned in the path, the widget API and events only grow |
 | [0005](0005-ai-data-handling.md) | What we send to an AI provider, and how long we keep it |
 | [0006](0006-config-snapshots.md) | AI configuration is an immutable, numbered snapshot |
+| [0007](0007-composition-root.md) | One container builds the API and the worker |
 
 A new record: copy the headings of an existing one (Status, Context, Decision, Consequences) and use the next number.

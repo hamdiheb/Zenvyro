@@ -59,7 +59,7 @@ Every response has an `X-Request-Id` header (a safe incoming value is kept, othe
 
 ## AI provider port
 
-Business code calls one function: `completeJson` from `src/ai/aiClient.js`. It never imports an adapter (`tests/unit/aiBoundary.test.js` checks this).
+The API and the worker are put together in one place, `src/bootstrap/createContainer.js` ([decision 0007](../docs/adr/0007-composition-root.md)). It builds one AI client per process and passes its `completeJson` to the jobs and the rule enforcement. Business code never imports an adapter (`tests/unit/aiBoundary.test.js` checks this).
 
 ```js
 const { parsedOutput, usage, modelName, latency } = await completeJson({
@@ -84,7 +84,7 @@ const { parsedOutput, usage, modelName, latency } = await completeJson({
 One module, `src/enforcement`, checks any text against a business's rules before it reaches a customer. Agent drafts and AI replies use the same function, so the two can never drift. It knows nothing about drafts or autopilot (a test checks its imports); the caller decides what to do with the verdict.
 
 ```js
-import { reviewText } from '../enforcement/index.js'
+const { reviewText } = createContainer().ruleEnforcement   // jobs get reviewText as an argument
 
 const verdict = await reviewText({
   businessId,
@@ -544,7 +544,7 @@ The job commits or rolls back with the message. `NOTIFY` wakes the workers, and 
 
 Handlers may run a job more than once (a worker can die after the work but before recording it). Make each one idempotent, for example with a unique key on what it writes (`messages.ai_run_id`).
 
-**Running the worker:** `JOB_WORKER_IN_PROCESS=true` runs it inside the API process (Phase 1, one instance; the default when the variable is unset), or `npm run worker` (`src/worker.js`, the worker role) with `JOB_WORKER_IN_PROCESS=false` in the API. Live events then travel through Postgres `LISTEN/NOTIFY` (`realtime/realtimeCluster.js`, `@socket.io/postgres-adapter`); each process uses two extra database connections for it. Several API instances need `REALTIME_SHARED=true`, and sticky sessions if clients use long-polling. Without a worker no Copilot review finishes and the AI never replies. Queues are registered in `src/jobs/jobHandlers.js`: `draft_review` (#42) and `autopilot_reply` (#44).
+**Running the worker:** `JOB_WORKER_IN_PROCESS=true` runs it inside the API process (Phase 1, one instance; the default when the variable is unset), or `npm run worker` (`src/worker.js`, the worker role) with `JOB_WORKER_IN_PROCESS=false` in the API. Live events then travel through Postgres `LISTEN/NOTIFY` (`realtime/realtimeCluster.js`, `@socket.io/postgres-adapter`); each process uses two extra database connections for it. Several API instances need `REALTIME_SHARED=true`, and sticky sessions if clients use long-polling. Without a worker no Copilot review finishes and the AI never replies. Both start from the same container. Queues are registered in `src/jobs/jobHandlers.js`: `draft_review` (#42) and `autopilot_reply` (#44).
 
 **Why not a library:** graphile-worker and pg-boss both enqueue inside a transaction, but neither has a per-tenant in-flight cap. Neither can cancel or supersede by business or conversation without querying its own internal tables. Both also manage their own schema outside `db/migrations`. One table fits the raw-SQL style and the tenant rules. Switching later stays possible: callers only use `enqueueJob`, `cancelQueuedJobs` and `supersedeQueuedJobs`.
 

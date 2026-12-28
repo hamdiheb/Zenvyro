@@ -5,7 +5,7 @@ import { pool } from '../src/db/databasePool.js'
 import { createBusinessWithStaff } from './helpers/staffTestHelper.js'
 import { prepareTestDatabase, clearTestDatabase, closeTestDatabase } from './helpers/databaseTestHelper.js'
 import { createMaintenanceQueue, MAINTENANCE_QUEUE_NAME } from '../src/jobs/maintenanceJob.js'
-import { createJobHandlers } from '../src/jobs/jobHandlers.js'
+import { createContainer } from '../src/bootstrap/createContainer.js'
 import { noopRealtimePublisher } from '../src/realtime/realtimePublisher.js'
 
 // Retention and clean-up (#210): what has passed its keeping time is deleted, and nothing else.
@@ -58,7 +58,7 @@ async function readIds(tableName) {
 
 describe('the maintenance queue', () => {
   it('runs in the worker, and a sweep adds one job at a time', async () => {
-    expect(createJobHandlers({ realtimePublisher: noopRealtimePublisher })).toHaveProperty(MAINTENANCE_QUEUE_NAME)
+    expect(createContainer().createJobHandlers({ realtimePublisher: noopRealtimePublisher })).toHaveProperty(MAINTENANCE_QUEUE_NAME)
     const { queue } = buildQueue()
     await queue.sweep()
     await queue.sweep()

@@ -8,7 +8,7 @@ Replies are reviewed and written by a model of another company. Customers' messa
 
 ## Decision
 
-- One place talks to a provider: `src/ai/aiClient.js`. Other code cannot import an adapter (`tests/unit/aiBoundary.test.js`).
+- One place talks to a provider: `src/ai/aiClient.js`, built once by the container (0007). Other code cannot import an adapter (`tests/unit/aiBoundary.test.js`).
 - We send what the task needs: the latest messages, the business's rules and settings, and matching articles. For a question about an order of a customer whose identity is proven, also that order's facts.
 - Requests ask for providers that do not store inputs or train on them (`data_collection: deny`).
 - Prompts and answers are kept in `ai_runs` for 30 days, to look into complaints. After that only the counts, the cost and the version numbers stay.

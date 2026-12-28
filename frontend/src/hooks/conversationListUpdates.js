@@ -4,12 +4,13 @@ function readTime(dateText) {
   return Date.parse(dateText ?? '') || 0
 }
 
-function belongsInList(conversation, { view, status, labelId, assignedAgentId, activeFrom, activeTo, currentUserId }) {
+function belongsInList(conversation, { view, status, labelId, assignedAgentId, teamId, activeFrom, activeTo, currentUserId }) {
   const lastMessageTime = readTime(conversation.lastMessageAt)
   if (
     (status && conversation.status !== status) ||
     (labelId && !conversation.labels?.some((label) => label.id === labelId)) ||
     (assignedAgentId && conversation.assignedAgentId !== assignedAgentId) ||
+    (teamId && conversation.teamId !== teamId) ||
     (activeFrom && lastMessageTime < readTime(activeFrom)) ||
     (activeTo && lastMessageTime >= readTime(activeTo))
   ) {

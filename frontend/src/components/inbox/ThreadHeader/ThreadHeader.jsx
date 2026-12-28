@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { AlertTriangle, ArrowLeft, CheckCircle2, ChevronDown, Clock, PanelRight, RotateCcw } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, BadgeCheck, CheckCircle2, CircleHelp, ChevronDown, Clock, PanelRight, RotateCcw } from 'lucide-react'
 import { Avatar } from '../../ui/Avatar'
 import { Button } from '../../ui/Button'
 import { CountryFlag } from '../../ui/CountryFlag'
@@ -29,6 +29,20 @@ function buildStatusActions(currentStatus) {
     ...STATUS_ACTIONS[targetStatus],
     label: currentStatus === 'resolved' ? 'Reopen' : STATUS_ACTIONS[targetStatus].label,
   }))
+}
+
+// A visitor can type any name and email (#164), so the thread always says whether the website vouched for them (#217).
+function IdentityMark({ isVerified }) {
+  const MarkIcon = isVerified ? BadgeCheck : CircleHelp
+  return (
+    <span
+      className={isVerified ? styles.verified : styles.unverified}
+      title={isVerified ? 'Signed in on the business\'s website' : 'The visitor typed this name and email. Nobody checked them.'}
+    >
+      <MarkIcon size={14} aria-hidden="true" />
+      {isVerified ? 'Verified' : 'Not verified'}
+    </span>
+  )
 }
 
 // modeControls is the Take over / Hand back to AI button (ModeControls), passed in by the page.
@@ -85,6 +99,7 @@ export function ThreadHeader({
           <span>{origin.status === 'detected' ? origin.countryName : 'Location unavailable'}</span>
           <StatusPill status={conversation.status} />
           <ModeBadge mode={conversation.mode} />
+          <IdentityMark isVerified={Boolean(conversation.isCustomerVerified)} />
         </p>
       </div>
 

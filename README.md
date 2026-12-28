@@ -360,7 +360,7 @@ Human-to-human chat works end to end: a visitor writes from the embedded widget 
 
 - One-line embed: [frontend/public/zenvyro-widget.js](frontend/public/zenvyro-widget.js) adds an isolated iframe with a launcher button and a chat window (full screen on phones).
 - Anonymous visitor session from the public widget key. The 30-day token is kept in `localStorage`, so a reload resumes the same conversation.
-- The header shows the **business name returned by the widget session**. The embed's `data-business-name` is only a fallback.
+- The header shows the **business name saved in Zenvyro**. The website cannot change it.
 - Replies arrive live over a visitor socket. A dot on the launcher marks unread replies while the window is closed.
 - `/demo-store` is a fictional Acme Shoes storefront that embeds the widget, for demos and manual testing.
 

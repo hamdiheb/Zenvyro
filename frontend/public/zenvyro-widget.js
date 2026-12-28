@@ -1,8 +1,7 @@
 // Zenvyro chat widget loader. Paste on any website:
-//   <script src="https://YOUR-ZENVYRO-ORIGIN/zenvyro-widget.js" data-widget-key="wk_…"
-//           data-business-name="Your shop" async></script>
-// data-business-name is optional: it is shown until the chat session returns the business's name.
-// data-language is optional too: en, es or ca. Without it the chat speaks the visitor's browser language.
+//   <script src="https://YOUR-ZENVYRO-ORIGIN/zenvyro-widget.js" data-widget-key="wk_…" async></script>
+// It works in <head> or <body>. The chat shows the business name saved in Zenvyro: the page cannot change it (#158).
+// data-language is optional: en, es or ca. Without it the chat speaks the visitor's browser language.
 // It adds one fixed iframe at the bottom-right. The chat runs inside the iframe, so the host
 // site's CSS cannot change it. The iframe tells this script when it opens or closes, and the
 // script resizes the iframe to fit. No other build is needed.
@@ -23,7 +22,6 @@
   }
 
   var widgetKey = loaderScript.getAttribute('data-widget-key') || ''
-  var businessName = loaderScript.getAttribute('data-business-name') || ''
   var language = loaderScript.getAttribute('data-language') || ''
   var widgetOrigin = new URL(loaderScript.src, window.location.href).origin
   var MOBILE_MAXIMUM_WIDTH = 480
@@ -35,15 +33,16 @@
   var widgetFrame = document.createElement('iframe')
   var frameSource = new URL('/widget', widgetOrigin)
   frameSource.searchParams.set('key', widgetKey)
-  if (businessName) {
-    frameSource.searchParams.set('name', businessName)
-  }
   if (language) {
     frameSource.searchParams.set('lang', language)
   }
   widgetFrame.src = frameSource.toString()
   widgetFrame.title = 'Chat with us'
   widgetFrame.setAttribute('allowtransparency', 'true')
+  // Only the website's address, never the page: Firefox needs it to check the allowed websites (#202).
+  widgetFrame.referrerPolicy = 'origin'
+  // The chat uses no camera, microphone, location or other browser permission.
+  widgetFrame.setAttribute('allow', '')
 
   var baseFrameStyle = {
     position: 'fixed',
@@ -134,7 +133,15 @@
   resizeFrame(false)
   window.addEventListener('message', handleWidgetMessage)
   window.addEventListener('resize', handleWindowResize)
-  document.body.appendChild(widgetFrame)
+  // An async script in <head> can run before <body> exists (#171).
+  function addFrameToPage() {
+    document.body.appendChild(widgetFrame)
+  }
+  if (document.body) {
+    addFrameToPage()
+  } else {
+    document.addEventListener('DOMContentLoaded', addFrameToPage, { once: true })
+  }
 
   // destroy() lets single-page apps remove the widget when they leave the page.
   window.ZenvyroWidget = {
@@ -145,6 +152,7 @@
     destroy: function destroyWidget() {
       window.removeEventListener('message', handleWidgetMessage)
       window.removeEventListener('resize', handleWindowResize)
+      document.removeEventListener('DOMContentLoaded', addFrameToPage)
       widgetFrame.remove()
       delete window.ZenvyroWidget
     },

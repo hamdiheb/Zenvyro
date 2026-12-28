@@ -236,13 +236,13 @@ The order is: who is waiting, the counts, then setup.
 
 **A. Onboarding checklist** (last on the page, shown until all steps are done, dismissible by owners/admins). Each step links to its page and shows a check when done:
 
-1. Set your brand voice (AI settings saved at least once).
+1. Set your brand voice (a brand voice is written in the AI settings).
 2. Add your first business rule (rules list not empty).
 3. Add a knowledge article (articles list not empty).
-4. Install the chat widget (first widget conversation received).
+4. Install the chat widget (a page with the chat was opened on a real website).
 5. Invite a teammate (more than one staff member).
 
-Every step can be checked with existing endpoints.
+`GET /api/onboarding` says which steps are done. Dismissing hides the list for the whole team.
 
 **B. KPI cards** (4 across desktop, 2 tablet, 1 mobile): Open conversations, Escalated now, Waiting for approval (drafts awaiting the agent), Resolved today. Each with the change since yesterday. These need an analytics endpoint (gap §11). Until it exists, show counts built from the conversation list filters and hide the "change since yesterday" line. **Never show sample numbers in production.**
 

@@ -22,6 +22,7 @@ import { EmptyState } from '../components/ui/EmptyState'
 import { Skeleton } from '../components/ui/Skeleton'
 import { TagInput } from '../components/ui/TagInput'
 import { TextInput } from '../components/ui/TextInput'
+import { InstallStatusCard } from './InstallStatusCard.jsx'
 import { IdentityVerificationCard } from './IdentityVerificationCard.jsx'
 import { ShopConnectionCard } from './ShopConnectionCard.jsx'
 import { WidgetAppearanceCard } from './WidgetAppearanceCard.jsx'
@@ -148,10 +149,9 @@ function InstallWidgetContent({ onRenamed }) {
           <ExternalLink size={16} aria-hidden="true" />
           <span>Open a test chat</span>
         </a>
-        <p className={styles.note}>
-          The setup checklist marks this step done when your first customer conversation arrives.
-        </p>
       </Card>
+
+      <InstallStatusCard />
 
       {/* Each key starts with its own word: two empty settings must not share a key. */}
       <AllowedWebsitesCard

@@ -103,7 +103,7 @@ Each component has its own folder with `ComponentName.jsx`, `ComponentName.modul
 | `components/inbox` | ConversationListPane, ConversationFilters, ConversationListItem, ConversationThreadPane, ThreadHeader, ModeControls, EscalatedBanner, EscalateDialog, MessageBubble, DaySeparator, ReplyComposer, SuggestedReplyReviewPanel, VerdictBadge, WordDiff, ConversationDetailsPane, ConversationActionsCard, ConversationActivityCard, LabelPickerPopover, CustomerOriginCard, AiSignalsCard, HandoffSummaryBanner, CustomerRatingCard |
 | `components/integrations` | ApiKeysCard, WebhooksCard, WebhookItem, CheckboxGroup |
 | `components/requests` | ActionRequestItem, NewActionRequestDialog, ConversationRequestsCard |
-| `components/rules`, `knowledge`, `settings`, `team`, `overview` | RuleFormDrawer, ArticleFormDrawer, AiSettingsForm, EscalationRulesEditor, StickySaveBar, ConfigVersionDrawer, InviteTeammateDialog, TeamsCard, TeamFormDrawer, RoutingCard, OnboardingChecklist, ConversationCountCards |
+| `components/rules`, `knowledge`, `settings`, `team`, `overview` | RuleFormDrawer, RuleTemplatesDialog, ArticleFormDrawer, AiSettingsForm, EscalationRulesEditor, StickySaveBar, ConfigVersionDrawer, InviteTeammateDialog, TeamsCard, TeamFormDrawer, RoutingCard, OnboardingChecklist, ConversationCountCards |
 | `components/widget` | ChatLauncherButton, ChatWindow, ChatWindowHeader, ChatMessageList, ChatMessageBubble, ChatComposer, ChatRatingPrompt, HelpCenter, PreChatForm |
 
 Notes:
@@ -118,7 +118,7 @@ Notes:
 
 ## Data layer
 
-- [src/api/apiClient.js](src/api/apiClient.js): a `fetch` wrapper with `credentials: 'include'`. Every error becomes one `ApiRequestError` with `statusCode` and the server's message. There is one module per domain: `authenticationApi`, `conversationsApi`, `draftsApi`, `labelsApi`, `teamsApi`, `actionRequestsApi`, `integrationsApi`, `usersApi`, `businessRulesApi`, `knowledgeArticlesApi`, `businessSettingsApi`, `businessConfigVersionsApi`, `widgetApi`.
+- [src/api/apiClient.js](src/api/apiClient.js): a `fetch` wrapper with `credentials: 'include'`. Every error becomes one `ApiRequestError` with `statusCode` and the server's message. There is one module per domain: `authenticationApi`, `conversationsApi`, `draftsApi`, `labelsApi`, `teamsApi`, `actionRequestsApi`, `integrationsApi`, `onboardingApi`, `usersApi`, `businessRulesApi`, `knowledgeArticlesApi`, `businessSettingsApi`, `businessConfigVersionsApi`, `widgetApi`.
 - Hooks in `src/hooks`:
   - Session and feedback: `useCurrentUser` (`SessionProvider`), `useToast`, `useDocumentTitle`
   - Inbox: `useConversationList` (cursor pages; refetches every 20s and on realtime events), `useConversation`, `useConversationMessages`, `useConversationEvents`, `useEscalatedCount`, `useCopilotDraft`, `useStaffMembers`, `useLabels`, `useTeams`, `useActionRequests`

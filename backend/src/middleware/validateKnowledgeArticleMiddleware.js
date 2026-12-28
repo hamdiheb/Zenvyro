@@ -9,7 +9,7 @@ import {
   ARTICLE_LANGUAGE_PATTERN,
   DEFAULT_ARTICLE_LANGUAGE,
   ARTICLE_SEARCH_MAXIMUM_LENGTH,
-} from '../utils/businessConfigValues.js'
+} from '../utils/knowledgeArticleValues.js'
 
 function isTextWithLength(value, maximumLength) {
   return typeof value === 'string' && value.trim().length >= 1 && value.trim().length <= maximumLength

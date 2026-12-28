@@ -5,7 +5,7 @@ import { environmentConfig } from '../config/environmentConfig.js'
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../shared/errors.js'
 import { logger } from '../observability/logger.js'
 import { cancelQueuedJobs } from '../jobs/jobQueue.js'
-import { AUTOPILOT_REPLY_QUEUE_NAME } from './conversationStateMachine.js'
+import { AUTOPILOT_REPLY_QUEUE_NAME } from '../jobs/queueNames.js'
 import { enqueueEmail } from '../email/emailDeliveryJob.js'
 import { isEmailDeliveryEnabled } from '../email/emailTransport.js'
 import { findUserPasswordHashInBusiness } from '../repositories/usersRepository.js'
@@ -21,6 +21,7 @@ import {
   readCustomerDataForExport,
   scheduleBusinessDeletion,
 } from '../repositories/dataRequestsRepository.js'
+import { BUSINESS_NOT_FOUND_MESSAGE, CUSTOMER_NOT_FOUND_MESSAGE } from '../shared/messages.js'
 
 // Data subject requests (#203, GDPR Articles 15 and 17).
 //   Customer export and deletion: owners and admins. Deletion is immediate and permanent.
@@ -35,12 +36,10 @@ export const DATA_REQUEST_AUDIT_RETENTION_SECONDS = 2 * 365 * SECONDS_PER_DAY
 export const EXPORT_FORMAT_VERSION = 1
 const AUDIT_LIST_LIMIT = 100
 
-const CUSTOMER_NOT_FOUND_MESSAGE = 'Customer not found.'
 const CUSTOMER_NAME_MISMATCH_MESSAGE = 'The name you typed does not match this customer. Nothing was deleted.'
 const WORKSPACE_CONFIRMATION_MESSAGE = 'The workspace name or your password is not correct. Nothing was changed.'
 const ALREADY_SCHEDULED_MESSAGE = 'This workspace is already scheduled for deletion.'
 const NOT_SCHEDULED_MESSAGE = 'This workspace is not scheduled for deletion.'
-const BUSINESS_NOT_FOUND_MESSAGE = 'Business not found.'
 
 // 15/03/2027, in UTC: the date a workspace deletion is due, for emails.
 export function formatEuropeanDate(date) {

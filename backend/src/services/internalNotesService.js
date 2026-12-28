@@ -3,12 +3,11 @@ import { NotFoundError } from '../shared/errors.js'
 import { encodePaginationCursor } from '../utils/paginationCursor.js'
 import { findInternalNotesPage, insertInternalNote } from '../repositories/internalNotesRepository.js'
 import { getConversationForBusiness } from './conversationsService.js'
+import { CONVERSATION_NOT_FOUND_MESSAGE } from '../shared/messages.js'
 
 // Internal notes (#221): staff write to each other about a conversation. Any staff member may add one, in every
 // mode and status, resolved conversations included. A note changes nothing about the conversation: it does not
 // reopen, reorder or assign it, and it never queues an AI reply.
-
-const CONVERSATION_NOT_FOUND_MESSAGE = 'Conversation not found.'
 
 // authorName is null when the account was deleted.
 function toInternalNote(noteRow) {

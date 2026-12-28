@@ -8,8 +8,8 @@ import {
   rotateBusinessWidgetKey,
   updateBusinessSettings,
 } from '../repositories/businessesRepository.js'
+import { BUSINESS_NOT_FOUND_MESSAGE } from '../shared/messages.js'
 
-const BUSINESS_NOT_FOUND_MESSAGE = 'Business not found.'
 // How long the old key keeps working after a rotation, so the business can update its website (#202).
 export const WIDGET_KEY_GRACE_SECONDS = 7 * 24 * 60 * 60
 

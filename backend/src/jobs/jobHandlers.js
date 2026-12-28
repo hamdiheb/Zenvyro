@@ -1,14 +1,23 @@
-import { DRAFT_REVIEW_QUEUE_NAME } from '../services/messageDraftsService.js'
-import { AUTOPILOT_REPLY_QUEUE_NAME } from '../services/conversationStateMachine.js'
+import {
+  DRAFT_REVIEW_QUEUE_NAME,
+  AUTOPILOT_REPLY_QUEUE_NAME,
+  EMAIL_DELIVERY_QUEUE_NAME,
+  ESCALATION_EMAIL_QUEUE_NAME,
+  HANDOFF_SUMMARY_QUEUE_NAME,
+  MAINTENANCE_QUEUE_NAME,
+  REPLY_EMAIL_QUEUE_NAME,
+  WEBHOOK_DELIVERY_QUEUE_NAME,
+  WORKSPACE_DELETION_QUEUE_NAME,
+} from './queueNames.js'
 import { createDraftReviewQueue } from './draftReviewJob.js'
 import { createAutopilotReplyQueue } from './autopilotReplyJob.js'
-import { EMAIL_DELIVERY_QUEUE_NAME, createEmailDeliveryQueue } from '../email/emailDeliveryJob.js'
-import { ESCALATION_EMAIL_QUEUE_NAME, createEscalationEmailQueue } from './escalationEmailJob.js'
-import { HANDOFF_SUMMARY_QUEUE_NAME, createHandoffSummaryQueue } from './handoffSummaryJob.js'
-import { MAINTENANCE_QUEUE_NAME, createMaintenanceQueue } from './maintenanceJob.js'
-import { REPLY_EMAIL_QUEUE_NAME, createReplyEmailQueue } from './replyEmailJob.js'
-import { WEBHOOK_DELIVERY_QUEUE_NAME, createWebhookDeliveryQueue } from './webhookDeliveryJob.js'
-import { WORKSPACE_DELETION_QUEUE_NAME, createWorkspaceDeletionQueue } from './workspaceDeletionJob.js'
+import { createEmailDeliveryQueue } from '../email/emailDeliveryJob.js'
+import { createEscalationEmailQueue } from './escalationEmailJob.js'
+import { createHandoffSummaryQueue } from './handoffSummaryJob.js'
+import { createMaintenanceQueue } from './maintenanceJob.js'
+import { createReplyEmailQueue } from './replyEmailJob.js'
+import { createWebhookDeliveryQueue } from './webhookDeliveryJob.js'
+import { createWorkspaceDeletionQueue } from './workspaceDeletionJob.js'
 
 // The queues this application runs, by queue name. Each entry is a queue definition (see jobWorker.js):
 // { handle, concurrency, perBusinessConcurrency, timeoutMilliseconds, retryBaseDelayMilliseconds,

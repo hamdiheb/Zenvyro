@@ -2,7 +2,7 @@ import request from 'supertest'
 import { pool } from '../../src/db/databasePool.js'
 import { toJob } from '../../src/jobs/jobQueue.js'
 import { createDraftReviewQueue } from '../../src/jobs/draftReviewJob.js'
-import { DRAFT_REVIEW_QUEUE_NAME } from '../../src/services/messageDraftsService.js'
+import { DRAFT_REVIEW_QUEUE_NAME } from '../../src/jobs/queueNames.js'
 import { noopRealtimePublisher } from '../../src/realtime/realtimePublisher.js'
 
 // A review that finds the text compliant: the suggestion is the text itself, as the enforcement module returns.

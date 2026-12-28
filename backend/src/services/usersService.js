@@ -24,8 +24,8 @@ import { recordAuditEvent } from './auditLogService.js'
 import { generateSessionToken, hashSessionToken } from './sessionTokenService.js'
 import { enqueueEmail } from '../email/emailDeliveryJob.js'
 import { isEmailDeliveryEnabled } from '../email/emailTransport.js'
+import { UNIQUE_VIOLATION_CODE } from '../db/databaseErrors.js'
 
-const UNIQUE_VIOLATION_CODE = '23505'
 const STAFF_MEMBER_NOT_FOUND_MESSAGE = 'Staff member not found.'
 export const INVITATION_NOT_FOUND_MESSAGE = 'Invitation not found. It may have been accepted or cancelled.'
 

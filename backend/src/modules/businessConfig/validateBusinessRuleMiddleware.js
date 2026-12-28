@@ -1,10 +1,10 @@
-import { ValidationError } from '../shared/errors.js'
+import { ValidationError } from '../../shared/errors.js'
 import {
   RULE_SEVERITIES,
   DEFAULT_RULE_SEVERITY,
   RULE_TITLE_MAXIMUM_LENGTH,
   RULE_DESCRIPTION_MAXIMUM_LENGTH,
-} from '../utils/businessConfigValues.js'
+} from './businessConfigValues.js'
 
 // Checks each field that is present and returns the error message of the first bad one, or null.
 // Fields that are absent are skipped, so the create and update validators share these checks.

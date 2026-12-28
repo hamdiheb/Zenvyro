@@ -1,5 +1,5 @@
 import { enqueueJob } from '../jobs/jobQueue.js'
-import { AUTOPILOT_REPLY_QUEUE_NAME } from './conversationStateMachine.js'
+import { AUTOPILOT_REPLY_QUEUE_NAME } from '../jobs/queueNames.js'
 
 // How an AI reply is asked for (#44). Call it inside the transaction that saved the customer message (or handed
 // the conversation to the AI), so the job commits with that write or not at all (outbox rule).

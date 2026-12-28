@@ -17,18 +17,14 @@ import { appendMessageInTransaction } from '../services/conversationMessagesServ
 import { recordAutopilotOutcome } from '../observability/metrics.js'
 import { writeConversationTransition } from '../services/conversationStateService.js'
 import { toPublicConversation } from '../services/conversationViews.js'
-import {
-  AI_MODE,
-  AUTOPILOT_REPLY_QUEUE_NAME,
-  ESCALATED_STATUS,
-  HUMAN_MODE,
-  RESOLVED_STATUS,
-} from '../services/conversationStateMachine.js'
+import { AUTOPILOT_REPLY_QUEUE_NAME } from './queueNames.js'
+import { AI_MODE, ESCALATED_STATUS, HUMAN_MODE, RESOLVED_STATUS } from '../utils/conversationValues.js'
 import { autopilotReplySchema, readRequestedAction, UNSPECIFIC_INTENTS } from '../autopilot/replySchema.js'
 import { AI_ERROR_CODES, AiProviderError } from '../ai/aiProviderError.js'
 import { requestActionAsAi } from '../services/actionRequestsService.js'
 import { readOrdersForAi } from '../services/ecommerceService.js'
-import { AUTOPILOT_REPLY_PROMPT_VERSION, buildReplyPromptMessages } from '../autopilot/buildReplyPrompt.js'
+import { buildReplyPromptMessages } from '../autopilot/buildReplyPrompt.js'
+import { AUTOPILOT_REPLY_PROMPT_VERSION } from '../ai/promptRegistry.js'
 import {
   decideAfterGeneration,
   decideAfterReview,

@@ -4,10 +4,10 @@ import { findPublicArticle, findPublicArticleTitles } from '../repositories/know
 import { readPrimaryLanguage } from '../utils/languageCodes.js'
 import { requireBusinessForWidget } from './widgetSessionService.js'
 import { readWidgetSettings } from './widgetSettingsService.js'
+import { ARTICLE_NOT_FOUND_MESSAGE } from '../shared/messages.js'
 
 // The help tab of the chat (#228): the articles a business marked as public, for anyone who has the widget key.
 // While the tab is off there are no public articles, whatever the articles say.
-const ARTICLE_NOT_FOUND_MESSAGE = 'Article not found.'
 const HELP_ARTICLES_MAXIMUM_COUNT = 50
 
 async function requireHelpCenter({ widgetKey, embedOrigin }) {

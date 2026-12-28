@@ -5,6 +5,7 @@ import { redactJobPayload } from '../repositories/jobsRepository.js'
 import { logger as applicationLogger } from '../observability/logger.js'
 import { EMAIL_TEMPLATE_NAMES, renderEmail } from './emailTemplates.js'
 import { EmailTransportError, getEmailTransport } from './emailTransport.js'
+import { EMAIL_DELIVERY_QUEUE_NAME } from '../jobs/queueNames.js'
 
 // The email_delivery queue (#200): sends one email per job, with retries.
 //
@@ -13,7 +14,6 @@ import { EmailTransportError, getEmailTransport } from './emailTransport.js'
 // a secret: once the job is done (sent, or failed for good) it is replaced by { template, isRedacted: true }.
 // The job id is the provider's idempotency key, so a retried job does not send twice.
 
-export const EMAIL_DELIVERY_QUEUE_NAME = 'email_delivery'
 const EMAIL_MAXIMUM_ATTEMPT_COUNT = 6
 export const EMAIL_DELIVERY_QUEUE_DEFINITION = Object.freeze({
   concurrency: 5,

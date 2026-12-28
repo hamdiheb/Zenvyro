@@ -6,13 +6,12 @@ import { findPendingDelivery, recordDeliveryAttempt, recordEndpointResult } from
 import { PermanentJobError } from '../shared/errors.js'
 import { isValidUuid } from '../utils/inputValidation.js'
 import { decryptSecret } from '../utils/secretBox.js'
-import { enqueueJob } from './jobQueue.js'
+import { enqueueWebhookDelivery } from './jobRequests.js'
 
 // The webhook_delivery queue (#240): sends one event to one endpoint. A failed try is normal here (the customer's server is
 // down), so it does not fail the job: it is written on the delivery, and a new job tries again later. After the last try
 // the delivery is given up, and an endpoint that failed too many times in a row is switched off.
 
-export const WEBHOOK_DELIVERY_QUEUE_NAME = 'webhook_delivery'
 export const WEBHOOK_MAXIMUM_ATTEMPTS = 8
 export const WEBHOOK_MAXIMUM_FAILURES = 20
 const QUEUE_DEFINITION = Object.freeze({
@@ -24,11 +23,6 @@ const QUEUE_DEFINITION = Object.freeze({
   retryMaximumDelayMilliseconds: 60_000,
 })
 const FIRST_RETRY_MILLISECONDS = 30_000
-
-// Call it in the transaction that made the delivery.
-export async function enqueueWebhookDelivery(transactionClient, { businessId, deliveryId, runAt = null }) {
-  await enqueueJob(transactionClient, { queueName: WEBHOOK_DELIVERY_QUEUE_NAME, businessId, payload: { deliveryId }, runAt })
-}
 
 // 30 seconds after the first try, then twice as long each time: about an hour in all.
 export function retryDelayMilliseconds(attemptCount) {

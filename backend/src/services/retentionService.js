@@ -10,6 +10,7 @@ import {
   lockConversationsPastRetention,
   updateConversationRetentionMonths,
 } from '../repositories/retentionRepository.js'
+import { BUSINESS_NOT_FOUND_MESSAGE } from '../shared/messages.js'
 
 // How long data is kept (#210). docs/data-requests.md lists the same times for people.
 const SECONDS_PER_DAY = 24 * 60 * 60
@@ -21,8 +22,6 @@ export const EXPIRED_INVITATION_RETENTION_SECONDS = 30 * SECONDS_PER_DAY
 // Match the CHECK on businesses.conversation_retention_months.
 export const MINIMUM_RETENTION_MONTHS = 1
 export const MAXIMUM_RETENTION_MONTHS = 120
-
-const BUSINESS_NOT_FOUND_MESSAGE = 'Business not found.'
 
 // Deletes one batch of old resolved conversations, and the customers who have no other conversation.
 export async function deleteConversationBatchPastRetention({ batchSize, realtimePublisher }) {

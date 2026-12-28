@@ -27,8 +27,7 @@ import {
 } from '../controllers/accountController.js'
 import { validate } from '../validation/validate.js'
 import { notificationSettingsBody } from '../validation/workspaceSchemas.js'
-
-const SESSION_NOT_FOUND_MESSAGE = 'Session not found. It may have ended already.'
+import { SESSION_NOT_FOUND_MESSAGE } from '../shared/messages.js'
 
 // Mounted at /api/account in app.js (#206). Every staff member manages their own account, whatever their role.
 // The change-of-email link is confirmed on the public /api/authentication/confirm-email-change route.

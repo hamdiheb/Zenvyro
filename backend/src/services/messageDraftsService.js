@@ -1,8 +1,6 @@
 import { pool } from '../db/databasePool.js'
 import { ConflictError, ForbiddenError, NotFoundError, RuleViolationError } from '../shared/errors.js'
-import { RESOLVED_CONVERSATION_STATUS } from '../utils/conversationValues.js'
-import { STAFF_MANAGER_ROLES } from '../utils/userRoles.js'
-import { DEFAULT_AI_SETTINGS } from '../utils/businessConfigValues.js'
+import { RESOLVED_STATUS, HUMAN_MODE } from '../utils/conversationValues.js'
 import { enqueueJob, supersedeQueuedJobs } from '../jobs/jobQueue.js'
 import { appendMessageInTransaction, runConversationCommand } from './conversationMessagesService.js'
 import { toStaffMessage } from './messageViews.js'
@@ -12,7 +10,6 @@ import {
   lockConversationForBusiness,
 } from '../repositories/conversationsRepository.js'
 import { findMessageBySourceDraftRevisionId } from '../repositories/messagesRepository.js'
-import { findAiSettingsForBusiness } from '../repositories/businessConfigRepository.js'
 import { insertConversationEvent } from '../repositories/conversationEventsRepository.js'
 import { writeConversationTransition } from './conversationStateService.js'
 import {
@@ -28,6 +25,10 @@ import {
   setDraftCurrentRevision,
   supersedeQueuedRevisions,
 } from '../repositories/messageDraftsRepository.js'
+import { DRAFT_REVIEW_QUEUE_NAME } from '../jobs/queueNames.js'
+import { isStaffManager, canReplyInConversation, canSendUnreviewed } from '../authorization/policies.js'
+import { CONVERSATION_NOT_FOUND_MESSAGE, MESSAGE_NOT_SENT_MESSAGE } from '../shared/messages.js'
+import { readAiPolicies } from '../modules/businessConfig/index.js'
 
 // Copilot drafts (#42): in Human Mode an agent's reply reaches the customer only through this module.
 //
@@ -52,13 +53,10 @@ import {
 //
 // Lock order, the same in every command: the conversation row, then the draft row.
 
-export const DRAFT_REVIEW_QUEUE_NAME = 'draft_review'
 // Review jobs run before most other work: an agent is waiting. Three attempts fit the latency budget (§7.4).
 const DRAFT_REVIEW_JOB_PRIORITY = 10
 const DRAFT_REVIEW_MAXIMUM_ATTEMPT_COUNT = 3
 
-const HUMAN_MODE = 'human'
-const CONVERSATION_NOT_FOUND_MESSAGE = 'Conversation not found.'
 const DRAFT_NOT_FOUND_MESSAGE = 'Draft not found.'
 const NOT_DRAFT_AUTHOR_MESSAGE = 'Only the author of this draft can change or send it.'
 const NOT_HUMAN_MODE_MESSAGE = 'This conversation is not in human mode, so agents do not reply to it.'
@@ -78,27 +76,12 @@ const BLOCKING_REVISION_MESSAGE = 'This reply breaks a business rule and cannot 
 const UNREVIEWED_ONLY_AFTER_FAILURE_MESSAGE = 'A reply can be sent unreviewed only when its review failed.'
 const BYPASS_NOT_ALLOWED_MESSAGE = 'Your business does not allow sending replies without review.'
 const DRAFT_NOT_SAVED_MESSAGE = 'Your draft could not be saved. Please try again.'
-const MESSAGE_NOT_SENT_MESSAGE = 'Your message could not be sent. Please try again.'
-
-function isStaffManager(user) {
-  return STAFF_MANAGER_ROLES.includes(user.role)
-}
-
-// I-H5 (Q6 default): the assignee, an admin or the owner may reply. Anyone may reply in an unassigned
-// conversation; sending there assigns it to them.
-function canReplyInConversation(user, lockedConversationRow) {
-  return (
-    isStaffManager(user) ||
-    lockedConversationRow.assigned_agent_id === null ||
-    lockedConversationRow.assigned_agent_id === user.id
-  )
-}
 
 function assertConversationTakesStaffReplies(user, lockedConversationRow) {
   if (lockedConversationRow.mode !== HUMAN_MODE) {
     throw new ConflictError(NOT_HUMAN_MODE_MESSAGE)
   }
-  if (lockedConversationRow.status === RESOLVED_CONVERSATION_STATUS) {
+  if (lockedConversationRow.status === RESOLVED_STATUS) {
     throw new ConflictError(CONVERSATION_RESOLVED_MESSAGE)
   }
   if (!canReplyInConversation(user, lockedConversationRow)) {
@@ -385,10 +368,8 @@ async function checkUnreviewedSend(client, { businessId, user, lockedDraftRow, r
   if (revisionRow.is_blocking) {
     throw new RuleViolationError(BLOCKING_REVISION_MESSAGE)
   }
-  const settingsRow = await findAiSettingsForBusiness(client, { businessId })
-  const bypassPolicy = settingsRow?.copilot_bypass_policy ?? DEFAULT_AI_SETTINGS.copilotBypassPolicy
-  const isAllowed = bypassPolicy === 'all_staff' || (bypassPolicy === 'managers_only' && isStaffManager(user))
-  if (!isAllowed) {
+  const { copilotBypassPolicy } = await readAiPolicies(client, { businessId })
+  if (!canSendUnreviewed(user, { copilotBypassPolicy })) {
     throw new ForbiddenError(BYPASS_NOT_ALLOWED_MESSAGE)
   }
   return revisionRow.input_body

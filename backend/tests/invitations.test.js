@@ -3,7 +3,8 @@ import { createHash } from 'node:crypto'
 import { app } from './helpers/testApp.js'
 import { pool } from '../src/db/databasePool.js'
 import { setEmailTransport, createMemoryEmailTransport } from '../src/email/emailTransport.js'
-import { createEmailDeliveryQueue, EMAIL_DELIVERY_QUEUE_NAME } from '../src/email/emailDeliveryJob.js'
+import { createEmailDeliveryQueue } from '../src/email/emailDeliveryJob.js'
+import { EMAIL_DELIVERY_QUEUE_NAME } from '../src/jobs/queueNames.js'
 import { toJob } from '../src/jobs/jobQueue.js'
 import {
   prepareTestDatabase,

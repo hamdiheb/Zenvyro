@@ -1,6 +1,5 @@
-import { ValidationError } from '../shared/errors.js'
+import { ValidationError } from '../../shared/errors.js'
 import {
-  AI_DEFAULT_MODES,
   COPILOT_BYPASS_POLICIES,
   HAND_BACK_POLICIES,
   MODEL_TIERS,
@@ -10,7 +9,8 @@ import {
   ESCALATION_SENTIMENT_VALUES,
   ESCALATION_RULES_MAXIMUM_COUNT,
   ESCALATION_VALUE_MAXIMUM_LENGTH,
-} from '../utils/businessConfigValues.js'
+} from './businessConfigValues.js'
+import { CONVERSATION_MODES } from '../../utils/conversationValues.js'
 
 const ESCALATION_RULE_KEYS = ['condition', 'value', 'action']
 
@@ -59,8 +59,8 @@ export function validateReplaceAiSettingsMiddleware(request, _response, nextFunc
   if (textError) {
     return nextFunction(new ValidationError(textError))
   }
-  if (!AI_DEFAULT_MODES.includes(body.defaultMode)) {
-    return nextFunction(new ValidationError(`defaultMode must be one of: ${AI_DEFAULT_MODES.join(', ')}.`))
+  if (!CONVERSATION_MODES.includes(body.defaultMode)) {
+    return nextFunction(new ValidationError(`defaultMode must be one of: ${CONVERSATION_MODES.join(', ')}.`))
   }
   if (!COPILOT_BYPASS_POLICIES.includes(body.copilotBypassPolicy)) {
     return nextFunction(

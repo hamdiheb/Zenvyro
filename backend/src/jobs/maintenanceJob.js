@@ -9,11 +9,11 @@ import {
   WEBHOOK_DELIVERY_RETENTION_SECONDS,
   deleteConversationBatchPastRetention,
 } from '../services/retentionService.js'
+import { MAINTENANCE_QUEUE_NAME } from './queueNames.js'
 
 // The maintenance queue (#210): deletes data that has passed its keeping time. Its sweep adds one job every 30
 // minutes; the dedupe key keeps it to one at a time, also with several workers. Every step can run again safely.
 
-export const MAINTENANCE_QUEUE_NAME = 'maintenance'
 export const MAINTENANCE_QUEUE_DEFINITION = Object.freeze({
   concurrency: 1,
   perBusinessConcurrency: 1,

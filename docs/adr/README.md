@@ -11,5 +11,6 @@ One short page per decision that is hard to undo. It says what we chose, why, an
 | [0005](0005-ai-data-handling.md) | What we send to an AI provider, and how long we keep it |
 | [0006](0006-config-snapshots.md) | AI configuration is an immutable, numbered snapshot |
 | [0007](0007-composition-root.md) | One container builds the API and the worker |
+| [0008](0008-module-boundaries.md) | Lint keeps the folders apart, and topics move into modules one at a time |
 
 A new record: copy the headings of an existing one (Status, Context, Decision, Consequences) and use the next number.

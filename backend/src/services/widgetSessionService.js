@@ -29,6 +29,7 @@ import { recordWidgetSeen } from './onboardingService.js'
 import { generateSessionToken, hashSessionToken } from './sessionTokenService.js'
 import { readVerifiedUserId } from './identityVerificationService.js'
 import { readPrimaryLanguage } from '../utils/languageCodes.js'
+import { CONVERSATION_NOT_FOUND_MESSAGE, MESSAGE_NOT_SENT_MESSAGE } from '../shared/messages.js'
 
 const INVALID_WIDGET_KEY_MESSAGE = 'The widget key is not valid.'
 const ORIGIN_NOT_ALLOWED_MESSAGE = 'This chat is not available on this website.'
@@ -36,8 +37,6 @@ const BUSINESS_CLOSING_MESSAGE = 'This chat is not available right now.'
 const CUSTOMER_BLOCKED_MESSAGE = 'This chat is not available.'
 const DEFAULT_VISITOR_NAME = 'Website visitor'
 const SESSION_NOT_STARTED_MESSAGE = 'The chat could not be started. Please try again.'
-const MESSAGE_NOT_SENT_MESSAGE = 'Your message could not be sent. Please try again.'
-const CONVERSATION_NOT_FOUND_MESSAGE = 'Conversation not found.'
 const VISITOR_SENDER_TYPE = 'customer'
 
 // The business a widget key belongs to, if its chat may be used on this website.

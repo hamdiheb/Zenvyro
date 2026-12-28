@@ -1,5 +1,5 @@
 import { AiProviderError } from '../ai/aiProviderError.js'
-import { loadPromptTemplate, RULE_REVIEW_PROMPT_VERSION } from './promptTemplates.js'
+import { loadPrompt, RULE_REVIEW_PROMPT_VERSION } from '../ai/promptRegistry.js'
 import { ruleReviewSchema, REVIEW_PURPOSES } from './verdictSchema.js'
 import {
   buildContactAllowlist,
@@ -37,7 +37,7 @@ export function createRuleEnforcement({
   forbiddenPhrases = DEFAULT_FORBIDDEN_PHRASES,
   promptVersion = RULE_REVIEW_PROMPT_VERSION,
 }) {
-  const systemPrompt = loadPromptTemplate(promptVersion)
+  const systemPrompt = loadPrompt(promptVersion)
 
   // signal (optional): aborts the AI review call (#176); the verdict then falls back to deterministic_only.
   async function reviewText({ businessId, configVersionId = null, text, purpose, conversationContext = {}, signal }) {

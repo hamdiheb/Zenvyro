@@ -6,6 +6,7 @@ import {
   ClipboardList,
   Code2,
   Contact,
+  HandCoins,
   History,
   Inbox,
   LayoutGrid,
@@ -100,6 +101,7 @@ export function Sidebar({ businessName, currentUser, isCollapsed = false, onTogg
           isCollapsed={isCollapsed}
           isActive={pathname.startsWith('/dashboard/customers')}
         />
+        <SidebarNavItem to="/dashboard/requests" icon={HandCoins} label="Requests" isCollapsed={isCollapsed} />
 
         {sectionTitle('AI and knowledge')}
         <SidebarNavItem to="/dashboard/rules" icon={Workflow} label="Business rules" isCollapsed={isCollapsed} />

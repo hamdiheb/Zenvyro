@@ -6,7 +6,9 @@ export const NOTE_CREATED_EVENT = 'note:created'
 export const CONVERSATION_CREATED_EVENT = 'conversation:created'
 export const CONVERSATION_UPDATED_EVENT = 'conversation:updated'
 export const CONVERSATION_DELETED_EVENT = 'conversation:deleted'
-// To one staff member (#224): { kind: conversation_started | needs_person | assigned, conversationId, customerName }.
+// To the whole team (#236): { actionRequest }, new or after a step.
+export const ACTION_REQUEST_CHANGED_EVENT = 'action_request:changed'
+// To one staff member (#224): { kind, conversationId, customerName }. The kinds are in useStaffNotifications.jsx.
 export const NOTIFICATION_CREATED_EVENT = 'notification:created'
 // To the tabs of the person who read a conversation: { conversationId }.
 export const CONVERSATION_READ_EVENT = 'conversation:read'

@@ -16,3 +16,8 @@ export const DRAFT_REVIEW_FAILED_EVENT = 'draft:review_failed'
 export const VISITOR_CONVERSATION_STATE_EVENT = 'conversation:state'
 // Sent to a conversation's staff and visitor rooms while the AI writes a reply: { conversationId, isTyping }.
 export const CONVERSATION_AI_TYPING_EVENT = 'conversation:ai_typing'
+// To the whole team when someone opens or closes the app: { onlineUserIds } (#232).
+export const STAFF_PRESENCE_EVENT = 'staff:presence'
+// Sent by the page while its person writes a reply, and what the visitor gets: { conversationId, isTyping } (#232).
+export const STAFF_TYPING_EVENT = 'conversation:typing'
+export const AGENT_TYPING_EVENT = 'conversation:agent_typing'

@@ -18,6 +18,7 @@ import { ModeControls } from '../components/inbox/ModeControls'
 import { EscalateDialog } from '../components/inbox/EscalateDialog'
 import { useConversationEvents } from '../hooks/useConversationEvents.js'
 import { useMarkConversationRead } from '../hooks/useMarkConversationRead.js'
+import { useReplyTyping } from '../hooks/useReplyTyping.js'
 import { useStaffNotifications } from '../hooks/useStaffNotifications.jsx'
 import { useStaffMembers } from '../hooks/useStaffMembers.js'
 import { useAiSettings } from '../hooks/useAiSettings.js'
@@ -114,7 +115,7 @@ export function AgentInboxPage() {
   const selectedConversation = useConversation(conversationId)
   const conversationMessages = useConversationMessages(conversationId)
   useMarkConversationRead(conversationId, conversationMessages.messages)
-  const { unreadCounts } = useStaffNotifications()
+  const { unreadCounts, onlineUserIds } = useStaffNotifications()
   const internalNotes = useInternalNotes(conversationId)
   const { cannedResponses } = useCannedResponses()
   const { storeConversation, dropConversation, refresh: refreshConversationList } = conversationList
@@ -124,6 +125,7 @@ export function AgentInboxPage() {
   const realtimeSocket = useRealtimeSocket()
   const isReconnecting = useIsReconnecting(realtimeSocket)
   const isAiTyping = useAiTyping(realtimeSocket, conversationId)
+  const reportReplyTyping = useReplyTyping(realtimeSocket, conversationId)
   const handleCopilotError = useCallback(
     (error) => {
       // The server's message explains blocking (422), stale (409) and permission (403) problems.
@@ -345,6 +347,7 @@ export function AgentInboxPage() {
         conversation={selectedConversation.conversation}
         messages={conversationMessages.messages}
         isAiTyping={isAiTyping}
+        onReplyTyping={reportReplyTyping}
         isLoadingMessages={conversationMessages.isLoading}
         hasOlderMessages={conversationMessages.hasOlder}
         isLoadingOlderMessages={conversationMessages.isLoadingOlder}
@@ -423,6 +426,7 @@ export function AgentInboxPage() {
               onUnassign={unassign}
               onSetLabels={setLabels}
               onCreateLabel={createLabelForPicker}
+              isAssigneeOnline={onlineUserIds.has(selectedConversation.conversation.assignedAgentId)}
               canManageCustomerData={isStaffManager(currentUser)}
               onCustomerDeleted={() => {
                 dropConversation(conversationId)

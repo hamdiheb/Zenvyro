@@ -7,9 +7,9 @@ import { useTranslation } from 'react-i18next'
 
 // The welcome is the business's first bubble. It is only shown here: it is not a saved message, and the conversation
 // starts when the visitor writes (#167).
-// Scrolls to the newest message and shows a day label above each day's messages. While the AI writes a reply,
-// typing dots sit below the last message.
-export function ChatMessageList({ messages, businessName, welcomeText, isAiTyping = false }) {
+// Scrolls to the newest message and shows a day label above each day's messages. While the AI or a person writes a
+// reply, typing dots sit below the last message.
+export function ChatMessageList({ messages, businessName, welcomeText, isTyping = false }) {
   const { t } = useTranslation()
   const scrollAreaReference = useRef(null)
   const newestMessage = messages[messages.length - 1]
@@ -23,7 +23,7 @@ export function ChatMessageList({ messages, businessName, welcomeText, isAiTypin
     if (scrollArea) {
       scrollArea.scrollTop = scrollArea.scrollHeight
     }
-  }, [newestMessageId, isAiTyping])
+  }, [newestMessageId, isTyping])
 
   const dayGroups = groupMessagesByDay(messages)
 
@@ -50,7 +50,7 @@ export function ChatMessageList({ messages, businessName, welcomeText, isAiTypin
           })}
         </Fragment>
       ))}
-      {isAiTyping && (
+      {isTyping && (
         <div className={styles.typingRow}>
           <TypingIndicator label={t('widget.messages.typing', { businessName })} />
         </div>

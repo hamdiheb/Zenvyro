@@ -5,14 +5,20 @@ import {
   validateCustomerIdMiddleware,
   validateDeleteCustomerMiddleware,
 } from '../middleware/validateDataRequestMiddleware.js'
+import { validateListCustomersMiddleware } from '../middleware/validateListCustomersMiddleware.js'
 import { STAFF_MANAGER_ROLES } from '../utils/userRoles.js'
+import { getCustomer, listCustomers } from '../controllers/customersController.js'
 import { createBlockCustomerHandler, createDeleteCustomerHandler, exportCustomer, getDataRequests } from '../controllers/dataRequestsController.js'
 
-// Data subject requests (#203) and blocking (#166) for one customer. Owners and admins only.
-// Mounted at /api/customers in app.js.
+// The customers of the business (#231), for every staff role. Data subject requests (#203) and blocking (#166) are for
+// owners and admins only. Mounted at /api/customers in app.js.
 export function createCustomersRoutes({ realtimePublisher }) {
   const customersRoutes = Router()
-  customersRoutes.use(requireSessionMiddleware, requireRoleMiddleware(STAFF_MANAGER_ROLES))
+  customersRoutes.use(requireSessionMiddleware)
+  customersRoutes.get('/', validateListCustomersMiddleware, listCustomers)
+  customersRoutes.get('/:customerId', validateCustomerIdMiddleware, getCustomer)
+
+  customersRoutes.use(requireRoleMiddleware(STAFF_MANAGER_ROLES))
   // POST, not GET: an export is recorded in the audit log, so a link prefetch must not trigger one.
   customersRoutes.post('/:customerId/export', validateCustomerIdMiddleware, exportCustomer)
   customersRoutes.put('/:customerId/block', validateCustomerIdMiddleware, createBlockCustomerHandler({ realtimePublisher, isBlocked: true }))

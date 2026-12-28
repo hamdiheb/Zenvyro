@@ -45,3 +45,7 @@
   color: var(--color-warning-text);
   font-size: var(--font-size-small);
 }
+
+.status {
+  margin: 0 0 var(--space-3);
+}

@@ -39,12 +39,14 @@ function findRuleFieldErrors({ title, description }) {
 // Create or edit one business rule in a right-side drawer. rule is null when creating.
 // onSave(fields) resolves true when saved (the page closes the drawer); onDelete is only offered when editing.
 // The page gives the drawer a new `key` per rule, so each opening starts from that rule's values.
-export function RuleFormDrawer({ rule, isOpen, onClose, onSave, onDelete }) {
+// template: a starter rule whose texts fill the form of a new rule (#241).
+export function RuleFormDrawer({ rule, template = null, isOpen, onClose, onSave, onDelete }) {
   const formReference = useRef(null)
+  const startValues = rule ?? template
   const [formValues, setFormValues] = useState({
-    title: rule?.title ?? '',
-    description: rule?.description ?? '',
-    severity: rule?.severity ?? 'medium',
+    title: startValues?.title ?? '',
+    description: startValues?.description ?? '',
+    severity: startValues?.severity ?? 'medium',
     isEnabled: rule?.isEnabled ?? true,
   })
   const [fieldErrors, setFieldErrors] = useState(/** @type {Record<string, string>} */ ({}))

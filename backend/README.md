@@ -4,15 +4,15 @@ Express 5 API for the support platform. Raw SQL on PostgreSQL through `pg`, no O
 
 ## Setup
 
-1. Copy `../.env.example` to `../.env` (the `saas/` folder) and fill in real values. Never commit `.env`.
-2. Start Postgres from `saas/`: `docker compose up -d postgres`. Wait until `docker compose ps` shows the container as `healthy`.
-   - The compose file publishes Postgres on host port 3333 (container port 5432) and the test database on 3332. Make sure nothing else uses them.
-   - The `saad_test` database is created only when the data volume is first created. If it is missing, run `docker compose down -v` and then `docker compose up -d postgres` again. That deletes the volume's data.
+1. Copy `../.env.example` to `../.env` (the repository root); the example values work locally. Never commit `.env`.
+2. Start both databases from the repository root: `docker compose up -d db db_test`. Wait until `docker compose ps` shows them as `healthy`.
+   - `db` is the development database on host port 3333. `db_test` (`saad_test`) is on 3332 and lives in memory, so it is empty after a restart. Make sure nothing else uses these ports.
+   - Create the tables with `docker compose run --rm migrate`.
 3. Run tests from `backend/`: `npm test`. `npm run test:unit` runs only `tests/unit/`, in seconds and without Postgres; put a test there when the code it tests needs no database. `npm run test:coverage` also checks the coverage threshold in `jest.config.js`, as CI does. Tests run against `TEST_DATABASE_URL` (the `saad_test` database). That URL is the database owner; the app under test runs with the rights of `zenvyro_app`, as in production (#168). Use `ownerPool` from `tests/helpers/databaseTestHelper.js` for the rare step that needs the owner. The test setup brings that database up to date with the same migration runner as a deploy (`src/db/migrationRunner.js`, see [docs/migrations.md](../docs/migrations.md)).
 
-`src/config/loadProjectEnvironmentFile.js` loads `saas/.env` whatever folder the command runs from. Values already set in the environment (for example by docker compose) take priority over the file.
+`src/config/loadProjectEnvironmentFile.js` loads `.env` from the repository root whatever folder the command runs from. Values already set in the environment (for example by docker compose) take priority over the file.
 
-`docker compose up` from `saas/` starts Postgres, applies the migrations and then starts the API.
+`docker compose up` starts Postgres, applies the migrations and then starts the API.
 
 ## Authentication
 
@@ -160,7 +160,7 @@ In a conversation whose `mode` is `ai`, the AI answers the customer on its own a
 1. Still to answer? Mode `ai`, not resolved, and the job's message is still the newest message. Otherwise stop.
 2. `conversation:ai_typing { isTyping: true }` to the staff and visitor rooms (`false` when done).
 3. Business keyword escalation rules and repetition checks, before any AI call.
-4. Knowledge retrieval for this business only (`src/autopilot/knowledgeRetrieval.js`: full-text search over the customer's words, best 4 articles), then **one** generation call (`completeJson`, tier `reply`, prompt `src/autopilot/prompts/autopilotReply.v1.txt`) returning `reply`, `intent`, `needsHuman`, `citedArticleIds`, `sentiment`, `confidence`.
+4. Knowledge retrieval for this business only (`src/autopilot/knowledgeRetrieval.js`: full-text search over the customer's words, best 4 articles), then **one** generation call (`completeJson`, tier `reply`, prompt: the newest `src/autopilot/prompts/autopilotReply.v*.txt`) returning `reply`, `intent`, `needsHuman`, `citedArticleIds`, `sentiment`, `confidence`.
 5. Escalation policy (`src/autopilot/escalationPolicy.js`), then `reviewText({ purpose: 'ai_reply' })`. Compliant: send the reply. Needs improvement with a suggestion that keeps the meaning: send the suggestion. Anything else: escalate.
 6. Under the conversation's row lock, re-check step 1 (**I-A2**) and insert the `ai` message with its `ai_run_id` (unique, **I-A3**). Or escalate.
 
@@ -170,8 +170,8 @@ In a conversation whose `mode` is `ai`, the AI answers the customer on its own a
 
 | Signal | Code |
 |---|---|
-| Account or order question (Q4: the AI uses no customer data) | `account_or_order` |
-| Refund, cancellation or exception (Q9) | `refund_or_cancellation` |
+| Account or order question the AI has no data for (it reads orders only of a verified customer, #218) | `account_or_order` |
+| Refund, cancellation or exception (Q9). It can also open a request for the team, #236 | `refund_or_cancellation` |
 | Complaint, or the customer asks for a person | `complaint`, `human_request` |
 | The model sets `needsHuman` (staff see a fixed sentence, never the model's words) | `needs_human` |
 | A factual question with no citation of a retrieved article | `no_grounding` |
@@ -186,8 +186,6 @@ In a conversation whose `mode` is `ai`, the AI answers the customer on its own a
 **Races.** A customer message during generation makes the reply stale: it is discarded under the lock and the new message's job answers both. A takeover cancels the queued job (#43), and a running job finds `mode = human` under the lock and inserts nothing. A retried job finds its message answered and stops.
 
 **Running it.** The worker must run: `JOB_WORKER_IN_PROCESS=true` (the default) or `npm run worker`. A separate worker's replies reach open widgets live through Postgres (#179). Set `AI_PROVIDER=openrouter` with a chat model in `OPENROUTER_MODEL` or `AI_MODELS_REPLY` / `AI_MODELS_REVIEW` for real answers. With `AI_PROVIDER=mock` every reply is the text `mock`.
-
-Not yet: the `handoff_summary` job (an internal note for the agent who takes over) and per-tenant AI quotas (#48).
 
 **Signals (#212).** The generation call also says what the customer wants and in what mood. They are stored on the conversation as `category` and `sentiment`, together with the reply or the hand-over. A greeting or "other" never replaces a category that is already there.
 

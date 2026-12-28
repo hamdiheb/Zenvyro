@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
 import styles from './LabelChip.module.css'
+import { t } from '../../../i18n/staffTexts.js'
 
 // The chip colour comes from the label's own colorHex. onRemove is optional.
 export function LabelChip({ name, colorHex = '#5B5BF6', onRemove = null, isDisabled = false }) {
@@ -13,7 +14,7 @@ export function LabelChip({ name, colorHex = '#5B5BF6', onRemove = null, isDisab
           className={styles.removeButton}
           onClick={onRemove}
           disabled={isDisabled}
-          aria-label={`Remove label ${name}`}
+          aria-label={t('Remove label {{name}}', { name })}
         >
           <X size={12} aria-hidden="true" />
         </button>

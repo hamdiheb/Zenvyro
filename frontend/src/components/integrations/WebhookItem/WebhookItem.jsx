@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { t } from '../../../i18n/staffTexts.js'
 import { deleteWebhook, listWebhookDeliveries, sendTestWebhook, updateWebhook } from '../../../api/integrationsApi.js'
 import { useToast } from '../../../hooks/useToast.jsx'
 import { WEBHOOK_EVENT_OPTIONS, describeDeliveryTime, describeWebhookDelivery } from '../../../utils/webhookTexts.js'
@@ -54,7 +55,7 @@ export function WebhookItem({ webhook, onChanged, onDeleted }) {
   const change = (changes) => run(async () => onChanged((await updateWebhook(webhook.id, changes)).webhook))
   const changeEvents = (events) => {
     if (events.length === 0) {
-      showToast({ tone: 'error', message: 'Keep at least one event, or switch the webhook off.' })
+      showToast({ tone: 'error', message: t('Keep at least one event, or switch the webhook off.') })
       return
     }
     change({ events })
@@ -62,23 +63,23 @@ export function WebhookItem({ webhook, onChanged, onDeleted }) {
   const sendTest = () =>
     run(async () => {
       await sendTestWebhook(webhook.id)
-      showToast({ tone: 'success', message: 'Test sent. The result shows below in a moment.' })
+      showToast({ tone: 'success', message: t('Test sent. The result shows below in a moment.') })
       setIsOpen(true)
       setReloadCount((count) => count + 1)
     })
   const confirmDelete = () =>
     run(async () => {
       await deleteWebhook(webhook.id)
-      showToast({ tone: 'success', message: 'Webhook deleted.' })
+      showToast({ tone: 'success', message: t('Webhook deleted.') })
       onDeleted(webhook.id)
     })
 
   return (
-    <article className={styles.item} aria-label={`Webhook ${webhook.url}`}>
+    <article className={styles.item} aria-label={t('Webhook {{url}}', { url: webhook.url })}>
       <div className={styles.itemHeader}>
         <code className={styles.url}>{webhook.url}</code>
         <Switch
-          label={webhook.isEnabled ? 'On' : 'Off'}
+          label={webhook.isEnabled ? t('On') : t('Off')}
           isLabelVisible
           isChecked={webhook.isEnabled}
           onChange={(isEnabled) => change({ isEnabled })}
@@ -86,21 +87,21 @@ export function WebhookItem({ webhook, onChanged, onDeleted }) {
         />
       </div>
       {isSwitchedOffByFailures && (
-        <p className={styles.warning}>Switched off: {webhook.failureCount} events in a row could not be delivered. Check your server, then switch it on again.</p>
+        <p className={styles.warning}>{t('Switched off: {{failureCount}} events in a row could not be delivered. Check your server, then switch it on again.', { failureCount: webhook.failureCount })}</p>
       )}
-      <CheckboxGroup legend="Send when" options={WEBHOOK_EVENT_OPTIONS} values={webhook.events} onChange={changeEvents} />
+      <CheckboxGroup legend={t('Send when')} options={WEBHOOK_EVENT_OPTIONS} values={webhook.events} onChange={changeEvents} />
       <div className={styles.actions}>
         <Button variant="secondary" size="small" onClick={sendTest} disabled={isWorking || !webhook.isEnabled}>
-          Send a test
+          {t('Send a test')}
         </Button>
         <Button variant="ghost" size="small" onClick={() => setIsOpen((current) => !current)} aria-expanded={isOpen}>
-          Latest deliveries
+          {t('Latest deliveries')}
         </Button>
         <Button variant="ghost" size="small" onClick={() => setIsDeleteOpen(true)}>
-          Delete
+          {t('Delete')}
         </Button>
       </div>
-      {isOpen && deliveries?.length === 0 && <p className={styles.note}>Nothing sent yet.</p>}
+      {isOpen && deliveries?.length === 0 && <p className={styles.note}>{t('Nothing sent yet.')}</p>}
       {isOpen && deliveries && deliveries.length > 0 && (
         <ul className={styles.deliveries}>
           {deliveries.map((delivery) => (
@@ -112,9 +113,9 @@ export function WebhookItem({ webhook, onChanged, onDeleted }) {
       )}
       <ConfirmDialog
         isOpen={isDeleteOpen}
-        title="Delete this webhook?"
-        description={`Nothing more is sent to ${webhook.url}. This cannot be undone.`}
-        confirmLabel="Delete webhook"
+        title={t('Delete this webhook?')}
+        description={t('Nothing more is sent to {{url}}. This cannot be undone.', { url: webhook.url })}
+        confirmLabel={t('Delete webhook')}
         onConfirm={confirmDelete}
         onCancel={() => setIsDeleteOpen(false)}
         isWorking={isWorking}

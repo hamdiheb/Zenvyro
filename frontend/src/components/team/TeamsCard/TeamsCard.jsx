@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
+import { t } from '../../../i18n/staffTexts.js'
 import { createTeam, deleteTeam, updateTeam } from '../../../api/teamsApi.js'
 import { useToast } from '../../../hooks/useToast.jsx'
 import { Button } from '../../ui/Button'
@@ -11,7 +12,7 @@ import styles from './TeamsCard.module.css'
 
 function describeMembers(team, members) {
   const names = members.filter(({ id }) => team.memberIds.includes(id)).map(({ name }) => name)
-  return names.length > 0 ? names.join(', ') : 'Nobody yet'
+  return names.length > 0 ? names.join(', ') : t('Nobody yet')
 }
 
 // The teams inside the workspace, such as Billing or Delivery (#230). Everyone sees them, owners and admins change them.
@@ -33,7 +34,7 @@ export function TeamsCard({ teamList, members, canManage }) {
       } else {
         await createTeam(fields)
       }
-      showToast({ tone: 'success', message: 'Team saved.' })
+      showToast({ tone: 'success', message: t('Team saved.') })
       closeDrawer()
       reload()
     } catch (error) {
@@ -45,7 +46,7 @@ export function TeamsCard({ teamList, members, canManage }) {
     setIsDeleting(true)
     try {
       await deleteTeam(drawerState.team.id)
-      showToast({ tone: 'success', message: 'Team deleted.' })
+      showToast({ tone: 'success', message: t('Team deleted.') })
       setIsDeleteConfirmOpen(false)
       closeDrawer()
       reload()
@@ -61,28 +62,28 @@ export function TeamsCard({ teamList, members, canManage }) {
   }
 
   const columns = [
-    { key: 'name', header: 'Team', render: (team) => <span className={styles.name}>{team.name}</span> },
-    { key: 'members', header: 'People', render: (team) => <span className={styles.people}>{describeMembers(team, members)}</span> },
+    { key: 'name', header: t('Team'), render: (team) => <span className={styles.name}>{team.name}</span> },
+    { key: 'members', header: t('People'), render: (team) => <span className={styles.people}>{describeMembers(team, members)}</span> },
   ]
 
   return (
     <Card
-      title="Teams"
+      title={t('Teams')}
       className={styles.card}
       actions={
         canManage && !errorMessage ? (
           <Button variant="secondary" size="small" leadingIcon={<Plus size={14} aria-hidden="true" />} onClick={() => openDrawer(null)}>
-            New team
+            {t('New team')}
           </Button>
         ) : null
       }
     >
-      {errorMessage && <p className={styles.note}>The teams could not be loaded. {errorMessage}</p>}
+      {errorMessage && <p className={styles.note}>{t('The teams could not be loaded. {{errorMessage}}', { errorMessage })}</p>}
       {!errorMessage && teams.length === 0 && (
-        <p className={styles.note}>No teams yet. A team, for example Billing or Delivery, lets you sort the inbox by who should answer.</p>
+        <p className={styles.note}>{t('No teams yet. A team, for example Billing or Delivery, lets you sort the inbox by who should answer.')}</p>
       )}
       {teams.length > 0 && (
-        <DataTable caption="Teams" columns={columns} rows={teams} getRowId={(team) => team.id} onRowClick={canManage ? openDrawer : null} />
+        <DataTable caption={t('Teams')} columns={columns} rows={teams} getRowId={(team) => team.id} onRowClick={canManage ? openDrawer : null} />
       )}
 
       <TeamFormDrawer
@@ -96,9 +97,9 @@ export function TeamsCard({ teamList, members, canManage }) {
       />
       <ConfirmDialog
         isOpen={isDeleteConfirmOpen}
-        title={`Delete the team "${drawerState.team?.name ?? ''}"?`}
-        description="Its conversations stay, without a team. The people stay in the workspace. This cannot be undone."
-        confirmLabel="Delete team"
+        title={t('Delete the team "{{value}}"?', { value: drawerState.team?.name ?? '' })}
+        description={t('Its conversations stay, without a team. The people stay in the workspace. This cannot be undone.')}
+        confirmLabel={t('Delete team')}
         onConfirm={confirmDelete}
         onCancel={() => setIsDeleteConfirmOpen(false)}
         isWorking={isDeleting}

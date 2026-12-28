@@ -1,3 +1,5 @@
+import { t } from '../i18n/staffTexts.js'
+
 const MINUTE = 60
 const HOUR = 60 * MINUTE
 const DAY = 24 * HOUR
@@ -12,12 +14,12 @@ export function formatDuration(totalSeconds) {
     return `${seconds} s`
   }
   if (seconds < HOUR) {
-    return `${Math.floor(seconds / MINUTE)} min`
+    return t('{{value}} min', { value: Math.floor(seconds / MINUTE) })
   }
   if (seconds < DAY) {
     const hours = Math.floor(seconds / HOUR)
     const minutes = Math.round((seconds % HOUR) / MINUTE)
-    return minutes === 0 || minutes === 60 ? `${hours + (minutes === 60 ? 1 : 0)} h` : `${hours} h ${minutes} min`
+    return minutes === 0 || minutes === 60 ? `${hours + (minutes === 60 ? 1 : 0)} h` : t('{{hours}} h {{minutes}} min', { hours, minutes })
   }
   const days = Math.floor(seconds / DAY)
   const hours = Math.round((seconds % DAY) / HOUR)

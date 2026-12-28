@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Sparkles } from 'lucide-react'
+import { t } from '../i18n/staffTexts.js'
 import { replaceAiSettings } from '../api/businessSettingsApi.js'
 import { useAiSettings } from '../hooks/useAiSettings.js'
 import { useCurrentUser } from '../hooks/useCurrentUser.jsx'
@@ -17,7 +18,7 @@ import styles from './SettingsPage.module.css'
 // AI settings: brand voice, modes, Copilot review, escalation rules and model tier, saved as a whole.
 // Every save is a new configuration version. Agents can read everything but not change it.
 export function AiSettingsPage() {
-  useDocumentTitle('AI settings')
+  useDocumentTitle(t('AI settings'))
   const { currentUser } = useCurrentUser()
   const { showToast } = useToast()
   const { settings, setSettings, isLoading, errorMessage, reloadSettings } = useAiSettings()
@@ -38,7 +39,7 @@ export function AiSettingsPage() {
       setSettings(saveResponse.settings)
       setHasConflict(false)
       setFormKey((key) => key + 1)
-      showToast({ tone: 'success', message: `Saved as configuration version ${saveResponse.configVersion.versionNumber}` })
+      showToast({ tone: 'success', message: t('Saved as configuration version {{versionNumber}}', { versionNumber: saveResponse.configVersion.versionNumber }) })
       return saveResponse.settings
     } catch (error) {
       if (error.statusCode === 409) {
@@ -55,12 +56,12 @@ export function AiSettingsPage() {
 
   return (
     <StaffPage
-      title="AI settings"
-      subtitle={canEdit ? 'Changes are saved together as a new configuration version.' : 'Only owners and admins can change these settings.'}
+      title={t('AI settings')}
+      subtitle={canEdit ? t('Changes are saved together as a new configuration version.') : t('Only owners and admins can change these settings.')}
     >
       {isLoading && (
         <div className={styles.loading} role="status">
-          <span className="visuallyHidden">Loading AI settings</span>
+          <span className="visuallyHidden">{t('Loading AI settings')}</span>
           <Skeleton height={180} shape="block" />
           <Skeleton height={140} shape="block" />
           <Skeleton height={140} shape="block" />
@@ -70,20 +71,19 @@ export function AiSettingsPage() {
         <Card>
           <EmptyState
             icon={<Sparkles size={24} />}
-            title="The AI settings could not be loaded"
+            title={t('The AI settings could not be loaded')}
             description={errorMessage}
-            action={<Button variant="secondary" onClick={reloadSettings}>Try again</Button>}
+            action={<Button variant="secondary" onClick={reloadSettings}>{t('Try again')}</Button>}
           />
         </Card>
       )}
       {hasConflict && (
         <div className={styles.conflictNotice} role="alert">
           <p>
-            Someone else saved the AI settings while you were editing, so your changes were not saved. Load their
-            version, then make your changes again.
+            {t('Someone else saved the AI settings while you were editing, so your changes were not saved. Load their version, then make your changes again.')}
           </p>
           <Button variant="secondary" size="small" onClick={loadTheirChanges}>
-            Load their changes
+            {t('Load their changes')}
           </Button>
         </div>
       )}

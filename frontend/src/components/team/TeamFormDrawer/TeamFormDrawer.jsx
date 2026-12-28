@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { Trash2 } from 'lucide-react'
+import { t } from '../../../i18n/staffTexts.js'
 import { useFocusFirstInvalidField } from '../../../hooks/useFocusFirstInvalidField.js'
 import { Button } from '../../ui/Button'
 import { Drawer } from '../../ui/Drawer'
@@ -31,7 +32,7 @@ export function TeamFormDrawer({ team, members, isOpen, onClose, onSave, onDelet
     event.preventDefault()
     const trimmedName = name.trim()
     if (!trimmedName) {
-      setNameError('Give the team a name.')
+      setNameError(t('Give the team a name.'))
       setFailedSubmitCount((count) => count + 1)
       return
     }
@@ -45,28 +46,28 @@ export function TeamFormDrawer({ team, members, isOpen, onClose, onSave, onDelet
     <Drawer
       isOpen={isOpen}
       onClose={onClose}
-      title={team ? 'Edit team' : 'New team'}
-      description="Conversations can be given to a team in the inbox. One person can be in several teams."
+      title={team ? t('Edit team') : t('New team')}
+      description={t('Conversations can be given to a team in the inbox. One person can be in several teams.')}
       footer={
         <>
           {team && (
             <Button variant="danger" leadingIcon={<Trash2 size={16} aria-hidden="true" />} onClick={onDelete} disabled={isSaving} className={styles.deleteButton}>
-              Delete
+              {t('Delete')}
             </Button>
           )}
           <Button variant="secondary" onClick={onClose} disabled={isSaving}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button type="submit" form="team-form" isLoading={isSaving}>
-            {team ? 'Save changes' : 'Add team'}
+            {team ? t('Save changes') : t('Add team')}
           </Button>
         </>
       }
     >
       <form id="team-form" ref={formReference} className={styles.form} onSubmit={handleSubmit} noValidate>
         <TextInput
-          label="Name"
-          placeholder="Billing"
+          label={t('Name')}
+          placeholder={t('Billing')}
           value={name}
           maxLength={NAME_MAXIMUM_LENGTH}
           onChange={(event) => {
@@ -77,7 +78,7 @@ export function TeamFormDrawer({ team, members, isOpen, onClose, onSave, onDelet
           data-autofocus
         />
         <fieldset className={styles.members}>
-          <legend className={styles.legend}>People in this team</legend>
+          <legend className={styles.legend}>{t('People in this team')}</legend>
           {members.map((member) => (
             <label key={member.id} className={styles.member}>
               <input type="checkbox" checked={memberIds.has(member.id)} onChange={() => toggleMember(member.id)} />

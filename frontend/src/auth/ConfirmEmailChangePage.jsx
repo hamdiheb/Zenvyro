@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { t, tags } from '../i18n/staffTexts.js'
 import { useCurrentUser } from '../hooks/useCurrentUser.jsx'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import { AuthCardSection } from '../components/sections/AuthCardSection'
@@ -8,7 +9,7 @@ import { confirmEmailChange } from '../api/accountApi.js'
 import styles from './AuthenticationForm.module.css'
 
 const INVALID_LINK_MESSAGE =
-  'This link is not valid any more. Links work once, for 24 hours, and only the newest one works. Ask again from your account settings.'
+  t('This link is not valid any more. Links work once, for 24 hours, and only the newest one works. Ask again from your account settings.')
 
 // The link is /confirm-email-change#token=... . The token lives in the URL fragment so it is never sent to a server
 // in a query string or logged by one.
@@ -28,7 +29,7 @@ function confirmOnce(token) {
 
 // Change of email (#206). Opening the link sent to the new address makes it the sign-in email, signed in or not.
 export function ConfirmEmailChangePage() {
-  useDocumentTitle('Confirm your new email')
+  useDocumentTitle(t('Confirm your new email'))
   const { currentUser, updateCurrentUser } = useCurrentUser()
   const [changeToken] = useState(readChangeToken)
   const [outcome, setOutcome] = useState(changeToken ? 'checking' : 'invalid')
@@ -66,19 +67,19 @@ export function ConfirmEmailChangePage() {
     }
   }, [outcome, confirmedEmail, currentUser, updateCurrentUser])
 
-  const nextStepLink = currentUser ? <Link to="/account">Go to account settings</Link> : <Link to="/sign-in">Sign in</Link>
+  const nextStepLink = currentUser ? <Link to="/account">{t('Go to account settings')}</Link> : <Link to="/sign-in">{t('Sign in')}</Link>
 
   if (outcome === 'checking') {
     return (
-      <AuthCardSection title="Confirming your new email">
-        <Spinner label="Confirming your new email" />
+      <AuthCardSection title={t('Confirming your new email')}>
+        <Spinner label={t('Confirming your new email')} />
       </AuthCardSection>
     )
   }
 
   if (outcome === 'invalid') {
     return (
-      <AuthCardSection title="Confirm your new email" footer={nextStepLink}>
+      <AuthCardSection title={t('Confirm your new email')} footer={nextStepLink}>
         <p className={styles.formError} role="alert">
           {errorMessage || INVALID_LINK_MESSAGE}
         </p>
@@ -87,9 +88,9 @@ export function ConfirmEmailChangePage() {
   }
 
   return (
-    <AuthCardSection title="Email changed" footer={nextStepLink}>
+    <AuthCardSection title={t('Email changed')} footer={nextStepLink}>
       <p className={styles.formNotice} role="status">
-        From now on you sign in with <strong>{confirmedEmail}</strong>. We told your old address about the change.
+        {tags(t('From now on you sign in with <b>{{confirmedEmail}}</b>. We told your old address about the change.', { confirmedEmail }), { b: (words) => <strong>{words}</strong> })}
       </p>
     </AuthCardSection>
   )

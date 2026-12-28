@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { Mail } from 'lucide-react'
+import { t, tags } from '../i18n/staffTexts.js'
 import { useCurrentUser } from '../hooks/useCurrentUser.jsx'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import { useFocusFirstInvalidField } from '../hooks/useFocusFirstInvalidField.js'
@@ -17,7 +18,7 @@ const DEFAULT_LANDING_PATH = '/dashboard'
 // "Forgot password?" leads to the password reset flow (#201). A notice passed in the location state (for example
 // after a password reset) is shown above the form.
 export function SignInPage() {
-  useDocumentTitle('Sign in')
+  useDocumentTitle(t('Sign in'))
   const { currentUser, signIn, finishSignIn } = useCurrentUser()
   const navigate = useNavigate()
   const location = useLocation()
@@ -64,14 +65,14 @@ export function SignInPage() {
       navigate(returnPath, { replace: true })
     } catch (error) {
       // A wrong email or password is one message above the button; it never says which one was wrong.
-      showErrors(error.statusCode === 401 ? { form: error.message } : placeServerError(error.message))
+      showErrors(error.statusCode === 401 ? { form: error.message } : placeServerError(error))
       setIsSubmitting(false)
     }
   }
 
   if (challengeToken) {
     return (
-      <AuthCardSection title="One more step" description="Two-step sign-in is on for your account.">
+      <AuthCardSection title={t('One more step')} description={t('Two-step sign-in is on for your account.')}>
         <SignInCodeForm
           onSubmitCode={async (code) => {
             await finishSignIn({ challengeToken, code })
@@ -89,12 +90,10 @@ export function SignInPage() {
 
   return (
     <AuthCardSection
-      title="Welcome back"
-      description="Sign in to answer your customers."
+      title={t('Welcome back')}
+      description={t('Sign in to answer your customers.')}
       footer={
-        <>
-          New to Zenvyro? <Link to="/sign-up">Create a workspace</Link>
-        </>
+        <>{tags(t('New to Zenvyro? <link>Create a workspace</link>'), { link: (words) => <Link to="/sign-up">{words}</Link> })}</>
       }
     >
       <form ref={formReference} className={styles.form} onSubmit={handleSubmit} noValidate>
@@ -104,7 +103,7 @@ export function SignInPage() {
           </p>
         )}
         <TextInput
-          label="Email"
+          label={t('Email')}
           type="email"
           autoComplete="email"
           placeholder="you@company.com"
@@ -115,15 +114,15 @@ export function SignInPage() {
           autoFocus
         />
         <PasswordInput
-          label="Password"
+          label={t('Password')}
           autoComplete="current-password"
-          placeholder="Your password"
+          placeholder={t('Your password')}
           value={formValues.password}
           onChange={updateField('password')}
           errorMessage={fieldErrors.password}
         />
         <Link className={styles.fieldLink} to="/forgot-password">
-          Forgot password?
+          {t('Forgot password?')}
         </Link>
         {fieldErrors.form && (
           <p className={styles.formError} role="alert">
@@ -131,7 +130,7 @@ export function SignInPage() {
           </p>
         )}
         <Button type="submit" size="large" isFullWidth isLoading={isSubmitting}>
-          Sign in
+          {t('Sign in')}
         </Button>
       </form>
     </AuthCardSection>

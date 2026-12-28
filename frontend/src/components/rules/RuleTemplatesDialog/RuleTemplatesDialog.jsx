@@ -1,3 +1,4 @@
+import { t } from '../../../i18n/staffTexts.js'
 import { RULE_TEMPLATES } from '../../../utils/ruleTemplates.js'
 import { Dialog } from '../../ui/Dialog'
 import { SeverityPill } from '../../ui/SeverityPill'
@@ -11,8 +12,8 @@ export function RuleTemplatesDialog({ isOpen, onClose, onSelect, usedTitles = []
       isOpen={isOpen}
       onClose={onClose}
       size="medium"
-      title="Start from a template"
-      description="Choose one, change it to your own policy, then save it."
+      title={t('Start from a template')}
+      description={t('Choose one, change it to your own policy, then save it.')}
     >
       <ul className={styles.list}>
         {RULE_TEMPLATES.map((template) => {
@@ -22,7 +23,7 @@ export function RuleTemplatesDialog({ isOpen, onClose, onSelect, usedTitles = []
               <button type="button" className={styles.template} onClick={() => onSelect(template)} disabled={isUsed}>
                 <span className={styles.header}>
                   <span className={styles.title}>{template.title}</span>
-                  {isUsed ? <span className={styles.used}>Already added</span> : <SeverityPill severity={template.severity} />}
+                  {isUsed ? <span className={styles.used}>{t('Already added')}</span> : <SeverityPill severity={template.severity} />}
                 </span>
                 <span className={styles.description}>{template.description}</span>
               </button>

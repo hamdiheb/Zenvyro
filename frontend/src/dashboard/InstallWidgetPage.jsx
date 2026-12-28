@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Code2, ExternalLink } from 'lucide-react'
+import { t, tags } from '../i18n/staffTexts.js'
 import {
   getBusiness,
   renameBusiness,
@@ -35,24 +36,26 @@ const ALLOWED_WEBSITES_MAXIMUM_COUNT = 20
 const WEBSITE_ADDRESS_MAXIMUM_LENGTH = 200
 const PRIVACY_NOTICE_URL_MAXIMUM_LENGTH = 500
 
+const CODE_WORDS = { code: (words) => <code>{words}</code> }
+
 // Install widget (#199): the embed code with this business's widget key, a link to try the chat, and the
 // business name shown in the chat header. Allowed websites and key replacement (#202), privacy notice (#209).
 // Owners and admins only; the server refuses agents (403) too.
 export function InstallWidgetPage() {
-  useDocumentTitle('Install widget')
+  useDocumentTitle(t('Install widget'))
   const { currentUser, setBusinessName } = useCurrentUser()
   const canManage = isStaffManager(currentUser)
 
   return (
-    <StaffPage title="Install widget" subtitle="Put the Zenvyro chat on your website.">
+    <StaffPage title={t('Install widget')} subtitle={t('Put the Zenvyro chat on your website.')}>
       {canManage ? (
         <InstallWidgetContent onRenamed={setBusinessName} />
       ) : (
         <Card>
           <EmptyState
             icon={<Code2 size={24} />}
-            title="Only owners and admins can install the widget"
-            description="Ask an owner or admin of your business for the embed code."
+            title={t('Only owners and admins can install the widget')}
+            description={t('Ask an owner or admin of your business for the embed code.')}
           />
         </Card>
       )}
@@ -90,9 +93,9 @@ function InstallWidgetContent({ onRenamed }) {
       <Card>
         <EmptyState
           icon={<Code2 size={24} />}
-          title="The embed code could not be loaded"
+          title={t('The embed code could not be loaded')}
           description={errorMessage}
-          action={<Button variant="secondary" onClick={() => setLoadAttempt((attempt) => attempt + 1)}>Try again</Button>}
+          action={<Button variant="secondary" onClick={() => setLoadAttempt((attempt) => attempt + 1)}>{t('Try again')}</Button>}
         />
       </Card>
     )
@@ -101,7 +104,7 @@ function InstallWidgetContent({ onRenamed }) {
   if (!business) {
     return (
       <div className={settingsStyles.loading} role="status">
-        <span className="visuallyHidden">Loading the embed code</span>
+        <span className="visuallyHidden">{t('Loading the embed code')}</span>
         <Skeleton height={220} shape="block" />
         <Skeleton height={140} shape="block" />
       </div>
@@ -116,7 +119,7 @@ function InstallWidgetContent({ onRenamed }) {
       const renameResponse = await renameBusiness(name)
       setBusiness(renameResponse.business)
       onRenamed(renameResponse.business.name)
-      showToast({ tone: 'success', message: 'Business name saved' })
+      showToast({ tone: 'success', message: t('Business name saved') })
       return true
     } catch (error) {
       showToast({ tone: 'error', message: error.message })
@@ -128,26 +131,23 @@ function InstallWidgetContent({ onRenamed }) {
     <div className={styles.layout}>
       {business.isOwnerEmailVerified === false && (
         <p className={styles.verificationWarning} role="status">
-          The chat will not start on your website until the owner confirms their email address. Look for the link
-          we emailed at sign-up, or use &quot;Send the link again&quot; in the yellow banner above.
+          {t('The chat will not start on your website until the owner confirms their email address. Look for the link we emailed at sign-up, or use "Send the link again" in the yellow banner above.')}
         </p>
       )}
-      <Card title="1. Add the code to your website" subtitle="Paste it just before the closing </body> tag of every page where the chat should appear.">
+      <Card title={t('1. Add the code to your website')} subtitle={t('Paste it just before the closing </body> tag of every page where the chat should appear.')}>
         <CodeBlock code={buildWidgetSnippet(snippetOptions)} label="HTML" />
         <p className={styles.note}>
-          Your widget key is <code>{business.widgetKey}</code>. It is public by design: anyone who visits your site can
-          see it, and it only lets visitors start a chat with your business.
+          {tags(t('Your widget key is <code>{{widgetKey}}</code>. It is public by design: anyone who visits your site can see it, and it only lets visitors start a chat with your business.', { widgetKey: business.widgetKey }), CODE_WORDS)}
         </p>
         <p className={styles.note}>
-          The chat speaks each visitor&apos;s browser language (English, Spanish or Catalan). To choose one language for
-          everyone, add <code>data-language=&quot;es&quot;</code> (or <code>en</code>, <code>ca</code>) to the code.
+          {tags(t("The chat speaks each visitor's browser language (English, Spanish or Catalan). To choose one language for everyone, add <code>data-language=\"es\"</code> (or en, ca) to the code."), CODE_WORDS)}
         </p>
       </Card>
 
-      <Card title="2. Try it" subtitle="Open the chat as your customers will see it, send a message, and answer it from the inbox.">
+      <Card title={t('2. Try it')} subtitle={t('Open the chat as your customers will see it, send a message, and answer it from the inbox.')}>
         <a className={styles.testLink} href={buildWidgetTestUrl(snippetOptions)} target="_blank" rel="noreferrer">
           <ExternalLink size={16} aria-hidden="true" />
-          <span>Open a test chat</span>
+          <span>{t('Open a test chat')}</span>
         </a>
       </Card>
 
@@ -199,18 +199,18 @@ function BusinessNameCard({ initialName, onSave }) {
   }
 
   return (
-    <Card title="Business name" subtitle="Shown to visitors at the top of the chat and used by the AI when it replies.">
+    <Card title={t('Business name')} subtitle={t('Shown to visitors at the top of the chat and used by the AI when it replies.')}>
       <form className={styles.nameForm} onSubmit={submitName}>
         <TextInput
-          label="Name"
+          label={t('Name')}
           value={name}
           maxLength={BUSINESS_NAME_MAXIMUM_LENGTH}
           onChange={(changeEvent) => setName(changeEvent.target.value)}
-          errorMessage={isTooShort && name.length > 0 ? `At least ${BUSINESS_NAME_MINIMUM_LENGTH} characters.` : ''}
+          errorMessage={isTooShort && name.length > 0 ? t('At least {{limit}} characters.', { limit: BUSINESS_NAME_MINIMUM_LENGTH }) : ''}
         />
         <div>
           <Button type="submit" isLoading={isSaving} disabled={isTooShort || isUnchanged}>
-            Save name
+            {t('Save name')}
           </Button>
         </div>
       </form>
@@ -233,7 +233,7 @@ function AllowedWebsitesCard({ savedOrigins, onSaved }) {
     try {
       const updateResponse = await updateAllowedWidgetOrigins(origins)
       onSaved(updateResponse.business)
-      showToast({ tone: 'success', message: 'Allowed websites saved' })
+      showToast({ tone: 'success', message: t('Allowed websites saved') })
     } catch (error) {
       setErrorMessage(error.message)
       setIsSaving(false)
@@ -242,28 +242,29 @@ function AllowedWebsitesCard({ savedOrigins, onSaved }) {
 
   return (
     <Card
-      title="Allowed websites"
-      subtitle="Only these websites can run your chat. Leave the list empty to allow any website."
+      title={t('Allowed websites')}
+      subtitle={t('Only these websites can run your chat. Leave the list empty to allow any website.')}
     >
       <form className={styles.nameForm} onSubmit={saveOrigins}>
         <TagInput
-          label="Website addresses"
+          label={t('Website addresses')}
           tags={origins}
           onChange={(nextOrigins) => {
             setOrigins(nextOrigins)
             setErrorMessage('')
           }}
+          placeholder={t('Type an address and press Enter')}
           maximumTags={ALLOWED_WEBSITES_MAXIMUM_COUNT}
           maximumTagLength={WEBSITE_ADDRESS_MAXIMUM_LENGTH}
           errorMessage={errorMessage}
-          hint="Type an address like https://shop.example and press Enter. Add each domain you use, for example with and without www."
+          hint={t('Type an address like https://shop.example and press Enter. Add each domain you use, for example with and without www.')}
         />
         <p className={styles.note}>
-          The test chat link above always works, because it opens the chat directly instead of inside a website.
+          {t('The test chat link above always works, because it opens the chat directly instead of inside a website.')}
         </p>
         <div>
           <Button type="submit" isLoading={isSaving} disabled={isUnchanged}>
-            Save websites
+            {t('Save websites')}
           </Button>
         </div>
       </form>
@@ -285,7 +286,7 @@ function PrivacyNoticeCard({ savedUrl, onSaved }) {
     try {
       const updateResponse = await updatePrivacyNoticeUrl(url.trim())
       onSaved(updateResponse.business)
-      showToast({ tone: 'success', message: url.trim() ? 'Privacy notice saved' : 'Privacy notice removed' })
+      showToast({ tone: 'success', message: url.trim() ? t('Privacy notice saved') : t('Privacy notice removed') })
     } catch (error) {
       setErrorMessage(error.message)
     } finally {
@@ -295,12 +296,12 @@ function PrivacyNoticeCard({ savedUrl, onSaved }) {
 
   return (
     <Card
-      title="Privacy notice"
-      subtitle="Linked in the chat before a visitor gives their name or email. The chat always says that replies may be written by AI."
+      title={t('Privacy notice')}
+      subtitle={t('Linked in the chat before a visitor gives their name or email. The chat always says that replies may be written by AI.')}
     >
       <form className={styles.nameForm} onSubmit={saveUrl} noValidate>
         <TextInput
-          label="Address of your privacy notice"
+          label={t('Address of your privacy notice')}
           type="url"
           placeholder="https://shop.example/privacy"
           value={url}
@@ -310,11 +311,11 @@ function PrivacyNoticeCard({ savedUrl, onSaved }) {
             setErrorMessage('')
           }}
           errorMessage={errorMessage}
-          hint="Leave it empty to show no link."
+          hint={t('Leave it empty to show no link.')}
         />
         <div>
           <Button type="submit" isLoading={isSaving} disabled={url.trim() === savedUrl}>
-            Save privacy notice
+            {t('Save privacy notice')}
           </Button>
         </div>
       </form>
@@ -334,7 +335,7 @@ function WidgetKeyCard({ business, onRotated }) {
     try {
       const rotateResponse = await rotateWidgetKey()
       onRotated(rotateResponse.business)
-      showToast({ tone: 'success', message: 'New widget key ready. Update the code on your website.' })
+      showToast({ tone: 'success', message: t('New widget key ready. Update the code on your website.') })
       setIsConfirming(false)
     } catch (error) {
       showToast({ tone: 'error', message: error.message })
@@ -344,23 +345,22 @@ function WidgetKeyCard({ business, onRotated }) {
   }
 
   return (
-    <Card title="Widget key" subtitle="Replace the key if your chat appears on websites that are not yours.">
+    <Card title={t('Widget key')} subtitle={t('Replace the key if your chat appears on websites that are not yours.')}>
       {business.previousWidgetKeyExpiresAt && (
         <p className={styles.note} role="status">
-          Your previous key keeps working until {formatEuropeanDateTime(business.previousWidgetKeyExpiresAt)}. Paste
-          the new code from step 1 on your website before then.
+          {t('Your previous key keeps working until {{previousWidgetKeyExpiresAt}}. Paste the new code from step 1 on your website before then.', { previousWidgetKeyExpiresAt: formatEuropeanDateTime(business.previousWidgetKeyExpiresAt) })}
         </p>
       )}
       <div>
         <Button variant="secondary" onClick={() => setIsConfirming(true)}>
-          Replace widget key
+          {t('Replace widget key')}
         </Button>
       </div>
       <ConfirmDialog
         isOpen={isConfirming}
-        title="Replace the widget key?"
-        description="You get a new key and new code at once. The current key keeps working for 7 days, then the chat stops on any website that still uses it. Replacing again before then ends the current key's grace period."
-        confirmLabel="Replace key"
+        title={t('Replace the widget key?')}
+        description={t("You get a new key and new code at once. The current key keeps working for 7 days, then the chat stops on any website that still uses it. Replacing again before then ends the current key's grace period.")}
+        confirmLabel={t('Replace key')}
         onConfirm={confirmRotate}
         onCancel={() => setIsConfirming(false)}
         isWorking={isRotating}

@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { AlertTriangle } from 'lucide-react'
+import { t } from '../../../i18n/staffTexts.js'
 import { formatEuropeanDate } from '../../../utils/dateFormatting.js'
 import styles from './WorkspaceDeletionBanner.module.css'
 
@@ -10,14 +11,13 @@ export function WorkspaceDeletionBanner({ deletionDueAt, isOwner }) {
     <div className={styles.banner} role="status">
       <AlertTriangle size={16} className={styles.icon} aria-hidden="true" />
       <p className={styles.text}>
-        This workspace and all its data will be permanently deleted on {formatEuropeanDate(deletionDueAt)}. The chat
-        widget is off until then.{' '}
+        {t('This workspace and all its data will be permanently deleted on {{deletionDueAt}}. The chat widget is off until then.', { deletionDueAt: formatEuropeanDate(deletionDueAt) })}{' '}
         {isOwner ? (
           <Link to="/dashboard/data-privacy" className={styles.link}>
-            Review or cancel
+            {t('Review or cancel')}
           </Link>
         ) : (
-          'If this is a mistake, ask the owner to cancel it.'
+          t('If this is a mistake, ask the owner to cancel it.')
         )}
       </p>
     </div>

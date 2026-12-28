@@ -1,10 +1,11 @@
 import { useNavigate } from 'react-router-dom'
 import { ChevronUp, LogOut, UserCog } from 'lucide-react'
+import { t } from '../../../i18n/staffTexts.js'
 import { useMenu } from '../../../hooks/useMenu.js'
 import { Avatar } from '../../ui/Avatar'
 import styles from './UserMenu.module.css'
 
-const ROLE_LABELS = { owner: 'Owner', admin: 'Admin', agent: 'Agent' }
+const ROLE_LABELS = { owner: t('Owner'), admin: t('Admin'), agent: t('Agent') }
 
 // The user card at the bottom of the sidebar. Clicking it opens a small menu: account settings (#206) and sign out.
 // isOnline: the live connection works, so colleagues see this person as online (#232).
@@ -32,7 +33,7 @@ export function UserMenu({ userName, userRole, isOnline = false, onSignOut, isCo
         )}
       </button>
       {isMenuOpen && (
-        <div className={styles.menu} aria-label="Your account" {...menuProps}>
+        <div className={styles.menu} aria-label={t('Your account')} {...menuProps}>
           <button
             type="button"
             role="menuitem"
@@ -44,11 +45,11 @@ export function UserMenu({ userName, userRole, isOnline = false, onSignOut, isCo
             }}
           >
             <UserCog size={16} aria-hidden="true" />
-            Account settings
+            {t('Account settings')}
           </button>
           <button type="button" role="menuitem" tabIndex={-1} className={styles.menuItem} onClick={onSignOut}>
             <LogOut size={16} aria-hidden="true" />
-            Sign out
+            {t('Sign out')}
           </button>
         </div>
       )}

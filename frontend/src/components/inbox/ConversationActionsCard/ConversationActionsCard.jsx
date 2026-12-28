@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import { ArrowRight, Plus, UserMinus } from 'lucide-react'
+import { t } from '../../../i18n/staffTexts.js'
 import { Avatar } from '../../ui/Avatar'
 import { Button } from '../../ui/Button'
 import { Card } from '../../ui/Card'
@@ -11,12 +12,12 @@ import styles from './ConversationActionsCard.module.css'
 // Assignment offers "Assign to me" and "Unassign". nameFor turns another agent's id into their name.
 function describeAssignee(assignedAgentId, currentUser, nameFor) {
   if (!assignedAgentId) {
-    return { name: 'Unassigned', isAssigned: false }
+    return { name: t('Unassigned'), isAssigned: false }
   }
   if (assignedAgentId === currentUser?.id) {
-    return { name: `${currentUser.name} (you)`, avatarName: currentUser.name, isAssigned: true }
+    return { name: t('{{name}} (you)', { name: currentUser.name }), avatarName: currentUser.name, isAssigned: true }
   }
-  const assigneeName = nameFor(assignedAgentId) || 'Another agent'
+  const assigneeName = nameFor(assignedAgentId) || t('Another agent')
   return { name: assigneeName, avatarName: assigneeName, isAssigned: true }
 }
 
@@ -64,14 +65,14 @@ export function ConversationActionsCard({
   }
 
   return (
-    <Card title="Conversation actions" padding="small">
+    <Card title={t('Conversation actions')} padding="small">
       <div className={styles.section}>
         <div className={styles.sectionHeader}>
-          <h4 className={styles.sectionTitle}>Assigned agent</h4>
+          <h4 className={styles.sectionTitle}>{t('Assigned agent')}</h4>
           {assignee.isAssigned && (
             <button type="button" className={styles.textAction} onClick={onUnassign} disabled={isSaving}>
               <UserMinus size={14} aria-hidden="true" />
-              Unassign
+              {t('Unassign')}
             </button>
           )}
         </div>
@@ -82,7 +83,7 @@ export function ConversationActionsCard({
             <span className={styles.unassignedDot} aria-hidden="true" />
           )}
           <span className={assignee.isAssigned ? styles.assigneeName : styles.unassignedText}>{assignee.name}</span>
-          {isAssigneeOnline && <span className="visuallyHidden">Online</span>}
+          {isAssigneeOnline && <span className="visuallyHidden">{t('Online')}</span>}
         </div>
         {!isAssignedToMe && (
           <Button
@@ -93,19 +94,19 @@ export function ConversationActionsCard({
             disabled={isSaving}
             trailingIcon={<ArrowRight size={14} aria-hidden="true" />}
           >
-            Assign to me
+            {t('Assign to me')}
           </Button>
         )}
       </div>
 
       {teams.length > 0 && (
         <div className={styles.section}>
-          <h4 className={styles.sectionTitle}>Team</h4>
+          <h4 className={styles.sectionTitle}>{t('Team')}</h4>
           <Select
-            label="Team"
+            label={t('Team')}
             size="small"
             className={styles.teamSelect}
-            options={[{ value: '', label: 'No team' }, ...teams.map(({ id, name }) => ({ value: id, label: name }))]}
+            options={[{ value: '', label: t('No team') }, ...teams.map(({ id, name }) => ({ value: id, label: name }))]}
             value={conversation.teamId ?? ''}
             onChange={(teamId) => onSetTeam(teamId || null)}
             disabled={isSaving}
@@ -114,7 +115,7 @@ export function ConversationActionsCard({
       )}
 
       <div className={styles.section}>
-        <h4 className={styles.sectionTitle}>Conversation labels</h4>
+        <h4 className={styles.sectionTitle}>{t('Conversation labels')}</h4>
         <div className={styles.labelRow}>
           <div className={styles.pickerAnchor}>
             <button
@@ -125,7 +126,7 @@ export function ConversationActionsCard({
               disabled={isSaving}
             >
               <Plus size={14} aria-hidden="true" />
-              Add label
+              {t('Add label')}
             </button>
             {isPickerOpen && (
               <LabelPickerPopover

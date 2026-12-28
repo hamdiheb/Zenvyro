@@ -1,5 +1,7 @@
 # Zenvyro Frontend Design
 
+> **First design plan, kept for its history.** The current rules are in [DESIGN_GUIDELINES.md](DESIGN_GUIDELINES.md).
+
 ## Context
 Week 1 backend is done on `backend` (auth, conversations REST, Socket.IO rooms, widget sessions, assignment + labels, geo origin). `frontend/` holds only empty folders (`src/{dashboard,agent,widget,components,api,hooks,styles}`); roadmap item 1's frontend scaffold never shipped. Week 1's exit goal is still open: "a customer and a human agent can chat end-to-end, and the agent sees the customer's country." It needs UI. This plan sets one design system for all three surfaces in `Design inspiration/` (1 = dashboard, 2 = widget, 3 = agent inbox). It builds the Week 1 screens now and reserves layout slots for the Week 2 and 3 screens, so later work fills slots without redesigning.
 

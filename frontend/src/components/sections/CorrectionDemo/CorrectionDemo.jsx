@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { RotateCcw } from 'lucide-react'
+import { t } from '../../../i18n/staffTexts.js'
 import { APPROVED_REPLY, DRAFT_PIECES, SAMPLE_CUSTOMER_MESSAGE } from '../../../home/ruleEnforcementExample.js'
 import { StruckDraft } from './StruckDraft.jsx'
 import styles from './CorrectionDemo.module.css'
@@ -12,16 +13,16 @@ export function CorrectionDemo() {
   const brokenRules = DRAFT_PIECES.filter((piece) => piece.brokenRule).map((piece) => piece.brokenRule)
 
   return (
-    <figure className={styles.demo} aria-label="Example of a reply corrected by Zenvyro">
+    <figure className={styles.demo} aria-label={t('Example of a reply corrected by Zenvyro')}>
       <p className={styles.customerMessage}>
-        <span className={styles.label}>The customer writes</span>
+        <span className={styles.label}>{t('The customer writes')}</span>
         {SAMPLE_CUSTOMER_MESSAGE}
       </p>
       <div key={playCount} className={styles.sheets}>
         <div className={styles.draftSheet}>
-          <p className={styles.label}>Your agent&apos;s draft</p>
+          <p className={styles.label}>{t("Your agent's draft")}</p>
           <StruckDraft className={styles.reply} />
-          <ol className={styles.brokenRules} aria-label="Rules this draft breaks">
+          <ol className={styles.brokenRules} aria-label={t('Rules this draft breaks')}>
             {brokenRules.map((rule, ruleIndex) => (
               <li key={rule} className={styles.brokenRule} style={{ '--step': ruleIndex }}>
                 <span className={styles.ruleNumber} aria-hidden="true">
@@ -33,15 +34,15 @@ export function CorrectionDemo() {
           </ol>
         </div>
         <div className={styles.approvedSheet}>
-          <p className={styles.label}>What the customer receives</p>
+          <p className={styles.label}>{t('What the customer receives')}</p>
           <p className={`${styles.reply} ${styles.approvedReply}`}>{APPROVED_REPLY}</p>
         </div>
       </div>
       <figcaption className={styles.caption}>
-        <span>Zenvyro suggests the new wording. Your agent approves it before it is sent.</span>
+        <span>{t('Zenvyro suggests the new wording. Your agent approves it before it is sent.')}</span>
         <button type="button" className={styles.replayButton} onClick={() => setPlayCount((count) => count + 1)}>
           <RotateCcw size={14} aria-hidden="true" />
-          Play again
+          {t('Play again')}
         </button>
       </figcaption>
     </figure>

@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
+import { t } from '../../../i18n/staffTexts.js'
 import { useModalFocus } from '../../../hooks/useModalFocus.js'
 import { IconButton } from '../IconButton'
 import styles from './Drawer.module.css'
@@ -34,7 +35,7 @@ export function Drawer({ isOpen, onClose, title, description = '', footer = null
             </h2>
             {description && <p className={styles.description}>{description}</p>}
           </div>
-          <IconButton label="Close" size="small" onClick={onClose}>
+          <IconButton label={t('Close')} size="small" onClick={onClose}>
             <X size={16} aria-hidden="true" />
           </IconButton>
         </header>

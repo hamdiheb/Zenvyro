@@ -1,12 +1,12 @@
 # Zenvyro frontend
 
-One React + Vite app serves every Zenvyro screen: the public home page and sign-in, the agent inbox, the dashboard, the customer chat widget and a demo storefront. It uses plain CSS modules with design tokens (no Tailwind), JavaScript only, and `useState`, `useEffect` and context (no Redux or React Query). The design plan is in [Design.md](Design.md) and the current design rules are in [DESIGN_GUIDELINES.md](DESIGN_GUIDELINES.md).
+One React + Vite app serves every Zenvyro screen: the public home page and sign-in, the agent inbox, the dashboard, the customer chat widget and a demo storefront. It uses plain CSS modules with design tokens (no Tailwind), JavaScript only, and `useState`, `useEffect` and context (no Redux or React Query). The design rules are in [DESIGN_GUIDELINES.md](DESIGN_GUIDELINES.md). [Design.md](Design.md) is the first design plan, kept for its history.
 
 ## Setup
 
 ```bash
 cd frontend
-cp .env.example .env      # then set VITE_DEMO_WIDGET_KEY
+cp .env.example .env      # already holds the key of the demo shop
 npm install
 npm run dev               # http://localhost:5173
 ```
@@ -18,7 +18,10 @@ The backend must run on `http://localhost:4000` (see the root README). Vite prox
 | `npm run dev` | Dev server with the API proxy |
 | `npm run build` | Production build into `dist/` |
 | `npm run preview` | Serves the production build |
-| `npm run lint` | ESLint with the naming rules from ROADMAP.md §5b (`id-length`, `camelcase`) plus React hooks rules |
+| `npm run lint` | ESLint with the naming rules from ROADMAP.md §5b (`id-length`, `camelcase`) plus React hooks and accessibility rules |
+| `npm run typecheck` | Checks the JavaScript with TypeScript |
+| `npm test` | Unit and component tests (Vitest) |
+| `npm run test:e2e` | One real browser run, see below |
 
 ## Deploying to Vercel
 
@@ -45,6 +48,7 @@ Only `VITE_` variables reach the browser, so this file never holds secrets.
 | `/privacy`, `/terms` | Placeholder legal pages. The legal text is still to be provided. | Public |
 | `/sign-in`, `/sign-up` | Auth cards. Signed-in users go to `/dashboard`. | Public |
 | `/accept-invitation#token=…` | Accept a staff invitation (name and password). Signs the person in and goes to `/agent`. | Public |
+| `/forgot-password`, `/reset-password#token=…`, `/verify-email#token=…`, `/confirm-email-change#token=…` | Links from our emails | Public |
 | `/agent` | Agent inbox. `?view=mine\|unassigned\|all` and `?status=…` are kept in the URL | Staff |
 | `/agent/conversations/:conversationId` | Inbox with a conversation open | Staff |
 | `/dashboard` | Overview: onboarding checklist and live conversation counts | Staff |
@@ -52,15 +56,21 @@ Only `VITE_` variables reach the browser, so this file never holds secrets.
 | `/dashboard/knowledge` | Knowledge articles with search and form drawer | Staff read, owner and admin write |
 | `/dashboard/requests` | Refunds, cancellations and other requests, by state | Staff; owner and admin approve and reject |
 | `/dashboard/customers`, `/dashboard/customers/:customerId` | Customer list with search, one customer with past conversations | Staff; owner and admin also block, export and delete |
+| `/dashboard/canned-responses` | Saved replies | Staff read, owner and admin write |
 | `/dashboard/labels` | Labels table and form drawer | Staff read and add, owner and admin change and delete |
 | `/dashboard/settings/ai` | AI settings form (brand voice, modes, copilot review, escalation rules, model tier) | Staff read, owner and admin write |
 | `/dashboard/settings/versions` | Configuration history: read a version, compare two, restore an old one as a new version | Staff (restoring: owner, admin) |
 | `/dashboard/integrations` | API keys and webhooks | Owner, admin |
+| `/dashboard/install` | Embed code, install check, look of the chat, allowed websites, signed identity, online shop | Owner, admin |
+| `/dashboard/analytics` | Numbers per period | Owner, admin |
+| `/dashboard/audit-log` | Activity log | Owner, admin |
+| `/dashboard/data-privacy` | Retention, data requests, deleting the workspace | Owner, admin |
+| `/account` | Name, email, password, two-step sign-in, sessions, notifications | Staff |
 | `/dashboard/team` | People, invitations, role changes, removal, teams, automatic assignment | Staff read, owner and admin write |
-| `/widget?key=wk_…&name=…` | Chat widget page, loaded inside the embed iframe | Visitors |
+| `/widget?key=wk_…&lang=…` | Chat widget page, loaded inside the embed iframe | Visitors |
 | `/demo-store` | Fictional Acme Shoes store that embeds the widget | Public |
 
-Unknown paths go to `/`.
+Unknown paths show a "page not found" page.
 
 ## Embedding the widget
 
@@ -83,13 +93,12 @@ It works in `<head>` or `<body>`. The chat shows the business name saved in Zenv
 
 | Group | Tokens |
 |---|---|
-| Brand | `--color-primary` `#5B5BF6`, `--color-primary-hover` `#4A4AE0`, `--color-primary-soft` `#EEF0FF` |
-| Surfaces | `--color-app-background` `#F5F6FB`, `--color-surface` `#FFFFFF`, `--color-border` `#E7E8F0` |
-| Text | `--color-text` `#1B1D29`, `--color-text-muted` `#6B6F80` |
-| Status | success `#16A34A` (Resolved), warning `#F59E0B` (Pending), danger `#EF4444` (Escalated), info `#3B82F6` (Open) |
-| AI | `--gradient-ai` from `#6366F1` to `#A78BFA`. Only AI surfaces use it (AI badge, AI message bubbles, the review panel and later the AI Activity card). |
-| Shape | radius 8 / 12 / 20 / pill, 4px spacing scale (`--space-1` … `--space-16`) |
-| Type | Inter at 12 / 13 / 14 / 16 / 20 / 28 |
+| Brand | `--color-primary` and its `-hover`, `-text` and `-soft` variants |
+| Surfaces | `--color-app-background`, `--color-surface`, `--color-border` |
+| Text | `--color-text`, `--color-text-muted`, `--color-text-subtle`, all readable on white (WCAG AA) |
+| Status | `--color-success`, `--color-warning`, `--color-danger`, `--color-info`, each with a `-soft` background |
+| AI | `--gradient-ai`. Only AI surfaces use it |
+| Shape and type | `--radius-*`, `--space-*`, `--font-size-*`, Inter |
 
 ## Components
 
@@ -118,7 +127,7 @@ Notes:
 
 ## Data layer
 
-- [src/api/apiClient.js](src/api/apiClient.js): a `fetch` wrapper with `credentials: 'include'`. Every error becomes one `ApiRequestError` with `statusCode` and the server's message. There is one module per domain: `authenticationApi`, `conversationsApi`, `draftsApi`, `labelsApi`, `teamsApi`, `actionRequestsApi`, `integrationsApi`, `onboardingApi`, `usersApi`, `businessRulesApi`, `knowledgeArticlesApi`, `businessSettingsApi`, `businessConfigVersionsApi`, `widgetApi`.
+- [src/api/apiClient.js](src/api/apiClient.js): a `fetch` wrapper with `credentials: 'include'`. Every error becomes one `ApiRequestError` with `statusCode` and the server's message. There is one module per domain, for example `conversationsApi` and `widgetApi`.
 - Hooks in `src/hooks`:
   - Session and feedback: `useCurrentUser` (`SessionProvider`), `useToast`, `useDocumentTitle`
   - Inbox: `useConversationList` (cursor pages; refetches every 20s and on realtime events), `useConversation`, `useConversationMessages`, `useConversationEvents`, `useEscalatedCount`, `useCopilotDraft`, `useStaffMembers`, `useLabels`, `useTeams`, `useActionRequests`
@@ -128,6 +137,15 @@ Notes:
   - UI helpers: `useModalFocus`, `useFocusFirstInvalidField`
 - Every rule and AI settings write returns a `configVersion`. The UI shows "Saved as configuration version N".
 - Dates are shown in European format (15/03/2027) through `utils/dateFormatting.js`.
+
+## Languages
+
+The app is in English, Spanish and Catalan (#220).
+
+- **Staff app and public pages.** The English text is the key: `t('Invite teammate')`, `t('For {{email}}.', { email })`, from [src/i18n/staffTexts.js](src/i18n/staffTexts.js). The translations are in `src/i18n/staff/es.json` and `ca.json`, and are downloaded only in those languages. When you add or change a text, add both translations: the tests fail until you do. Give `t` a plain text, never a variable, and write whole sentences instead of joining pieces.
+- **Messages from the API** arrive in English and are translated when they are shown. The ones staff can see are listed in `src/i18n/staff/serverMessages.json`. Code that needs to know which error it is reads `error.englishMessage`.
+- **The chat widget** has its own texts in `src/i18n/locales`, with named keys, so visitors do not download the staff texts.
+- **Which language.** A person picks theirs in Account settings or in the footer of the public pages, for this device. Before that, the browser decides. The widget follows `data-language` in the embed code, then the visitor's browser.
 
 ## Type checking
 
@@ -153,11 +171,5 @@ database again before each run, because the test signs up the same owner every t
 
 ## Not available yet
 
-These need backend work, so the UI either hides them or says they are coming:
-
-1. **Analytics endpoint.** The overview shows live conversation counts (one page of 50, so "50+" when capped) and an empty state where volume, AI activity and rule-hit charts will go. There is no "change since yesterday" line.
-2. **Widget key endpoint (`GET /api/business`).** The Install widget page needs it, so that sidebar item stays disabled with a "Soon" tag. The overview checklist counts the widget as installed once a first conversation exists.
-3. **Invitation preview, password reset and an email adapter.** An invitation link is shown to the inviter to send by hand. The accept page asks for name and password without showing the business name first.
-4. **Legal and company pages.** `/privacy` and `/terms` are placeholders. About, Contact, customer logos, certifications and the second pricing card are marked `[TO CONFIRM]` in DESIGN_GUIDELINES.md.
-
-Everything above was checked in the browser against a mock API that follows the backend contract. It has not been run against the real backend and database yet.
+- **Legal and company pages.** `/privacy` and `/terms` are placeholders until the legal texts exist (#204).
+- **Other languages for emails, legal pages and the demo shop.** They are in English. Everything else speaks English, Spanish and Catalan.

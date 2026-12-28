@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { CircleCheck } from 'lucide-react'
+import { t } from '../../../i18n/staffTexts.js'
 import { ConversationListItem } from '../../inbox/ConversationListItem'
 import { Card } from '../../ui/Card'
 import { SkeletonRows } from '../../ui/Skeleton'
@@ -13,7 +14,7 @@ export function EscalatedConversations({ conversations, totalCount = null, isLoa
   if (isLoading) {
     return (
       <Card padding="none">
-        <SkeletonRows rowCount={2} columnCount={3} label="Loading escalated conversations" />
+        <SkeletonRows rowCount={2} columnCount={3} label={t('Loading escalated conversations')} />
       </Card>
     )
   }
@@ -21,7 +22,7 @@ export function EscalatedConversations({ conversations, totalCount = null, isLoa
     return (
       <Card>
         <p role="status">
-          The escalated conversations could not be loaded. <Link to="/agent?status=escalated" className={styles.link}>Open them in the inbox</Link>
+          {t('The escalated conversations could not be loaded.')} <Link to="/agent?status=escalated" className={styles.link}>{t('Open them in the inbox')}</Link>
         </p>
       </Card>
     )
@@ -31,7 +32,7 @@ export function EscalatedConversations({ conversations, totalCount = null, isLoa
       <Card>
         <p className={styles.allClear}>
           <CircleCheck size={18} className={styles.allClearIcon} aria-hidden="true" />
-          No customer is waiting for a person.
+          {t('No customer is waiting for a person.')}
         </p>
       </Card>
     )
@@ -42,10 +43,10 @@ export function EscalatedConversations({ conversations, totalCount = null, isLoa
     <Card padding="none" className={styles.card} aria-labelledby="escalated-conversations-title">
       <header className={styles.header}>
         <h2 id="escalated-conversations-title" className={styles.title}>
-          {total === 1 ? '1 customer is waiting for a person' : `${total} customers are waiting for a person`}
+          {total === 1 ? t('1 customer is waiting for a person') : t('{{total}} customers are waiting for a person', { total })}
         </h2>
         {total > MAXIMUM_SHOWN && (
-          <Link to="/agent?status=escalated" className={styles.link}>See all</Link>
+          <Link to="/agent?status=escalated" className={styles.link}>{t('See all')}</Link>
         )}
       </header>
       <ul className={styles.list}>

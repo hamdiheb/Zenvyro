@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { useMatch, useNavigate, useSearchParams } from 'react-router-dom'
 import { MessagesSquare } from 'lucide-react'
+import { t } from '../i18n/staffTexts.js'
 import { StaffPage } from '../components/layout/StaffPage'
 import { ConversationListPane } from '../components/inbox/ConversationListPane'
 import { ConversationThreadPane } from '../components/inbox/ConversationThreadPane'
@@ -61,10 +62,10 @@ const SEARCH_MINIMUM_LENGTH = 2
 const WIDE_SCREEN_MINIMUM_WIDTH = 1200
 
 const STATUS_CHANGE_MESSAGES = {
-  open: 'Conversation reopened.',
-  pending: 'Conversation marked as pending.',
-  resolved: 'Conversation resolved.',
-  escalated: 'Conversation escalated.',
+  open: t('Conversation reopened.'),
+  pending: t('Conversation marked as pending.'),
+  resolved: t('Conversation resolved.'),
+  escalated: t('Conversation escalated.'),
 }
 
 // The three-pane agent inbox (3.jpeg). The filters live in the query string, so "Assigned to me" in the sidebar is just
@@ -311,23 +312,23 @@ export function AgentInboxPage() {
     }
   }
 
-  const takeOver = () => changeMode(takeOverConversation, 'You took over. Replies now go through Human Copilot.')
-  const handToAi = () => changeMode(handConversationToAi, 'Conversation handed back to the AI.')
+  const takeOver = () => changeMode(takeOverConversation, t('You took over. Replies now go through Human Copilot.'))
+  const handToAi = () => changeMode(handConversationToAi, t('Conversation handed back to the AI.'))
 
   const assignToMe = () =>
     saveConversationChange(
       () => updateConversation(conversationId, { assignedAgentId: currentUser.id }),
-      'Conversation assigned to you.',
+      t('Conversation assigned to you.'),
     )
 
   const unassign = () =>
-    saveConversationChange(() => updateConversation(conversationId, { assignedAgentId: null }), 'Conversation unassigned.')
+    saveConversationChange(() => updateConversation(conversationId, { assignedAgentId: null }), t('Conversation unassigned.'))
 
   // The server takes off an assignee who is not in the new team, and may pick the next person at once.
   const setTeam = (teamId) =>
     saveConversationChange(
       () => updateConversation(conversationId, { teamId }),
-      teamId ? 'Conversation moved to the team.' : 'Conversation taken off the team.',
+      teamId ? t('Conversation moved to the team.') : t('Conversation taken off the team.'),
     )
 
   const setLabels = (labelIds) => saveConversationChange(() => setConversationLabels(conversationId, labelIds))
@@ -346,8 +347,8 @@ export function AgentInboxPage() {
       return (
         <EmptyState
           icon={<MessagesSquare size={24} />}
-          title="No conversation selected"
-          description="Pick a conversation from the list to read it and reply."
+          title={t('No conversation selected')}
+          description={t('Pick a conversation from the list to read it and reply.')}
         />
       )
     }
@@ -358,8 +359,8 @@ export function AgentInboxPage() {
       return (
         <EmptyState
           icon={<MessagesSquare size={24} />}
-          title="Conversation not found"
-          description={selectedConversation.errorMessage || 'It may have been removed.'}
+          title={t('Conversation not found')}
+          description={selectedConversation.errorMessage || t('It may have been removed.')}
         />
       )
     }
@@ -409,7 +410,7 @@ export function AgentInboxPage() {
   )
 
   return (
-    <StaffPage title="Inbox" isBodyFlush>
+    <StaffPage title={t('Inbox')} isBodyFlush>
       <div className={styles.page}>
         <ReconnectingBanner isReconnecting={isReconnecting} />
         <div className={`${styles.inbox} ${conversationId ? styles.hasSelection : ''}`}>

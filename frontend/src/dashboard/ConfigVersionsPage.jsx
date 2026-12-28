@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { History } from 'lucide-react'
+import { t } from '../i18n/staffTexts.js'
 import { CONFIG_VERSION_LIST_LIMIT, restoreConfigVersion } from '../api/businessConfigVersionsApi.js'
 import { useConfigVersions } from '../hooks/useConfigVersions.js'
 import { useCurrentUser } from '../hooks/useCurrentUser.jsx'
@@ -23,7 +24,7 @@ import tableStyles from './DashboardTablePage.module.css'
 // that version's settings and rules, or what changed between it and another one. Owners and admins can restore an old
 // version (#234), which saves it again as a new one.
 export function ConfigVersionsPage() {
-  useDocumentTitle('Configuration history')
+  useDocumentTitle(t('Configuration history'))
   const { versions, isLoading, errorMessage, reloadVersions } = useConfigVersions()
   const { nameFor } = useStaffMembers()
   const [selectedVersion, setSelectedVersion] = useState(null)
@@ -33,17 +34,17 @@ export function ConfigVersionsPage() {
   const { currentUser } = useCurrentUser()
   const { showToast } = useToast()
 
-  const describeSavedBy = (version) => nameFor(version.createdByUserId) || (version.createdByUserId ? 'A former teammate' : 'Zenvyro')
+  const describeSavedBy = (version) => nameFor(version.createdByUserId) || (version.createdByUserId ? t('A former teammate') : t('Zenvyro'))
 
   const columns = [
-    { key: 'version', header: 'Version', width: 120, render: (version) => <span className={tableStyles.primaryText}>Version {version.versionNumber}</span> },
-    { key: 'savedBy', header: 'Saved by', render: describeSavedBy },
-    { key: 'date', header: 'Date and time', width: 180, render: (version) => formatEuropeanDateTime(version.createdAt) },
+    { key: 'version', header: t('Version'), width: 120, render: (version) => <span className={tableStyles.primaryText}>{t('Version {{versionNumber}}', { versionNumber: version.versionNumber })}</span> },
+    { key: 'savedBy', header: t('Saved by'), render: describeSavedBy },
+    { key: 'date', header: t('Date and time'), width: 180, render: (version) => formatEuropeanDateTime(version.createdAt) },
     {
       key: 'active',
-      header: 'Status',
+      header: t('Status'),
       width: 110,
-      render: (version) => (version.isActive ? <span className={styles.activePill}>Active</span> : null),
+      render: (version) => (version.isActive ? <span className={styles.activePill}>{t('Active')}</span> : null),
     },
   ]
 
@@ -58,7 +59,7 @@ export function ConfigVersionsPage() {
       const { configVersion } = await restoreConfigVersion(selectedVersion.id)
       showToast({
         tone: 'success',
-        message: `Version ${selectedVersion.versionNumber} restored. Saved as configuration version ${configVersion.versionNumber}.`,
+        message: t('Version {{versionNumber}} restored. Saved as configuration version {{versionNumber2}}.', { versionNumber: selectedVersion.versionNumber, versionNumber2: configVersion.versionNumber }),
       })
       setIsDrawerOpen(false)
     } catch (error) {
@@ -71,25 +72,25 @@ export function ConfigVersionsPage() {
   }
 
   return (
-    <StaffPage title="Configuration history" subtitle="Every change to your rules and AI settings. Select a version to see or compare what was saved.">
+    <StaffPage title={t('Configuration history')} subtitle={t('Every change to your rules and AI settings. Select a version to see or compare what was saved.')}>
       <Card padding="none">
-        {isLoading && <SkeletonRows rowCount={5} columnCount={4} label="Loading versions" />}
+        {isLoading && <SkeletonRows rowCount={5} columnCount={4} label={t('Loading versions')} />}
         {!isLoading && errorMessage && (
           <EmptyState
             icon={<History size={24} />}
-            title="The history could not be loaded"
+            title={t('The history could not be loaded')}
             description={errorMessage}
-            action={<Button variant="secondary" onClick={reloadVersions}>Try again</Button>}
+            action={<Button variant="secondary" onClick={reloadVersions}>{t('Try again')}</Button>}
           />
         )}
         {!isLoading && !errorMessage && versions.length === 0 && (
-          <EmptyState icon={<History size={24} />} title="No versions yet" description="The first version is created when your workspace is set up." />
+          <EmptyState icon={<History size={24} />} title={t('No versions yet')} description={t('The first version is created when your workspace is set up.')} />
         )}
         {!isLoading && !errorMessage && versions.length > 0 && (
           <>
-            <DataTable caption="Configuration versions" columns={columns} rows={versions} getRowId={(version) => version.id} onRowClick={openVersion} />
+            <DataTable caption={t('Configuration versions')} columns={columns} rows={versions} getRowId={(version) => version.id} onRowClick={openVersion} />
             {versions.length >= CONFIG_VERSION_LIST_LIMIT && (
-              <p className={tableStyles.footnote}>Showing the latest {CONFIG_VERSION_LIST_LIMIT} versions.</p>
+              <p className={tableStyles.footnote}>{t('Showing the latest {{limit}} versions.', { limit: CONFIG_VERSION_LIST_LIMIT })}</p>
             )}
           </>
         )}
@@ -105,9 +106,9 @@ export function ConfigVersionsPage() {
       />
       <ConfirmDialog
         isOpen={isRestoreConfirmOpen}
-        title={`Restore version ${selectedVersion?.versionNumber ?? ''}?`}
-        description="Your rules and AI settings go back to how they were in this version, and the AI uses them right away. It is saved as a new version, so you can always return to the current one. Knowledge articles do not change."
-        confirmLabel="Restore version"
+        title={t('Restore version {{value}}?', { value: selectedVersion?.versionNumber ?? '' })}
+        description={t('Your rules and AI settings go back to how they were in this version, and the AI uses them right away. It is saved as a new version, so you can always return to the current one. Knowledge articles do not change.')}
+        confirmLabel={t('Restore version')}
         onConfirm={confirmRestore}
         onCancel={() => setIsRestoreConfirmOpen(false)}
         isWorking={isRestoring}

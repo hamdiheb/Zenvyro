@@ -1,10 +1,11 @@
 import { useId, useState } from 'react'
 import { X } from 'lucide-react'
 import styles from './TagInput.module.css'
+import { t } from '../../../i18n/staffTexts.js'
 
 // Tags as removable chips. Enter or a comma adds the typed tag; Backspace on an empty field removes the last.
 // Mirrors the backend's rules: at most maximumTags tags of 1 to maximumTagLength characters, no duplicates.
-export function TagInput({ label, tags, onChange, maximumTags = 20, maximumTagLength = 50, errorMessage = '', hint = '' }) {
+export function TagInput({ label, tags, onChange, maximumTags = 20, maximumTagLength = 50, errorMessage = '', hint = '', placeholder = t('Type a tag and press Enter') }) {
   const [typedText, setTypedText] = useState('')
   const inputId = useId()
   const messageId = `${inputId}-message`
@@ -36,7 +37,7 @@ export function TagInput({ label, tags, onChange, maximumTags = 20, maximumTagLe
         {tags.map((tag) => (
           <span key={tag} className={styles.tag}>
             {tag}
-            <button type="button" className={styles.removeButton} onClick={() => onChange(tags.filter((existingTag) => existingTag !== tag))} aria-label={`Remove tag ${tag}`}>
+            <button type="button" className={styles.removeButton} onClick={() => onChange(tags.filter((existingTag) => existingTag !== tag))} aria-label={t('Remove tag {{tag}}', { tag })}>
               <X size={12} aria-hidden="true" />
             </button>
           </span>
@@ -48,7 +49,7 @@ export function TagInput({ label, tags, onChange, maximumTags = 20, maximumTagLe
           onChange={(event) => setTypedText(event.target.value)}
           onKeyDown={handleKeyDown}
           onBlur={addTypedTag}
-          placeholder={isFull ? '' : tags.length === 0 ? 'Type a tag and press Enter' : ''}
+          placeholder={tags.length === 0 ? placeholder : ''}
           disabled={isFull}
           maxLength={maximumTagLength}
           aria-invalid={Boolean(errorMessage)}

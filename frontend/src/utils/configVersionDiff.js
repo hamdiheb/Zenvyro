@@ -1,3 +1,4 @@
+import { t } from '../i18n/staffTexts.js'
 import {
   COPILOT_BYPASS_POLICY_LABELS,
   DEFAULT_MODE_LABELS,
@@ -16,21 +17,23 @@ export function describeEscalationRule(rule) {
 const describeWith = (labels) => (value) => labels[value] ?? value
 const describeText = (value) => value
 
+const SEVERITY_LABELS = { low: t('Low'), medium: t('Medium'), high: t('High'), critical: t('Critical') }
+
 const SETTING_FIELDS = [
-  { key: 'brandVoiceGuidelines', label: 'Brand voice guidelines', describe: describeText, isLongText: true },
-  { key: 'aiInstructions', label: 'AI instructions', describe: describeText, isLongText: true },
-  { key: 'defaultMode', label: 'Default mode', describe: describeWith(DEFAULT_MODE_LABELS) },
-  { key: 'handBackPolicy', label: 'Hand back to AI', describe: describeWith(HAND_BACK_POLICY_LABELS) },
-  { key: 'copilotBypassPolicy', label: 'Send without review', describe: describeWith(COPILOT_BYPASS_POLICY_LABELS) },
-  { key: 'modelTier', label: 'Model tier', describe: describeWith(MODEL_TIER_LABELS) },
-  { key: 'escalationRules', label: 'Escalation rules', describe: (rules) => rules.map(describeEscalationRule).join('\n') },
+  { key: 'brandVoiceGuidelines', label: t('Brand voice guidelines'), describe: describeText, isLongText: true },
+  { key: 'aiInstructions', label: t('AI instructions'), describe: describeText, isLongText: true },
+  { key: 'defaultMode', label: t('Default mode'), describe: describeWith(DEFAULT_MODE_LABELS) },
+  { key: 'handBackPolicy', label: t('Hand back to AI'), describe: describeWith(HAND_BACK_POLICY_LABELS) },
+  { key: 'copilotBypassPolicy', label: t('Send without review'), describe: describeWith(COPILOT_BYPASS_POLICY_LABELS) },
+  { key: 'modelTier', label: t('Model tier'), describe: describeWith(MODEL_TIER_LABELS) },
+  { key: 'escalationRules', label: t('Escalation rules'), describe: (rules) => rules.map(describeEscalationRule).join('\n') },
 ]
 
 const RULE_FIELDS = [
-  { key: 'title', label: 'Title', describe: describeText, isLongText: true },
-  { key: 'description', label: 'Description', describe: describeText, isLongText: true },
-  { key: 'severity', label: 'Severity', describe: (value) => value.charAt(0).toUpperCase() + value.slice(1) },
-  { key: 'isEnabled', label: 'Status', describe: (value) => (value ? 'On' : 'Off') },
+  { key: 'title', label: t('Title'), describe: describeText, isLongText: true },
+  { key: 'description', label: t('Description'), describe: describeText, isLongText: true },
+  { key: 'severity', label: t('Severity'), describe: describeWith(SEVERITY_LABELS) },
+  { key: 'isEnabled', label: t('Status'), describe: (value) => (value ? t('On') : t('Off')) },
 ]
 
 // A field that one of the two does not have is skipped: old versions were saved before some settings existed.

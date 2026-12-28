@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { t } from '../i18n/staffTexts.js'
 import { createIdentitySecret, getIdentityVerification, removeIdentitySecret } from '../api/businessApi.js'
 import { useToast } from '../hooks/useToast.jsx'
 import { buildServerSnippet, IDENTITY_SNIPPET_LANGUAGES, PAGE_SNIPPET } from '../utils/identitySnippets.js'
@@ -53,7 +54,7 @@ export function IdentityVerificationCard() {
       setNewSecret('')
       setStatus({ isEnabled: false, createdAt: null, rotatedAt: null })
       setPendingAction('')
-      showToast({ tone: 'success', message: 'Signed customer identity is off.' })
+      showToast({ tone: 'success', message: t('Signed customer identity is off.') })
     } catch (error) {
       showToast({ tone: 'error', message: error.message })
     } finally {
@@ -70,13 +71,11 @@ export function IdentityVerificationCard() {
     body = (
       <>
         <p className={styles.note}>
-          Customers who are signed in on your website can be recognised by the chat, with their own history and no
-          questions about who they are. Your website's server signs the customer's id with a secret, and Zenvyro checks
-          the signature. Without it, whatever a visitor types stays unverified.
+          {t("Customers who are signed in on your website can be recognised by the chat, with their own history and no questions about who they are. Your website's server signs the customer's id with a secret, and Zenvyro checks the signature. Without it, whatever a visitor types stays unverified.")}
         </p>
         <div>
           <Button variant="secondary" onClick={make} isLoading={isWorking}>
-            Turn on
+            {t('Turn on')}
           </Button>
         </div>
       </>
@@ -86,28 +85,29 @@ export function IdentityVerificationCard() {
     body = (
       <>
         <p className={styles.note} role="status">
-          On. The secret was {status.rotatedAt ? 'replaced' : 'made'} on {formatEuropeanDate(since)}. It cannot be shown
-          again: if you lost it, replace it.
+          {status.rotatedAt
+            ? t('On. The secret was replaced on {{date}}. It cannot be shown again: if you lost it, replace it.', { date: formatEuropeanDate(since) })
+            : t('On. The secret was made on {{date}}. It cannot be shown again: if you lost it, replace it.', { date: formatEuropeanDate(since) })}
         </p>
         {newSecret && (
           <div className={styles.secret}>
             <p className={styles.warning} role="alert">
-              Copy the secret now and keep it on your server. It is shown only this once.
+              {t('Copy the secret now and keep it on your server. It is shown only this once.')}
             </p>
-            <CodeBlock code={newSecret} label="Secret" isWrapped />
+            <CodeBlock code={newSecret} label={t('Secret')} isWrapped />
           </div>
         )}
         <div className={styles.snippets}>
-          <Select label="Language" options={IDENTITY_SNIPPET_LANGUAGES} value={language} onChange={setLanguage} />
-          <CodeBlock code={buildServerSnippet(language)} label="1. Sign the id on your server" />
-          <CodeBlock code={PAGE_SNIPPET} label="2. Give it to the page" />
+          <Select label={t('Language')} options={IDENTITY_SNIPPET_LANGUAGES} value={language} onChange={setLanguage} />
+          <CodeBlock code={buildServerSnippet(language)} label={t('1. Sign the id on your server')} />
+          <CodeBlock code={PAGE_SNIPPET} label={t('2. Give it to the page')} />
         </div>
         <div className={styles.actions}>
           <Button variant="secondary" onClick={() => setPendingAction('replace')}>
-            Replace secret
+            {t('Replace secret')}
           </Button>
           <Button variant="ghost" onClick={() => setPendingAction('remove')}>
-            Turn off
+            {t('Turn off')}
           </Button>
         </div>
       </>
@@ -115,22 +115,22 @@ export function IdentityVerificationCard() {
   }
 
   return (
-    <Card title="Signed customer identity" subtitle="Recognise the customers who are signed in on your website.">
+    <Card title={t('Signed customer identity')} subtitle={t('Recognise the customers who are signed in on your website.')}>
       <div className={styles.content}>{body}</div>
       <ConfirmDialog
         isOpen={pendingAction === 'replace'}
-        title="Replace the secret?"
-        description="You get a new secret at once. Signatures made with the old one stop working, so signed-in customers chat as unverified visitors until your website uses the new secret."
-        confirmLabel="Replace secret"
+        title={t('Replace the secret?')}
+        description={t('You get a new secret at once. Signatures made with the old one stop working, so signed-in customers chat as unverified visitors until your website uses the new secret.')}
+        confirmLabel={t('Replace secret')}
         onConfirm={make}
         onCancel={() => setPendingAction('')}
         isWorking={isWorking}
       />
       <ConfirmDialog
         isOpen={pendingAction === 'remove'}
-        title="Turn off signed customer identity?"
-        description="The secret is deleted. Chats that were verified stay linked to their customers, but new chats are all unverified."
-        confirmLabel="Turn off"
+        title={t('Turn off signed customer identity?')}
+        description={t('The secret is deleted. Chats that were verified stay linked to their customers, but new chats are all unverified.')}
+        confirmLabel={t('Turn off')}
         onConfirm={remove}
         onCancel={() => setPendingAction('')}
         isWorking={isWorking}

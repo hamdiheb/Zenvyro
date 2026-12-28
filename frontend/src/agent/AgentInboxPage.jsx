@@ -25,6 +25,7 @@ import { useAiSettings } from '../hooks/useAiSettings.js'
 import { readDay, startOfDay } from '../utils/dayBounds.js'
 import { canHandBackToAi, canSendUnreviewed, isStaffManager } from '../utils/staffRoles.js'
 import {
+  ACTION_REQUEST_CHANGED_EVENT,
   CONVERSATION_CREATED_EVENT,
   CONVERSATION_DELETED_EVENT,
   CONVERSATION_UPDATED_EVENT,
@@ -180,6 +181,14 @@ export function AgentInboxPage() {
     if (realtimeEvent?.conversation) {
       setConversation(realtimeEvent.conversation)
       storeConversation(realtimeEvent.conversation)
+    }
+  })
+
+  // A step of a request (#236) is in the activity too, but does not change the conversation itself.
+  const [requestStepCount, setRequestStepCount] = useState(0)
+  useRealtimeEventListener(realtimeSocket, ACTION_REQUEST_CHANGED_EVENT, ({ actionRequest }) => {
+    if (actionRequest.conversationId === conversationId) {
+      setRequestStepCount((count) => count + 1)
     }
   })
 
@@ -396,7 +405,7 @@ export function AgentInboxPage() {
   const hasOpenThread = Boolean(selectedConversation.conversation)
   const conversationActivity = useConversationEvents(
     hasOpenThread ? conversationId : null,
-    selectedConversation.conversation?.updatedAt,
+    `${selectedConversation.conversation?.updatedAt}:${requestStepCount}`,
   )
 
   return (

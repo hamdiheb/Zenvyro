@@ -50,6 +50,7 @@ Only `VITE_` variables reach the browser, so this file never holds secrets.
 | `/dashboard` | Overview: onboarding checklist and live conversation counts | Staff |
 | `/dashboard/rules` | Business rules table and form drawer | Staff read, owner and admin write |
 | `/dashboard/knowledge` | Knowledge articles with search and form drawer | Staff read, owner and admin write |
+| `/dashboard/requests` | Refunds, cancellations and other requests, by state | Staff; owner and admin approve and reject |
 | `/dashboard/customers`, `/dashboard/customers/:customerId` | Customer list with search, one customer with past conversations | Staff; owner and admin also block, export and delete |
 | `/dashboard/labels` | Labels table and form drawer | Staff read and add, owner and admin change and delete |
 | `/dashboard/settings/ai` | AI settings form (brand voice, modes, copilot review, escalation rules, model tier) | Staff read, owner and admin write |
@@ -99,6 +100,7 @@ Each component has its own folder with `ComponentName.jsx`, `ComponentName.modul
 | `components/layout` | AppShell, StaffPage, UnsavedChangesPrompt, Sidebar, SidebarNavItem, Navbar, UserMenu, Footer, PublicNavbar, MobileMenuSheet, PublicFooter |
 | `components/sections` | Marketing sections for the home page (CorrectionHeroSection, CorrectionDemo, TwoModesSection, FeaturesSection, SecuritySection, PricingSection, FaqSection, CallToActionBand, MarketingSection) and AuthCardSection, HeroSection, ProductGridSection, FeatureHighlightsSection |
 | `components/inbox` | ConversationListPane, ConversationFilters, ConversationListItem, ConversationThreadPane, ThreadHeader, ModeControls, EscalatedBanner, EscalateDialog, MessageBubble, DaySeparator, ReplyComposer, SuggestedReplyReviewPanel, VerdictBadge, WordDiff, ConversationDetailsPane, ConversationActionsCard, ConversationActivityCard, LabelPickerPopover, CustomerOriginCard, AiSignalsCard, HandoffSummaryBanner, CustomerRatingCard |
+| `components/requests` | ActionRequestItem, NewActionRequestDialog, ConversationRequestsCard |
 | `components/rules`, `knowledge`, `settings`, `team`, `overview` | RuleFormDrawer, ArticleFormDrawer, AiSettingsForm, EscalationRulesEditor, StickySaveBar, ConfigVersionDrawer, InviteTeammateDialog, TeamsCard, TeamFormDrawer, RoutingCard, OnboardingChecklist, ConversationCountCards |
 | `components/widget` | ChatLauncherButton, ChatWindow, ChatWindowHeader, ChatMessageList, ChatMessageBubble, ChatComposer, ChatRatingPrompt, HelpCenter, PreChatForm |
 
@@ -114,10 +116,10 @@ Notes:
 
 ## Data layer
 
-- [src/api/apiClient.js](src/api/apiClient.js): a `fetch` wrapper with `credentials: 'include'`. Every error becomes one `ApiRequestError` with `statusCode` and the server's message. There is one module per domain: `authenticationApi`, `conversationsApi`, `draftsApi`, `labelsApi`, `teamsApi`, `usersApi`, `businessRulesApi`, `knowledgeArticlesApi`, `businessSettingsApi`, `businessConfigVersionsApi`, `widgetApi`.
+- [src/api/apiClient.js](src/api/apiClient.js): a `fetch` wrapper with `credentials: 'include'`. Every error becomes one `ApiRequestError` with `statusCode` and the server's message. There is one module per domain: `authenticationApi`, `conversationsApi`, `draftsApi`, `labelsApi`, `teamsApi`, `actionRequestsApi`, `usersApi`, `businessRulesApi`, `knowledgeArticlesApi`, `businessSettingsApi`, `businessConfigVersionsApi`, `widgetApi`.
 - Hooks in `src/hooks`:
   - Session and feedback: `useCurrentUser` (`SessionProvider`), `useToast`, `useDocumentTitle`
-  - Inbox: `useConversationList` (cursor pages; refetches every 20s and on realtime events), `useConversation`, `useConversationMessages`, `useConversationEvents`, `useEscalatedCount`, `useCopilotDraft`, `useStaffMembers`, `useLabels`, `useTeams`
+  - Inbox: `useConversationList` (cursor pages; refetches every 20s and on realtime events), `useConversation`, `useConversationMessages`, `useConversationEvents`, `useEscalatedCount`, `useCopilotDraft`, `useStaffMembers`, `useLabels`, `useTeams`, `useActionRequests`
   - Dashboard: `useBusinessRules`, `useKnowledgeArticles`, `useAiSettings`, `useConfigVersions`, `useTeamMembers`, `useOnboardingProgress`, `useConversationCounts`
   - Realtime: `useRealtimeSocket`, `useRealtimeEventListener`, `useConversationRoom`, `useMessageCreatedListener`
   - Widget: `useWidgetChat`

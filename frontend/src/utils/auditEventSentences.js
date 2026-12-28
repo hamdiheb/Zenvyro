@@ -10,6 +10,8 @@ function withArticle(text) {
   return `${/^[aeiou]/.test(text) ? 'an' : 'a'} ${text}`
 }
 
+const actionNoun = (event) => ({ refund: 'a refund', cancellation: 'a cancellation' })[event.details.kind] ?? 'a request'
+
 const SENTENCES = {
   'auth.signed_in': () => 'signed in',
   'auth.password_changed': () => 'changed their password',
@@ -32,6 +34,10 @@ const SENTENCES = {
   },
   'business.widget_key_rotated': () => 'replaced the widget key',
   'business.routing_changed': () => 'changed automatic assignment',
+  'action_request.requested': (event) => (event.details.kind === 'other' ? 'made a request' : `asked for ${actionNoun(event)}`),
+  'action_request.approved': (event) => `approved ${actionNoun(event)}`,
+  'action_request.rejected': (event) => `rejected ${actionNoun(event)}`,
+  'action_request.completed': (event) => `marked ${actionNoun(event)} as done`,
   'customer.blocked': () => 'blocked a customer',
   'customer.unblocked': () => 'unblocked a customer',
   'integration.shop_connected': (event) => `connected the online shop ${event.details.shopDomain ?? ''}`.trim(),

@@ -38,7 +38,7 @@ function storeHasSignedIn(hasSignedIn) {
 
 // Loads the signed-in staff user and their business once (GET /me) and shares them with every staff page. Pages that
 // need the answer call checkSession(); the public pages get it only on a browser where someone has signed in.
-// Sign-up, sign-in and /me all return { user, business }.
+// Sign-in and /me return { user, business }, and so does sign-up when email is off.
 export function SessionProvider({ children }) {
   const [currentUser, setCurrentUser] = useState(null)
   const [isSessionChecked, setIsSessionChecked] = useState(false)
@@ -101,7 +101,15 @@ export function SessionProvider({ children }) {
 
   const signIn = useCallback(async (credentials) => openSession(await signInStaffUser(credentials)), [openSession])
 
-  const signUp = useCallback(async (signUpFields) => openSession(await signUpBusinessOwner(signUpFields)), [openSession])
+  // Resolves to the user when the API signed them in, or to null when it sent an email instead (#153): then nobody is
+  // signed in, and the answer is the same whether or not the address already had an account.
+  const signUp = useCallback(
+    async (signUpFields) => {
+      const signUpResponse = await signUpBusinessOwner(signUpFields)
+      return signUpResponse?.user ? openSession(signUpResponse) : null
+    },
+    [openSession],
+  )
 
   const acceptInvitation = useCallback(
     async (invitationFields) => openSession(await acceptStaffInvitation(invitationFields)),

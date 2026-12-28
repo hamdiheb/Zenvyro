@@ -64,7 +64,8 @@ export function handConversationToAi(conversationId) {
   return requestJson(`${CONVERSATIONS_BASE_PATH}/${conversationId}/hand-to-ai`, { method: 'POST' })
 }
 
-// The audit trail, oldest first: { events: [{ id, type, actorType, actorUserId, details, createdAt }] }.
-export function listConversationEvents(conversationId) {
-  return requestJson(`${CONVERSATIONS_BASE_PATH}/${conversationId}/events`)
+// One page of the audit trail, oldest first within it, the newest page without a cursor:
+// { events: [{ id, type, actorType, actorUserId, details, createdAt }], nextCursor }. nextCursor leads to older events.
+export function listConversationEvents(conversationId, { cursor } = {}) {
+  return requestJson(`${CONVERSATIONS_BASE_PATH}/${conversationId}/events${buildQueryString({ cursor })}`)
 }

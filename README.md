@@ -288,7 +288,7 @@ docker compose up -d postgres
 docker compose ps    # wait until the status is "healthy"
 ```
 
-Postgres is published on host port 5433 (container port 5432). Port 5433 must be free on your machine.
+Postgres is published on host port 3333 (container port 5432), and the test database on 3332. Both must be free on your machine.
 
 ### 3. Create the development schema and seed data
 

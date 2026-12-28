@@ -21,6 +21,11 @@ function loadConfig(variables) {
     JOB_WORKER_IN_PROCESS: '',
     REALTIME_SHARED: '',
     CORS_ALLOWED_ORIGINS: 'https://app.example.com',
+    // What production needs (#180).
+    AI_PROVIDER: 'openrouter',
+    OPENROUTER_API_KEY: 'test-key',
+    OPENROUTER_MODEL: 'default/model',
+    EMAIL_PROVIDER: '',
     ...variables,
   }
   return new Promise((resolve) => {
@@ -46,7 +51,7 @@ describe('environmentConfig security defaults (#151)', () => {
   it('allows an insecure cookie only when COOKIE_INSECURE is exactly true', async () => {
     const [insecure, other] = await Promise.all([
       loadConfig({ NODE_ENV: 'development', COOKIE_INSECURE: 'true' }),
-      loadConfig({ NODE_ENV: 'development', COOKIE_INSECURE: '1' }),
+      loadConfig({ NODE_ENV: 'development', COOKIE_INSECURE: 'false' }),
     ])
 
     expect(insecure.config.isCookieSecure).toBe(false)
@@ -120,5 +125,42 @@ describe('AI models per task and tier (#214)', () => {
       standard: ['default/model'],
       premium: ['default/model'],
     })
+  })
+})
+
+describe('settings checked at startup (#180)', () => {
+  it('lists every problem at once and does not start', async () => {
+    const result = await loadConfig({ PORT: 'four', AI_PROVIDER: 'opnrouter', JOB_WORKER_IN_PROCESS: 'yes', EMAIL_PROVIDER: 'resend', RESEND_API_KEY: '' })
+    expect(result.hasStarted).toBe(false)
+    expect(result.stderr).toContain('PORT must be a whole number between 1 and 65535, got "four"')
+    expect(result.stderr).toContain('AI_PROVIDER must be openrouter or mock, got "opnrouter"')
+    expect(result.stderr).toContain('JOB_WORKER_IN_PROCESS must be true or false, got "yes"')
+    expect(result.stderr).toContain('EMAIL_PROVIDER is resend but RESEND_API_KEY is empty')
+  })
+
+  it('refuses production with the mock, without a key or model, or without an origin', async () => {
+    const [mock, unset, bare] = await Promise.all([
+      loadConfig({ NODE_ENV: 'production', AI_PROVIDER: 'mock' }),
+      loadConfig({ NODE_ENV: 'production', AI_PROVIDER: '' }),
+      loadConfig({
+        NODE_ENV: 'production', CORS_ALLOWED_ORIGINS: '', OPENROUTER_API_KEY: '', OPENROUTER_MODEL: '',
+        AI_MODELS_REVIEW: 'review/a', AI_MODELS_REPLY: '', AI_MODELS_SUMMARY: '',
+      }),
+    ])
+    for (const result of [mock, unset]) {
+      expect(result.hasStarted).toBe(false)
+      expect(result.stderr).toContain('AI_PROVIDER must be openrouter when NODE_ENV=production')
+    }
+    expect(bare.stderr).toContain('CORS_ALLOWED_ORIGINS must list the web app')
+    expect(bare.stderr).toContain('OPENROUTER_API_KEY is empty')
+    expect(bare.stderr).toContain('no model is set for REPLY, SUMMARY')
+  })
+
+  it('never prints a secret', async () => {
+    const result = await loadConfig({ DATABASE_URL: 'mysql://user:hidden-value@db/x', INTEGRATION_ENCRYPTION_KEY: 'hidden-value' })
+    expect(result.hasStarted).toBe(false)
+    expect(result.stderr).toContain('DATABASE_URL must start with postgres://')
+    expect(result.stderr).toContain('INTEGRATION_ENCRYPTION_KEY must be 32 bytes')
+    expect(result.stderr).not.toContain('hidden-value')
   })
 })

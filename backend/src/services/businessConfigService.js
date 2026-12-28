@@ -12,7 +12,7 @@ import {
   insertConfigVersion,
   setActiveConfigVersion,
   findConfigVersionForBusiness,
-  findActiveConfigVersionForBusiness,
+  findActiveConfigVersionId,
   findConfigVersionsForBusiness,
 } from '../repositories/businessConfigRepository.js'
 import { findRulesForBusiness } from '../repositories/businessRulesRepository.js'
@@ -188,15 +188,8 @@ export async function getConfigVersionForBusiness({ businessId, configVersionId 
 // The configuration the business uses now, or null for a business that has none yet (created without sign-up).
 // Looking up the active version id is one cheap indexed read; the snapshot itself comes from the cache.
 export async function getActiveConfigForBusiness({ businessId }) {
-  const versionRow = await findActiveConfigVersionForBusiness(pool, { businessId })
-  if (!versionRow) {
-    return null
-  }
-  const cachedEntry = configSnapshotCache.get(versionRow.id)
-  if (cachedEntry !== undefined) {
-    return cachedEntry.version
-  }
-  return cacheVersion(versionRow)
+  const configVersionId = await findActiveConfigVersionId(pool, { businessId })
+  return configVersionId ? getConfigVersionForBusiness({ businessId, configVersionId }) : null
 }
 
 function cacheVersion(versionRow) {

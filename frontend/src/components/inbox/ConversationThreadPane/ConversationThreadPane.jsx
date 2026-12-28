@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useRef } from 'react'
 import { MessageCircle } from 'lucide-react'
+import { t } from '../../../i18n/staffTexts.js'
 import { groupMessagesByDay } from '../../../utils/dateFormatting.js'
 import { buildThreadTimeline } from '../../../utils/threadTimeline.js'
 import { Button } from '../../ui/Button'
@@ -31,6 +32,7 @@ export function ConversationThreadPane({
   currentUserId,
   internalNotes,
   onAddNote,
+  onReplyTyping,
   cannedResponses,
   copilot,
   canSendWithoutReview,
@@ -93,7 +95,7 @@ export function ConversationThreadPane({
   const editSeedText = draftRevision?.suggestedBody || draftRevision?.inputBody || ''
 
   return (
-    <section className={styles.threadPane} aria-label="Conversation">
+    <section className={styles.threadPane} aria-label={t('Conversation')}>
       <ThreadHeader
         conversation={conversation}
         onStatusChange={onStatusChange}
@@ -112,7 +114,9 @@ export function ConversationThreadPane({
         <HandoffSummaryBanner summary={conversation.handoffSummary} writtenAt={conversation.handoffSummaryAt} />
       )}
 
-      <div className={styles.messageArea} ref={scrollAreaReference} tabIndex={0} role="region" aria-label="Messages" onScroll={trackScrollPosition}>
+      {/* Focusable, so the keyboard can scroll it. */}
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
+      <div className={styles.messageArea} ref={scrollAreaReference} tabIndex={0} role="region" aria-label={t('Messages')} onScroll={trackScrollPosition}>
         {isLoadingMessages && (
           <div className={styles.centered}>
             <Spinner />
@@ -125,18 +129,18 @@ export function ConversationThreadPane({
         )}
         {internalNotes.hasLoadFailed && (
           <p className={styles.errorMessage} role="alert">
-            The private notes of this conversation could not be loaded. Reload the page to see them.
+            {t('The private notes of this conversation could not be loaded. Reload the page to see them.')}
           </p>
         )}
         {!isLoadingMessages && hasOlderMessages && (
           <div className={styles.loadOlder}>
             <Button variant="ghost" size="small" onClick={onLoadOlderMessages} isLoading={isLoadingOlderMessages}>
-              Load earlier messages
+              {t('Load earlier messages')}
             </Button>
           </div>
         )}
         {!isLoadingMessages && !messagesErrorMessage && timeline.length === 0 && (
-          <EmptyState icon={<MessageCircle size={24} />} title="No messages yet" description="Say hello to start the conversation." />
+          <EmptyState icon={<MessageCircle size={24} />} title={t('No messages yet')} description={t('Say hello to start the conversation.')} />
         )}
         {dayGroups.map((dayGroup) => (
           <Fragment key={dayGroup.dayKey}>
@@ -157,7 +161,7 @@ export function ConversationThreadPane({
         ))}
         {isAiTyping && (
           <div className={styles.aiTypingRow}>
-            <TypingIndicator label="Zenvyro AI is writing a reply" showLabel />
+            <TypingIndicator label={t('Zenvyro AI is writing a reply')} showLabel />
           </div>
         )}
       </div>
@@ -182,11 +186,12 @@ export function ConversationThreadPane({
           isResolved={conversation.status === 'resolved'}
           isAiMode={conversation.mode === 'ai'}
           initialText={copilot.isEditing ? editSeedText : ''}
-          editingNotice={copilot.isEditing ? 'Editing your reply. Review it again to send a new version for approval.' : ''}
+          editingNotice={copilot.isEditing ? t('Editing your reply. Review it again to send a new version for approval.') : ''}
           onCancel={copilot.isEditing ? copilot.stopEditing : null}
           onTakeOver={onTakeOver}
           isTakingOver={isChangingMode}
           onSend={copilot.submitForReview}
+          onTyping={onReplyTyping}
           onReopen={() => onStatusChange('open')}
           isReopening={isUpdatingStatus}
           noteText={internalNotes.draftText}

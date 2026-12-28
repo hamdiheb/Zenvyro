@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ClipboardList } from 'lucide-react'
+import { t } from '../i18n/staffTexts.js'
 import { listAuditEvents } from '../api/auditLogApi.js'
 import { useCurrentUser } from '../hooks/useCurrentUser.jsx'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
@@ -19,29 +20,32 @@ import { TextInput } from '../components/ui/TextInput'
 import styles from './AuditLogPage.module.css'
 
 const KIND_OPTIONS = [
-  { value: '', label: 'All activity' },
-  { value: 'auth', label: 'Sign-ins and accounts' },
-  { value: 'team', label: 'Team' },
-  { value: 'business', label: 'Business settings' },
-  { value: 'widget', label: 'Chat widget' },
-  { value: 'ai', label: 'AI settings' },
+  { value: '', label: t('All activity') },
+  { value: 'auth', label: t('Sign-ins and accounts') },
+  { value: 'team', label: t('Team') },
+  { value: 'business', label: t('Business settings') },
+  { value: 'widget', label: t('Chat widget') },
+  { value: 'ai', label: t('AI settings') },
+  { value: 'customer', label: t('Customers') },
+  { value: 'action_request', label: t('Requests') },
+  { value: 'integration', label: t('Integrations') },
 ]
 const NO_FILTERS = { action: '', actorUserId: '', from: '', to: '' }
 
 // Activity log (#211): what the team did in the workspace, newest first. Owners and admins only.
 export function AuditLogPage() {
-  useDocumentTitle('Activity log')
+  useDocumentTitle(t('Activity log'))
   const { currentUser } = useCurrentUser()
   return (
-    <StaffPage title="Activity log" subtitle="Who signed in, invited, removed or changed settings. Kept for 2 years.">
+    <StaffPage title={t('Activity log')} subtitle={t('Who signed in, invited, removed or changed settings. Kept for 2 years.')}>
       {isStaffManager(currentUser) ? (
         <AuditLogContent />
       ) : (
         <Card>
           <EmptyState
             icon={<ClipboardList size={24} />}
-            title="Only owners and admins can see the activity log"
-            description="Ask an owner or admin if you need to know who changed something."
+            title={t('Only owners and admins can see the activity log')}
+            description={t('Ask an owner or admin if you need to know who changed something.')}
           />
         </Card>
       )}
@@ -109,14 +113,14 @@ function AuditLogContent() {
   }
 
   const change = (changes) => setFilters((current) => ({ ...current, ...changes, from: readDay(changes.from ?? current.from), to: readDay(changes.to ?? current.to) }))
-  const personOptions = [{ value: '', label: 'Anyone' }, ...staffMembers.map(({ id, name }) => ({ value: id, label: name }))]
+  const personOptions = [{ value: '', label: t('Anyone') }, ...staffMembers.map(({ id, name }) => ({ value: id, label: name }))]
   const isCurrent = state.filterKey === filterKey
   const hasFilters = Object.values(filters).some(Boolean)
 
   const columns = [
-    { key: 'createdAt', header: 'When', width: '170px', render: (event) => formatEuropeanDateTime(event.createdAt) },
-    { key: 'actor', header: 'Who', width: '200px', render: describeAuditActor },
-    { key: 'what', header: 'What', render: (event) => describeAuditEvent(event, nameFor) },
+    { key: 'createdAt', header: t('When'), width: '170px', render: (event) => formatEuropeanDateTime(event.createdAt) },
+    { key: 'actor', header: t('Who'), width: '200px', render: describeAuditActor },
+    { key: 'what', header: t('What'), render: (event) => describeAuditEvent(event, nameFor) },
   ]
 
   let content
@@ -132,14 +136,14 @@ function AuditLogContent() {
     content = (
       <EmptyState
         icon={<ClipboardList size={24} />}
-        title={hasFilters ? 'Nothing matches these filters' : 'Nothing recorded yet'}
-        description={hasFilters ? 'Try another kind, person or dates.' : 'Sign-ins, invitations and settings changes will show up here.'}
+        title={hasFilters ? t('Nothing matches these filters') : t('Nothing recorded yet')}
+        description={hasFilters ? t('Try another kind, person or dates.') : t('Sign-ins, invitations and settings changes will show up here.')}
       />
     )
   } else {
     content = (
       <>
-        <DataTable columns={columns} rows={state.events} getRowId={(event) => event.id} caption="Activity log" />
+        <DataTable columns={columns} rows={state.events} getRowId={(event) => event.id} caption={t('Activity log')} />
         {state.errorMessage && (
           <p className={styles.errorText} role="alert">
             {state.errorMessage}
@@ -148,7 +152,7 @@ function AuditLogContent() {
         {state.nextCursor && (
           <div className={styles.more}>
             <Button variant="secondary" onClick={loadMore} isLoading={isLoadingMore}>
-              Load older activity
+              {t('Load older activity')}
             </Button>
           </div>
         )}
@@ -158,14 +162,14 @@ function AuditLogContent() {
 
   return (
     <div className={styles.layout}>
-      <div className={styles.filters} role="group" aria-label="Filters">
-        <Select label="Kind of activity" options={KIND_OPTIONS} value={filters.action} onChange={(action) => change({ action })} />
-        <Select label="Person" options={personOptions} value={filters.actorUserId} onChange={(actorUserId) => change({ actorUserId })} />
-        <TextInput label="From" type="date" max={filters.to || undefined} value={filters.from} onChange={(event) => change({ from: event.target.value })} />
-        <TextInput label="To" type="date" min={filters.from || undefined} value={filters.to} onChange={(event) => change({ to: event.target.value })} />
+      <div className={styles.filters} role="group" aria-label={t('Filters')}>
+        <Select label={t('Kind of activity')} options={KIND_OPTIONS} value={filters.action} onChange={(action) => change({ action })} />
+        <Select label={t('Person')} options={personOptions} value={filters.actorUserId} onChange={(actorUserId) => change({ actorUserId })} />
+        <TextInput label={t('From')} type="date" max={filters.to || undefined} value={filters.from} onChange={(event) => change({ from: event.target.value })} />
+        <TextInput label={t('To')} type="date" min={filters.from || undefined} value={filters.to} onChange={(event) => change({ to: event.target.value })} />
         {hasFilters && (
           <Button variant="ghost" onClick={() => setFilters(NO_FILTERS)}>
-            Clear filters
+            {t('Clear filters')}
           </Button>
         )}
       </div>

@@ -1,3 +1,4 @@
+import { t } from '../../../i18n/staffTexts.js'
 import { Button } from '../../ui/Button'
 import styles from './StickySaveBar.module.css'
 
@@ -7,14 +8,14 @@ export function StickySaveBar({ isVisible, isSaving, onDiscard, onSave }) {
     return null
   }
   return (
-    <div className={styles.bar} role="region" aria-label="Unsaved changes">
-      <p className={styles.message}>You have unsaved changes.</p>
+    <div className={styles.bar} role="region" aria-label={t('Unsaved changes')}>
+      <p className={styles.message}>{t('You have unsaved changes.')}</p>
       <div className={styles.actions}>
         <Button variant="secondary" onClick={onDiscard} disabled={isSaving}>
-          Discard changes
+          {t('Discard changes')}
         </Button>
         <Button onClick={onSave} isLoading={isSaving}>
-          Save
+          {t('Save')}
         </Button>
       </div>
     </div>

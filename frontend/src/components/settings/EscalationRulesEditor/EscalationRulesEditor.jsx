@@ -1,4 +1,5 @@
 import { Plus, Trash2 } from 'lucide-react'
+import { t } from '../../../i18n/staffTexts.js'
 import {
   ESCALATION_ACTION_LABELS,
   ESCALATION_CONDITION_LABELS,
@@ -32,12 +33,12 @@ export function EscalationRulesEditor({ rules, onChange, valueErrors = {}, isDis
 
   return (
     <div className={styles.editor}>
-      {rules.length === 0 && <p className={styles.empty}>No escalation rules. The AI hands over only when it is unsure.</p>}
+      {rules.length === 0 && <p className={styles.empty}>{t('No escalation rules. The AI hands over only when it is unsure.')}</p>}
       <ul className={styles.list}>
         {rules.map((rule, ruleIndex) => (
           <li key={ruleIndex} className={styles.row}>
             <Select
-              label={`Rule ${ruleIndex + 1} condition`}
+              label={t('Rule {{value}} condition', { value: ruleIndex + 1 })}
               options={CONDITION_OPTIONS}
               value={rule.condition}
               onChange={(condition) => changeCondition(ruleIndex, condition)}
@@ -45,7 +46,7 @@ export function EscalationRulesEditor({ rules, onChange, valueErrors = {}, isDis
             />
             {rule.condition === 'sentiment' ? (
               <Select
-                label={`Rule ${ruleIndex + 1} sentiment`}
+                label={t('Rule {{value}} sentiment', { value: ruleIndex + 1 })}
                 options={SENTIMENT_OPTIONS}
                 value={rule.value}
                 onChange={(value) => changeRule(ruleIndex, { value })}
@@ -53,7 +54,7 @@ export function EscalationRulesEditor({ rules, onChange, valueErrors = {}, isDis
               />
             ) : (
               <TextInput
-                label={`Rule ${ruleIndex + 1} keyword`}
+                label={t('Rule {{value}} keyword', { value: ruleIndex + 1 })}
                 className={styles.valueField}
                 placeholder="refund"
                 value={rule.value}
@@ -64,14 +65,14 @@ export function EscalationRulesEditor({ rules, onChange, valueErrors = {}, isDis
               />
             )}
             <Select
-              label={`Rule ${ruleIndex + 1} action`}
+              label={t('Rule {{value}} action', { value: ruleIndex + 1 })}
               options={ACTION_OPTIONS}
               value={rule.action}
               onChange={(action) => changeRule(ruleIndex, { action })}
               disabled={isDisabled}
             />
             {!isDisabled && (
-              <IconButton label={`Remove escalation rule ${ruleIndex + 1}`} onClick={() => onChange(rules.filter((_rule, index) => index !== ruleIndex))}>
+              <IconButton label={t('Remove escalation rule {{value}}', { value: ruleIndex + 1 })} onClick={() => onChange(rules.filter((_rule, index) => index !== ruleIndex))}>
                 <Trash2 size={16} aria-hidden="true" />
               </IconButton>
             )}
@@ -86,10 +87,10 @@ export function EscalationRulesEditor({ rules, onChange, valueErrors = {}, isDis
           onClick={addRule}
           disabled={rules.length >= ESCALATION_RULES_MAXIMUM}
         >
-          Add escalation rule
+          {t('Add escalation rule')}
         </Button>
       )}
-      {rules.length >= ESCALATION_RULES_MAXIMUM && <p className={styles.empty}>You reached the limit of {ESCALATION_RULES_MAXIMUM} rules.</p>}
+      {rules.length >= ESCALATION_RULES_MAXIMUM && <p className={styles.empty}>{t('You reached the limit of {{limit}} rules.', { limit: ESCALATION_RULES_MAXIMUM })}</p>}
     </div>
   )
 }

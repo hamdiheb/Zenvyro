@@ -147,3 +147,7 @@ Single-column keys only confirm that a row exists. A conversation could then poi
 - Migrations `004_tenant_composite_keys.sql` and `005_message_sender_keys.sql` (see `backend/db/migrations/`).
 - `backend/db/schema.sql` shows the final state (generated, see [migrations.md](migrations.md)).
 - `backend/tests/tenantIsolation.test.js` tries each cross-business link and expects the database to reject it, and checks the schema rules for every table.
+
+### Row-level security
+
+A new table with `business_id` also needs `ENABLE ROW LEVEL SECURITY` and a `tenant_isolation` policy in its migration, copied from `058_row_level_security.sql`. `backend/tests/rowLevelSecurity.test.js` fails without them. A query that must look at all businesses while a request or job works for one goes inside `runAcrossBusinesses()` ([why](adr/0009-row-level-security.md)).

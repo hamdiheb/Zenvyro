@@ -1,4 +1,5 @@
 import { Check } from 'lucide-react'
+import { t } from '../../../i18n/staffTexts.js'
 import { ButtonLink } from '../../ui/Button'
 import { MarketingSection } from '../MarketingSection'
 import styles from './PricingSection.module.css'
@@ -9,7 +10,7 @@ export function PricingSection({ id, title, description, plan }) {
   return (
     <MarketingSection id={id} title={title} description={description} tone="white" layout="split">
       <p className={styles.priceLine}>{plan.priceLine}</p>
-      <ul className={styles.included} aria-label="Included">
+      <ul className={styles.included} aria-label={t('Included')}>
         {plan.included.map((item) => (
           <li key={item} className={styles.includedItem}>
             <Check size={16} aria-hidden="true" className={styles.check} />

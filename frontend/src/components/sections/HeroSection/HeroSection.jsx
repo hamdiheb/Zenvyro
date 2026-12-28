@@ -1,6 +1,7 @@
 import styles from './HeroSection.module.css'
 
 // The demo storefront's hero: copy on the left, an illustration on the right (stacked on mobile).
+/** @param {{ id?: string, eyebrow?: string, title: import('react').ReactNode, description: import('react').ReactNode, action?: import('react').ReactNode, illustration?: import('react').ReactNode }} props */
 export function HeroSection({
   id,
   eyebrow = '',

@@ -27,6 +27,7 @@ import { createStaffPresence } from './staffPresence.js'
 import { logger } from '../observability/logger.js'
 import { recordSocketConnected, recordSocketDisconnected } from '../observability/metrics.js'
 import { CONVERSATION_NOT_FOUND_MESSAGE } from '../shared/messages.js'
+import { runForBusiness } from '../db/tenantContext.js'
 
 const NOT_SIGNED_IN_MESSAGE = 'You must be signed in.'
 const SESSION_ENDED_MESSAGE = 'Your session has ended. Please sign in again.'
@@ -68,10 +69,8 @@ async function joinConversationRoom(socket, joinRequest, acknowledgeCallback) {
       return undefined
     }
 
-    const conversationRow = await findConversationForBusiness(pool, {
-      businessId: socket.data.authenticatedUser.businessId,
-      conversationId,
-    })
+    const { businessId } = socket.data.authenticatedUser
+    const conversationRow = await runForBusiness(businessId, () => findConversationForBusiness(pool, { businessId, conversationId }))
     if (!conversationRow) {
       return acknowledgeRequest(acknowledgeCallback, { isSuccessful: false, error: CONVERSATION_NOT_FOUND_MESSAGE })
     }

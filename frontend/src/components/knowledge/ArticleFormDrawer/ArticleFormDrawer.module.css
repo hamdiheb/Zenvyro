@@ -17,3 +17,9 @@
 .deleteButton {
   margin-right: auto;
 }
+
+.publicHint {
+  margin-top: var(--space-1);
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}

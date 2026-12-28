@@ -1,3 +1,4 @@
+import { t } from '../../i18n/staffTexts.js'
 import { formatCount } from '../../utils/durationFormatting.js'
 import { formatEuropeanDate } from '../../utils/dateFormatting.js'
 import styles from './AnalyticsCharts.module.css'
@@ -48,14 +49,14 @@ export function DailyBars({ title, days, series }) {
           </svg>
           <div className={styles.axis} aria-hidden="true">
             <span>{formatEuropeanDate(days[0].day)}</span>
-            <span>peak {formatCount(maximum)} a day</span>
+            <span>{t('peak {{maximum}} a day', { maximum: formatCount(maximum) })}</span>
             <span>{formatEuropeanDate(days.at(-1).day)}</span>
           </div>
           <table className={styles.hiddenTable}>
             <caption>{title}</caption>
             <thead>
               <tr>
-                <th scope="col">Day</th>
+                <th scope="col">{t('Day')}</th>
                 {series.map((item) => (
                   <th key={item.key} scope="col">{item.label}</th>
                 ))}
@@ -74,7 +75,7 @@ export function DailyBars({ title, days, series }) {
           </table>
         </>
       ) : (
-        <p className={styles.empty}>Nothing in these days.</p>
+        <p className={styles.empty}>{t('Nothing in these days.')}</p>
       )}
     </figure>
   )

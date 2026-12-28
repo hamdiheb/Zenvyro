@@ -1,14 +1,15 @@
+import { t } from '../i18n/staffTexts.js'
 import { expireStaffSession, getStaffSession } from './staffSession.js'
 
 // Thin fetch wrapper. Staff requests send the HttpOnly session cookie (credentials: 'include').
 // Every failed response becomes one ApiRequestError carrying the HTTP status and the server's message.
 const UNAUTHORIZED_STATUS_CODE = 401
-const FALLBACK_ERROR_MESSAGE = 'Something went wrong. Please try again.'
-const NETWORK_ERROR_MESSAGE = 'Cannot reach the server. Check your connection and try again.'
 
 export class ApiRequestError extends Error {
-  constructor(statusCode, message) {
-    super(message)
+  // englishMessage: as the server wrote it. message is what people read: the same in their language, when we have it.
+  constructor(statusCode, englishMessage) {
+    super(t(englishMessage))
+    this.englishMessage = englishMessage
     this.name = 'ApiRequestError'
     this.statusCode = statusCode
   }
@@ -31,6 +32,11 @@ async function readResponseJson(response) {
 
 // signal: an optional AbortSignal. An aborted request rejects with the browser's AbortError (not an
 // ApiRequestError), so callers can tell "cancelled on purpose" from a failure; see isAbortError.
+/**
+ * @param {string} path
+ * @param {{ method?: string, body?: unknown, headers?: Record<string, string>, credentials?: RequestCredentials, signal?: AbortSignal }} [options]
+ * @returns {Promise<any>}
+ */
 export async function requestJson(path, { method = 'GET', body, headers = {}, credentials = 'include', signal } = {}) {
   const requestHeaders = { Accept: 'application/json', ...headers }
   if (body !== undefined) {
@@ -53,7 +59,7 @@ export async function requestJson(path, { method = 'GET', body, headers = {}, cr
     if (isAbortError(error)) {
       throw error
     }
-    throw new ApiRequestError(0, NETWORK_ERROR_MESSAGE)
+    throw new ApiRequestError(0, 'Cannot reach the server. Check your connection and try again.')
   }
 
   const responseBody = await readResponseJson(response)
@@ -66,7 +72,7 @@ export async function requestJson(path, { method = 'GET', body, headers = {}, cr
   if (!response.ok) {
     // Only show a plain-text error. Proxies (Vercel, Cloudflare) can answer with an object, which would read "[object Object]".
     const serverMessage = typeof responseBody?.error === 'string' ? responseBody.error : ''
-    throw new ApiRequestError(response.status, serverMessage || FALLBACK_ERROR_MESSAGE)
+    throw new ApiRequestError(response.status, serverMessage || 'Something went wrong. Please try again.')
   }
   return responseBody
 }

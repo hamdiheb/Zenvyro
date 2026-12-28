@@ -12,5 +12,6 @@ One short page per decision that is hard to undo. It says what we chose, why, an
 | [0006](0006-config-snapshots.md) | AI configuration is an immutable, numbered snapshot |
 | [0007](0007-composition-root.md) | One container builds the API and the worker |
 | [0008](0008-module-boundaries.md) | Lint keeps the folders apart, and topics move into modules one at a time |
+| [0009](0009-row-level-security.md) | The database also keeps businesses apart, once the app says whom it works for |
 
 A new record: copy the headings of an existing one (Status, Context, Decision, Consequences) and use the next number.

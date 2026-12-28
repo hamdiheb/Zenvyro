@@ -1,5 +1,6 @@
 import { ForbiddenError, UnauthenticatedError } from '../shared/errors.js'
 import { findApiKeyForSecret } from '../services/apiKeysService.js'
+import { runForBusiness } from '../db/tenantContext.js'
 
 const BEARER_KEY_PATTERN = /^Bearer\s+(\S+)$/
 
@@ -13,7 +14,7 @@ export async function requireApiKeyMiddleware(request, response, nextFunction) {
     return nextFunction(new UnauthenticatedError('Send a valid API key as "Authorization: Bearer <key>".'))
   }
   request.apiKey = apiKey
-  return nextFunction()
+  return runForBusiness(apiKey.businessId, () => nextFunction())
 }
 
 export function requireScopeMiddleware(scope) {

@@ -1,10 +1,11 @@
 import styles from './StatusPill.module.css'
+import { t } from '../../../i18n/staffTexts.js'
 
 const STATUS_LABELS = {
-  open: 'Open',
-  pending: 'Pending',
-  resolved: 'Resolved',
-  escalated: 'Escalated',
+  open: t('Open', { context: 'one' }),
+  pending: t('Pending', { context: 'one' }),
+  resolved: t('Resolved', { context: 'one' }),
+  escalated: t('Escalated', { context: 'one' }),
 }
 
 export function StatusPill({ status }) {

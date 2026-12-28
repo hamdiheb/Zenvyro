@@ -2,7 +2,8 @@ import { requestJson, buildQueryString } from './apiClient.js'
 
 const CONVERSATIONS_BASE_PATH = '/api/conversations'
 
-// filters: view, status, search, labelId, assignedAgentId, activeFrom, activeTo, cursor and limit, each optional (#223).
+// filters: view, status, search, labelId, assignedAgentId, teamId, activeFrom, activeTo, cursor and limit, each optional (#223).
+/** @param {{ signal?: AbortSignal, [filterName: string]: any }} filters */
 export function listConversations({ signal, ...filters }) {
   return requestJson(`${CONVERSATIONS_BASE_PATH}${buildQueryString(filters)}`, { signal })
 }
@@ -22,6 +23,10 @@ export function markConversationRead(conversationId, lastReadSequence) {
 }
 
 // { orders: { state: 'ok' | 'not_connected' | 'not_verified' | 'unavailable', orders: [...] } } (#218).
+/**
+ * @param {string} conversationId
+ * @param {{ signal?: AbortSignal }} [options]
+ */
 export function getConversationOrders(conversationId, { signal } = {}) {
   return requestJson(`${CONVERSATIONS_BASE_PATH}/${conversationId}/orders`, { signal })
 }
@@ -30,12 +35,16 @@ export function getConversation(conversationId) {
   return requestJson(`${CONVERSATIONS_BASE_PATH}/${conversationId}`)
 }
 
-// changes holds any of: status, assignedAgentId (null unassigns), escalationReason (only with status
+// changes holds any of: status, assignedAgentId (null unassigns), teamId (null: no team), escalationReason (only with status
 // escalated). Never send mode: the server refuses it. Use takeOverConversation and handConversationToAi.
 export function updateConversation(conversationId, changes) {
   return requestJson(`${CONVERSATIONS_BASE_PATH}/${conversationId}`, { method: 'PATCH', body: changes })
 }
 
+/**
+ * @param {string} conversationId
+ * @param {{ cursor?: string | null, limit?: number, signal?: AbortSignal }} [page]
+ */
 export function listConversationMessages(conversationId, { cursor, limit, signal } = {}) {
   return requestJson(`${CONVERSATIONS_BASE_PATH}/${conversationId}/messages${buildQueryString({ cursor, limit })}`, {
     signal,
@@ -64,7 +73,12 @@ export function handConversationToAi(conversationId) {
   return requestJson(`${CONVERSATIONS_BASE_PATH}/${conversationId}/hand-to-ai`, { method: 'POST' })
 }
 
-// The audit trail, oldest first: { events: [{ id, type, actorType, actorUserId, details, createdAt }] }.
-export function listConversationEvents(conversationId) {
-  return requestJson(`${CONVERSATIONS_BASE_PATH}/${conversationId}/events`)
+// One page of the audit trail, oldest first within it, the newest page without a cursor:
+// { events: [{ id, type, actorType, actorUserId, details, createdAt }], nextCursor }. nextCursor leads to older events.
+/**
+ * @param {string} conversationId
+ * @param {{ cursor?: string | null }} [page]
+ */
+export function listConversationEvents(conversationId, { cursor } = {}) {
+  return requestJson(`${CONVERSATIONS_BASE_PATH}/${conversationId}/events${buildQueryString({ cursor })}`)
 }

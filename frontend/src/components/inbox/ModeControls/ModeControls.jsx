@@ -1,4 +1,5 @@
 import { Sparkles, UserRound } from 'lucide-react'
+import { t } from '../../../i18n/staffTexts.js'
 import { Button } from '../../ui/Button'
 import styles from './ModeControls.module.css'
 
@@ -17,7 +18,7 @@ export function ModeControls({ mode, status, canHandBack, onTakeOver, onHandToAi
         onClick={onTakeOver}
         isLoading={isChangingMode}
       >
-        Take over
+        {t('Take over')}
       </Button>
     )
   }
@@ -28,7 +29,7 @@ export function ModeControls({ mode, status, canHandBack, onTakeOver, onHandToAi
     <button type="button" className={styles.handBackButton} onClick={onHandToAi} disabled={isChangingMode}>
       <span className={styles.handBackInner}>
         <Sparkles size={16} aria-hidden="true" className={styles.sparkle} />
-        Hand back to AI
+        {t('Hand back to AI')}
       </span>
     </button>
   )

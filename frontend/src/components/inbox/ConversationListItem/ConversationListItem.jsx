@@ -1,4 +1,5 @@
 import { CornerUpLeft, Frown, MessageSquare, Sparkles } from 'lucide-react'
+import { t } from '../../../i18n/staffTexts.js'
 import { Avatar } from '../../ui/Avatar'
 import { CountryFlag } from '../../ui/CountryFlag'
 import { ModeBadge } from '../../ui/ModeBadge'
@@ -8,20 +9,20 @@ import styles from './ConversationListItem.module.css'
 
 const UNREAD_MAXIMUM_SHOWN = 99
 const DEFAULT_CHANNEL = 'web_widget'
-const CHANNEL_LABELS = { email: 'Email', whatsapp: 'WhatsApp' }
+const CHANNEL_LABELS = { email: t('Email'), whatsapp: 'WhatsApp' }
 
 // The preview line starts with an icon when the newest message came from the business side,
 // so agents can see at a glance which conversations are waiting on the customer.
 function LastMessagePreview({ lastMessage }) {
   if (!lastMessage) {
-    return <span className={`${styles.preview} ${styles.previewEmpty}`}>No messages yet</span>
+    return <span className={`${styles.preview} ${styles.previewEmpty}`}>{t('No messages yet')}</span>
   }
   const isAiReply = lastMessage.senderType === 'ai'
   const isTeamReply = lastMessage.senderType === 'agent'
   return (
     <span className={styles.preview}>
-      {isAiReply && <Sparkles size={12} aria-label="AI replied:" className={styles.previewIcon} />}
-      {isTeamReply && <CornerUpLeft size={12} aria-label="You replied:" className={styles.previewIcon} />}
+      {isAiReply && <Sparkles size={12} aria-label={t('AI replied:')} className={styles.previewIcon} />}
+      {isTeamReply && <CornerUpLeft size={12} aria-label={t('You replied:')} className={styles.previewIcon} />}
       <span className={styles.previewText}>{lastMessage.preview}</span>
     </span>
   )
@@ -48,7 +49,7 @@ export function ConversationListItem({ conversation, unreadCount = 0, isSelected
         <span className={styles.content}>
           <span className={styles.topRow}>
             <span className={styles.nameRow}>
-              <span className={styles.customerName}>{conversation.customerName || 'Website visitor'}</span>
+              <span className={styles.customerName}>{conversation.customerName || t('Website visitor')}</span>
               <CountryFlag
                 flagImageUrl={conversation.origin?.flagImageUrl}
                 countryCode={conversation.origin?.countryCode}
@@ -62,7 +63,7 @@ export function ConversationListItem({ conversation, unreadCount = 0, isSelected
             {unreadCount > 0 && (
               <span className={styles.unreadCount}>
                 {unreadCount > UNREAD_MAXIMUM_SHOWN ? `${UNREAD_MAXIMUM_SHOWN}+` : unreadCount}
-                <span className="visuallyHidden"> unread</span>
+                <span className="visuallyHidden"> {' '}{t('unread')}</span>
               </span>
             )}
           </span>
@@ -73,7 +74,7 @@ export function ConversationListItem({ conversation, unreadCount = 0, isSelected
               {isUnhappy && (
                 <span className={styles.unhappyTag}>
                   <Frown size={12} aria-hidden="true" />
-                  Unhappy
+                  {t('Unhappy')}
                 </span>
               )}
               {isOtherChannel && (

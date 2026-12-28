@@ -5,17 +5,13 @@ function escapeHtmlAttribute(value) {
 }
 
 // appOrigin: where this app runs, which also serves the loader script and the chat.
-export function buildWidgetSnippet({ appOrigin, widgetKey, businessName }) {
-  const nameAttribute = businessName ? `\n  data-business-name="${escapeHtmlAttribute(businessName)}"` : ''
-  return `<script\n  src="${appOrigin}/zenvyro-widget.js"\n  data-widget-key="${escapeHtmlAttribute(widgetKey)}"${nameAttribute}\n  async\n></script>`
+export function buildWidgetSnippet({ appOrigin, widgetKey }) {
+  return `<script\n  src="${appOrigin}/zenvyro-widget.js"\n  data-widget-key="${escapeHtmlAttribute(widgetKey)}"\n  async\n></script>`
 }
 
 // Opens the chat on its own page, as a visitor would see it, to test it before installing.
-export function buildWidgetTestUrl({ appOrigin, widgetKey, businessName }) {
+export function buildWidgetTestUrl({ appOrigin, widgetKey }) {
   const testUrl = new URL('/widget', appOrigin)
   testUrl.searchParams.set('key', widgetKey)
-  if (businessName) {
-    testUrl.searchParams.set('name', businessName)
-  }
   return testUrl.toString()
 }

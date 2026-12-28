@@ -5,6 +5,7 @@ import { readPrimaryLanguage } from '../utils/languageCodes.js'
 import { requireBusinessForWidget } from './widgetSessionService.js'
 import { readWidgetSettings } from './widgetSettingsService.js'
 import { ARTICLE_NOT_FOUND_MESSAGE } from '../shared/messages.js'
+import { runForBusiness } from '../db/tenantContext.js'
 
 // The help tab of the chat (#228): the articles a business marked as public, for anyone who has the widget key.
 // While the tab is off there are no public articles, whatever the articles say.
@@ -12,7 +13,7 @@ const HELP_ARTICLES_MAXIMUM_COUNT = 50
 
 async function requireHelpCenter({ widgetKey, embedOrigin }) {
   const { id: businessId } = await requireBusinessForWidget({ widgetKey, embedOrigin })
-  const { showHelpCenter } = await readWidgetSettings({ businessId })
+  const { showHelpCenter } = await runForBusiness(businessId, () => readWidgetSettings({ businessId }))
   return showHelpCenter ? businessId : null
 }
 
@@ -22,17 +23,19 @@ export async function listHelpArticles({ widgetKey, embedOrigin, searchText, bro
   if (!businessId) {
     return []
   }
-  return findPublicArticleTitles(pool, {
-    businessId,
-    searchText,
-    language: readPrimaryLanguage(browserLanguageHeader),
-    limit: HELP_ARTICLES_MAXIMUM_COUNT,
-  })
+  return runForBusiness(businessId, () =>
+    findPublicArticleTitles(pool, {
+      businessId,
+      searchText,
+      language: readPrimaryLanguage(browserLanguageHeader),
+      limit: HELP_ARTICLES_MAXIMUM_COUNT,
+    }),
+  )
 }
 
 export async function getHelpArticle({ widgetKey, embedOrigin, articleId }) {
   const businessId = await requireHelpCenter({ widgetKey, embedOrigin })
-  const article = businessId ? await findPublicArticle(pool, { businessId, articleId }) : null
+  const article = businessId ? await runForBusiness(businessId, () => findPublicArticle(pool, { businessId, articleId })) : null
   if (!article) {
     throw new NotFoundError(ARTICLE_NOT_FOUND_MESSAGE)
   }

@@ -1,4 +1,7 @@
 # Zenvyro – AI Customer Support Platform with Business Rule Enforcement
+
+> **Older document, kept for its history.** It does not describe the product as it is now. Start with the [README](README.md).
+
 ## Full Product & Engineering Roadmap
 
 Derived from `Plan.md` and the three images in `Design inspiration/`.

@@ -1,5 +1,7 @@
 # Zenvyro: Architecture Review and Scalability Roadmap
 
+> **Older document, kept for its history.** It does not describe the product as it is now. Start with the [README](README.md).
+
 | | |
 |---|---|
 | **Date** | 2026-11-23 |

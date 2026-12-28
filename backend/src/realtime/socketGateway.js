@@ -19,6 +19,8 @@ import {
   buildSessionRoomName,
   buildWidgetSessionRoomName,
 } from './conversationRoomNames.js'
+import { registerAgentTyping } from './agentTyping.js'
+import { createStaffPresence } from './staffPresence.js'
 import { logger } from '../observability/logger.js'
 import { recordSocketConnected, recordSocketDisconnected } from '../observability/metrics.js'
 
@@ -188,10 +190,11 @@ async function joinVisitorRooms(socket) {
 
 // Attaches Socket.IO to the HTTP server. Only signed-in staff sessions can connect.
 // adapter: shares events with other processes (realtimeCluster.js). Without it, only this process's sockets get them.
+// presenceGraceMilliseconds, typingTimeoutMilliseconds: shorter in tests (#232).
 // sessionCheckIntervalMilliseconds: how often live sockets are checked against their session (#147).
 export function createSocketGateway(
   httpServer,
-  { sessionCheckIntervalMilliseconds = SOCKET_SESSION_CHECK_INTERVAL_MILLISECONDS, adapter } = {},
+  { sessionCheckIntervalMilliseconds = SOCKET_SESSION_CHECK_INTERVAL_MILLISECONDS, adapter, presenceGraceMilliseconds, typingTimeoutMilliseconds } = {},
 ) {
   const socketServer = new SocketIoServer(httpServer, {
     ...(adapter ? { adapter } : {}),
@@ -207,6 +210,7 @@ export function createSocketGateway(
   // Parses the Cookie header for the engine handshake request, so socket.request.cookies exists.
   socketServer.engine.use(cookieParser())
   socketServer.use(authenticateSocketConnection)
+  const staffPresence = createStaffPresence(socketServer, { graceMilliseconds: presenceGraceMilliseconds })
 
   socketServer.on('connection', (socket) => {
     const connectionKind = socket.data.authenticatedUser ? 'staff' : 'visitor'
@@ -219,6 +223,8 @@ export function createSocketGateway(
       socket.join(buildBusinessRoomName(socket.data.authenticatedUser.businessId))
       socket.join(buildUserRoomName(socket.data.authenticatedUser.id))
       socket.join(buildSessionRoomName(socket.data.sessionId))
+      staffPresence.addSocket(socket)
+      registerAgentTyping(socket, { timeoutMilliseconds: typingTimeoutMilliseconds })
     }
     socket.on(CONVERSATION_JOIN_EVENT, (joinRequest, acknowledgeCallback) =>
       joinConversationRoom(socket, joinRequest, acknowledgeCallback),

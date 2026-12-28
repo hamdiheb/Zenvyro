@@ -236,6 +236,9 @@ Socket.IO runs on the same HTTP server as Express (`src/server.js`). Path: the S
 | server to client | `draft:review_completed`, `draft:review_failed` | `{ draftId, revisionId, status, draft }` | none, sent to the author's room `user:<userId>` after the review is stored (#42) |
 | server to client | `note:created` | `{ conversationId, note }` | none, sent to the conversation's staff room only (#221) |
 | server to client | `conversation:ai_typing` | `{ conversationId, isTyping }` | none, sent to the conversation's staff and visitor rooms while the autopilot writes a reply (#44) |
+| client to server | `conversation:typing` | `{ conversationId, isTyping }` | none. Staff only, for a joined conversation, while they write a reply (#232). Repeat it at least every 8 seconds |
+| server to client | `conversation:agent_typing` | `{ conversationId, isTyping }` | none, sent to the conversation's visitor room. Never says who is typing (#232) |
+| server to client | `staff:presence` | `{ onlineUserIds }` | none, sent to the business's staff when someone opens or closes the staff app, and to each new staff socket (#232) |
 
 - Each conversation has one room, named `conversation:<conversationId>`.
 - A socket can join only a conversation that belongs to its own business. Another business's conversation, a missing one and a malformed id all return `Conversation not found.`

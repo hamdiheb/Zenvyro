@@ -6,6 +6,7 @@ import {
   listDataRequestAudit,
   scheduleWorkspaceDeletion,
 } from '../services/dataRequestsService.js'
+import { changeCustomerBlocked } from '../services/customerBlockingService.js'
 
 // Data subject requests (#203). Owners and admins export and delete customers; only the owner deletes the workspace.
 
@@ -30,6 +31,20 @@ export function createDeleteCustomerHandler({ realtimePublisher }) {
       realtimePublisher,
     })
     response.status(200).json({ conversationCount: result.conversationCount, messageCount: result.messageCount })
+  }
+}
+
+// PUT blocks, DELETE unblocks (#166). Answers { customer: { id, isBlocked } }.
+export function createBlockCustomerHandler({ realtimePublisher, isBlocked }) {
+  return async function blockCustomer(request, response) {
+    await changeCustomerBlocked({
+      businessId: request.authenticatedUser.businessId,
+      actorUserId: request.authenticatedUser.id,
+      customerId: request.params.customerId,
+      isBlocked,
+      realtimePublisher,
+    })
+    response.status(200).json({ customer: { id: request.params.customerId, isBlocked } })
   }
 }
 

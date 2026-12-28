@@ -3,7 +3,7 @@ import { environmentConfig } from '../config/environmentConfig.js'
 import { ForbiddenError, NotFoundError, OperationFailedError, UnauthenticatedError, ValidationError } from '../shared/errors.js'
 import { findBusinessByWidgetKey } from '../repositories/businessesRepository.js'
 import { isEmbedOriginAllowed } from '../utils/widgetOrigins.js'
-import { insertCustomer, upsertCustomerByExternalId } from '../repositories/customersRepository.js'
+import { insertCustomer, upsertCustomerByExternalId, isExternalCustomerBlocked } from '../repositories/customersRepository.js'
 import {
   insertConversation,
   findConversationForBusiness,
@@ -30,6 +30,7 @@ import { readPrimaryLanguage } from '../utils/languageCodes.js'
 const INVALID_WIDGET_KEY_MESSAGE = 'The widget key is not valid.'
 const ORIGIN_NOT_ALLOWED_MESSAGE = 'This chat is not available on this website.'
 const BUSINESS_CLOSING_MESSAGE = 'This chat is not available right now.'
+const CUSTOMER_BLOCKED_MESSAGE = 'This chat is not available.'
 const DEFAULT_VISITOR_NAME = 'Website visitor'
 const SESSION_NOT_STARTED_MESSAGE = 'The chat could not be started. Please try again.'
 const MESSAGE_NOT_SENT_MESSAGE = 'Your message could not be sent. Please try again.'
@@ -83,6 +84,9 @@ export async function startWidgetSessionForWidgetKey({
   }
   // A missing or wrong signature is not an error: the visitor chats as an unverified visitor (#217).
   const verifiedUserId = await readVerifiedUserId({ businessId: businessRow.id, userId, userHash })
+  if (verifiedUserId && (await isExternalCustomerBlocked(pool, { businessId: businessRow.id, externalId: verifiedUserId }))) {
+    throw new ForbiddenError(CUSTOMER_BLOCKED_MESSAGE)
+  }
   const sessionToken = generateSessionToken()
   try {
     await insertWidgetSession(pool, {
@@ -115,6 +119,11 @@ async function findOrCreateWidgetConversation(client, { widgetSession }) {
   // Another message of the same visitor was first.
   if (lockedSessionRow.conversation_id) {
     return { customerId: lockedSessionRow.customer_id, conversationId: lockedSessionRow.conversation_id, isNew: false }
+  }
+
+  // Blocked after this session started, before its first message (#166).
+  if (lockedSessionRow.is_identity_verified && (await isExternalCustomerBlocked(client, { businessId, externalId: lockedSessionRow.external_user_id }))) {
+    throw new ForbiddenError(CUSTOMER_BLOCKED_MESSAGE)
   }
 
   // A verified visitor is the customer with their id, the same one in every chat. Their name and email only fill a

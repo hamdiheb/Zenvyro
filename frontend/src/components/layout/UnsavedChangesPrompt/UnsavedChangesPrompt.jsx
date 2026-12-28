@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { useBlocker } from 'react-router-dom'
+import { t } from '../../../i18n/staffTexts.js'
 import { ConfirmDialog } from '../../ui/ConfirmDialog'
 
 // Put this in a page with a form. While hasUnsavedChanges is true, leaving for another page asks first, and so does
@@ -21,10 +22,10 @@ export function UnsavedChangesPrompt({ hasUnsavedChanges }) {
   return (
     <ConfirmDialog
       isOpen={blocker.state === 'blocked'}
-      title="Leave without saving?"
-      description="Your changes on this page are not saved yet and will be lost."
-      confirmLabel="Leave without saving"
-      cancelLabel="Stay on this page"
+      title={t('Leave without saving?')}
+      description={t('Your changes on this page are not saved yet and will be lost.')}
+      confirmLabel={t('Leave without saving')}
+      cancelLabel={t('Stay on this page')}
       onConfirm={() => blocker.proceed()}
       onCancel={() => blocker.reset()}
     />

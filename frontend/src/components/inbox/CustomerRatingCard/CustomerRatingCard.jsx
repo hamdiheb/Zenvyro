@@ -1,4 +1,5 @@
 import { Star } from 'lucide-react'
+import { t } from '../../../i18n/staffTexts.js'
 import { formatEuropeanDateTime } from '../../../utils/dateFormatting.js'
 import { Card } from '../../ui/Card'
 import styles from './CustomerRatingCard.module.css'
@@ -11,14 +12,14 @@ export function CustomerRatingCard({ score, comment, ratedAt }) {
     return null
   }
   return (
-    <Card title="Customer rating" padding="small">
+    <Card title={t('Customer rating')} padding="small">
       <p className={styles.score}>
         <span className={styles.stars} aria-hidden="true">
           {STARS.map((star) => (
             <Star key={star} size={16} className={star <= score ? styles.isFilled : ''} />
           ))}
         </span>
-        {score} of 5
+        {t('{{score}} of 5', { score })}
       </p>
       {comment && <p className={styles.comment}>{comment}</p>}
       <time className={styles.time} dateTime={ratedAt}>

@@ -138,6 +138,15 @@ Notes:
 - Every rule and AI settings write returns a `configVersion`. The UI shows "Saved as configuration version N".
 - Dates are shown in European format (15/03/2027) through `utils/dateFormatting.js`.
 
+## Languages
+
+The app is in English, Spanish and Catalan (#220).
+
+- **Staff app and public pages.** The English text is the key: `t('Invite teammate')`, `t('For {{email}}.', { email })`, from [src/i18n/staffTexts.js](src/i18n/staffTexts.js). The translations are in `src/i18n/staff/es.json` and `ca.json`, and are downloaded only in those languages. When you add or change a text, add both translations: the tests fail until you do. Give `t` a plain text, never a variable, and write whole sentences instead of joining pieces.
+- **Messages from the API** arrive in English and are translated when they are shown. The ones staff can see are listed in `src/i18n/staff/serverMessages.json`. Code that needs to know which error it is reads `error.englishMessage`.
+- **The chat widget** has its own texts in `src/i18n/locales`, with named keys, so visitors do not download the staff texts.
+- **Which language.** A person picks theirs in Account settings or in the footer of the public pages, for this device. Before that, the browser decides. The widget follows `data-language` in the embed code, then the visitor's browser.
+
 ## Type checking
 
 `npm run typecheck` checks the JavaScript with TypeScript, without changing or compiling it. Shapes are written as JSDoc
@@ -163,4 +172,4 @@ database again before each run, because the test signs up the same owner every t
 ## Not available yet
 
 - **Legal and company pages.** `/privacy` and `/terms` are placeholders until the legal texts exist (#204).
-- **Other languages in the staff app.** The chat speaks English, Spanish and Catalan. The staff app is in English (#220).
+- **Other languages for emails, legal pages and the demo shop.** They are in English. Everything else speaks English, Spanish and Catalan.

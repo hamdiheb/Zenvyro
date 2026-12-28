@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { Trash2 } from 'lucide-react'
+import { t } from '../../../i18n/staffTexts.js'
 import { useFocusFirstInvalidField } from '../../../hooks/useFocusFirstInvalidField.js'
 import { Button } from '../../ui/Button'
 import { Drawer } from '../../ui/Drawer'
@@ -23,7 +24,7 @@ export function LabelFormDrawer({ label, defaultColorHex, isOpen, onClose, onSav
     event.preventDefault()
     const trimmedName = name.trim()
     if (!trimmedName) {
-      setNameError('Give the label a name.')
+      setNameError(t('Give the label a name.'))
       setFailedSubmitCount((count) => count + 1)
       return
     }
@@ -36,28 +37,28 @@ export function LabelFormDrawer({ label, defaultColorHex, isOpen, onClose, onSav
     <Drawer
       isOpen={isOpen}
       onClose={onClose}
-      title={label ? 'Edit label' : 'New label'}
-      description={label ? 'The change shows on every conversation that has this label.' : 'Your team adds labels to conversations in the inbox.'}
+      title={label ? t('Edit label') : t('New label')}
+      description={label ? t('The change shows on every conversation that has this label.') : t('Your team adds labels to conversations in the inbox.')}
       footer={
         <>
           {label && (
             <Button variant="danger" leadingIcon={<Trash2 size={16} aria-hidden="true" />} onClick={onDelete} disabled={isSaving} className={styles.deleteButton}>
-              Delete
+              {t('Delete')}
             </Button>
           )}
           <Button variant="secondary" onClick={onClose} disabled={isSaving}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button type="submit" form="label-form" isLoading={isSaving}>
-            {label ? 'Save changes' : 'Add label'}
+            {label ? t('Save changes') : t('Add label')}
           </Button>
         </>
       }
     >
       <form id="label-form" ref={formReference} className={styles.form} onSubmit={handleSubmit} noValidate>
         <TextInput
-          label="Name"
-          placeholder="Refund"
+          label={t('Name')}
+          placeholder={t('Refund')}
           value={name}
           maxLength={NAME_MAXIMUM_LENGTH}
           onChange={(event) => {
@@ -68,11 +69,11 @@ export function LabelFormDrawer({ label, defaultColorHex, isOpen, onClose, onSav
           data-autofocus
         />
         <label className={styles.colorField}>
-          Colour
+          {t('Colour')}
           <input type="color" className={styles.colorPicker} value={colorHex.toLowerCase()} onChange={(event) => setColorHex(event.target.value)} />
         </label>
         <div>
-          <LabelChip name={name.trim() || 'Preview'} colorHex={colorHex} />
+          <LabelChip name={name.trim() || t('Preview')} colorHex={colorHex} />
         </div>
       </form>
     </Drawer>

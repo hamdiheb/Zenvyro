@@ -1,4 +1,5 @@
 import { Webhook } from 'lucide-react'
+import { t } from '../i18n/staffTexts.js'
 import { useCurrentUser } from '../hooks/useCurrentUser.jsx'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import { isStaffManager } from '../utils/staffRoles.js'
@@ -11,10 +12,10 @@ import styles from './IntegrationsPage.module.css'
 
 // API keys and webhooks (#240). Owners and admins only.
 export function IntegrationsPage() {
-  useDocumentTitle('API and webhooks')
+  useDocumentTitle(t('API and webhooks'))
   const { currentUser } = useCurrentUser()
   return (
-    <StaffPage title="API and webhooks" subtitle="Connect Zenvyro to your own systems. This part needs a developer.">
+    <StaffPage title={t('API and webhooks')} subtitle={t('Connect Zenvyro to your own systems. This part needs a developer.')}>
       {isStaffManager(currentUser) ? (
         <div className={styles.cards}>
           <ApiKeysCard />
@@ -24,8 +25,8 @@ export function IntegrationsPage() {
         <Card>
           <EmptyState
             icon={<Webhook size={24} />}
-            title="Only owners and admins can manage this"
-            description="Ask an owner or admin if you need an API key or a webhook."
+            title={t('Only owners and admins can manage this')}
+            description={t('Ask an owner or admin if you need an API key or a webhook.')}
           />
         </Card>
       )}

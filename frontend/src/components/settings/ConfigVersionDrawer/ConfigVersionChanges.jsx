@@ -1,9 +1,10 @@
 import { useMemo } from 'react'
+import { t } from '../../../i18n/staffTexts.js'
 import { compareConfigSnapshots } from '../../../utils/configVersionDiff.js'
 import { WordDiff } from '../../inbox/WordDiff'
 import styles from './ConfigVersionDrawer.module.css'
 
-const RULE_CHANGE_LABELS = { added: 'Added', removed: 'Removed', changed: 'Changed' }
+const RULE_CHANGE_LABELS = { added: t('Added'), removed: t('Removed'), changed: t('Changed') }
 
 function ChangeRow({ change }) {
   return (
@@ -14,8 +15,8 @@ function ChangeRow({ change }) {
           <WordDiff originalText={change.oldText} suggestedText={change.newText} isCaseSensitive />
         ) : (
           <>
-            <del className={styles.oldValue}>{change.oldText || 'None'}</del>
-            <ins className={styles.newValue}>{change.newText || 'None'}</ins>
+            <del className={styles.oldValue}>{change.oldText || t('None')}</del>
+            <ins className={styles.newValue}>{change.newText || t('None')}</ins>
           </>
         )}
       </dd>
@@ -33,15 +34,15 @@ export function ConfigVersionChanges({ olderVersion, newerVersion }) {
   return (
     <>
       <p className={styles.compareTitle}>
-        Changes from version {olderVersion.versionNumber} to version {newerVersion.versionNumber}
+        {t('Changes from version {{versionNumber}} to version {{versionNumber2}}', { versionNumber: olderVersion.versionNumber, versionNumber2: newerVersion.versionNumber })}
       </p>
       {settingChanges.length === 0 && ruleChanges.length === 0 && (
-        <p className={styles.definition}>Nothing is different: both versions have the same settings and rules.</p>
+        <p className={styles.definition}>{t('Nothing is different: both versions have the same settings and rules.')}</p>
       )}
       {settingChanges.length > 0 && (
         <section aria-labelledby="changed-settings-title">
           <h3 id="changed-settings-title" className={styles.sectionTitle}>
-            Settings
+            {t('Settings')}
           </h3>
           <dl className={styles.list}>
             {settingChanges.map((change) => (
@@ -53,7 +54,7 @@ export function ConfigVersionChanges({ olderVersion, newerVersion }) {
       {ruleChanges.length > 0 && (
         <section aria-labelledby="changed-rules-title">
           <h3 id="changed-rules-title" className={styles.sectionTitle}>
-            Business rules
+            {t('Business rules')}
           </h3>
           <ul className={styles.ruleList}>
             {ruleChanges.map((ruleChange) => (

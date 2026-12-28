@@ -1,5 +1,6 @@
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
+import { t } from '../../../i18n/staffTexts.js'
 import { useModalFocus } from '../../../hooks/useModalFocus.js'
 import { BrandLogo } from '../../ui/BrandLogo'
 import { IconButton } from '../../ui/IconButton'
@@ -20,16 +21,16 @@ export function MobileMenuSheet({ isOpen, onClose, links, footer = null }) {
       className={styles.sheet}
       role="dialog"
       aria-modal="true"
-      aria-label="Menu"
+      aria-label={t('Menu')}
       tabIndex={-1}
     >
       <div className={styles.header}>
         <BrandLogo />
-        <IconButton label="Close menu" onClick={onClose}>
+        <IconButton label={t('Close menu')} onClick={onClose}>
           <X size={20} aria-hidden="true" />
         </IconButton>
       </div>
-      <nav aria-label="Website sections">
+      <nav aria-label={t('Website sections')}>
         <ul className={styles.links}>
           {links.map((link) => (
             <li key={link.href}>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
+import { t } from '../i18n/staffTexts.js'
 import {
   confirmTwoStepSetup,
   getAccount,
@@ -22,9 +23,9 @@ const LOW_RECOVERY_CODE_COUNT = 3
 
 // What the person is about to do. Each one asks for the current password first.
 const ACTIONS = {
-  setup: { label: 'Continue', run: startTwoStepSetup },
-  renew: { label: 'Create new codes', run: renewRecoveryCodes },
-  turnOff: { label: 'Turn off', run: turnOffTwoStep },
+  setup: { label: t('Continue'), run: startTwoStepSetup },
+  renew: { label: t('Create new codes'), run: renewRecoveryCodes },
+  turnOff: { label: t('Turn off'), run: turnOffTwoStep },
 }
 
 function groupByFour(text) {
@@ -63,7 +64,7 @@ export function TwoStepCard({ onOtherSessionsEnded }) {
       showNewCodes(response.recoveryCodes)
     } else {
       setStatus((current) => ({ ...current, isEnabled: false, recoveryCodesLeft: 0 }))
-      showToast({ tone: 'success', message: 'Two-step sign-in is off.' })
+      showToast({ tone: 'success', message: t('Two-step sign-in is off.') })
     }
     setAction('')
   }
@@ -72,7 +73,7 @@ export function TwoStepCard({ onOtherSessionsEnded }) {
     setSetup(null)
     showNewCodes(response.recoveryCodes)
     onOtherSessionsEnded()
-    showToast({ tone: 'success', message: 'Two-step sign-in is on. Your other sessions were signed out.' })
+    showToast({ tone: 'success', message: t('Two-step sign-in is on. Your other sessions were signed out.') })
   }
 
   let content
@@ -92,17 +93,17 @@ export function TwoStepCard({ onOtherSessionsEnded }) {
     content = (
       <div className={styles.settingRow}>
         <p className={styles.settingHint}>
-          {status.isAvailable ? 'Off. You sign in with your password only.' : 'Not available on this server.'}
+          {status.isAvailable ? t('Off. You sign in with your password only.') : t('Not available on this server.')}
         </p>
-        {status.isAvailable && <Button onClick={() => setAction('setup')}>Turn on</Button>}
+        {status.isAvailable && <Button onClick={() => setAction('setup')}>{t('Turn on')}</Button>}
       </div>
     )
   }
 
   return (
     <Card
-      title="Two-step sign-in"
-      subtitle="After your password, you type a code from an app on your phone. A stolen password is then not enough to get in."
+      title={t('Two-step sign-in')}
+      subtitle={t('After your password, you type a code from an app on your phone. A stolen password is then not enough to get in.')}
     >
       {content}
     </Card>
@@ -114,18 +115,18 @@ function EnabledState({ recoveryCodesLeft, onChoose }) {
   return (
     <div className={styles.settingRow}>
       <div>
-        <p className={styles.settingLabel}>On</p>
+        <p className={styles.settingLabel}>{t('On')}</p>
         <p className={styles.settingHint}>
-          {recoveryCodesLeft} recovery code{recoveryCodesLeft === 1 ? '' : 's'} left.
-          {isLow && ' Create new ones so you can still get in without your phone.'}
+          {recoveryCodesLeft === 1 ? t('1 recovery code left.') : t('{{recoveryCodesLeft}} recovery codes left.', { recoveryCodesLeft })}
+          {isLow && ` ${t('Create new ones so you can still get in without your phone.')}`}
         </p>
       </div>
       <div className={styles.buttonRow}>
         <Button variant="secondary" size="small" onClick={() => onChoose('renew')}>
-          New recovery codes
+          {t('New recovery codes')}
         </Button>
         <Button variant="secondary" size="small" onClick={() => onChoose('turnOff')}>
-          Turn off
+          {t('Turn off')}
         </Button>
       </div>
     </div>
@@ -152,7 +153,7 @@ function CurrentPasswordForm({ label, run, onDone, onCancel }) {
   return (
     <form className={styles.form} onSubmit={submit}>
       <PasswordInput
-        label="Confirm with your password"
+        label={t('Confirm with your password')}
         value={password}
         onChange={(event) => setPassword(event.target.value)}
         autoComplete="current-password"
@@ -162,7 +163,7 @@ function CurrentPasswordForm({ label, run, onDone, onCancel }) {
       />
       <div className={styles.actions}>
         <Button variant="secondary" onClick={onCancel} disabled={isSubmitting}>
-          Cancel
+          {t('Cancel')}
         </Button>
         <Button type="submit" isLoading={isSubmitting} disabled={!password}>
           {label}
@@ -192,17 +193,16 @@ function SetupForm({ setup, onConfirmed, onCancel }) {
   return (
     <form className={styles.form} onSubmit={submit}>
       <p className={styles.stepText}>
-        Scan this with an authenticator app, for example Google Authenticator, Microsoft Authenticator or your password
-        manager.
+        {t('Scan this with an authenticator app, for example Google Authenticator, Microsoft Authenticator or your password manager.')}
       </p>
       <div className={styles.qrCode}>
-        <QRCodeSVG value={setup.authenticatorUri} size={QR_CODE_SIZE} title="QR code for your authenticator app" />
+        <QRCodeSVG value={setup.authenticatorUri} size={QR_CODE_SIZE} title={t('QR code for your authenticator app')} />
       </div>
       <p className={styles.stepText}>
-        Cannot scan it? Type this key in the app: <code className={styles.setupKey}>{groupByFour(setup.secret)}</code>
+        {t('Cannot scan it? Type this key in the app:')} <code className={styles.setupKey}>{groupByFour(setup.secret)}</code>
       </p>
       <TextInput
-        label="Code from the app"
+        label={t('Code from the app')}
         value={code}
         onChange={(event) => setCode(event.target.value)}
         autoComplete="one-time-code"
@@ -213,10 +213,10 @@ function SetupForm({ setup, onConfirmed, onCancel }) {
       />
       <div className={styles.actions}>
         <Button variant="secondary" onClick={onCancel} disabled={isSubmitting}>
-          Cancel
+          {t('Cancel')}
         </Button>
         <Button type="submit" isLoading={isSubmitting} disabled={!code.trim()}>
-          Turn on
+          {t('Turn on')}
         </Button>
       </div>
     </form>
@@ -227,12 +227,11 @@ function RecoveryCodes({ codes, onDone }) {
   return (
     <div className={styles.form}>
       <p className={styles.stepText} role="status">
-        Save these recovery codes now, for example in your password manager. They are shown only once. Each one signs you
-        in one time if you do not have your phone.
+        {t('Save these recovery codes now, for example in your password manager. They are shown only once. Each one signs you in one time if you do not have your phone.')}
       </p>
-      <CodeBlock label="Recovery codes" code={codes.join('\n')} />
+      <CodeBlock label={t('Recovery codes')} code={codes.join('\n')} />
       <div className={styles.actions}>
-        <Button onClick={onDone}>I saved them</Button>
+        <Button onClick={onDone}>{t('I saved them')}</Button>
       </div>
     </div>
   )

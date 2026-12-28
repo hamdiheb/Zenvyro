@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { History } from 'lucide-react'
+import { t } from '../../../i18n/staffTexts.js'
 import { describeConversationEvent } from '../../../utils/conversationEventSentences.js'
 import { formatActivityTime } from '../../../utils/dateFormatting.js'
 import { Button } from '../../ui/Button'
@@ -32,19 +33,19 @@ export function ConversationActivityCard({
   }
 
   return (
-    <Card title="Activity" padding="small">
+    <Card title={t('Activity')} padding="small">
       {isLoading && (
         <div className={styles.loading} role="status">
-          <span className="visuallyHidden">Loading activity</span>
+          <span className="visuallyHidden">{t('Loading activity')}</span>
           <Skeleton height={12} />
           <Skeleton width="70%" height={12} />
         </div>
       )}
-      {!isLoading && errorMessage && <p className={styles.empty}>Activity could not be loaded.</p>}
+      {!isLoading && errorMessage && <p className={styles.empty}>{t('Activity could not be loaded.')}</p>}
       {!isLoading && !errorMessage && newestFirstEvents.length === 0 && (
         <p className={styles.empty}>
           <History size={16} aria-hidden="true" />
-          Nothing has happened yet. Takeovers, status changes and approved replies will appear here.
+          {t('Nothing has happened yet. Takeovers, status changes and approved replies will appear here.')}
         </p>
       )}
       {newestFirstEvents.length > 0 && (
@@ -63,11 +64,11 @@ export function ConversationActivityCard({
         <div className={styles.earlier}>
           {hasEarlierFailed && (
             <p className={styles.empty} role="alert">
-              Earlier activity could not be loaded.
+              {t('Earlier activity could not be loaded.')}
             </p>
           )}
           <Button variant="secondary" size="small" onClick={loadEarlier} isLoading={isLoadingEarlier}>
-            Show earlier activity
+            {t('Show earlier activity')}
           </Button>
         </div>
       )}

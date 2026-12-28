@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
+import { t } from '../../../i18n/staffTexts.js'
 import { useActionRequests } from '../../../hooks/useActionRequests.js'
 import { Button } from '../../ui/Button'
 import { Card } from '../../ui/Card'
@@ -14,18 +15,18 @@ export function ConversationRequestsCard({ conversationId, canDecide }) {
   const [dialogState, setDialogState] = useState({ isOpen: false, key: 0 })
 
   return (
-    <Card title="Requests" padding="small">
+    <Card title={t('Requests')} padding="small">
       <div className={styles.content}>
         {errorMessage && <p className={styles.note}>{errorMessage}</p>}
         {!isLoading && !errorMessage && actionRequests.length === 0 && (
-          <p className={styles.note}>Ask an owner or admin to approve a refund, a cancellation or something else.</p>
+          <p className={styles.note}>{t('Ask an owner or admin to approve a refund, a cancellation or something else.')}</p>
         )}
         {actionRequests.map((actionRequest) => (
           <ActionRequestItem key={actionRequest.id} actionRequest={actionRequest} canDecide={canDecide} onChanged={storeActionRequest} />
         ))}
         {hasMore && (
           <Button variant="ghost" size="small" onClick={loadMore} isLoading={isLoadingMore}>
-            Load more
+            {t('Load more')}
           </Button>
         )}
         <Button
@@ -34,7 +35,7 @@ export function ConversationRequestsCard({ conversationId, canDecide }) {
           leadingIcon={<Plus size={14} aria-hidden="true" />}
           onClick={() => setDialogState(({ key }) => ({ isOpen: true, key: key + 1 }))}
         >
-          New request
+          {t('New request')}
         </Button>
       </div>
       <NewActionRequestDialog

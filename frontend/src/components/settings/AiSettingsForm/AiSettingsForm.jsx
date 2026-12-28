@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { Gauge, Sparkles, UserRound } from 'lucide-react'
+import { t } from '../../../i18n/staffTexts.js'
 import {
   COPILOT_BYPASS_POLICY_LABELS,
   HAND_BACK_POLICY_LABELS,
@@ -21,22 +22,22 @@ const GUIDELINES_MAXIMUM_LENGTH = 5000
 const MODE_CARDS = [
   {
     value: 'human',
-    title: 'Human Copilot',
+    title: t('Human Copilot'),
     icon: UserRound,
-    description: 'Your agents write the replies. Zenvyro reviews each one before it is sent.',
+    description: t('Your agents write the replies. Zenvyro reviews each one before it is sent.'),
   },
   {
     value: 'ai',
-    title: 'AI Autopilot',
+    title: t('AI Autopilot'),
     icon: Sparkles,
-    description: 'The AI answers and hands hard questions to your team.',
+    description: t('The AI answers and hands hard questions to your team.'),
   },
 ]
 
 const MODEL_TIER_CARDS = [
-  { value: 'economy', title: 'Economy', icon: Gauge, description: 'Lowest cost. Best for simple, routine questions.' },
-  { value: 'standard', title: 'Standard', icon: Gauge, description: 'A balance of quality and cost. A good fit for most teams.' },
-  { value: 'premium', title: 'Premium', icon: Gauge, description: 'Highest quality for nuanced replies. Costs the most.' },
+  { value: 'economy', title: t('Economy'), icon: Gauge, description: t('Lowest cost. Best for simple, routine questions.') },
+  { value: 'standard', title: t('Standard'), icon: Gauge, description: t('A balance of quality and cost. A good fit for most teams.') },
+  { value: 'premium', title: t('Premium'), icon: Gauge, description: t('Highest quality for nuanced replies. Costs the most.') },
 ]
 
 const HAND_BACK_OPTIONS = toOptions(HAND_BACK_POLICY_LABELS)
@@ -61,17 +62,17 @@ function findSettingsErrors(draft) {
   /** @type {Record<string, string>} */
   const fieldErrors = {}
   if (draft.brandVoiceGuidelines.length > GUIDELINES_MAXIMUM_LENGTH) {
-    fieldErrors.brandVoiceGuidelines = `Brand voice must be at most ${GUIDELINES_MAXIMUM_LENGTH} characters.`
+    fieldErrors.brandVoiceGuidelines = t('Brand voice must be at most {{limit}} characters.', { limit: GUIDELINES_MAXIMUM_LENGTH })
   }
   if (draft.aiInstructions.length > GUIDELINES_MAXIMUM_LENGTH) {
-    fieldErrors.aiInstructions = `AI instructions must be at most ${GUIDELINES_MAXIMUM_LENGTH} characters.`
+    fieldErrors.aiInstructions = t('AI instructions must be at most {{limit}} characters.', { limit: GUIDELINES_MAXIMUM_LENGTH })
   }
   draft.escalationRules.forEach((rule, ruleIndex) => {
     const trimmedValue = rule.value.trim()
     if (!trimmedValue) {
-      fieldErrors[`escalation-${ruleIndex}`] = 'Enter a keyword.'
+      fieldErrors[`escalation-${ruleIndex}`] = t('Enter a keyword.')
     } else if (trimmedValue.length > ESCALATION_VALUE_MAXIMUM_LENGTH) {
-      fieldErrors[`escalation-${ruleIndex}`] = `At most ${ESCALATION_VALUE_MAXIMUM_LENGTH} characters.`
+      fieldErrors[`escalation-${ruleIndex}`] = t('At most {{limit}} characters.', { limit: ESCALATION_VALUE_MAXIMUM_LENGTH })
     }
   })
   return fieldErrors
@@ -133,13 +134,13 @@ export function AiSettingsForm({ settings, canEdit, onSave }) {
     <form ref={formReference} className={styles.form} onSubmit={(event) => event.preventDefault()} noValidate>
       <UnsavedChangesPrompt hasUnsavedChanges={canEdit && isDirty} />
       <fieldset className={styles.fieldset} disabled={!canEdit}>
-        <Card title="Brand voice" subtitle="How the AI and the review should sound. Plain language is fine.">
+        <Card title={t('Brand voice')} subtitle={t('How the AI and the review should sound. Plain language is fine.')}>
           <div className={styles.cardBody}>
             <div>
               <TextArea
-                label="Brand voice guidelines"
+                label={t('Brand voice guidelines')}
                 rows={5}
-                placeholder="Warm, direct and professional. Short sentences. Never use slang."
+                placeholder={t('Warm, direct and professional. Short sentences. Never use slang.')}
                 value={draft.brandVoiceGuidelines}
                 onChange={(event) => changeField('brandVoiceGuidelines', event.target.value)}
                 errorMessage={fieldErrors.brandVoiceGuidelines}
@@ -150,9 +151,9 @@ export function AiSettingsForm({ settings, canEdit, onSave }) {
             </div>
             <div>
               <TextArea
-                label="AI instructions"
+                label={t('AI instructions')}
                 rows={5}
-                placeholder="Always greet the customer by name. Offer a human agent when the topic is a complaint."
+                placeholder={t('Always greet the customer by name. Offer a human agent when the topic is a complaint.')}
                 value={draft.aiInstructions}
                 onChange={(event) => changeField('aiInstructions', event.target.value)}
                 errorMessage={fieldErrors.aiInstructions}
@@ -164,21 +165,21 @@ export function AiSettingsForm({ settings, canEdit, onSave }) {
           </div>
         </Card>
 
-        <Card title="Modes" subtitle="Who answers new conversations, and who may give a conversation back to the AI.">
+        <Card title={t('Modes')} subtitle={t('Who answers new conversations, and who may give a conversation back to the AI.')}>
           <div className={styles.cardBody}>
-            <SettingsField label="Default mode for new conversations">
+            <SettingsField label={t('Default mode for new conversations')}>
               <SelectableCardGroup
                 name="defaultMode"
-                label="Default mode for new conversations"
+                label={t('Default mode for new conversations')}
                 options={MODE_CARDS}
                 value={draft.defaultMode}
                 onChange={(value) => changeField('defaultMode', value)}
                 disabled={!canEdit}
               />
             </SettingsField>
-            <SettingsField label="Who may hand conversations back to the AI">
+            <SettingsField label={t('Who may hand conversations back to the AI')}>
               <Select
-                label="Who may hand conversations back to the AI"
+                label={t('Who may hand conversations back to the AI')}
                 options={HAND_BACK_OPTIONS}
                 value={draft.handBackPolicy}
                 onChange={(value) => changeField('handBackPolicy', value)}
@@ -187,13 +188,13 @@ export function AiSettingsForm({ settings, canEdit, onSave }) {
           </div>
         </Card>
 
-        <Card title="Copilot review" subtitle="Agents normally send only what the review approved.">
+        <Card title={t('Copilot review')} subtitle={t('Agents normally send only what the review approved.')}>
           <SettingsField
-            label="Send without review is allowed for"
-            hint="Only when the AI review could not run. Every reply sent without review is recorded."
+            label={t('Send without review is allowed for')}
+            hint={t('Only when the AI review could not run. Every reply sent without review is recorded.')}
           >
             <Select
-              label="Send without review is allowed for"
+              label={t('Send without review is allowed for')}
               options={BYPASS_OPTIONS}
               value={draft.copilotBypassPolicy}
               onChange={(value) => changeField('copilotBypassPolicy', value)}
@@ -201,7 +202,7 @@ export function AiSettingsForm({ settings, canEdit, onSave }) {
           </SettingsField>
         </Card>
 
-        <Card title="Escalation rules" subtitle="When the AI should stop and bring in a person. Up to 20 rules.">
+        <Card title={t('Escalation rules')} subtitle={t('When the AI should stop and bring in a person. Up to 20 rules.')}>
           <EscalationRulesEditor
             rules={draft.escalationRules}
             onChange={(rules) => changeField('escalationRules', rules)}
@@ -210,10 +211,10 @@ export function AiSettingsForm({ settings, canEdit, onSave }) {
           />
         </Card>
 
-        <Card title="Model tier" subtitle="How much the AI spends on each answer.">
+        <Card title={t('Model tier')} subtitle={t('How much the AI spends on each answer.')}>
           <SelectableCardGroup
             name="modelTier"
-            label="Model tier"
+            label={t('Model tier')}
             options={MODEL_TIER_CARDS}
             value={draft.modelTier}
             onChange={(value) => changeField('modelTier', value)}

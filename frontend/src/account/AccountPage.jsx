@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { LogOut, Monitor } from 'lucide-react'
+import { t, tags } from '../i18n/staffTexts.js'
 import {
   cancelEmailChange,
   changePassword,
@@ -18,6 +19,7 @@ import { formatEuropeanDateTime } from '../utils/dateFormatting.js'
 import { StaffPage } from '../components/layout/StaffPage'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
+import { LanguageSelect } from '../components/ui/LanguageSelect'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
 import { PasswordInput } from '../components/ui/PasswordInput'
 import { RelativeTime } from '../components/ui/RelativeTime'
@@ -33,22 +35,25 @@ const PASSWORD_MAXIMUM_LENGTH = 72
 
 function describeEndedSessions(endedSessionCount) {
   if (endedSessionCount === 0) {
-    return 'No other sessions were open.'
+    return t('No other sessions were open.')
   }
-  return `Signed out of ${endedSessionCount} other session${endedSessionCount === 1 ? '' : 's'}.`
+  return endedSessionCount === 1
+    ? t('Signed out of 1 other session.')
+    : t('Signed out of {{endedSessionCount}} other sessions.', { endedSessionCount })
 }
 
 // Account settings (#206): every staff member, whatever their role, manages their own name, email,
 // notifications, password, two-step sign-in and sessions here. Opened from the user menu at the bottom of the sidebar.
 export function AccountPage() {
-  useDocumentTitle('Account settings')
+  useDocumentTitle(t('Account settings'))
   const [sessionsVersion, setSessionsVersion] = useState(0)
   const refreshSessions = useCallback(() => setSessionsVersion((version) => version + 1), [])
 
   return (
-    <StaffPage title="Account settings" subtitle="Your name, sign-in email, notifications, password, two-step sign-in and where you are signed in.">
+    <StaffPage title={t('Account settings')} subtitle={t('Your name, sign-in email, notifications, password, two-step sign-in and where you are signed in.')}>
       <div className={styles.layout}>
         <NameCard />
+        <LanguageCard />
         <EmailCard />
         <NotificationsCard />
         <PasswordCard onOtherSessionsEnded={refreshSessions} />
@@ -71,7 +76,7 @@ function NameCard() {
   const submit = async (event) => {
     event.preventDefault()
     if (!trimmedName) {
-      setErrorMessage('Name is required.')
+      setErrorMessage(t('Name is required.'))
       return
     }
     setIsSaving(true)
@@ -80,7 +85,7 @@ function NameCard() {
       const response = await updateAccountName({ name: trimmedName })
       updateCurrentUser({ name: response.user.name })
       setName(response.user.name)
-      showToast({ tone: 'success', message: 'Name saved.' })
+      showToast({ tone: 'success', message: t('Name saved.') })
     } catch (error) {
       setErrorMessage(error.message)
     } finally {
@@ -89,10 +94,10 @@ function NameCard() {
   }
 
   return (
-    <Card title="Name" subtitle="Shown to your team and on replies you send.">
+    <Card title={t('Name')} subtitle={t('Shown to your team and on replies you send.')}>
       <form className={styles.form} onSubmit={submit}>
         <TextInput
-          label="Your name"
+          label={t('Your name')}
           value={name}
           onChange={(event) => setName(event.target.value)}
           maxLength={NAME_MAXIMUM_LENGTH}
@@ -101,10 +106,18 @@ function NameCard() {
         />
         <div className={styles.actions}>
           <Button type="submit" isLoading={isSaving} disabled={isUnchanged}>
-            Save name
+            {t('Save name')}
           </Button>
         </div>
       </form>
+    </Card>
+  )
+}
+
+function LanguageCard() {
+  return (
+    <Card title={t('Language')} subtitle={t('Of this app, on this device. Your team can each use their own. The chat follows the language of your website or the visitor.')}>
+      <LanguageSelect />
     </Card>
   )
 }
@@ -157,10 +170,10 @@ function EmailCard() {
       setPassword('')
       if (response.pendingEmail) {
         setPendingEmail(response.pendingEmail)
-        showToast({ tone: 'success', message: `Confirmation link sent to ${response.pendingEmail.email}.` })
+        showToast({ tone: 'success', message: t('Confirmation link sent to {{email}}.', { email: response.pendingEmail.email }) })
       } else {
         updateCurrentUser({ email: response.user.email, emailVerifiedAt: response.user.emailVerifiedAt })
-        showToast({ tone: 'success', message: 'Email changed.' })
+        showToast({ tone: 'success', message: t('Email changed.') })
       }
     } catch (error) {
       setErrorMessage(error.message)
@@ -174,7 +187,7 @@ function EmailCard() {
     try {
       await cancelEmailChange()
       setPendingEmail(null)
-      showToast({ tone: 'success', message: 'Email change cancelled. The link no longer works.' })
+      showToast({ tone: 'success', message: t('Email change cancelled. The link no longer works.') })
     } catch (error) {
       showToast({ tone: 'error', message: error.message })
     } finally {
@@ -183,34 +196,36 @@ function EmailCard() {
   }
 
   return (
-    <Card title="Sign-in email" subtitle="You sign in with this address, and account emails go to it.">
+    <Card title={t('Sign-in email')} subtitle={t('You sign in with this address, and account emails go to it.')}>
       <p className={styles.currentValue}>
-        Current email: <strong>{currentUser?.email}</strong>
+        {tags(t('Current email: <b>{{email}}</b>', { email: currentUser?.email }), { b: (words) => <strong>{words}</strong> })}
       </p>
       {isLoading && <SkeletonRows rowCount={1} />}
       {loadErrorMessage && <p className={styles.errorText}>{loadErrorMessage}</p>}
       {pendingEmail && (
         <div className={styles.pendingNotice} role="status">
           <p className={styles.pendingText}>
-            Waiting for confirmation: <strong>{pendingEmail.email}</strong>. Open the link we sent there to finish. Until
-            then you keep signing in with your current email.
+            {tags(
+                t('Waiting for confirmation: <b>{{email}}</b>. Open the link we sent there to finish. Until then you keep signing in with your current email.', { email: pendingEmail.email }),
+                { b: (words) => <strong>{words}</strong> },
+              )}
           </p>
           <Button variant="secondary" size="small" onClick={cancel} isLoading={isCancelling}>
-            Cancel change
+            {t('Cancel change')}
           </Button>
         </div>
       )}
       <form className={styles.form} onSubmit={submit}>
         <TextInput
-          label="New email"
+          label={t('New email')}
           type="email"
           value={newEmail}
           onChange={(event) => setNewEmail(event.target.value)}
           autoComplete="email"
-          hint="We send a link to the new address. Your email only changes once you open it."
+          hint={t('We send a link to the new address. Your email only changes once you open it.')}
         />
         <PasswordInput
-          label="Current password"
+          label={t('Current password')}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           autoComplete="current-password"
@@ -219,7 +234,7 @@ function EmailCard() {
         />
         <div className={styles.actions}>
           <Button type="submit" isLoading={isSubmitting} disabled={!newEmail.trim() || !password}>
-            Change email
+            {t('Change email')}
           </Button>
         </div>
       </form>
@@ -241,7 +256,7 @@ function PasswordCard({ onOtherSessionsEnded }) {
       return passwordProblem
     }
     if (newPassword !== confirmedPassword) {
-      return 'The two new passwords do not match.'
+      return t('The two new passwords do not match.')
     }
     return ''
   }
@@ -261,7 +276,7 @@ function PasswordCard({ onOtherSessionsEnded }) {
       setNewPassword('')
       setConfirmedPassword('')
       onOtherSessionsEnded()
-      showToast({ tone: 'success', message: `Password changed. ${describeEndedSessions(response.endedSessionCount)}` })
+      showToast({ tone: 'success', message: t('Password changed. {{endedSessionCount}}', { endedSessionCount: describeEndedSessions(response.endedSessionCount) }) })
     } catch (error) {
       setErrorMessage(error.message)
     } finally {
@@ -270,25 +285,25 @@ function PasswordCard({ onOtherSessionsEnded }) {
   }
 
   return (
-    <Card title="Password" subtitle="Changing it signs you out everywhere else. You stay signed in here.">
+    <Card title={t('Password')} subtitle={t('Changing it signs you out everywhere else. You stay signed in here.')}>
       <form className={styles.form} onSubmit={submit}>
         <PasswordInput
-          label="Current password"
+          label={t('Current password')}
           value={currentPassword}
           onChange={(event) => setCurrentPassword(event.target.value)}
           autoComplete="current-password"
           maxLength={PASSWORD_MAXIMUM_LENGTH}
         />
         <PasswordInput
-          label="New password"
+          label={t('New password')}
           value={newPassword}
           onChange={(event) => setNewPassword(event.target.value)}
           autoComplete="new-password"
           maxLength={PASSWORD_MAXIMUM_LENGTH}
-          hint="At least 8 characters, and not a common password."
+          hint={t('At least 8 characters, and not a common password.')}
         />
         <PasswordInput
-          label="Repeat new password"
+          label={t('Repeat new password')}
           value={confirmedPassword}
           onChange={(event) => setConfirmedPassword(event.target.value)}
           autoComplete="new-password"
@@ -297,7 +312,7 @@ function PasswordCard({ onOtherSessionsEnded }) {
         />
         <div className={styles.actions}>
           <Button type="submit" isLoading={isSubmitting} disabled={!currentPassword || !newPassword || !confirmedPassword}>
-            Change password
+            {t('Change password')}
           </Button>
         </div>
       </form>
@@ -339,7 +354,7 @@ function SessionsCard({ version }) {
     try {
       await endSession(sessionId)
       setSessions((currentSessions) => currentSessions.filter((session) => session.id !== sessionId))
-      showToast({ tone: 'success', message: 'Signed out of that session.' })
+      showToast({ tone: 'success', message: t('Signed out of that session.') })
     } catch (error) {
       showToast({ tone: 'error', message: error.message })
       loadSessions()
@@ -371,20 +386,20 @@ function SessionsCard({ version }) {
     content = <SkeletonRows rowCount={2} />
   } else {
     content = (
-      <ul className={styles.sessionList} aria-label="Signed-in sessions">
+      <ul className={styles.sessionList} aria-label={t('Signed-in sessions')}>
         {sessions.map((session) => (
           <li key={session.id} className={styles.sessionRow}>
             <Monitor size={18} aria-hidden="true" className={styles.sessionIcon} />
             <div className={styles.sessionDetails}>
               <span className={styles.sessionDevice}>
                 {describeUserAgent(session.userAgent)}
-                {session.isCurrent && <span className={styles.currentTag}>This session</span>}
+                {session.isCurrent && <span className={styles.currentTag}>{t('This session')}</span>}
               </span>
               <span className={styles.sessionMeta}>
-                Signed in {formatEuropeanDateTime(session.createdAt)}
+                {t('Signed in {{createdAt}}', { createdAt: formatEuropeanDateTime(session.createdAt) })}
                 {!session.isCurrent && (
                   <>
-                    {' · '}active <RelativeTime timestamp={session.lastSeenAt} />
+                    {' · '}{t('active', { context: 'session' })} <RelativeTime timestamp={session.lastSeenAt} />
                   </>
                 )}
               </span>
@@ -397,7 +412,7 @@ function SessionsCard({ version }) {
                 isLoading={endingSessionId === session.id}
                 disabled={Boolean(endingSessionId) && endingSessionId !== session.id}
               >
-                Sign out
+                {t('Sign out')}
               </Button>
             )}
           </li>
@@ -408,8 +423,8 @@ function SessionsCard({ version }) {
 
   return (
     <Card
-      title="Where you are signed in"
-      subtitle="Sign out of a device you no longer use or do not recognise."
+      title={t('Where you are signed in')}
+      subtitle={t('Sign out of a device you no longer use or do not recognise.')}
       actions={
         otherSessionCount > 0 ? (
           <Button
@@ -418,7 +433,7 @@ function SessionsCard({ version }) {
             leadingIcon={<LogOut size={16} aria-hidden="true" />}
             onClick={() => setIsEndAllOpen(true)}
           >
-            Sign out all others
+            {t('Sign out all others')}
           </Button>
         ) : null
       }
@@ -426,9 +441,9 @@ function SessionsCard({ version }) {
       {content}
       <ConfirmDialog
         isOpen={isEndAllOpen}
-        title="Sign out of every other session?"
-        description="Every other browser and device is signed out at once. You stay signed in here."
-        confirmLabel="Sign out others"
+        title={t('Sign out of every other session?')}
+        description={t('Every other browser and device is signed out at once. You stay signed in here.')}
+        confirmLabel={t('Sign out others')}
         onConfirm={endAllOthers}
         onCancel={() => setIsEndAllOpen(false)}
         isWorking={isEndingAll}

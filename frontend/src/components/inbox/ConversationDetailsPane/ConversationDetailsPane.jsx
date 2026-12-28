@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { X } from 'lucide-react'
+import { t } from '../../../i18n/staffTexts.js'
 import { IconButton } from '../../ui/IconButton'
 import { AiSignalsCard } from '../AiSignalsCard'
 import { ConversationActionsCard } from '../ConversationActionsCard'
@@ -25,16 +26,16 @@ export function ConversationDetailsPane({
   ...actionsCardProperties
 }) {
   return (
-    <aside className={styles.detailsPane} aria-label="Conversation details">
+    <aside className={styles.detailsPane} aria-label={t('Conversation details')}>
       <div className={styles.header}>
-        <h3 className={styles.title}>Details</h3>
-        <IconButton label="Hide details" size="small" onClick={onClose}>
+        <h3 className={styles.title}>{t('Details')}</h3>
+        <IconButton label={t('Hide details')} size="small" onClick={onClose}>
           <X size={16} aria-hidden="true" />
         </IconButton>
       </div>
       <div className={styles.cards}>
         <Link to={`/dashboard/customers/${conversation.customerId}`} className={styles.profileLink}>
-          Customer profile and past conversations
+          {t('Customer profile and past conversations')}
         </Link>
         <ConversationActionsCard conversation={conversation} nameFor={nameFor} {.../** @type {any} */ (actionsCardProperties)} />
         <ConversationRequestsCard key={`requests-${conversation.id}`} conversationId={conversation.id} canDecide={canManageCustomerData} />

@@ -1,4 +1,5 @@
 import styles from './PasswordStrengthHint.module.css'
+import { t } from '../../../i18n/staffTexts.js'
 
 const MINIMUM_LENGTH = 8
 const STRONG_LENGTH = 12
@@ -7,12 +8,12 @@ const STRONG_LENGTH = 12
 // says so on submit; the hint only judges the length.
 function readStrength(length) {
   if (length >= STRONG_LENGTH) {
-    return { level: 'strong', label: 'Strong: long passwords are hard to guess.' }
+    return { level: 'strong', label: t('Strong: long passwords are hard to guess.') }
   }
   if (length >= MINIMUM_LENGTH) {
-    return { level: 'good', label: 'Good. A few more characters make it stronger.' }
+    return { level: 'good', label: t('Good. A few more characters make it stronger.') }
   }
-  return { level: 'short', label: `Use at least ${MINIMUM_LENGTH} characters.` }
+  return { level: 'short', label: t('Use at least {{limit}} characters.', { limit: MINIMUM_LENGTH }) }
 }
 
 export function PasswordStrengthHint({ password }) {

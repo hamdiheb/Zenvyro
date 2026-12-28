@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Ban, RotateCcw } from 'lucide-react'
+import { t } from '../../../i18n/staffTexts.js'
 import { setCustomerBlocked } from '../../../api/dataRequestsApi.js'
 import { useToast } from '../../../hooks/useToast.jsx'
 import { Button } from '../../ui/Button'
@@ -19,7 +20,7 @@ export function CustomerBlockCard({ customerId, isBlocked, onChanged }) {
     setIsWorking(true)
     try {
       await setCustomerBlocked(customerId, nextIsBlocked)
-      showToast({ tone: 'success', message: nextIsBlocked ? 'Customer blocked. Their chat is closed.' : 'Customer unblocked. They can chat again.' })
+      showToast({ tone: 'success', message: nextIsBlocked ? t('Customer blocked. Their chat is closed.') : t('Customer unblocked. They can chat again.') })
       onChanged?.()
     } catch (error) {
       showToast({ tone: 'error', message: error.message })
@@ -30,24 +31,24 @@ export function CustomerBlockCard({ customerId, isBlocked, onChanged }) {
   }
 
   return (
-    <Card title="Block customer" padding="small">
+    <Card title={t('Block customer')} padding="small">
       <p className={styles.note}>
-        {isBlocked ? 'This customer is blocked and cannot use the chat.' : 'For spam or abuse. Their chat closes at once. Nothing is deleted.'}
+        {isBlocked ? t('This customer is blocked and cannot use the chat.') : t('For spam or abuse. Their chat closes at once. Nothing is deleted.')}
       </p>
       {isBlocked ? (
         <Button variant="secondary" size="small" leadingIcon={<RotateCcw size={14} aria-hidden="true" />} isLoading={isWorking} onClick={() => change(false)}>
-          Unblock
+          {t('Unblock')}
         </Button>
       ) : (
         <Button variant="danger" size="small" leadingIcon={<Ban size={14} aria-hidden="true" />} onClick={() => setIsConfirming(true)}>
-          Block
+          {t('Block')}
         </Button>
       )}
       <ConfirmDialog
         isOpen={isConfirming}
-        title="Block this customer?"
-        description="Their chat closes and they cannot write or read it until you unblock them. Someone who did not sign in on your website can still start a new chat from another browser."
-        confirmLabel="Block customer"
+        title={t('Block this customer?')}
+        description={t('Their chat closes and they cannot write or read it until you unblock them. Someone who did not sign in on your website can still start a new chat from another browser.')}
+        confirmLabel={t('Block customer')}
         onConfirm={() => change(true)}
         onCancel={() => setIsConfirming(false)}
         isWorking={isWorking}

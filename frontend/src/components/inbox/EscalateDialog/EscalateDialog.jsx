@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { t } from '../../../i18n/staffTexts.js'
 import { Button } from '../../ui/Button'
 import { CharacterCounter } from '../../ui/CharacterCounter'
 import { Dialog } from '../../ui/Dialog'
@@ -30,27 +31,27 @@ export function EscalateDialog({ isOpen, onClose, onConfirm, isSaving }) {
     <Dialog
       isOpen={isOpen}
       onClose={closeDialog}
-      title="Escalate this conversation"
-      description="It switches to Human Copilot and shows a red banner to your team. A reason helps whoever picks it up."
+      title={t('Escalate this conversation')}
+      description={t('It switches to Human Copilot and shows a red banner to your team. A reason helps whoever picks it up.')}
       footer={
         <>
           <Button variant="secondary" onClick={closeDialog} disabled={isSaving}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button variant="primary" onClick={confirm} isLoading={isSaving} disabled={isTooLong}>
-            Escalate
+            {t('Escalate')}
           </Button>
         </>
       }
     >
       <TextArea
-        label="Reason (optional)"
+        label={t('Reason (optional)')}
         rows={4}
         value={reasonText}
         onChange={(event) => setReasonText(event.target.value)}
-        placeholder="For example: Asked for a refund and is upset"
+        placeholder={t('For example: Asked for a refund and is upset')}
         aria-describedby={counterId}
-        errorMessage={isTooLong ? `Reason must be at most ${REASON_MAXIMUM_LENGTH} characters.` : ''}
+        errorMessage={isTooLong ? t('Reason must be at most {{limit}} characters.', { limit: REASON_MAXIMUM_LENGTH }) : ''}
         data-autofocus
       />
       <div className={styles.counter}>

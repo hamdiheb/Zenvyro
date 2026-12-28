@@ -1,4 +1,5 @@
 import { createPortal } from 'react-dom'
+import { t } from '../../../i18n/staffTexts.js'
 import { useModalFocus } from '../../../hooks/useModalFocus.js'
 import styles from './NavigationDrawer.module.css'
 
@@ -20,7 +21,7 @@ export function NavigationDrawer({ isOpen, onClose, children }) {
         className={styles.drawer}
         role="dialog"
         aria-modal="true"
-        aria-label="Menu"
+        aria-label={t('Menu')}
         tabIndex={-1}
       >
         {children}

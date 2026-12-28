@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { MessageSquareText, Plus } from 'lucide-react'
+import { t } from '../i18n/staffTexts.js'
 import { createCannedResponse, deleteCannedResponse, updateCannedResponse } from '../api/cannedResponsesApi.js'
 import { useCannedResponses } from '../hooks/useCannedResponses.js'
 import { useCurrentUser } from '../hooks/useCurrentUser.jsx'
@@ -18,22 +19,22 @@ import { SkeletonRows } from '../components/ui/Skeleton'
 import styles from './DashboardTablePage.module.css'
 
 const COLUMNS = [
-  { key: 'shortcut', header: 'Shortcut', render: (item) => <span className={styles.primaryText}>/{item.shortcutText}</span> },
+  { key: 'shortcut', header: t('Shortcut'), render: (item) => <span className={styles.primaryText}>/{item.shortcutText}</span> },
   {
     key: 'body',
-    header: 'Text',
+    header: t('Text'),
     render: (item) => (
       <div className={styles.titleCell}>
         <span className={styles.secondaryText}>{item.body}</span>
       </div>
     ),
   },
-  { key: 'updated', header: 'Updated', width: 130, render: (item) => formatEuropeanDate(item.updatedAt) },
+  { key: 'updated', header: t('Updated'), width: 130, render: (item) => formatEuropeanDate(item.updatedAt) },
 ]
 
 // Saved replies for the inbox (#222). Owners and admins write them; agents see which shortcuts exist.
 export function CannedResponsesPage() {
-  useDocumentTitle('Canned responses')
+  useDocumentTitle(t('Canned responses'))
   const { currentUser } = useCurrentUser()
   const { showToast } = useToast()
   const { cannedResponses, isLoading, errorMessage, reload } = useCannedResponses()
@@ -52,7 +53,7 @@ export function CannedResponsesPage() {
       } else {
         await createCannedResponse(fields)
       }
-      showToast({ tone: 'success', message: 'Canned response saved.' })
+      showToast({ tone: 'success', message: t('Canned response saved.') })
       closeDrawer()
       reload()
     } catch (error) {
@@ -64,7 +65,7 @@ export function CannedResponsesPage() {
     setIsDeleting(true)
     try {
       await deleteCannedResponse(drawerState.cannedResponse.id)
-      showToast({ tone: 'success', message: 'Canned response deleted.' })
+      showToast({ tone: 'success', message: t('Canned response deleted.') })
       setIsDeleteConfirmOpen(false)
       closeDrawer()
       reload()
@@ -78,36 +79,36 @@ export function CannedResponsesPage() {
   const isEmpty = !isLoading && !errorMessage && cannedResponses.length === 0
   const writeButton = canManage ? (
     <Button leadingIcon={<Plus size={16} aria-hidden="true" />} onClick={() => openDrawer(null)}>
-      {isEmpty ? 'Write your first response' : 'New response'}
+      {isEmpty ? t('Write your first response') : t('New response')}
     </Button>
   ) : null
 
   return (
     <StaffPage
-      title="Canned responses"
+      title={t('Canned responses')}
       subtitle={
         canManage
-          ? 'Replies your team inserts in the inbox by typing / and the shortcut.'
-          : 'Type / and the shortcut in the inbox to insert one. Only owners and admins can change them.'
+          ? t('Replies your team inserts in the inbox by typing / and the shortcut.')
+          : t('Type / and the shortcut in the inbox to insert one. Only owners and admins can change them.')
       }
       navbarActions={writeButton}
     >
       <Card padding="none">
-        {isLoading && <SkeletonRows rowCount={4} columnCount={3} label="Loading canned responses" />}
+        {isLoading && <SkeletonRows rowCount={4} columnCount={3} label={t('Loading canned responses')} />}
         {!isLoading && errorMessage && (
-          <EmptyState icon={<MessageSquareText size={24} />} title="The canned responses could not be loaded" description={errorMessage} />
+          <EmptyState icon={<MessageSquareText size={24} />} title={t('The canned responses could not be loaded')} description={errorMessage} />
         )}
         {isEmpty && (
           <EmptyState
             icon={<MessageSquareText size={24} />}
-            title="No canned responses yet"
-            description="Save the answers your team writes again and again, for example your return policy."
+            title={t('No canned responses yet')}
+            description={t('Save the answers your team writes again and again, for example your return policy.')}
             action={writeButton}
           />
         )}
         {cannedResponses.length > 0 && (
           <DataTable
-            caption="Canned responses"
+            caption={t('Canned responses')}
             columns={COLUMNS}
             rows={cannedResponses}
             getRowId={(item) => item.id}
@@ -126,9 +127,9 @@ export function CannedResponsesPage() {
       />
       <ConfirmDialog
         isOpen={isDeleteConfirmOpen}
-        title="Delete this canned response?"
-        description="Your team can no longer insert it. Replies already sent do not change."
-        confirmLabel="Delete response"
+        title={t('Delete this canned response?')}
+        description={t('Your team can no longer insert it. Replies already sent do not change.')}
+        confirmLabel={t('Delete response')}
         onConfirm={confirmDelete}
         onCancel={() => setIsDeleteConfirmOpen(false)}
         isWorking={isDeleting}
